@@ -20,6 +20,7 @@ import '../services/payment_service.dart';
 import '../services/storage_service.dart';
 import '../services/secure_session_storage.dart';
 import '../services/supabase_service.dart';
+import '../services/order_chat_badges.dart';
 
 enum AppPhase { booting, auth, ready }
 
@@ -102,6 +103,17 @@ class AppState extends ChangeNotifier {
 
   String? _promoCode;
   double _promoRate = 0;
+
+  /// What the server said the code is worth for the current basket, and
+  /// whether an answer is still on its way.
+  PromoPreview? _promoPreview;
+  bool _promoPreviewLoading = false;
+  Timer? _promoPreviewTimer;
+
+  /// True when a real build cannot reach the market at all. The shell shows the
+  /// offline page instead of the shop, and the app keeps retrying quietly.
+  bool offline = false;
+  Timer? _offlineRetryTimer;
   String? paymentError;
 
   /// Last order-sync problem, surfaced in the orders screen. `null` when the
@@ -142,6 +154,29 @@ class AppState extends ChangeNotifier {
 
   void _persistUnsent() {
     unawaited(StorageService.write(_kUnsent, _unsentOrderIds.join(',')));
+  }
+
+  /// Turns the offline state on or off. Coming back online stops the retry
+  /// loop; going offline starts one, so the shop returns by itself.
+  void _setOffline(bool value) {
+    if (value && AppConfig.isDemo) return;
+    if (offline == value) return;
+    offline = value;
+    _offlineRetryTimer?.cancel();
+    _offlineRetryTimer = value
+        ? Timer.periodic(const Duration(seconds: 5), (_) {
+            unawaited(loadServerCatalog());
+          })
+        : null;
+    notifyListeners();
+  }
+
+  /// The customer's own retry from the offline page.
+  Future<void> retryConnection() async {
+    if (_catalogLoading) return;
+    catalogError = null;
+    notifyListeners();
+    await loadServerCatalog();
   }
 
   /// Set when a catalog request failed. The home screen shows a retry
@@ -358,12 +393,16 @@ class AppState extends ChangeNotifier {
         }));
         unawaited(zonesF.then(_applyZoneRows));
 
-        final firstPage = await firstPageF;
+        final firstPage = await firstPageF
+            .timeout(const Duration(seconds: 6), onTimeout: () => null);
         if (firstPage == null) {
           catalogError =
               'مش قادرين نحمّل المنتجات. اتأكد من الإنترنت وجرّب تاني.';
+          // Nothing came back at all: this is the offline page, not a shop.
+          _setOffline(_serverProducts.isEmpty);
           notifyListeners();
         } else if (firstPage.isNotEmpty) {
+          _setOffline(false);
           _serverProducts = [for (final row in firstPage) productFromRow(row)];
           _popularCache = null;
           catalogError = null;
@@ -535,6 +574,10 @@ class AppState extends ChangeNotifier {
         _unsentOrderIds
           ..clear()
           ..addAll(rawUnsent.split(',').where((id) => id.isNotEmpty));
+        // A mark for an order that is no longer on the device has nothing
+        // left to send.
+        _unsentOrderIds
+            .removeWhere((id) => !orders.any((order) => order.id == id));
       }
 
       final rawNotifications = StorageService.read(_kNotifications);
@@ -616,12 +659,12 @@ class AppState extends ChangeNotifier {
       }
 
       final rawPromo = StorageService.read(_kPromo);
-      if (rawPromo != null) {
-        final code = rawPromo.toUpperCase();
-        if (demoPromoCodes.containsKey(code)) {
-          _promoCode = code;
-          _promoRate = demoPromoCodes[code] ?? 0;
-        }
+      if (rawPromo != null && rawPromo.trim().isNotEmpty) {
+        // The code is kept; its discount is the server's business. Only the
+        // demo build prices a code on the device.
+        final code = rawPromo.trim().toUpperCase();
+        _promoCode = code;
+        _promoRate = AppConfig.isDemo ? (demoPromoCodes[code] ?? 0) : 0;
       }
 
       // Notifications are always on for the customer app: the switch that
@@ -931,14 +974,77 @@ class AppState extends ChangeNotifier {
 
   double get subtotal => cart.fold(0, (sum, line) => sum + line.total);
 
+  /// The discount on the order. In the real app it is the server's own number:
+  /// the preview the customer is looking at, or the row the order came back
+  /// with. The app never works a discount out for itself.
   double get discount {
-    if (_promoRate <= 0) return 0;
-    final raw = subtotal * _promoRate;
-    return raw > 150 ? 150 : raw;
+    // A server answer always wins; the demo table only fills in when there is
+    // no server at all.
+    final preview = promoPreview;
+    if (preview != null) return preview.ok ? preview.discount : 0;
+    if (AppConfig.isDemo && _promoRate > 0) {
+      final raw = subtotal * _promoRate;
+      return raw > 150 ? 150 : raw;
+    }
+    return 0;
+  }
+
+  /// The preview for the code in the box right now, if it still applies.
+  PromoPreview? get promoPreview {
+    final preview = _promoPreview;
+    if (preview == null || preview.code.toUpperCase() != _promoCode) {
+      return null;
+    }
+    return preview;
+  }
+
+  /// True while the server is being asked what the code is worth.
+  bool get promoPreviewLoading => _promoPreviewLoading;
+
+  /// Asks the server what the code is worth for this basket. It writes
+  /// nothing, so it can be asked as often as the customer types; the answer is
+  /// debounced and only asked for a code that looks finished.
+  Future<void> previewPromo({bool immediate = false}) async {
+    final code = _promoCode;
+    _promoPreviewTimer?.cancel();
+    if (code == null || AppConfig.isDemo) {
+      _promoPreview = null;
+      _promoPreviewLoading = false;
+      notifyListeners();
+      return;
+    }
+    if (!immediate) {
+      _promoPreviewTimer = Timer(const Duration(milliseconds: 600), () {
+        unawaited(previewPromo(immediate: true));
+      });
+      return;
+    }
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    _promoPreviewLoading = true;
+    notifyListeners();
+    final answer = await supabase.rpc('price_promo', {
+      'p_code': code,
+      'p_subtotal': subtotal,
+      'p_delivery_fee': deliveryFee,
+    });
+    // A newer code was typed while this one was in flight: drop the answer.
+    if (code != _promoCode) return;
+    _promoPreviewLoading = false;
+    _promoPreview = answer == null
+        ? PromoPreview(
+            ok: false,
+            code: code,
+            message: supabase.lastServerMessage ??
+                'مقدرناش نتأكد من الكود دلوقتي. جرّب تاني.',
+          )
+        : PromoPreview.fromJson(answer);
+    notifyListeners();
   }
 
   bool get freeDelivery =>
-      subtotal >= AppConfig.freeDeliveryAt || _promoCode == 'FREEDEL';
+      subtotal >= AppConfig.freeDeliveryAt ||
+      (AppConfig.isDemo && _promoCode == 'FREEDEL');
 
   double get deliveryFee {
     if (cart.isEmpty) return 0;
@@ -1001,8 +1107,40 @@ class AppState extends ChangeNotifier {
 
   String? get promoLabel {
     if (_promoCode == null) return null;
+    if (_promoPreviewLoading) return 'بنتأكد من الكود…';
+    final preview = promoPreview;
+    if (preview != null) {
+      if (!preview.ok) return 'الكود مش مقبول';
+      return switch (preview.kind) {
+        'percent' => 'خصم ${_trimPercent(preview.value)}%',
+        'amount' => 'خصم ${egp(preview.value)}',
+        'free_delivery' => 'توصيل مجاني',
+        _ => 'خصم ${egp(preview.discount)}',
+      };
+    }
+    if (!AppConfig.isDemo) return 'مستنيين تأكيد الكود';
+    if (_promoRate <= 0) {
+      return 'الخصم بيتحسب على السيرفر وقت تأكيد الطلب';
+    }
     if (_promoCode == 'FREEDEL') return 'توصيل مجاني';
     return 'خصم ${(_promoRate * 100).round()}%';
+  }
+
+  /// Puts a preview in place without a server, so the checkout can be rendered
+  /// in a test with a real answer's shape.
+  @visibleForTesting
+  void setPromoPreviewForTest(PromoPreview? preview) {
+    _promoPreview = preview;
+    _promoPreviewLoading = false;
+    notifyListeners();
+  }
+
+  /// 15 for 15, 12.5 for 12.5: a percentage with no trailing zero.
+  String _trimPercent(double value) {
+    final rounded = (value * 10).round() / 10;
+    return rounded == rounded.roundToDouble()
+        ? rounded.round().toString()
+        : rounded.toString();
   }
 
   double get freeDeliveryRemaining {
@@ -1019,27 +1157,58 @@ class AppState extends ChangeNotifier {
 
   int quantityOf(String productId) => lineFor(productId)?.quantity ?? 0;
 
-  void addToCart(Product product, {int quantity = 1}) {
+  /// Adds to the cart. Returns false when the product has no stock left or the
+  /// customer already has every unit the market has, so the caller can say why
+  /// instead of silently doing nothing.
+  bool addToCart(Product product, {int quantity = 1}) {
+    if (!product.inStock) return false;
     final line = lineFor(product.id);
     if (line == null) {
-      cart.add(CartLine(product: product, quantity: quantity));
+      cart.add(CartLine(
+        product: product,
+        quantity: quantity > product.stock ? product.stock : quantity,
+      ));
     } else {
-      line.quantity += quantity;
+      if (line.quantity >= product.stock) return false;
+      line.quantity =
+          (line.quantity + quantity).clamp(1, product.stock);
     }
     _persistCart();
     notifyListeners();
+    return true;
   }
 
-  void increment(Product product) {
+  bool increment(Product product) {
     final line = lineFor(product.id);
-    if (line == null) {
-      addToCart(product);
-      return;
-    }
+    if (line == null) return addToCart(product);
+    if (!product.inStock || line.quantity >= product.stock) return false;
     line.quantity++;
     _persistCart();
     notifyListeners();
+    return true;
   }
+
+  /// What to offer a customer looking at something the market has none of:
+  /// products from the same category that are in stock, closest in price first.
+  List<Product> alternativesFor(Product product, {int limit = 4}) {
+    final pool = [
+      for (final other in products)
+        if (other.id != product.id &&
+            other.categoryId == product.categoryId &&
+            other.inStock)
+          other,
+    ];
+    if (pool.isEmpty) return const [];
+    pool.sort((a, b) => (a.price - product.price)
+        .abs()
+        .compareTo((b.price - product.price).abs()));
+    return pool.take(limit).toList();
+  }
+
+  /// Lines in the cart whose product has run out, so the cart and the checkout
+  /// can refuse them by name.
+  List<CartLine> get outOfStockLines =>
+      [for (final line in cart) if (!line.product.inStock) line];
 
   void decrement(Product product) {
     final line = lineFor(product.id);
@@ -1260,17 +1429,44 @@ class AppState extends ChangeNotifier {
   void clearPromo() {
     _promoCode = null;
     _promoRate = 0;
+    _promoPreview = null;
+    _promoPreviewLoading = false;
+    _promoPreviewTimer?.cancel();
     unawaited(StorageService.remove(_kPromo));
     notifyListeners();
   }
 
+  /// The code the customer typed at checkout. Spaces go, letters go up, and an
+  /// empty field clears it. The code is stored as typed: the server decides
+  /// whether it exists and what it is worth.
+  void setPromoCode(String raw) {
+    final code = raw.trim().toUpperCase().replaceAll(RegExp(r'\s+'), '');
+    if (code.isEmpty) {
+      clearPromo();
+      return;
+    }
+    if (code == _promoCode) return;
+    _promoCode = code;
+    _promoRate = AppConfig.isDemo ? (demoPromoCodes[code] ?? 0) : 0;
+    _promoPreview = null;
+    unawaited(StorageService.write(_kPromo, code));
+    notifyListeners();
+    // Only ask about a code that looks finished; the answer is debounced so a
+    // half-typed code never costs a round trip.
+    if (code.length >= 3) unawaited(previewPromo());
+  }
+
   // ─────────────────────────────  Catalog  ─────────────────────────────
 
+  /// The demo catalog is a preview of the app, never a stand-in for the market.
+  /// A real build with no connection shows the offline page instead of shelves
+  /// of products that cannot be bought.
   List<Product> get products =>
-      _serverProducts.isNotEmpty ? _serverProducts : demoProducts;
+      AppConfig.isDemo ? _serverProducts.orDemo(demoProducts) : _serverProducts;
 
-  List<Category> get categories =>
-      _serverCategories.isNotEmpty ? _serverCategories : demoCategories;
+  List<Category> get categories => AppConfig.isDemo
+      ? _serverCategories.orDemo(demoCategories)
+      : _serverCategories;
 
   /// Shop-by-brand list. Stays empty until the catalog exposes readable
   /// brand rows, and the UI hides the section in that case.
@@ -1714,19 +1910,21 @@ class AppState extends ChangeNotifier {
         .map((line) => CartLine(product: line.product, quantity: line.quantity))
         .toList();
 
-    final authorization = await PaymentService.instance.authorize(
-      orderId: orderId,
-      amount: orderTotal,
-      method: method,
-      customerPhone: profile?.phone,
-    );
-    if (!authorization.ok) {
-      paymentError = authorization.error;
+    // A promo code can only be priced by the server: the trigger on orders
+    // checks it and writes the discount itself. So an order carrying a code is
+    // created first, the row tells us the money, and only then is the payment
+    // authorized for that amount. A code the server refuses stops the order
+    // here, with the customer's cart still in front of them.
+    final promo = AppConfig.isDemo ? null : _promoCode;
+    final supabase = SupabaseService.instance;
+    if (promo != null && (!supabase.isReady || supabase.userId == null)) {
+      paymentError = 'كود الخصم محتاج نت عشان يتأكد. شيل الكود أو جرّب تاني بعد '
+          'ما النت يرجع.';
       notifyListeners();
       return null;
     }
 
-    final order = Order(
+    var order = Order(
       id: orderId,
       code: code,
       lines: lines,
@@ -1737,18 +1935,91 @@ class AppState extends ChangeNotifier {
       discount: orderDiscount,
       total: orderTotal,
       paymentMethod: method,
-      paymentState: authorization.state,
+      paymentState: PaymentState.none,
       status: OrderStatus.awaitingMerchant,
       createdAt: DateTime.now(),
       address: address,
       zoneName: zone?.name ?? address.zoneName,
       etaMinutes: etaMinutes,
-      paymentReference: authorization.reference,
-      fawryCode: authorization.fawryCode,
-      paymentPageUrl: authorization.paymentPageUrl,
       promoCode: _promoCode,
       note: note,
     );
+
+    var promoRowLanded = false;
+    if (promo != null) {
+      await _syncOrder(order);
+      // A refusal from the code trigger and a failure to write the lines both
+      // come back as false, so ask the server which one happened: a row that
+      // exists means the code was accepted and only the lines are behind.
+      final row = await supabase.select(
+        'orders',
+        eqColumn: 'id',
+        eqValue: order.id,
+        limit: 1,
+      );
+      if (row.isEmpty) {
+        _unsentOrderIds.remove(order.id);
+        final refusal = supabase.lastServerMessage;
+        paymentError = (refusal != null && refusal.trim().isNotEmpty)
+            ? refusal
+            : 'مقدرناش نتأكد من كود الخصم. شيل الكود أو جرّب تاني.';
+        notifyListeners();
+        return null;
+      }
+      promoRowLanded = true;
+      // What the server decided: the discount and the total it wrote, not
+      // anything we calculated.
+      final served = row.first;
+      order = order.copyWith(
+        subtotal: (served['subtotal'] as num?)?.toDouble(),
+        vatAmount: (served['vat_amount'] as num?)?.toDouble(),
+        vatAdded: (served['vat_added'] as num?)?.toDouble(),
+        deliveryFee: (served['delivery_fee'] as num?)?.toDouble(),
+        discount: (served['discount'] as num?)?.toDouble(),
+        total: (served['total'] as num?)?.toDouble(),
+        promoCode: served['promo_code']?.toString(),
+      );
+    }
+
+    final authorization = await PaymentService.instance.authorize(
+      orderId: orderId,
+      amount: order.total,
+      method: method,
+      customerPhone: profile?.phone,
+    );
+    if (!authorization.ok) {
+      if (promoRowLanded) {
+        // The row exists and the customer is not paying for it: cancel it so
+        // the market never sees a live order nobody is going to receive.
+        final cancelled = order.copyWith(
+          status: OrderStatus.cancelled,
+          paymentState: PaymentState.none,
+        );
+        unawaited(_syncOrder(cancelled));
+      }
+      paymentError = authorization.error;
+      notifyListeners();
+      return null;
+    }
+    order = order.copyWith(
+      paymentState: authorization.state,
+      paymentReference: authorization.reference,
+      fawryCode: authorization.fawryCode,
+      paymentPageUrl: authorization.paymentPageUrl,
+    );
+    if (promoRowLanded && order.paymentState != PaymentState.none) {
+      // The row was created before the payment step, so the hold has to be
+      // recorded on it too.
+      unawaited(supabase.update(
+        'orders',
+        {
+          'payment_state': order.paymentState.name,
+          'payment_reference': order.paymentReference,
+        },
+        eqColumn: 'id',
+        eqValue: order.id,
+      ));
+    }
 
     orders.insert(0, order);
     cart.clear();
@@ -1952,6 +2223,10 @@ class AppState extends ChangeNotifier {
       limit: 1,
     );
     if (rows.isEmpty) return;
+    // The server has this order, so it is not unsent, whatever the local
+    // queue said before.
+    _markSynced(orderId);
+    if (syncError != null) syncError = null;
     final row = Map<String, dynamic>.from(rows.first);
     final lineRows = await supabase.select(
       'order_lines',
@@ -1976,14 +2251,16 @@ class AppState extends ChangeNotifier {
   Future<bool> respondSubstitution(
     Order order,
     CartLine line,
-    bool accept,
-  ) async {
+    bool accept, {
+    int optionIndex = 0,
+  }) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady || line.lineId.isEmpty) return false;
     final response = await supabase.invoke('respond-substitution', {
       'order_id': order.id,
       'line_id': line.lineId,
       'accept': accept,
+      if (accept) 'option_index': optionIndex,
     });
     if (response == null) {
       paymentError = supabase.lastError ?? 'تعذر إرسال ردك — جرّب تاني';
@@ -2020,6 +2297,8 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _promoPreviewTimer?.cancel();
+    _offlineRetryTimer?.cancel();
     final channel = _serverNotificationsChannel;
     _serverNotificationsChannel = null;
     final client = SupabaseService.instance.client;
@@ -2069,6 +2348,12 @@ class AppState extends ChangeNotifier {
     for (final order in List.of(orders)) {
       if (order.status == OrderStatus.delivered ||
           order.status == OrderStatus.cancelled) {
+        // Nothing to push, but a mark left over from before the order
+        // finished must not survive it.
+        if (_unsentOrderIds.contains(order.id) &&
+            await _serverHasOrder(order.id)) {
+          _markSynced(order.id);
+        }
         continue;
       }
       await _syncOrder(order);
@@ -2108,10 +2393,13 @@ class AppState extends ChangeNotifier {
       'address': order.address.toJson(),
       'payment_reference': order.paymentReference,
       'fawry_code': order.fawryCode,
-      'promo_code': order.promoCode,
       'note': order.note,
       'created_at': order.createdAt.toIso8601String(),
     };
+    // The promo code is written once, with the row. After that the row owns
+    // the code and the discount the trigger computed for it, so a later
+    // customer-field patch must not send the code again.
+    if (!serverManaged) payload['promo_code'] = order.promoCode;
 
     var ok = false;
     if (!serverManaged) {
@@ -2200,11 +2488,31 @@ class AppState extends ChangeNotifier {
       return true;
     }
 
-    if (!serverManaged) {
-      // The order never reached the server. Keep it on the device so a retry
-      // can send it, but stop showing it as a live order.
-      _markUnsent(order.id);
+    // Never tell the customer an order is stuck when the server has it. Three
+    // things mean the order is there: we could read the row before writing,
+    // the write was refused as a duplicate key, or a fresh read finds it. The
+    // duplicate-key case is the one that used to lie: a row that belongs to
+    // another account is invisible to our select, so the full insert runs, the
+    // primary key refuses it, and the order was called unsent while the market
+    // had it all along.
+    final service = SupabaseService.instance;
+    final onServer = serverManaged ||
+        service.lastWasDuplicateKey ||
+        await _serverHasOrder(order.id);
+    if (onServer) {
+      _markSynced(order.id);
+      if (syncError != null) {
+        syncError = null;
+        notifyListeners();
+      }
+      debugPrint('Order ${order.code} is on the server; local queue cleared.');
+      return true;
     }
+
+    // The order really is only on this device. Keep it so a retry can send it,
+    // but say so once, not on every attempt.
+    final alreadyWarned = _unsentOrderIds.contains(order.id);
+    _markUnsent(order.id);
 
     final detail = SupabaseService.instance.lastError;
     syncError = detail == null
@@ -2212,21 +2520,67 @@ class AppState extends ChangeNotifier {
         : 'تعذر مزامنة الطلب ${order.code}: $detail';
     debugPrint('Order sync failed: $detail');
     notifyListeners();
-    unawaited(
-      NotificationService.instance.show(
-        id: DateTime.now().millisecondsSinceEpoch & 0x7fffffff,
-        title: 'مشكلة في مزامنة الطلب',
-        body:
-            'طلبك ${order.code} متسجل على جهازك وهيتبعت للسيرفر أول ما الاتصال يستقر.',
-      ),
-    );
+    if (!alreadyWarned) {
+      unawaited(
+        NotificationService.instance.show(
+          id: DateTime.now().millisecondsSinceEpoch & 0x7fffffff,
+          title: 'مشكلة في مزامنة الطلب',
+          body:
+              'طلبك ${order.code} متسجل على جهازك وهيتبعت للسيرفر أول ما الاتصال يستقر.',
+        ),
+      );
+    }
     return false;
+  }
+
+  /// Does the server hold this order? A row this account cannot read answers
+  /// no, which is why the duplicate-key check sits beside it.
+  Future<bool> _serverHasOrder(String orderId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return false;
+    final rows = await supabase.select(
+      'orders',
+      columns: 'id',
+      eqColumn: 'id',
+      eqValue: orderId,
+      limit: 1,
+    );
+    return rows.isNotEmpty;
   }
 
   // ─────────────────────────────  Notifications  ─────────────────────────────
 
   int get unreadNotifications =>
       notifications.where((notification) => !notification.read).length;
+
+  /// Watches order chat for the orders on this device: any message the
+  /// customer did not write raises an in-app notification and lights up that
+  /// order's chat button. Safe to call more than once.
+  void startOrderChatWatch() {
+    final badges = OrderChatBadges.instance;
+    badges.onIncoming = _onOrderChatMessage;
+    badges.watch(orders.map((order) => order.id));
+  }
+
+  void _onOrderChatMessage(String orderId, Map<String, dynamic> row) {
+    final code = orders
+        .where((order) => order.id == orderId)
+        .map((order) => order.code)
+        .firstOrNull;
+    final role = row['sender_role']?.toString() ?? '';
+    final from = switch (role) {
+      'merchant' => 'المتجر',
+      'driver' => 'الكابتن',
+      _ => 'رسالة جديدة',
+    };
+    final body = (row['body']?.toString() ?? '').trim();
+    pushNotification(
+      title: code == null ? 'رسالة على طلبك' : 'رسالة على الأوردر $code',
+      body: body.isEmpty ? '$from بعتلك رسالة' : '$from: $body',
+      kind: NotificationKind.order,
+      orderId: orderId,
+    );
+  }
 
   void pushNotification({
     required String title,
@@ -2344,4 +2698,9 @@ class AppState extends ChangeNotifier {
     notifications.clear();
     notifyListeners();
   }
+}
+
+extension _OrDemo<T> on List<T> {
+  /// The bundled preview list, only when the server gave nothing.
+  List<T> orDemo(List<T> fallback) => isEmpty ? fallback : this;
 }

@@ -555,7 +555,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     Order order,
     CartLine line,
   ) {
-    final substitutePrice = line.substitutePrice ?? line.product.price;
+    final options = line.substituteOptions;
+    final choices = options.length > 1;
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
@@ -567,57 +568,160 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.swap_horiz_rounded, size: 16, color: kAmber),
-              SizedBox(width: 6),
-              Text(
-                'المتجر بيقترح بديل',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: kInk,
+              const Icon(Icons.swap_horiz_rounded, size: 16, color: kAmber),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  choices
+                      ? 'المتجر بيقترح ${options.length} بدائل'
+                      : 'المتجر بيقترح بديل',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: kInk,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            '«${line.product.name}» مش متوفر. البديل المقترح: «${line.substituteName}» بسعر ${egp(substitutePrice)}.',
-            style: const TextStyle(fontSize: 11, color: kMuted, height: 1.5),
-          ),
+          if (!choices)
+            Text(
+              '«${line.product.name}» مش متوفر. البديل المقترح: «${line.substituteName}» بسعر ${egp(line.substitutePrice ?? line.product.price)}.',
+              style: const TextStyle(fontSize: 11, color: kMuted, height: 1.5),
+            )
+          else ...[
+            Text(
+              '«${line.product.name}» مش متوفر. اختار البديل اللي يناسبك:',
+              style: const TextStyle(fontSize: 11, color: kMuted, height: 1.5),
+            ),
+            const SizedBox(height: 10),
+            for (var index = 0; index < options.length; index++)
+              Padding(
+                padding: EdgeInsets.only(bottom: index == options.length - 1 ? 0 : 8),
+                child: _substituteOptionRow(
+                  context,
+                  state,
+                  order,
+                  line,
+                  options[index],
+                  index,
+                ),
+              ),
+          ],
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: PrimaryButton(
-                  label: 'وافق على البديل',
-                  height: 38,
-                  onTap: () => _respondSubstitution(
-                    context,
-                    state,
-                    order,
-                    line,
-                    accept: true,
+          if (!choices)
+            Row(
+              children: [
+                Expanded(
+                  child: PrimaryButton(
+                    label: 'وافق على البديل',
+                    height: 38,
+                    onTap: () => _respondSubstitution(
+                      context,
+                      state,
+                      order,
+                      line,
+                      accept: true,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: SoftButton(
-                  label: 'ارفض',
-                  color: kRose,
-                  expand: true,
-                  height: 38,
-                  onTap: () => _confirmReject(
-                    context,
-                    state,
-                    order,
-                    line,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: SoftButton(
+                    label: 'ارفض',
+                    color: kRose,
+                    expand: true,
+                    height: 38,
+                    onTap: () => _confirmReject(
+                      context,
+                      state,
+                      order,
+                      line,
+                    ),
                   ),
                 ),
+              ],
+            )
+          else
+            SoftButton(
+              label: 'ارفض كل البدائل',
+              color: kRose,
+              expand: true,
+              height: 38,
+              onTap: () => _confirmReject(
+                context,
+                state,
+                order,
+                line,
               ),
-            ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// One substitute out of the list: what it is, what it costs, and the button
+  /// that takes it instead of the sold-out line.
+  Widget _substituteOptionRow(
+    BuildContext context,
+    AppState state,
+    Order order,
+    CartLine line,
+    SubstituteOption option,
+    int index,
+  ) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kAmber.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  option.name,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: kInk,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  egp(option.price),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: kBlue,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          SoftButton(
+            label: 'وافق على ده',
+            color: kBlue,
+            height: 34,
+            onTap: () => _respondSubstitution(
+              context,
+              state,
+              order,
+              line,
+              accept: true,
+              optionIndex: index,
+            ),
           ),
         ],
       ),
@@ -630,15 +734,23 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     Order order,
     CartLine line, {
     required bool accept,
+    int optionIndex = 0,
   }) async {
-    final ok = await state.respondSubstitution(order, line, accept);
+    final ok = await state.respondSubstitution(
+      order,
+      line,
+      accept,
+      optionIndex: optionIndex,
+    );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
           ok
               ? accept
-                  ? 'وافقت على البديل ✅'
+                  ? line.hasSubstituteChoices
+                      ? 'وافقت على البديل المختار ✅'
+                      : 'وافقت على البديل ✅'
                   : 'رفضت البديل واتشال من الطلب'
               : state.paymentError ?? 'حصلت مشكلة — جرّب تاني',
         ),
@@ -655,9 +767,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('رفض البديل؟'),
+        title: Text(
+          line.hasSubstituteChoices ? 'رفض كل البدائل؟' : 'رفض البديل؟',
+        ),
         content: Text(
-          '«${line.product.name}» هيترفض وهيتشال من طلبك. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.',
+          line.hasSubstituteChoices
+              ? '«${line.product.name}» هيتشال من طلبك وكل بدائله هتترفض. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.'
+              : '«${line.product.name}» هيترفض وهيتشال من طلبك. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.',
         ),
         actions: [
           TextButton(

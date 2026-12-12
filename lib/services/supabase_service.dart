@@ -20,6 +20,17 @@ class SupabaseService {
   /// the next successful call. Surfaced in the UI instead of failing silently.
   String? lastError;
 
+  /// The server's own message from the most recent failed call, when it sent
+  /// one. A database trigger that refuses a row (a bad promo code, for one)
+  /// raises its Arabic sentence, and PostgREST hands it over as `message`;
+  /// that sentence is what the customer should read, not our wrapper text.
+  String? lastServerMessage;
+
+  /// The Postgres error code of the most recent failed call, when the server
+  /// gave one. 23505 is a duplicate key: the row exists, even if this account
+  /// cannot read it.
+  String? lastServerCode;
+
   /// Count of failed server calls. Lets a caller tell "no rows" apart
   /// from "no answer" without waiting forever for one.
   int failures = 0;
@@ -102,13 +113,69 @@ class SupabaseService {
     }
   }
 
+  /// Call a Postgres function through PostgREST. A function that returns a
+  /// table answers with a list, so the first row is unwrapped here: callers get
+  /// one map or null, and [lastServerMessage] carries the sentence the database
+  /// wrote when it refused.
+  Future<Map<String, dynamic>?> rpc(
+    String function,
+    Map<String, dynamic> params,
+  ) async {
+    final supabase = client;
+    if (supabase == null) return null;
+    try {
+      final result = await supabase.rpc(function, params: params);
+      lastServerMessage = null;
+      lastServerCode = null;
+      if (result is List) {
+        if (result.isEmpty) return null;
+        final first = result.first;
+        return first is Map ? Map<String, dynamic>.from(first) : null;
+      }
+      if (result is Map) return Map<String, dynamic>.from(result);
+      return null;
+    } catch (error) {
+      failures++;
+      lastServerMessage = _serverMessage(error);
+      lastServerCode = _serverCode(error);
+      lastError = 'RPC $function failed: $error';
+      debugPrint(lastError);
+      return null;
+    }
+  }
+
+  /// The sentence a trigger or a constraint wrote, when there is one. Our own
+  /// wrapper text stays in [lastError] for the logs.
+  String? _serverMessage(Object error) => serverMessageOf(error);
+
+  /// Same rule, exposed so the wording a trigger raises can be checked without
+  /// a live database.
+  static String? _serverCode(Object error) =>
+      error is PostgrestException ? error.code : null;
+
+  /// A duplicate key: the row this write wanted already exists.
+  bool get lastWasDuplicateKey => lastServerCode == '23505';
+
+  @visibleForTesting
+  static String? serverMessageOf(Object error) {
+    if (error is PostgrestException) {
+      final message = error.message.trim();
+      if (message.isNotEmpty) return message;
+    }
+    return null;
+  }
+
   Future<bool> insert(String table, Map<String, dynamic> values) async {
     final supabase = client;
     if (supabase == null) return false;
     try {
       await supabase.from(table).insert(values);
+      lastServerMessage = null;
+      lastServerCode = null;
       return true;
     } catch (error) {
+      lastServerMessage = _serverMessage(error);
+      lastServerCode = _serverCode(error);
       lastError = 'Insert into $table failed: $error';
       debugPrint(lastError);
       return false;
@@ -124,8 +191,12 @@ class SupabaseService {
     if (supabase == null) return false;
     try {
       await supabase.from(table).upsert(values, onConflict: onConflict);
+      lastServerMessage = null;
+      lastServerCode = null;
       return true;
     } catch (error) {
+      lastServerMessage = _serverMessage(error);
+      lastServerCode = _serverCode(error);
       lastError = 'Upsert into $table failed: $error';
       debugPrint(lastError);
       return false;
@@ -307,6 +378,30 @@ class SupabaseService {
           .subscribe();
     } catch (error) {
       debugPrint('Realtime subscribe failed: $error');
+      return null;
+    }
+  }
+
+  /// Realtime push for every chat message the signed-in account is allowed to
+  /// see. Used by the customer app to light up the right order without opening
+  /// one channel per order.
+  RealtimeChannel? listenToAllOrderMessages(
+    void Function(Map<String, dynamic> row) onRow,
+  ) {
+    final supabase = client;
+    if (supabase == null) return null;
+    try {
+      return supabase
+          .channel('order_messages:all')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'order_messages',
+            callback: (payload) => onRow(payload.newRecord),
+          )
+          .subscribe();
+    } catch (error) {
+      debugPrint('Order chat watch failed: $error');
       return null;
     }
   }

@@ -6,7 +6,14 @@
 // Reject: the line is removed from the order and the totals are recomputed.
 // If nothing remains, the order is cancelled and any payment hold is voided.
 //
-// Request : { "order_id": "...", "line_id": "...", "accept": true|false }
+// Accept picks one option out of the list the merchant offered on the line
+// (order_lines.substitute_options). "option_index" is the position in that
+// list, or "option_product_id" names the picked catalog product; with neither,
+// the first option is taken. Lines offered before the list existed carry only
+// the single substitute_* fields and keep working.
+//
+// Request : { "order_id": "...", "line_id": "...", "accept": true|false,
+//             "option_index": 0, "option_product_id": "..." }
 // Response: { "ok": true, "line": {...}, "subtotal": n, "total": n,
 //             "order_cancelled": bool }
 import { adminClient, corsHeaders, getUser, json } from "../_shared/utils.ts";
@@ -43,26 +50,75 @@ Deno.serve(async (req) => {
   }
 
   if (body.accept === true) {
+    // Which substitute did the customer pick?
+    const offered: any[] = Array.isArray(line.substitute_options)
+      ? line.substitute_options.filter((option: any) => option && option.name)
+      : [];
+    let picked: any = null;
+    if (offered.length > 0) {
+      if (body.option_product_id != null) {
+        picked = offered.find((option: any) =>
+          String(option.product_id ?? "") === String(body.option_product_id)
+        ) ?? null;
+      } else if (body.option_index != null) {
+        const index = Number(body.option_index);
+        if (!Number.isInteger(index) || index < 0 || index >= offered.length) {
+          return json({ ok: false, error: "البديل المطلوب مش في العرض — حدّث الصفحة وجرّب تاني" }, 409);
+        }
+        picked = offered[index];
+      } else {
+        picked = offered[0];
+      }
+      if (!picked) {
+        return json({ ok: false, error: "البديل المطلوب مش في العرض — حدّث الصفحة وجرّب تاني" }, 409);
+      }
+    }
+
+    const pickedProductId = picked ? (picked.product_id ?? null) : (line.substitute_product_id ?? null);
+    const pickedName = picked ? String(picked.name) : line.substitute_name;
+    const pickedImage = picked ? (picked.image_url ?? "") : (line.substitute_image_url ?? "");
+    const pickedPrice = picked ? Number(picked.price) : line.substitute_price;
+
     let taxPercent = Number(line.vat_percent ?? 0), taxIncluded = line.vat_included !== false, barcode = line.barcode ?? "";
-    if(line.substitute_product_id) {
-      const {data: product} = await admin.from("products").select("vat_percent,vat_included,barcode").eq("id",line.substitute_product_id).maybeSingle();
+    if(pickedProductId) {
+      const {data: product} = await admin.from("products").select("vat_percent,vat_included,barcode").eq("id",pickedProductId).maybeSingle();
       if(product) {taxPercent=Number(product.vat_percent ?? 0);taxIncluded=product.vat_included !== false;barcode=product.barcode ?? "";}
     }
     const { error } = await admin.from("order_lines").update({
-      product_id: line.substitute_product_id ?? line.product_id,
-      product_name: line.substitute_name,
-      image_url: line.substitute_image_url ?? "",
+      product_id: pickedProductId ?? line.product_id,
+      product_name: pickedName,
+      image_url: pickedImage,
       barcode,
       vat_percent: taxPercent,
       vat_included: taxIncluded,
-      price: line.substitute_price,
+      price: pickedPrice,
       status: "substituted",
+      substitute_options: [],
     }).eq("id", line.id);
-    if (error) return json({ ok: false, error: error.message }, 400);
+    if (error && /substitute_options/.test(error.message ?? "")) {
+      const { error: retryError } = await admin.from("order_lines").update({
+        product_id: pickedProductId ?? line.product_id,
+        product_name: pickedName,
+        image_url: pickedImage,
+        barcode,
+        vat_percent: taxPercent,
+        vat_included: taxIncluded,
+        price: pickedPrice,
+        status: "substituted",
+      }).eq("id", line.id);
+      if (retryError) return json({ ok: false, error: retryError.message }, 400);
+    } else if (error) {
+      return json({ ok: false, error: error.message }, 400);
+    }
   } else {
-    const { error } = await admin.from("order_lines")
-      .update({ status: "removed" })
+    let { error } = await admin.from("order_lines")
+      .update({ status: "removed", substitute_options: [] })
       .eq("id", line.id);
+    if (error && /substitute_options/.test(error.message ?? "")) {
+      ({ error } = await admin.from("order_lines")
+        .update({ status: "removed" })
+        .eq("id", line.id));
+    }
     if (error) return json({ ok: false, error: error.message }, 400);
   }
 

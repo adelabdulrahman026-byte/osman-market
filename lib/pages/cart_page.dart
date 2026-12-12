@@ -29,6 +29,18 @@ class _CartPageState extends State<CartPage> {
   void _openCheckout() {
     final state = AppScope.of(context, listen: false);
     if (state.cartIsEmpty) return;
+    // A line the market has run out of stops the order here, by name, so the
+    // customer can swap it before paying rather than after.
+    final gone = state.outOfStockLines;
+    if (gone.isNotEmpty) {
+      final names = gone.map((line) => line.product.name).join('، ');
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('شيل من السلة الأول: $names — خلص من المتجر'),
+        ));
+      return;
+    }
     if (state.profile == null) {
       ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('سجّل دخولك الأول عشان تكمل الطلب')));

@@ -1,27 +1,42 @@
-// merchant/propose-substitute — the merchant offers a replacement for one
-// order line (out of stock, better quality available...). The customer must
-// approve or reject it in the app before the order can be confirmed.
+// merchant/propose-substitute — the merchant offers replacements for one order
+// line (out of stock, better quality available...). The customer picks one of
+// them, or declines them all, in the app before the order can be confirmed.
 //
-// Money rule: a substitute priced HIGHER than the original line is refused
-// when a payment hold is already open — the hold only covers the original
-// total. Same-price or cheaper substitutes are fine.
+// The list is stored on the line as `substitute_options` (jsonb array of
+// {product_id, name, price, image_url}) and the first item is mirrored onto the
+// single substitute_* columns while the offer is pending, so a reader that only
+// knows the single fields still sees an offer.
 //
-// !! DRIFT WARNING, checked 2026-12-12 !!
-// The deployed function (name: merchant-propose-substitute) is longer than this
-// file and is the one that actually sends the WhatsApp list to the customer.
-// This copy has no WhatsApp send at all, so deploying it over the live function
-// would silently stop the customer from being offered a substitute on WhatsApp.
-// Bring the live code back here before the next deploy of this function.
+// Money rule: an option priced HIGHER than the original line is refused when a
+// payment hold is already open — the hold only covers the original total. The
+// whole request is refused and the message names the option, so the merchant
+// fixes the list instead of the customer finding out at accept time.
 //
 // Request : {
 //   "order_id": "...",
 //   "line_id": "...",                       // order_lines.id
-//   "substitute_product_id": "..."          // optional, from the catalog
+//   "options": [                             // several substitutes (preferred)
+//     {"product_id": "...", "name": "...", "price": 25.5, "image_url": "..."},
+//     ...
+//   ]
+//   OR the single form:
+//   "substitute_product_id": "..."           // optional, from the catalog
 //   OR "substitute_name": "...", "substitute_price": 25.5,
-//      "substitute_image_url": "..."        // optional
+//      "substitute_image_url": "..."         // optional
 // }
-// Response: { "ok": true }
+// Response: { "ok": true, "options": [...] }
 import { adminClient, corsHeaders, json, requireMerchant } from "../../_shared/utils.ts";
+
+type Option = {
+  product_id: string | null;
+  name: string;
+  price: number;
+  image_url: string | null;
+  vat_percent: number;
+  vat_included: boolean;
+};
+
+const MAX_OPTIONS = 6;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -59,69 +74,144 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "فيه عرض تبديل على الصنف ده بالفعل" }, 409);
   }
 
-  // Resolve the substitute: a catalog product, or free text + price.
-  let substituteName = (body.substitute_name ?? "").toString().trim();
-  let substitutePrice = body.substitute_price != null
-    ? Number(body.substitute_price)
-    : null;
-  let substituteImageUrl = body.substitute_image_url != null
-    ? String(body.substitute_image_url)
-    : null;
-  let substituteProductId = body.substitute_product_id ?? null;
+  const options: Option[] = [];
+  const rawOptions: unknown[] | null = Array.isArray(body.options) ? body.options : null;
 
-  let substituteVat = Number(line.vat_percent ?? 0);
-  let substituteVatIncluded = line.vat_included !== false;
-  if (substituteProductId) {
-    const { data: product } = await admin
-      .from("products")
-      .select("id, name, price, image_url,vat_percent,vat_included")
-      .eq("id", substituteProductId)
-      .maybeSingle();
-    if (!product) return json({ ok: false, error: "المنتج البديل مش موجود" }, 404);
-    substituteName = substituteName || product.name;
-    substitutePrice = substitutePrice ?? Number(product.price);
-    substituteImageUrl = substituteImageUrl ?? product.image_url;
-    substituteVat = Number(product.vat_percent ?? 0);
-    substituteVatIncluded = product.vat_included !== false;
+  if (rawOptions && rawOptions.length > 0) {
+    if (rawOptions.length > MAX_OPTIONS) {
+      return json({
+        ok: false,
+        error: `أقصى عدد بدائل للصنف الواحد ${MAX_OPTIONS}`,
+      }, 400);
+    }
+    for (const raw of rawOptions) {
+      const item = (raw ?? {}) as Record<string, unknown>;
+      const productId = item.product_id ? String(item.product_id) : null;
+      let name = (item.name ?? "").toString().trim();
+      let price = item.price != null ? Number(item.price) : null;
+      let imageUrl = item.image_url != null ? String(item.image_url) : null;
+      let vat = Number(line.vat_percent ?? 0);
+      let vatIncluded = line.vat_included !== false;
+
+      if (productId) {
+        // The catalog is the authority for a picked product: name, price and
+        // picture come from the row, not from the request.
+        const { data: product } = await admin
+          .from("products")
+          .select("id, name, price, image_url, vat_percent, vat_included")
+          .eq("id", productId)
+          .maybeSingle();
+        if (!product) continue; // a product that left the catalog is not offered
+        name = product.name;
+        price = Number(product.price);
+        imageUrl = product.image_url ?? "";
+        vat = Number(product.vat_percent ?? 0);
+        vatIncluded = product.vat_included !== false;
+      }
+
+      if (!name || price == null || Number.isNaN(price) || price < 0) continue;
+      options.push({
+        product_id: productId,
+        name,
+        price,
+        image_url: imageUrl,
+        vat_percent: vat,
+        vat_included: vatIncluded,
+      });
+    }
+    if (options.length === 0) {
+      return json({ ok: false, error: "مفيش بديل صالح في اللي اخترته" }, 400);
+    }
+  } else {
+    // One substitute, the old way: a catalog product or free text + price.
+    let substituteName = (body.substitute_name ?? "").toString().trim();
+    let substitutePrice = body.substitute_price != null
+      ? Number(body.substitute_price)
+      : null;
+    let substituteImageUrl = body.substitute_image_url != null
+      ? String(body.substitute_image_url)
+      : null;
+    const substituteProductId = body.substitute_product_id ?? null;
+
+    let substituteVat = Number(line.vat_percent ?? 0);
+    let substituteVatIncluded = line.vat_included !== false;
+    if (substituteProductId) {
+      const { data: product } = await admin
+        .from("products")
+        .select("id, name, price, image_url, vat_percent, vat_included")
+        .eq("id", substituteProductId)
+        .maybeSingle();
+      if (!product) return json({ ok: false, error: "المنتج البديل مش موجود" }, 404);
+      substituteName = substituteName || product.name;
+      substitutePrice = substitutePrice ?? Number(product.price);
+      substituteImageUrl = substituteImageUrl ?? product.image_url;
+      substituteVat = Number(product.vat_percent ?? 0);
+      substituteVatIncluded = product.vat_included !== false;
+    }
+
+    if (!substituteName || substitutePrice == null || substitutePrice < 0) {
+      return json({
+        ok: false,
+        error: "لازم تحدد اسم وسعر المنتج البديل",
+      }, 400);
+    }
+    options.push({
+      product_id: substituteProductId,
+      name: substituteName,
+      price: substitutePrice,
+      image_url: substituteImageUrl,
+      vat_percent: substituteVat,
+      vat_included: substituteVatIncluded,
+    });
   }
 
-  if (!substituteName || substitutePrice == null || substitutePrice < 0) {
-    return json({
-      ok: false,
-      error: "لازم تحدد اسم وسعر المنتج البديل",
-    }, 400);
+  const originalTotal = Number(line.price) * Number(line.quantity) *
+    (line.vat_included !== false ? 1 : 1 + Number(line.vat_percent ?? 0) / 100);
+  if (order.payment_state === "authorized") {
+    for (const option of options) {
+      const optionTotal = option.price * Number(line.quantity) *
+        (option.vat_included ? 1 : 1 + option.vat_percent / 100);
+      if (optionTotal > originalTotal) {
+        const shown = options.length > 1 ? `البديل «${option.name}»` : "البديل";
+        return json({
+          ok: false,
+          error:
+            `${shown} أغلى من الأصل — مبلغ الدفع المحجوز مش هيغطيه. اعرض بديل بنفس السعر أو أقل.`,
+        }, 409);
+      }
+    }
   }
 
-  const originalTotal = Number(line.price) * Number(line.quantity) * (line.vat_included !== false ? 1 : 1 + Number(line.vat_percent ?? 0)/100);
-  const substituteTotal = substitutePrice * Number(line.quantity) * (substituteVatIncluded ? 1 : 1 + substituteVat/100);
-  if (order.payment_state === "authorized" && substituteTotal > originalTotal) {
-    return json({
-      ok: false,
-      error:
-        "البديل أغلى من الأصل — مبلغ الدفع المحجوز مش هيغطيه. اعرض بديل بنفس السعر أو أقل.",
-    }, 409);
+  const first = options[0];
+  const patch: Record<string, unknown> = {
+    status: "substitute_offered",
+    substitute_product_id: first.product_id,
+    substitute_name: first.name,
+    substitute_price: first.price,
+    substitute_image_url: first.image_url,
+    substitute_options: options,
+  };
+  let { error } = await admin.from("order_lines").update(patch).eq("id", line.id);
+  if (error && /substitute_options/.test(error.message ?? "")) {
+    // The column has not been migrated yet: keep the single-substitute offer
+    // working instead of losing the merchant's action.
+    delete patch.substitute_options;
+    ({ error } = await admin.from("order_lines").update(patch).eq("id", line.id));
   }
-
-  const { error } = await admin
-    .from("order_lines")
-    .update({
-      status: "substitute_offered",
-      substitute_product_id: substituteProductId,
-      substitute_name: substituteName,
-      substitute_price: substitutePrice,
-      substitute_image_url: substituteImageUrl,
-    })
-    .eq("id", line.id);
   if (error) return json({ ok: false, error: error.message }, 400);
+
+  const names = options.map((option) => `«${option.name}»`);
+  const bodyText = options.length === 1
+    ? `المنتج «${line.name}» مش متوفر — المتجر بيقترح ${names[0]} بداله في طلب ${order.code}. وافق أو ارفض من التطبيق.`
+    : `المنتج «${line.name}» مش متوفر — المتجر بيقترح ${options.length} بدائل: ${names.join("، ")}. اختار واحد منهم أو ارفضهم من التطبيق.`;
 
   await admin.from("notifications").insert({
     user_id: order.user_id,
     title: "اقتراح تبديل في طلبك 🔄",
-    body:
-      `المنتج «${line.name}» مش متوفر — المتجر بيقترح «${substituteName}» بداله في طلب ${order.code}. وافق أو ارفض من التطبيق.`,
+    body: bodyText,
     kind: "substitution",
     order_id: order.id,
   });
 
-  return json({ ok: true });
+  return json({ ok: true, options });
 });

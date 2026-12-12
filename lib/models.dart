@@ -122,6 +122,9 @@ class Product {
   /// The market's product code / EAN barcode scanned at verification time.
   final String barcode;
   final int stock;
+
+  /// A product the merchant has none of cannot be ordered.
+  bool get inStock => stock > 0;
   final int lowStockThreshold;
   final double vatPercent;
   final bool vatIncluded;
@@ -271,6 +274,76 @@ class GeoPoint {
 
 // ─────────────────────────────  Cart  ─────────────────────────────
 
+/// What the server says a promo code is worth for a given basket. It is a
+/// preview only: the order trigger prices the order itself with the same rule,
+/// so this number is for the customer to read before confirming, never for the
+/// app to act on.
+class PromoPreview {
+  const PromoPreview({
+    required this.ok,
+    this.code = '',
+    this.discount = 0,
+    this.kind = '',
+    this.value = 0,
+    this.message = '',
+  });
+
+  final bool ok;
+  final String code;
+
+  /// Money off the order, as the server computed it.
+  final double discount;
+
+  /// percent | amount | free_delivery
+  final String kind;
+
+  /// The code's own number: 15 for 15%, 20 for 20 pounds, unused for free
+  /// delivery.
+  final double value;
+
+  /// Why the code was refused, in the server's words.
+  final String message;
+
+  factory PromoPreview.fromJson(Map<String, dynamic> raw) => PromoPreview(
+        ok: raw['ok'] == true,
+        code: raw['code']?.toString() ?? '',
+        discount: (raw['discount'] as num?)?.toDouble() ?? 0,
+        kind: raw['kind']?.toString() ?? '',
+        value: (raw['value'] as num?)?.toDouble() ?? 0,
+        message: raw['message']?.toString() ?? '',
+      );
+}
+
+/// One replacement the market offered for a sold-out line. The market can
+/// offer several; the customer picks one or declines them all.
+class SubstituteOption {
+  const SubstituteOption({
+    this.productId = '',
+    required this.name,
+    required this.price,
+    this.imageUrl = '',
+  });
+
+  final String productId;
+  final String name;
+  final double price;
+  final String imageUrl;
+
+  factory SubstituteOption.fromJson(Map<String, dynamic> raw) => SubstituteOption(
+        productId: raw['product_id'] as String? ?? '',
+        name: raw['name'] as String? ?? '',
+        price: (raw['price'] as num?)?.toDouble() ?? 0,
+        imageUrl: raw['image_url'] as String? ?? '',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'product_id': productId,
+        'name': name,
+        'price': price,
+        'image_url': imageUrl,
+      };
+}
+
 class CartLine {
   CartLine({
     required this.product,
@@ -280,7 +353,7 @@ class CartLine {
     this.substituteName = '',
     this.substituteImageUrl = '',
     this.substitutePrice,
-    this.substituteOfferedAt,
+    this.substituteOptions = const [],
   });
 
   /// The product as it sits in the cart. Its price is the price the customer
@@ -300,12 +373,12 @@ class CartLine {
   String substituteImageUrl;
   double? substitutePrice;
 
-  /// When the market sent this offer to the customer. Set by the database
-  /// trigger on order_lines, so every code path that offers gets it.
-  DateTime? substituteOfferedAt;
+  /// Every replacement the market offered for this line, in their order. One
+  /// entry is the common case; more than one is the market giving a choice.
+  List<SubstituteOption> substituteOptions;
 
-  /// An offer still waiting on the customer.
-  bool get offerOpen => lineStatus == 'substitute_offered';
+  /// True when the market offered a list the customer has to pick from.
+  bool get hasSubstituteChoices => substituteOptions.length > 1;
 
   double get total => product.price * quantity;
 
@@ -324,6 +397,9 @@ class CartLine {
         'substitute_name': substituteName,
         'substitute_image_url': substituteImageUrl,
         'substitute_price': substitutePrice,
+        'substitute_options': [
+          for (final option in substituteOptions) option.toJson(),
+        ],
       };
 }
 
@@ -568,10 +644,6 @@ extension OrderStatusX on OrderStatus {
       };
 }
 
-/// How long a substitute offer may sit unanswered before the market is
-/// allowed to just ring the customer instead of waiting.
-const kSubstituteCallAfter = Duration(minutes: 5);
-
 class Order {
   Order({
     required this.id,
@@ -650,26 +722,6 @@ class Order {
 
   int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
 
-  /// When the oldest substitute offer still waiting on the customer went out.
-  /// Lines offered before the timestamp column existed fall back to the order
-  /// time, which can only make the wait look longer, never shorter.
-  DateTime? get oldestOpenOfferAt {
-    DateTime? oldest;
-    for (final line in lines) {
-      if (!line.offerOpen) continue;
-      final at = line.substituteOfferedAt ?? createdAt;
-      if (oldest == null || at.isBefore(oldest)) oldest = at;
-    }
-    return oldest;
-  }
-
-  /// True once a customer has left a substitute offer unanswered for
-  /// [kSubstituteCallAfter], so the market may settle it by phone instead.
-  bool offerNeedsCall(DateTime now) {
-    final at = oldestOpenOfferAt;
-    return at != null && now.difference(at) >= kSubstituteCallAfter;
-  }
-
   Order copyWith({
     PaymentState? paymentState,
     OrderStatus? status,
@@ -680,6 +732,12 @@ class Order {
     List<CartLine>? lines,
     double? subtotal,
     double? total,
+    double? vatAmount,
+    double? vatAdded,
+    double? deliveryFee,
+    double? discount,
+    String? promoCode,
+    String? fawryCode,
     String? paymentPageUrl,
     String? driverName,
     driverVehicleType,
@@ -696,10 +754,10 @@ class Order {
         code: code,
         lines: lines ?? this.lines,
         subtotal: subtotal ?? this.subtotal,
-        vatAmount: vatAmount,
-        vatAdded: vatAdded,
-        deliveryFee: deliveryFee,
-        discount: discount,
+        vatAmount: vatAmount ?? this.vatAmount,
+        vatAdded: vatAdded ?? this.vatAdded,
+        deliveryFee: deliveryFee ?? this.deliveryFee,
+        discount: discount ?? this.discount,
         total: total ?? this.total,
         paymentMethod: paymentMethod,
         paymentState: paymentState ?? this.paymentState,
@@ -709,8 +767,8 @@ class Order {
         zoneName: zoneName,
         etaMinutes: etaMinutes ?? this.etaMinutes,
         paymentReference: paymentReference ?? this.paymentReference,
-        fawryCode: fawryCode,
-        promoCode: promoCode,
+        fawryCode: fawryCode ?? this.fawryCode,
+        promoCode: promoCode ?? this.promoCode,
         note: note,
         merchantConfirmed: merchantConfirmed ?? this.merchantConfirmed,
         capturedAt: capturedAt ?? this.capturedAt,
@@ -810,8 +868,11 @@ class Order {
           substituteName: raw['substitute_name'] as String? ?? '',
           substituteImageUrl: raw['substitute_image_url'] as String? ?? '',
           substitutePrice: (raw['substitute_price'] as num?)?.toDouble(),
-          substituteOfferedAt:
-              DateTime.tryParse(raw['substitute_offered_at']?.toString() ?? ''),
+          substituteOptions: [
+            for (final option in (raw['substitute_options'] as List? ?? const []))
+              if (option is Map)
+                SubstituteOption.fromJson(Map<String, dynamic>.from(option)),
+          ],
         ),
       );
     }

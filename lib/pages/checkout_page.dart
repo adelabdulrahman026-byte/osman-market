@@ -29,6 +29,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   PaymentMethod _method = PaymentMethod.cash;
   int _eta = 25;
   final TextEditingController _note = TextEditingController();
+  final TextEditingController _promo = TextEditingController();
 
   /// The methods the customer can choose. Cash works today; the card and the
   /// wallet are listed as real choices and only fail when the payment is
@@ -48,6 +49,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
     super.initState();
     final state = AppScope.of(context, listen: false);
     _eta = state.zone?.etaMinutes ?? 25;
+    _promo.text = state.promoCode ?? '';
+    if (state.promoCode != null) {
+      // After the frame: the preview notifies listeners, and a state change
+      // during the first build would trip the framework.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          AppScope.of(context, listen: false).previewPromo(immediate: true),
+        );
+      });
+    }
     unawaited(_loadPaymentConfig());
   }
 
@@ -76,12 +88,53 @@ class _CheckoutPageState extends State<CheckoutPage> {
   @override
   void dispose() {
     _note.dispose();
+    _promo.dispose();
     super.dispose();
   }
 
+  /// The code is only stored here. What it is worth is the server's answer
+  /// when the order is created, so nothing on this page prices it.
+  void _applyPromo(AppState state) {
+    final code = _promo.text.trim();
+    if (code.isEmpty) {
+      state.clearPromo();
+      return;
+    }
+    state.setPromoCode(code);
+    _promo.text = state.promoCode ?? '';
+    unawaited(state.previewPromo(immediate: true));
+    FocusScope.of(context).unfocus();
+  }
+
   Future<void> _pay() async {
+    // Last gate before money: nothing in the cart may be out of stock.
+    final gone = AppScope.of(context, listen: false).outOfStockLines;
+    if (gone.isNotEmpty) {
+      final names = gone.map((line) => line.product.name).join('، ');
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('مش هينفع نكمل: $names خلص من المتجر'),
+        ));
+      return;
+    }
     final state = AppScope.of(context, listen: false);
     if (state.cartIsEmpty || _checking) return;
+    // A code the server has already refused stops here, in its own words,
+    // instead of failing when the order is written.
+    final preview = state.promoPreview;
+    if (preview != null && !preview.ok) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(
+            preview.message.isEmpty
+                ? 'كود الخصم مش مقبول — شيله أو صححه.'
+                : preview.message,
+          ),
+        ));
+      return;
+    }
     // Re-read the live price of every line before the amount is shown, so the
     // number on the payment sheet is a price the site still has.
     setState(() => _checking = true);
@@ -113,6 +166,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         amount: state.total,
         etaMinutes: _eta,
         note: _note.text,
+        promoCode: state.promoCode,
       ),
       dismissible: true,
     );
@@ -205,6 +259,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 18),
+                  _promoCard(state),
                   const SizedBox(height: 18),
                   _summary(state),
                   const SizedBox(height: 100),
@@ -475,6 +531,171 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  Widget _promoCard(AppState state) {
+    final applied = state.promoCode;
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: kMint.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.local_offer_rounded,
+                  color: kMint,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'كود الخصم',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                        color: kInk,
+                      ),
+                    ),
+                    Text(
+                      'لو معاك كود من عرض أو حملة',
+                      style: TextStyle(fontSize: 10, color: kMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _promo,
+                  textDirection: TextDirection.ltr,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.done,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .6,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'اكتب الكود هنا',
+                    prefixIcon: Icon(
+                      Icons.confirmation_number_rounded,
+                      size: 19,
+                    ),
+                  ),
+                  onChanged: (value) {
+                    // Only a finished-looking code is worth a round trip; the
+                    // state debounces the rest.
+                    if (value.trim().length >= 3) state.setPromoCode(value);
+                  },
+                  onSubmitted: (_) => _applyPromo(state),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SoftButton(
+                label: 'تطبيق',
+                height: 46,
+                onTap: () => _applyPromo(state),
+              ),
+            ],
+          ),
+          if (applied != null) ...[
+            const SizedBox(height: 10),
+            _promoStatus(state),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// What the server said about the code: the discount it is worth, or the
+  /// sentence it refused with.
+  Widget _promoStatus(AppState state) {
+    final preview = state.promoPreview;
+    final loading = state.promoPreviewLoading;
+    final refused = preview != null && !preview.ok;
+    final color = refused ? kRose : kMint;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: .3)),
+      ),
+      child: Row(
+        children: [
+          if (loading)
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: color,
+              ),
+            )
+          else
+            Icon(
+              refused ? Icons.error_rounded : Icons.check_circle_rounded,
+              color: color,
+              size: 18,
+            ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'كود ${state.promoCode}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: kInk,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  loading
+                      ? 'بنتأكد من الكود…'
+                      : refused
+                          ? (preview.message.isEmpty
+                              ? 'الكود مش مقبول'
+                              : preview.message)
+                          : state.promoLabel ?? '',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: refused ? kRose : kMint,
+                    height: 1.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: () {
+              state.clearPromo();
+              _promo.clear();
+            },
+            icon: const Icon(Icons.close_rounded, color: kMuted, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _summary(AppState state) {
     return AppCard(
       padding: const EdgeInsets.all(15),
@@ -569,6 +790,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
             valueColor: kBlue,
             bold: true,
           ),
+          if (state.promoCode != null &&
+              state.discount <= 0 &&
+              state.promoPreview?.ok != false)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'كود ${state.promoCode} بيتحسب على السيرفر وقت تأكيد الطلب، '
+                'والإجمالي النهائي بيظهر في الطلب.',
+                style: const TextStyle(fontSize: 9.5, color: kMuted, height: 1.6),
+              ),
+            ),
         ],
       ),
     );
@@ -1342,12 +1574,14 @@ class _PaymentSheet extends StatefulWidget {
     required this.amount,
     required this.etaMinutes,
     required this.note,
+    this.promoCode,
   });
 
   final PaymentMethod method;
   final double amount;
   final int etaMinutes;
   final String note;
+  final String? promoCode;
 
   @override
   State<_PaymentSheet> createState() => _PaymentSheetState();
@@ -1483,6 +1717,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+
                 ],
               ),
             ),

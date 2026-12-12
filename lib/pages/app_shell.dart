@@ -8,6 +8,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
+import '../widgets/offline_view.dart';
 import '../widgets/ui.dart';
 import 'account_page.dart';
 import '../models.dart';
@@ -221,19 +222,26 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       child: Scaffold(
       backgroundColor: kBg,
       resizeToAvoidBottomInset: false,
+      // No connection is a page of its own, not a shop with empty shelves:
+      // every tab gives way to it, and it comes back by itself.
       body: AbsorbPointer(
           absorbing: !_ratingChecked || _ratingOpen,
-          child: IndexedStack(
-            index: index,
-            children: const [
-              HomePage(),
-              CategoriesPage(),
-              CartPage(),
-              OrdersPage(),
-              AccountPage(),
-              OffersPage(),
-            ],
-          )),
+          child: state.offline
+              ? OfflineView(
+                  onRetry: state.retryConnection,
+                  retrying: state.catalogBusy,
+                )
+              : IndexedStack(
+                  index: index,
+                  children: const [
+                    HomePage(),
+                    CategoriesPage(),
+                    CartPage(),
+                    OrdersPage(),
+                    AccountPage(),
+                    OffersPage(),
+                  ],
+                )),
       bottomNavigationBar: AbsorbPointer(
           absorbing: !_ratingChecked || _ratingOpen,
           child: _BottomArea(state: state)),

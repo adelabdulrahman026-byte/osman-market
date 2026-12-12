@@ -95,14 +95,10 @@ class NotificationService {
     }
   }
 
-  /// Loud alert: a new order for the market, a low-stock warning, a delivery
-  /// job. Uses a dedicated channel whose sound is the bundled marimba run
-  /// (android/res/raw/order_alert.wav, 1.3 s, peak -0.35 dBFS, RMS -10.8
-  /// dBFS), plays it on the alarm stream so it is loud even when the phone is
-  /// on vibrate, and FLAG_INSISTENT keeps it ringing until the user interacts
-  /// with it. The channel id carries a version because Android freezes a
-  /// channel's sound at creation: a new id is the only way to change it on
-  /// phones that already installed the app. v3 is the marimba.
+  /// Loud alert: a new order for the market, a payment/substitution event
+  /// for the customer. Uses a dedicated channel whose sound is the bundled
+  /// chime loop (android/res/raw/alert_loop.wav); FLAG_INSISTENT keeps it
+  /// ringing until the user interacts with the notification.
   Future<void> showAlert({
     required int id,
     required String title,
@@ -132,19 +128,14 @@ class NotificationService {
                       'order_confirmed'),
                 )
               : AndroidNotificationDetails(
-            'osman_alerts_v3',
+            'osman_alerts',
             'تنبيهات عثمان ماركت المهمة',
             channelDescription: 'طلبات جديدة وأحداث دفع وتبديل — بصوت متكرر',
             importance: Importance.max,
             priority: Priority.high,
             icon: '@mipmap/ic_launcher',
             color: const Color(0xFF1F5EFF),
-            sound: const RawResourceAndroidNotificationSound('order_alert'),
-            // Alarm stream: loud on the phone speaker and still audible when
-            // the ringer is on vibrate, which a shop taking orders needs.
-            audioAttributesUsage: AudioAttributesUsage.alarm,
-            enableVibration: true,
-            vibrationPattern: Int64List.fromList([0, 500, 180, 500]),
+            sound: const RawResourceAndroidNotificationSound('alert_loop'),
             additionalFlags: Int32List.fromList([
               4, // FLAG_INSISTENT — loop the sound until dismissed
             ]),

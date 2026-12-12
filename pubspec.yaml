@@ -1,7 +1,7 @@
 name: osman_market
 description: تطبيق عثمان ماركت للتسوق والتوصيل السريع.
 publish_to: "none"
-version: 1.5.74+80
+version: 1.5.64+66
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -31,6 +31,7 @@ dependencies:
   qr_flutter: ^4.1.0
   lottie: ^3.0.0
   maplibre_gl: ^0.25.0
+  video_player: ^2.14.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -49,6 +50,7 @@ flutter:
     - assets/demo/
     - assets/dept3d/
     - assets/lottie/
+    - assets/offline/
     - assets/map/
   fonts:
     - family: Tajawal
