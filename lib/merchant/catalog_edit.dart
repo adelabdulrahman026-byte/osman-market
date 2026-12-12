@@ -22,6 +22,7 @@ class CatalogHit {
   String get barcode => raw['barcode']?.toString() ?? '';
   String get imageUrl => raw['image_url']?.toString() ?? '';
   String get categoryId => raw['category_id']?.toString() ?? '';
+  String get brandId => raw['brand_id']?.toString() ?? '';
   double get price => (raw['price'] as num?)?.toDouble() ?? 0;
   int get stock => (raw['stock'] as num?)?.toInt() ?? 0;
   bool get active => raw['is_active'] != false;
@@ -169,7 +170,7 @@ class _CatalogEditState extends State<MerchantCatalogEditPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _ProductEditSheet(hit: hit),
+      builder: (_) => ProductEditSheet(hit: hit),
     );
     if (changed == true && mounted) {
       await _run(reset: true);
@@ -320,16 +321,26 @@ class _HitRow extends StatelessWidget {
   }
 }
 
-class _ProductEditSheet extends StatefulWidget {
-  const _ProductEditSheet({required this.hit});
+class ProductEditSheet extends StatefulWidget {
+  const ProductEditSheet({super.key, required this.hit});
 
   final CatalogHit hit;
 
   @override
-  State<_ProductEditSheet> createState() => _ProductEditSheetState();
+  State<ProductEditSheet> createState() => _ProductEditSheetState();
 }
 
-class _ProductEditSheetState extends State<_ProductEditSheet> {
+class _ProductEditSheetState extends State<ProductEditSheet> {
+  @override
+  void initState() {
+    super.initState();
+    // The brand picker needs the list even when the content tab was never
+    // opened on this phone.
+    if (MerchantState.instance.brands.isEmpty) {
+      unawaited(MerchantState.instance.refreshBrands());
+    }
+  }
+
   late final _name = TextEditingController(text: widget.hit.name);
   late final _price = TextEditingController(
       text: widget.hit.price % 1 == 0
@@ -337,6 +348,7 @@ class _ProductEditSheetState extends State<_ProductEditSheet> {
           : widget.hit.price.toString());
   late final _stock = TextEditingController(text: '${widget.hit.stock}');
   late String _category = widget.hit.categoryId;
+  late String _brand = widget.hit.brandId;
   late String _image = widget.hit.imageUrl;
   late bool _active = widget.hit.active;
   bool _busy = false;
@@ -389,6 +401,7 @@ class _ProductEditSheetState extends State<_ProductEditSheet> {
       if (price != h.price) 'price': price,
       if (stock != h.stock) 'stock': stock,
       if (_category != h.categoryId) 'category_id': _category,
+      if (_brand != h.brandId) 'brand_id': _brand,
       if (_image != h.imageUrl) 'image_url': _image,
       if (_active != h.active) 'is_active': _active,
     };
@@ -441,6 +454,8 @@ class _ProductEditSheetState extends State<_ProductEditSheet> {
     final h = widget.hit;
     final cats = MerchantState.instance.categories;
     final hasCat = cats.any((c) => c.id == _category);
+    final hasBrand = MerchantState.instance.brands
+        .any((b) => (b['id']?.toString() ?? '') == _brand);
     return Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -519,6 +534,31 @@ class _ProductEditSheetState extends State<_ProductEditSheet> {
                 ],
                 onChanged: (v) => setState(() => _category = v ?? ''),
               ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: hasBrand ? _brand : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                    labelText:
+                        'الماركة${h.isLocked('brand_id') ? '  🔒' : ''}'),
+                items: [
+                  const DropdownMenuItem(
+                      value: '', child: Text('بدون ماركة')),
+                  for (final b in MerchantState.instance.brands)
+                    DropdownMenuItem(
+                        value: b['id']?.toString() ?? '',
+                        child: Text(b['name']?.toString() ?? '',
+                            overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() => _brand = v ?? ''),
+              ),
+              if (MerchantState.instance.brands.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                      'مفيش ماركات لسه — ضيفها من تبويب المحتوى ← الماركات.',
+                      style: TextStyle(fontSize: 11, color: kMuted)),
+                ),
               const SizedBox(height: 4),
               Row(children: [
                 TextButton.icon(
@@ -531,13 +571,19 @@ class _ProductEditSheetState extends State<_ProductEditSheet> {
                 if (h.isLocked('image_url'))
                   const Text('🔒', style: TextStyle(fontSize: 14)),
               ]),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _active,
-                onChanged: (v) => setState(() => _active = v),
-                title: Text(_active ? 'ظاهر للعملاء' : 'مخفي عن العملاء',
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w800)),
+              // The sheet's own container paints the background, so the tile
+              // needs its own transparent Material or it trips the assert
+              // about invisible ink splashes.
+              Material(
+                type: MaterialType.transparency,
+                child: SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: _active,
+                  onChanged: (v) => setState(() => _active = v),
+                  title: Text(_active ? 'ظاهر للعملاء' : 'مخفي عن العملاء',
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w800)),
+                ),
               ),
               if (h.locked.isNotEmpty)
                 const Padding(

@@ -131,7 +131,12 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
             fontWeight: FontWeight.w800,
           ),
         )
-      .apply(fontFamily: 'Tajawal');
+      .apply(fontFamily: 'Tajawal')
+      // copyWith above installs plain TextStyles with no colour, which threw
+      // away the colours the first apply set. Without this second pass the
+      // text falls back to a light default and renders white on white in
+      // dropdowns, dialog titles and sheets.
+      .apply(bodyColor: kInk, displayColor: kInk);
   return base.copyWith(
     textTheme: textTheme,
     appBarTheme: const AppBarTheme(

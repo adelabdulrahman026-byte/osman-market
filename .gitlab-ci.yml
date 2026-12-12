@@ -6,7 +6,6 @@
 #
 # Required CI/CD variables (Settings -> CI/CD -> Variables, both masked):
 #   SIGNING_BLOB          base64 of a JSON object: {alias, store_password, key_password, keystore_b64}
-#   SUPABASE_SERVICE_KEY  service_role key for the apk-preview bucket upload (optional)
 #
 # Nothing is signed unless SIGNING_BLOB is present: the job fails instead of
 # falling back to a debug certificate.
@@ -97,6 +96,12 @@ build_apks:
       sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError/' android/gradle.properties
   script:
     - |
+      CLIENT_CONFIG="$CI_PROJECT_DIR/config.production-client.json"
+      PRODUCTION_URL=$(jq -er '.SUPABASE_URL | select(. == "https://jswandwvasileehciyyt.supabase.co")' "$CLIENT_CONFIG")
+      ANON_KEY=$(jq -er '.SUPABASE_ANON_KEY | select(type == "string" and test("^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$"))' "$CLIENT_CONFIG")
+      CLIENT_CLAIMS=$(jq -ner --arg key "$ANON_KEY" '$key | split(".")[1] | gsub("-"; "+") | gsub("_"; "/") | . as $body | $body + (if ($body|length)%4 == 2 then "==" elif ($body|length)%4 == 3 then "=" else "" end) | @base64d | fromjson')
+      jq -e '.role == "anon" and .ref == "jswandwvasileehciyyt"' <<< "$CLIENT_CLAIMS" > /tmp/client-key-check
+      curl -fsS --max-time 20 -H "apikey: $ANON_KEY" "$PRODUCTION_URL/rest/v1/products?select=id&limit=1" | jq -e 'type == "array" and length > 0' > /tmp/client-catalog-check
       case "$APP" in
         all) APPS="customer merchant delivery" ;;
         customer|merchant|delivery) APPS="$APP" ;;
@@ -108,11 +113,11 @@ build_apks:
         rm -rf build/app/outputs
         set +e
         if [ "$a" = "merchant" ]; then
-          MERCHANT_BUILD=1 flutter build apk --release -t lib/main_merchant.dart --dart-define=MERCHANT=true
+          MERCHANT_BUILD=1 flutter build apk --release --dart-define-from-file="$CLIENT_CONFIG" -t lib/main_merchant.dart --dart-define=MERCHANT=true
         elif [ "$a" = "delivery" ]; then
-          DELIVERY_BUILD=1 flutter build apk --release -t lib/main_delivery.dart --dart-define=DELIVERY=true
+          DELIVERY_BUILD=1 flutter build apk --release --dart-define-from-file="$CLIENT_CONFIG" -t lib/main_delivery.dart --dart-define=DELIVERY=true
         else
-          flutter build apk --release
+          flutter build apk --release --dart-define-from-file="$CLIENT_CONFIG"
         fi
         rc=$?
         set -e
@@ -121,15 +126,17 @@ build_apks:
           FAILED="$FAILED $a"
         fi
         APK=build/app/outputs/flutter-apk/app-release.apk
-        if [ -f "$APK" ]; then
-          cp "$APK" "dist/osman-market-$a-1.5.74-80-run${CI_PIPELINE_IID}.apk"
-          cp "$APK" "dist/osman-market-$a-1.5.74-vc80.apk"
-          RESP=$(curl -sS -A 'osman-market-build/1.0 (release upload)' -D "/tmp/h-$a.txt" -F "file=@dist/osman-market-$a-1.5.74-vc80.apk" https://0x0.st || true)
-          TOKEN=$(grep -i '^x-token:' "/tmp/h-$a.txt" 2>/dev/null | tr -d '\r' | cut -d' ' -f2)
-          echo "0x0-url $a $RESP"
-          echo "0x0-token $a $TOKEN"
+        if [ "$rc" -eq 0 ] && [ -f "$APK" ]; then
+          cp "$APK" "dist/osman-market-$a-1.5.75-81-run${CI_PIPELINE_IID}.apk"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n 1)
-          "$AAPT" dump badging "$APK" > "dist/badging-$a.txt" || true
+          "$AAPT" dump badging "$APK" > "dist/badging-$a.txt"
+          case "$a" in
+            customer) PKG=com.osmanmarket.osman_market ;;
+            *) PKG="com.osmanmarket.osman_market.$a" ;;
+          esac
+          grep -F "package: name='$PKG' versionCode='81' versionName='1.5.75'" "dist/badging-$a.txt"
+          "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "$APK" > "dist/signature-$a.txt"
+          grep -Fi 'certificate SHA-256 digest: 2fec995eadb47d40368d2be2a147bdfc3e382b3e62d2f96da7a0acc11159b2cd' "dist/signature-$a.txt"
           {
             echo "app: $a"
             grep -m1 '^package:' "dist/badging-$a.txt" || true
@@ -138,32 +145,14 @@ build_apks:
             keytool -printcert -jarfile "$APK" 2>/dev/null | grep -E 'SHA256:|Owner:' | head -4 || true
           } > "dist/apk-info-$a.txt"
           cat "dist/apk-info-$a.txt"
+        else
+          FAILED="$FAILED $a"
         fi
       done
       echo "failed builds:$FAILED"
       test -z "$FAILED"
-  after_script:
-    - |
-      if [ -z "$SUPABASE_SERVICE_KEY" ]; then
-        echo "SUPABASE_SERVICE_KEY is not set; APKs stay in the job artifacts only."
-        exit 0
-      fi
-      for f in dist/osman-market-*.apk; do
-        [ -f "$f" ] || continue
-        NAME=$(basename "$f")
-        CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
-          "https://jswandwvasileehciyyt.supabase.co/storage/v1/object/apk-preview/$NAME" \
-          -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
-          -H "Content-Type: application/vnd.android.package-archive" \
-          -H "x-upsert: true" \
-          --data-binary @"$f")
-        echo "$NAME upload HTTP $CODE"
-        if [ "$CODE" = "200" ] || [ "$CODE" = "201" ]; then
-          echo "https://jswandwvasileehciyyt.supabase.co/storage/v1/object/public/apk-preview/$NAME"
-        fi
-      done
   artifacts:
-    when: always
+    when: on_success
     expire_in: 30 days
     paths:
       - dist/

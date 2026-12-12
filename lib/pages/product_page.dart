@@ -11,6 +11,7 @@ import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
+import '../widgets/review_carousel.dart';
 import '../widgets/ui.dart';
 import '../data/server_catalog.dart' show packSizeFromName;
 
@@ -224,6 +225,16 @@ class _ProductPageState extends State<ProductPage> {
         slivers: [
           SliverToBoxAdapter(child: _hero(context, top)),
           SliverToBoxAdapter(child: _details(state, category, isFavorite)),
+          // What customers said about this product, and the way to add to it.
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: ReviewCarousel(
+                productId: product.id,
+                productName: product.name,
+              ),
+            ),
+          ),
           if (relatedPicks.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: SectionHeader(

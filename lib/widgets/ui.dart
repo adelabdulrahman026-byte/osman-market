@@ -10,7 +10,6 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../data/server_catalog.dart' show packSizeFromName;
 import '../models.dart';
-import '../state/app_scope.dart';
 import 'product_image_source.dart';
 import 'remote_image.dart';
 
@@ -2107,9 +2106,10 @@ class AppPageHeader extends StatelessWidget {
 
 /// The picture shown for a product that has no real photo.
 ///
-/// Every tile is the product's own: a colour taken from its name, the icon of
-/// the department its name belongs to, and the first letters of the name. Two
-/// different products never come out looking the same.
+/// It is deliberately plain: a neutral panel with the product's own name on
+/// it. No borrowed artwork and no stock icon, because a picture that is not
+/// the product is worse than no picture. Department and category tiles are a
+/// separate widget and keep their illustrations.
 class GeneratedProductTile extends StatelessWidget {
   const GeneratedProductTile({
     super.key,
@@ -2128,128 +2128,32 @@ class GeneratedProductTile extends StatelessWidget {
   /// Set by the grid so neighbouring cards cannot share one drawing.
   final String? art;
 
-  /// A stable colour per product, from a palette that stays inside the shop's
-  /// own blues, greens and warm tones.
-  static const _palette = <Color>[
-    Color(0xFF2E6BFF),
-    Color(0xFF12A150),
-    Color(0xFFE8A21B),
-    Color(0xFFB4651B),
-    Color(0xFF1FA2C4),
-    Color(0xFFD14343),
-    Color(0xFFE45C9A),
-    Color(0xFF8B5CF6),
-    Color(0xFF0E9AA7),
-    Color(0xFF3F8F4B),
-  ];
-
-  Color get _color {
-    final key = product.name.isEmpty ? product.id : product.name;
-    var hash = 0;
-    for (final unit in key.codeUnits) {
-      hash = (hash * 31 + unit) & 0x7fffffff;
-    }
-    return _palette[hash % _palette.length];
-  }
-
-  /// The department's 3D illustration, resolved from the product's own
-  /// department so a product with no photo still reads as a real object.
-  /// Never the first letters of the name: a letter on a colour looks like an
-  /// unfinished placeholder.
-  String? _deptArt(BuildContext context) {
-    if (art != null) return art;
-    final scope = context.getInheritedWidgetOfExactType<AppScope>();
-    final cats = scope?.notifier?.categories ?? const <Category>[];
-    for (final cat in cats) {
-      if (cat.id != product.categoryId) continue;
-      final art = categoryArtFor(cat.name, cat.id);
-      if (art != null) return art;
-      break;
-    }
-    final byName = categoryArtFor(product.name, product.id);
-    if (byName != null) return byName;
-    // A card may never render empty. When neither the department nor the name
-    // is recognised, one of the generic grocery illustrations is picked from
-    // the product's own id. The pool is food only, so a card never shows a
-    // shopping cart or a bar of soap in place of a product.
-    final key = product.id.isEmpty ? product.name : product.id;
-    return '$_dept3d${_genericArtPool[_artHash(key) % _genericArtPool.length]}';
-  }
-
+  @override
   @override
   Widget build(BuildContext context) {
-    final tint = _color;
-    final icon = categoryLook(product.name, product.id).icon;
-    final art = _deptArt(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final w = constraints.hasBoundedWidth ? constraints.maxWidth : 120.0;
         final h = constraints.hasBoundedHeight ? constraints.maxHeight : w;
         final shortest = math.min(w, h);
         return Container(
+          padding: EdgeInsets.all(shortest * .12),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
+            color: const Color(0xFFF7F9FD),
             borderRadius: BorderRadius.circular(radius),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.lerp(tint, Colors.white, .88)!,
-                Color.lerp(tint, Colors.white, .70)!,
-                Color.lerp(tint, Colors.white, .42)!,
-              ],
-            ),
+            border: Border.all(color: kLine),
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(radius),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned(
-                  top: -shortest * .35,
-                  right: -shortest * .3,
-                  child: Container(
-                    width: shortest,
-                    height: shortest,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: .5),
-                    ),
-                  ),
-                ),
-                if (art != null)
-                  Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(shortest * .16),
-                      child: Image.asset(
-                        art,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
-                      ),
-                    ),
-                  )
-                else ...[
-                  Center(
-                    child: Icon(icon, size: shortest * .40, color: tint),
-                  ),
-                  Positioned(
-                    left: shortest * .06,
-                    top: shortest * .06,
-                    child: Container(
-                      width: shortest * .28,
-                      height: shortest * .28,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: .86),
-                        borderRadius: BorderRadius.circular(shortest * .09),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: shortest * iconScale * .5,
-                        color: tint,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+          child: Text(
+            product.name.trim().isEmpty ? 'منتج' : product.name.trim(),
+            textAlign: TextAlign.center,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: (shortest * .13).clamp(9.0, 15.0),
+              height: 1.35,
+              fontWeight: FontWeight.w700,
+              color: kInkSoft,
             ),
           ),
         );
