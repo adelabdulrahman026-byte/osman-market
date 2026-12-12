@@ -1,0 +1,1865 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../core/config.dart';
+import 'address_map_page.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
+import '../models.dart';
+import '../services/auth_service.dart';
+import '../services/biometric_service.dart';
+import '../services/supabase_service.dart';
+import '../state/app_scope.dart';
+import '../state/app_state.dart';
+import '../widgets/motion.dart';
+import '../widgets/lottie_art.dart';
+import '../widgets/ui.dart';
+
+class CheckoutPage extends StatefulWidget {
+  const CheckoutPage({super.key});
+
+  @override
+  State<CheckoutPage> createState() => _CheckoutPageState();
+}
+
+class _CheckoutPageState extends State<CheckoutPage> {
+  PaymentMethod _method = PaymentMethod.cash;
+  int _eta = 25;
+  final TextEditingController _note = TextEditingController();
+
+  /// The methods the customer can choose. Cash works today; the card and the
+  /// wallet are listed as real choices and only fail when the payment is
+  /// actually attempted, because no gateway is wired yet.
+  static const List<PaymentMethod> _visibleMethods = [
+    PaymentMethod.cash,
+    PaymentMethod.card,
+    PaymentMethod.wallet,
+  ];
+  final Set<PaymentMethod> _enabledMethods = {...PaymentMethod.values};
+
+  /// True while the live prices of the cart are being re-read.
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final state = AppScope.of(context, listen: false);
+    _eta = state.zone?.etaMinutes ?? 25;
+    unawaited(_loadPaymentConfig());
+  }
+
+  Future<void> _loadPaymentConfig() async {
+    final result = await SupabaseService.instance.invoke('payment-config', {});
+    if (!mounted || result == null) return;
+    setState(() {
+      final methods = result['methods'];
+      if (methods is Map) {
+        final parsed = <PaymentMethod>{
+          for (final m in PaymentMethod.values)
+            if (methods[m.name] != false) m,
+        };
+        if (parsed.isNotEmpty) {
+          _enabledMethods
+            ..clear()
+            ..addAll(parsed);
+        }
+      }
+      if (!_enabledMethods.contains(_method)) {
+        _method = PaymentMethod.cash;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pay() async {
+    final state = AppScope.of(context, listen: false);
+    if (state.cartIsEmpty || _checking) return;
+    // Re-read the live price of every line before the amount is shown, so the
+    // number on the payment sheet is a price the site still has.
+    setState(() => _checking = true);
+    final changes = await state.recheckCartPrices();
+    if (!mounted) return;
+    setState(() => _checking = false);
+
+    if (changes.isNotEmpty) {
+      final accepted = await showAppSheet<bool>(
+        context,
+        (ctx) => _PriceChangeSheet(changes: changes),
+        dismissible: true,
+      );
+      if (!mounted || accepted != true) return;
+    } else if (state.cartPriceUnchecked.isNotEmpty) {
+      final proceed = await showAppSheet<bool>(
+        context,
+        (ctx) => _UnverifiedPriceSheet(names: state.cartPriceUnchecked),
+        dismissible: true,
+      );
+      if (!mounted || proceed != true) return;
+    }
+    if (!mounted) return;
+
+    final order = await showAppSheet<Order>(
+      context,
+      (ctx) => _PaymentSheet(
+        method: _method,
+        amount: state.total,
+        etaMinutes: _eta,
+        note: _note.text,
+      ),
+      dismissible: true,
+    );
+    if (!mounted || order == null) return;
+    await showAppSheet<void>(
+      context,
+      (ctx) => OrderSuccessSheet(order: order),
+      dismissible: false,
+    );
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    state.selectTab(3);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+
+    return Scaffold(
+      backgroundColor: kBg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            AppPageHeader(
+              title: 'إتمام الطلب',
+              subtitle: 'خطوة واحدة ويوصلك',
+              actions: [
+                TagChip(
+                  label: '${state.cartCount} منتج',
+                  bg: const Color(0xFFEAF1FF),
+                  fg: kBlue,
+                  fontSize: 9.5,
+                ),
+              ],
+            ),
+            Expanded(
+              child: ListView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+                children: [
+                  _addressCard(state),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'طريقة الدفع',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ..._visibleMethods
+                      .map(
+                        (method) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: _PaymentTile(
+                            method: method,
+                            selected: _method == method,
+                            onTap: () => setState(() => _method = method),
+                          ),
+                        ),
+                      ),
+                  const SizedBox(height: 6),
+                  _protectionCard(state),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'ملاحظات للمتجر',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _note,
+                    maxLines: 2,
+                    maxLength: 140,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'مثال: من فضلك اتصل قبل الوصول',
+                      counterText: '',
+                      prefixIcon: Icon(
+                        Icons.edit_note_rounded,
+                        size: 20,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  _summary(state),
+                  const SizedBox(height: 100),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x1A0A1433),
+              blurRadius: 28,
+              offset: Offset(0, -8),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Row(
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'الإجمالي',
+                      style: TextStyle(fontSize: 9.5, color: kMuted),
+                    ),
+                    Text(
+                      egp(state.total),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: kInk,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: PrimaryButton(
+                    label: _checking
+                        ? 'بنتأكد من الأسعار...'
+                        : _method == PaymentMethod.cash
+                            ? 'تأكيد الطلب'
+                            : 'تأكيد ودفع',
+                    icon: Icons.lock_rounded,
+                    loading: _checking,
+                    onTap: _checking ? null : _pay,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// True only when the customer really has a delivery address, not the demo
+  /// seed the app boots with.
+  bool _hasRealAddress(AppState state) {
+    final a = state.address;
+    return a.hasPin ||
+        a.id.isNotEmpty ||
+        state.savedAddresses.isNotEmpty;
+  }
+
+  /// A phone number can end up in the receiver field. It must never be printed
+  /// where the street belongs.
+  static bool _looksLikePhone(String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9\u0660-\u0669]'), '');
+    return digits.length >= 7;
+  }
+
+  Widget _addressCard(AppState state) {
+    final a = state.address;
+    final has = _hasRealAddress(state);
+    final label = _looksLikePhone(a.label) ? '' : a.label.trim();
+    final street = a.fullDetails.trim();
+    final headline = !has
+        ? 'أضف عنوان التوصيل'
+        : label.isNotEmpty
+            ? label
+            : a.zoneName.isNotEmpty
+                ? a.zoneName
+                : street;
+    final sub = !has
+        ? 'اضغط لتحديد مكان التوصيل'
+        : street.isNotEmpty && street != headline
+            ? street
+            : 'حدد موقعك';
+    // The zone line belongs to the address itself, not to whatever zone the
+    // last lookup left on the state.
+    final zone = state.zones
+        .where((z) => z.name == a.zoneName)
+        .firstOrNull;
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _pickAddress(state),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      gradient: kBlueGradient,
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: const Icon(
+                      Icons.location_on_rounded,
+                      color: Colors.white,
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'عنوان التوصيل',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: kInk,
+                          ),
+                        ),
+                        Text(
+                          has ? 'نوصل لعنوانك' : 'محتاجين عنوان نوصل عليه',
+                          style: const TextStyle(fontSize: 9, color: kMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SoftButton(
+                    label: has ? 'تغيير' : 'أضف',
+                    icon: has ? Icons.edit_rounded : Icons.add_rounded,
+                    height: 34,
+                    onTap: () => _pickAddress(state),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                headline,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: has ? kInk : kBlue,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                sub,
+                style: const TextStyle(fontSize: 10.5, color: kMuted, height: 1.5),
+              ),
+              if (has && (zone != null || a.zoneName.isNotEmpty)) ...[
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Icon(Icons.pin_drop_rounded, size: 14, color: kMint),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        zone == null
+                            ? a.zoneName
+                            : '${zone.name} • ${zone.etaMinutes} دقيقة • ${egp(zone.deliveryFee)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: kInkSoft,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _protectionCard(AppState state) {
+    final online = _method.isOnline;
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFEFF6FF), Color(0xFFF8FBFF)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.shield_rounded, color: kMint, size: 20),
+              const SizedBox(width: 6),
+              Text(
+                online ? 'حماية الدفع على عثمان' : 'الدفع عند الاستلام',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: kInk,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            online
+                ? 'هنحجز ${egp(state.total)} فقط على وسيلة الدفع، '
+                    'ولن يتم خصم أي مبلغ إلا بعد موافقة المتجر على طلبك. '
+                    'لو المتجر رفض أو ألغيت الطلب، المبلغ بيتحرر تلقائيًا.'
+                : 'هتدفع ${egp(state.total)} كاش للمندوب عند الاستلام. '
+                    'وممكن تأكد الطلب بالبصمة أو الرقم السري لحماية حسابك.',
+            style: const TextStyle(
+              fontSize: 9.5,
+              color: kMuted,
+              height: 1.7,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _MiniStep(
+                icon: Icons.lock_outline_rounded,
+                label: 'تأكيد',
+                color: kBlue,
+              ),
+              _StepArrow(),
+              _MiniStep(
+                icon: Icons.storefront_rounded,
+                label: online ? 'حجز' : 'استلام',
+                color: kAmber,
+              ),
+              _StepArrow(),
+              _MiniStep(
+                icon: Icons.check_circle_outline_rounded,
+                label: online ? 'خصم' : 'دفع',
+                color: kMint,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _summary(AppState state) {
+    return AppCard(
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text(
+                'ملخص الطلب',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: kInk,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                '${state.cartCount} منتج',
+                style: const TextStyle(fontSize: 9.5, color: kMuted),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...state.cart.take(4).map(
+                (line) => Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Row(
+                    children: [
+                      Text(line.product.emoji,
+                          style: const TextStyle(fontSize: 16)),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          '${line.product.name} × ${line.quantity}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            color: kInkSoft,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        egp(line.total),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: kInk,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          if (state.cart.length > 4)
+            Text(
+              '+ ${state.cart.length - 4} منتجات أخرى',
+              style: const TextStyle(fontSize: 9, color: kMuted),
+            ),
+          InfoRow(label: 'ضريبة القيمة المضافة', value: egp(state.vatAmount)),
+          if (state.vatAmount > 0)
+            Text(
+                state.vatAdded == 0
+                    ? 'الضريبة مشمولة في أسعار المنتجات'
+                    : 'الضريبة المضافة للإجمالي: ${egp(state.vatAdded)}',
+                style: const TextStyle(fontSize: 10, color: kMuted)),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: SoftDivider(),
+          ),
+          InfoRow(label: 'المجموع الفرعي', value: egp(state.subtotal)),
+          if (state.discount > 0)
+            InfoRow(
+              label: 'خصم ${state.promoCode ?? ''}',
+              value: '- ${egp(state.discount)}',
+              valueColor: kMint,
+            ),
+          InfoRow(
+            label: 'التوصيل',
+            value: state.deliveryFee == 0 ? 'مجاني' : egp(state.deliveryFee),
+            valueColor: state.deliveryFee == 0 ? kMint : kInk,
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: SoftDivider(),
+          ),
+          InfoRow(
+            label: 'الإجمالي',
+            value: egp(state.total),
+            valueColor: kBlue,
+            bold: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickAddress(AppState state) async {
+    if (state.savedAddresses.isEmpty) {
+      await _openAddressForm(state, null);
+      return;
+    }
+    final choice = await showAppSheet<String>(
+        context, (ctx) => _AddressPickerSheet(state: state));
+    if (choice == null || !mounted) return;
+    if (choice == 'new') {
+      await _openAddressForm(state, null);
+      return;
+    }
+    if (choice.startsWith('edit:')) {
+      final id = choice.substring(5);
+      final existing = state.savedAddresses.where((a) => a.id == id).firstOrNull;
+      await _openAddressForm(state, existing);
+      return;
+    }
+    final existing =
+        state.savedAddresses.where((a) => a.id == choice).firstOrNull;
+    if (existing == null) return;
+    if (!state.chooseSavedAddress(existing)) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text(
+              'العنوان خارج نطاق التوصيل أو محتاج نقطة على الخريطة. عدّله الأول')));
+    }
+  }
+
+  Future<void> _openAddressForm(AppState state, Address? existing) async {
+    final result = await showAppSheet<Address>(
+        context,
+        (ctx) => _AddressSheet(
+            address: existing ??
+                Address(
+                    label: '',
+                    details: '',
+                    zoneName: '',
+                    receiver: state.address.receiver,
+                    phone: state.address.phone),
+            zones: state.zones));
+    if (result != null && mounted) state.updateAddress(result);
+  }
+}
+
+// ─────────────────────────────  Address picker  ─────────────────────────────
+
+/// The sheet that lists the customer's saved addresses. Tapping a row sets it
+/// and closes; the pencil opens that address for editing; the last row adds a
+/// new one.
+class _AddressPickerSheet extends StatelessWidget {
+  const _AddressPickerSheet({required this.state});
+
+  final AppState state;
+
+  static String _meta(Address a, Address current, List<Zone> zones) {
+    final bits = <String>[];
+    final zone = zones.where((z) => z.name == a.zoneName).firstOrNull;
+    if (a.hasPin && current.hasPin && a.id != current.id) {
+      final km = distanceKm(a.lat, a.lng, current.lat, current.lng);
+      if (km > .05) bits.add('يبعد ${km.toStringAsFixed(1)} كم');
+    }
+    if (zone != null) {
+      bits.add('${zone.etaMinutes} دقيقة');
+      bits.add(egp(zone.deliveryFee));
+    } else if (a.zoneName.isNotEmpty) {
+      bits.add(a.zoneName);
+    }
+    return bits.join(' • ');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = state.address;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetHeader(
+              title: 'عنوان التوصيل',
+              subtitle: 'اختار العنوان اللي نوصّل عليه',
+              onClose: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 14),
+            for (final a in state.savedAddresses) ...[
+              _AddressOption(
+                address: a,
+                selected: a.id == current.id,
+                meta: _meta(a, current, state.zones),
+                onTap: () => Navigator.pop(context, a.id),
+                onEdit: () => Navigator.pop(context, 'edit:${a.id}'),
+              ),
+              const SizedBox(height: 10),
+            ],
+            const SizedBox(height: 2),
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => Navigator.pop(context, 'new'),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  color: kBlue.withValues(alpha: .06),
+                  border: Border.all(color: kBlue.withValues(alpha: .35), width: 1.2),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.add_rounded, size: 19, color: kBlue),
+                    SizedBox(width: 8),
+                    Text(
+                      'أضف عنوان جديد',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: kBlue,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AddressOption extends StatelessWidget {
+  const _AddressOption({
+    required this.address,
+    required this.selected,
+    required this.meta,
+    required this.onTap,
+    required this.onEdit,
+  });
+
+  final Address address;
+  final bool selected;
+  final String meta;
+  final VoidCallback onTap;
+  final VoidCallback onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = address.label.trim().isEmpty ? 'عنوان' : address.label.trim();
+    final street = address.fullDetails.trim().isEmpty
+        ? 'حدد موقعك'
+        : address.fullDetails.trim();
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          color: selected ? kBlue.withValues(alpha: .05) : Colors.white,
+          border: Border.all(
+            color: selected ? kBlue : kInk.withValues(alpha: .10),
+            width: selected ? 1.6 : 1.1,
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                size: 19,
+                color: selected ? kBlue : kMuted,
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    street,
+                    style: const TextStyle(
+                        fontSize: 10.5, color: kInkSoft, height: 1.45),
+                  ),
+                  if (meta.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      meta,
+                      style: const TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                        color: kMuted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.edit_rounded, size: 17, color: kMuted),
+              onPressed: onEdit,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────  Address form  ─────────────────────────
+
+class _AddressSheet extends StatefulWidget {
+  const _AddressSheet({required this.address, required this.zones});
+  final List<Zone> zones;
+
+  final Address address;
+
+  @override
+  State<_AddressSheet> createState() => _AddressSheetState();
+}
+
+class _AddressSheetState extends State<_AddressSheet> {
+  GeoPoint? _pin;
+  late final TextEditingController _receiver;
+  late final TextEditingController _phone;
+  late final TextEditingController _details;
+  late final TextEditingController _label;
+  late final TextEditingController _building, _apartment, _floor, _notes;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.address.hasPin)
+      _pin = GeoPoint(widget.address.lat, widget.address.lng);
+    _receiver = TextEditingController(text: widget.address.receiver);
+    _phone = TextEditingController(text: widget.address.phone);
+    _details = TextEditingController(text: widget.address.details);
+    _label = TextEditingController(text: widget.address.label);
+    _building = TextEditingController(text: widget.address.building);
+    _apartment = TextEditingController(text: widget.address.apartment);
+    _floor = TextEditingController(text: widget.address.floor);
+    _notes = TextEditingController(text: widget.address.notes);
+  }
+
+  @override
+  void dispose() {
+    _receiver.dispose();
+    _phone.dispose();
+    _details.dispose();
+    _label.dispose();
+    _building.dispose();
+    _apartment.dispose();
+    _floor.dispose();
+    _notes.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetHeader(
+              title: 'عنوان التوصيل',
+              subtitle: 'أكد بياناتك قبل الدفع',
+              onClose: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _receiver,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
+                labelText: 'اسم المستلم',
+                prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(11),
+              ],
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
+                labelText: 'رقم الموبايل',
+                prefixIcon: Icon(Icons.phone_outlined, size: 19),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
+                labelText: 'اسم العنوان (البيت / الشغل)',
+                prefixIcon: Icon(Icons.bookmark_border_rounded, size: 19),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _details,
+              maxLines: 2,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
+                labelText: 'الشارع وتفاصيل الوصول',
+                prefixIcon: Icon(Icons.location_on_outlined, size: 19),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _building,
+                decoration: const InputDecoration(labelText: 'رقم العمارة')),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                  child: TextField(
+                      controller: _floor,
+                      decoration: const InputDecoration(labelText: 'الدور'))),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: TextField(
+                      controller: _apartment,
+                      decoration:
+                          const InputDecoration(labelText: 'رقم الشقة')))
+            ]),
+            const SizedBox(height: 12),
+            TextField(
+                controller: _notes,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                    labelText: 'ملاحظات الوصول (اختياري)')),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+                icon: const Icon(Icons.map_outlined),
+                label: Text(_pin == null
+                    ? 'حدد مكان الاستلام على الخريطة'
+                    : 'تغيير مكان الاستلام على الخريطة'),
+                onPressed: () async {
+                  final point = await Navigator.push<GeoPoint>(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => AddressMapPage(
+                              address: widget.address.copyWith(
+                                  hasPin: _pin != null,
+                                  lat: _pin?.lat,
+                                  lng: _pin?.lng),
+                              zones: widget.zones)));
+                  if (point != null && mounted) setState(() => _pin = point);
+                }),
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: 'حفظ العنوان',
+              icon: Icons.check_rounded,
+              onTap: () {
+                if (_pin == null ||
+                    _receiver.text.trim().isEmpty ||
+                    _phone.text.trim().length < 11 ||
+                    _details.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text(
+                          'حدد نقطة على الخريطة واكتب المستلم والموبايل والشارع')));
+                  return;
+                }
+                Navigator.pop(
+                  context,
+                  Address(
+                    id: widget.address.id,
+                    building: _building.text.trim(),
+                    apartment: _apartment.text.trim(),
+                    floor: _floor.text.trim(),
+                    notes: _notes.text.trim(),
+                    label: _label.text.trim().isEmpty
+                        ? 'البيت'
+                        : _label.text.trim(),
+                    details: _details.text.trim(),
+                    zoneName: widget.address.zoneName,
+                    receiver: _receiver.text.trim(),
+                    phone: _phone.text.trim(),
+                    hasPin: _pin != null,
+                    lat: _pin?.lat ?? widget.address.lat,
+                    lng: _pin?.lng ?? widget.address.lng,
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────  Payment tile  ─────────────────────────────
+
+/// Shown at the moment money moves, when the market site moved a price.
+class _PriceChangeSheet extends StatelessWidget {
+  const _PriceChangeSheet({required this.changes});
+
+  final List<PriceChange> changes;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetHeader(
+              title: 'الأسعار اتغيرت',
+              subtitle: 'موقع الماركت بقى بسعر تاني',
+              icon: Icons.sync_rounded,
+              onClose: () => Navigator.pop(context, false),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: kAmber.withValues(alpha: .09),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: kAmber.withValues(alpha: .32)),
+              ),
+              child: Column(
+                children: [
+                  for (final change in changes)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              change.name,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: kInk,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            egp(change.oldPrice),
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: kMuted,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            egp(change.newPrice),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: change.wentUp ? kRose : kMint,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                const Text(
+                  'الإجمالي الجديد',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: kInk,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  egp(state.total),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: kBlue,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            PrimaryButton(
+              label: 'موافق على السعر الجديد',
+              icon: Icons.check_rounded,
+              onTap: () => Navigator.pop(context, true),
+            ),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text(
+                  'تعديل السلة',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: kMuted,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shown when the market site did not answer, so a price could not be
+/// verified. The order may continue at the catalog price, never silently.
+class _UnverifiedPriceSheet extends StatelessWidget {
+  const _UnverifiedPriceSheet({required this.names});
+
+  final List<String> names;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetHeader(
+              title: 'مقدرناش نتأكد من الأسعار',
+              subtitle: 'موقع الماركت مش بيرد دلوقتي',
+              icon: Icons.wifi_off_rounded,
+              onClose: () => Navigator.pop(context, false),
+            ),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: kRose.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: kRose.withValues(alpha: .3)),
+              ),
+              child: Text(
+                'مش قادرين نطابق سعر ${names.join('، ')} مع موقع الماركت دلوقتي. '
+                'لو كمّلت، الطلب هيتسجل بسعر الكتالوج والتاجر هو اللي بيأكد الطلب.',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  height: 1.6,
+                  fontWeight: FontWeight.w700,
+                  color: kInk,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            PrimaryButton(
+              label: 'كمّل بسعر الكتالوج',
+              icon: Icons.arrow_forward_rounded,
+              onTap: () => Navigator.pop(context, true),
+            ),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text(
+                  'رجوع',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: kMuted,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PaymentTile extends StatelessWidget {
+  const _PaymentTile({
+    required this.method,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final PaymentMethod method;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? kBlue : kLine,
+            width: selected ? 1.5 : 1,
+          ),
+          boxShadow: selected ? kShadowSoft : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: selected
+                    ? kBlue.withValues(alpha: .1)
+                    : const Color(0xFFF4F7FE),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Center(
+                child: Icon(
+                  method.icon,
+                  size: 20,
+                  color: selected ? kBlue : kInkSoft,
+                ),
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          method.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: kInk,
+                          ),
+                        ),
+                      ),
+                      if (method.badge.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        TagChip(
+                          label: method.badge,
+                          bg: method == PaymentMethod.cash
+                              ? const Color(0xFFE7FBF3)
+                              : const Color(0xFFEAF1FF),
+                          fg: method == PaymentMethod.cash ? kMint : kBlue,
+                          fontSize: 8,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    method.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 9.5, color: kMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? kBlue : Colors.white,
+                border: Border.all(
+                  color: selected ? kBlue : const Color(0xFFC9D5EA),
+                  width: 2,
+                ),
+              ),
+              child: selected
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 13,
+                      color: Colors.white,
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniStep extends StatelessWidget {
+  const _MiniStep({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: color, size: 15),
+        const SizedBox(width: 3),
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 8.5,
+            fontWeight: FontWeight.w700,
+            color: kMuted,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StepArrow extends StatelessWidget {
+  const _StepArrow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(horizontal: 7),
+      child: Icon(
+        Icons.arrow_back_rounded,
+        size: 12,
+        color: Color(0xFFC9D5EA),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────  Payment sheet  ─────────────────────────────
+
+class _PaymentSheet extends StatefulWidget {
+  const _PaymentSheet({
+    required this.method,
+    required this.amount,
+    required this.etaMinutes,
+    required this.note,
+  });
+
+  final PaymentMethod method;
+  final double amount;
+  final int etaMinutes;
+  final String note;
+
+  @override
+  State<_PaymentSheet> createState() => _PaymentSheetState();
+}
+
+class _PaymentSheetState extends State<_PaymentSheet> {
+  final TextEditingController _pin = TextEditingController();
+  bool _loading = false;
+  bool _showPin = false;
+  bool _checking = true;
+  bool _biometricsAvailable = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    BiometricService.instance.isAvailable().then((value) {
+      if (!mounted) return;
+      setState(() {
+        _biometricsAvailable = value;
+        _checking = false;
+        _showPin = !value;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    super.dispose();
+  }
+
+  Future<void> _biometric() async {
+    setState(() => _error = null);
+    final result = await BiometricService.instance.authenticate(
+      reason: 'أكد دفع ${egp(widget.amount)} في عثمان ماركت',
+    );
+    if (!mounted) return;
+    switch (result) {
+      case BiometricOutcome.success:
+        await _place();
+      case BiometricOutcome.unavailable:
+        setState(() => _showPin = true);
+      case BiometricOutcome.canceled:
+        setState(() => _error = 'تم إلغاء التأكيد. جرّب تاني.');
+      case BiometricOutcome.lockedOut:
+        setState(() {
+          _showPin = true;
+          _error = 'البصمة مقفولة مؤقتًا. استخدم الرقم السري.';
+        });
+      case BiometricOutcome.failed:
+        setState(() => _error = 'البصمة مش متطابقة. جرّب تاني أو استخدم PIN.');
+    }
+  }
+
+  Future<void> _pinConfirm() async {
+    final state = AppScope.of(context, listen: false);
+    if (!AuthService.instance.verifyPin(
+      _pin.text,
+      state.profile?.pinHash,
+    )) {
+      setState(() => _error = 'الرقم السري غلط');
+      return;
+    }
+    await _place();
+  }
+
+  Future<void> _place() async {
+    if (widget.method.isOnline) {
+      // No gateway is wired yet. The card and the wallet are real choices in
+      // the list, and this is where they fail: nothing is charged and no
+      // order is created.
+      setState(() => _error = widget.method == PaymentMethod.card
+          ? 'الدفع بالبطاقة مش متاح دلوقتي. اختار الدفع عند الاستلام.'
+          : 'الدفع بالمحفظة مش متاح دلوقتي. اختار الدفع عند الاستلام.');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final state = AppScope.of(context, listen: false);
+    final order = await state.placeOrder(
+      method: widget.method,
+      note: widget.note,
+      etaMinutes: widget.etaMinutes,
+    );
+    if (!mounted) return;
+    if (order == null) {
+      setState(() {
+        _loading = false;
+        _error = state.paymentError ?? 'مقدرناش نكمل العملية. جرّب تاني.';
+      });
+      return;
+    }
+    Navigator.of(context).pop(order);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final online = widget.method.isOnline;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetHeader(
+              title: 'تأكيد الدفع',
+              subtitle: widget.method.label,
+              icon: Icons.lock_rounded,
+              onClose: _loading ? null : () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 18),
+            Center(
+              child: Column(
+                children: [
+                  Text(
+                    egp(widget.amount),
+                    style: const TextStyle(
+                      fontSize: 36,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
+                      letterSpacing: -.8,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    online ? 'سيتم حجز المبلغ فقط' : 'تدفع كاش عند الاستلام',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: online ? kAmber : kBlue,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: online
+                    ? kAmber.withValues(alpha: .07)
+                    : kBlue.withValues(alpha: .05),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    online ? Icons.lock_clock_rounded : Icons.payments_rounded,
+                    color: online ? kAmber : kBlue,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      online
+                          ? 'فلوسك محجوزة بأمان ومش هتتخصم إلا بعد ما المتجر يأكد طلبك.'
+                          : 'هنبلغ المتجر يجهز طلبك، وهتدفع للمندوب عند الباب.',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        height: 1.6,
+                        color: kInkSoft,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            if (_checking)
+              const Center(child: CircularProgressIndicator())
+            else if (_showPin) ...[
+              const Text(
+                'أدخل الرقم السري',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: kInk,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _pin,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 4,
+                textAlign: TextAlign.center,
+                autofocus: false,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  LengthLimitingTextInputFormatter(4),
+                ],
+                style: const TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 14,
+                  color: kInk,
+                ),
+                decoration: const InputDecoration(
+                  counterText: '',
+                  hintText: '••••',
+                  hintStyle: TextStyle(
+                    letterSpacing: 12,
+                    color: Color(0xFFC7D2E8),
+                  ),
+                ),
+                onSubmitted: (_) => _pinConfirm(),
+              ),
+              if (AppConfig.isDemo)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text(
+                    'وضع التجربة: الرقم السري ${AppConfig.demoPin}',
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: kMuted,
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 12),
+              PrimaryButton(
+                label: 'تأكيد الدفع',
+                icon: Icons.check_rounded,
+                loading: _loading,
+                onTap: _pinConfirm,
+              ),
+              if (_biometricsAvailable)
+                Center(
+                  child: TextButton(
+                    onPressed: _loading
+                        ? null
+                        : () => setState(() => _showPin = false),
+                    child: const Text(
+                      'استخدم البصمة بدلًا من كده',
+                      style: TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ),
+            ] else ...[
+              Center(
+                child: PressableScale(
+                  onTap: _loading ? null : _biometric,
+                  child: Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: kBlueGradient,
+                      boxShadow: kShadowBlue,
+                    ),
+                    child: _loading
+                        ? const SizedBox(
+                            width: 40,
+                            height: 40,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 3,
+                            ),
+                          )
+                        : const Icon(
+                            Icons.fingerprint_rounded,
+                            color: Colors.white,
+                            size: 46,
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Center(
+                child: Text(
+                  'المس البصمة لتأكيد الدفع',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: kMuted,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              PrimaryButton(
+                label:
+                    _loading ? 'بنتأكد من الدفع...' : 'تأكيد بالبصمة / Face ID',
+                icon: Icons.fingerprint_rounded,
+                loading: _loading,
+                onTap: _biometric,
+              ),
+              Center(
+                child: TextButton(
+                  onPressed:
+                      _loading ? null : () => setState(() => _showPin = true),
+                  child: const Text(
+                    'استخدم الرقم السري',
+                    style: TextStyle(fontSize: 11),
+                  ),
+                ),
+              ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: kRose.withValues(alpha: .08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    color: kRose,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: const [
+                Icon(Icons.lock_outline_rounded, size: 12, color: kMuted),
+                SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    'اتأكد بالبصمة أو Face ID أو رقمك السري',
+                    style: TextStyle(fontSize: 8.5, color: kMuted),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────  Success sheet  ─────────────────────────────
+
+class OrderSuccessSheet extends StatelessWidget {
+  const OrderSuccessSheet({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    final online = order.paymentMethod.isOnline;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 110,
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  const ConfettiBurst(size: 300),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.elasticOut,
+                    builder: (_, v, child) =>
+                        Transform.scale(scale: v, child: child),
+                    child: const LottieArt(
+                  'assets/lottie/order_success.json',
+                  size: 148,
+                  repeat: false,
+                  fallback: Icon(Icons.check_circle_rounded,
+                      color: kMint, size: 84),
+                ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'تم استلام طلبك',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w900,
+                color: kInk,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'طلب رقم ${order.code}',
+              style: const TextStyle(fontSize: 11, color: kMuted),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFAEC),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: kAmber.withValues(alpha: .3),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.hourglass_top_rounded,
+                    color: kAmber,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'بانتظار تأكيد المتجر',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF8A5A00),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          online
+                              ? 'حجزنا ${egp(order.total)} فقط، ومش هتتخصم '
+                                  'غير لما طلبك يجهز.'
+                              : 'هنبلغ المتجر يجهز طلبك. الدفع ${egp(order.total)} '
+                                  'كاش عند الاستلام.',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF6B4300),
+                            height: 1.55,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (order.fawryCode != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: kBlue.withValues(alpha: .06),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    const Text(
+                      'كود فوري',
+                      style: TextStyle(fontSize: 10, color: kMuted),
+                    ),
+                    Text(
+                      order.fawryCode!,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        letterSpacing: 4,
+                        fontWeight: FontWeight.w900,
+                        color: kBlue,
+                      ),
+                    ),
+                    const Text(
+                      'افتح كود فوري خلال ٢٠ دقيقة',
+                      style: TextStyle(fontSize: 9, color: kMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (order.paymentPageUrl != null) ...[
+              const SizedBox(height: 10),
+              PrimaryButton(
+                label: 'أكمل الدفع أونلاين',
+                icon: Icons.open_in_new_rounded,
+                gradient: kMintGradient,
+                onTap: () async {
+                  final uri = Uri.tryParse(order.paymentPageUrl!);
+                  if (uri != null) {
+                    await launchUrl(
+                      uri,
+                      mode: LaunchMode.externalApplication,
+                    );
+                  }
+                },
+              ),
+            ],
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: 'تتبع الطلب',
+              icon: Icons.local_shipping_rounded,
+              onTap: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text(
+                'متابعة التسوق',
+                style: TextStyle(fontSize: 11, color: kMuted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

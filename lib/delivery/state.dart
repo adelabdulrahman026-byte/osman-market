@@ -1,0 +1,575 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
+
+import '../core/config.dart';
+import '../core/format.dart';
+import '../services/auth_service.dart';
+import '../services/notification_service.dart';
+import '../services/push_service.dart';
+import '../services/order_tracking_service.dart';
+import '../services/storage_service.dart';
+import '../services/supabase_service.dart';
+
+/// Auth helpers for the delivery app.
+class DeliveryAuth {
+  DeliveryAuth._();
+
+  static final instance = DeliveryAuth._();
+
+  /// Mark the signed-in user as a driver. Returns an error message or null.
+  Future<String?> setMe({String? name, String? inviteCode}) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return null;
+    final result = await supabase.invoke('delivery/set-me', {
+      if (name != null && name.isNotEmpty) 'name': name,
+      if (inviteCode != null && inviteCode.isNotEmpty)
+        'invite_code': inviteCode,
+    });
+    if (result?['ok'] == true) return null;
+    return result?['error']?.toString() ??
+        'مقدرناش نفعّل حساب الكابتن: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+  }
+
+  Future<String> verifyOtp({
+    required String phone,
+    required String code,
+  }) async {
+    final result = await AuthService.instance.verifyOtp(
+      phone: phone,
+      code: code,
+      name: '',
+    );
+    return result.name;
+  }
+}
+
+/// One delivery offer/active delivery — parsed from delivery/my-orders.
+class DeliveryJob {
+  DeliveryJob({
+    required this.id,
+    required this.code,
+    required this.status,
+    required this.total,
+    required this.paymentMethod,
+    required this.paymentState,
+    required this.zone,
+    required this.address,
+    required this.note,
+    required this.createdAt,
+    required this.customerName,
+    required this.customerPhone,
+    required this.lines,
+    this.driverId,
+    this.pickupPhotoUrl = '',
+    this.dispatchedAt,
+  });
+
+  factory DeliveryJob.fromRow(Map<String, dynamic> row) => DeliveryJob(
+        id: row['id']?.toString() ?? '',
+        code: row['code']?.toString() ?? '',
+        status: row['status']?.toString() ?? '',
+        total: (row['total'] as num?)?.toDouble() ?? 0,
+        paymentMethod: row['payment_method']?.toString() ?? 'cash',
+        paymentState: row['payment_state']?.toString() ?? 'none',
+        zone: row['zone']?.toString() ?? '',
+        address: row['address'] is Map
+            ? Map<String, dynamic>.from(row['address'] as Map)
+            : {},
+        note: row['note']?.toString() ?? '',
+        createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+            DateTime.now(),
+        customerName: row['customer_name']?.toString() ?? '',
+        customerPhone: row['customer_phone']?.toString() ?? '',
+        driverId: row['driver_id']?.toString(),
+        pickupPhotoUrl: row['pickup_photo_url']?.toString() ?? '',
+        dispatchedAt: row['dispatched_at'] != null
+            ? DateTime.tryParse(row['dispatched_at'].toString())
+            : null,
+        lines: [
+          for (final l in (row['lines'] as List? ?? const []))
+            if (l is Map)
+              DeliveryLine(
+                id: l['id']?.toString() ?? '',
+                name: l['name']?.toString() ?? '',
+                emoji: l['emoji']?.toString() ?? '🛒',
+                imageUrl: l['image_url']?.toString() ?? '',
+                unit: l['unit']?.toString() ?? '',
+                price: (l['price'] as num?)?.toDouble() ?? 0,
+                quantity: (l['quantity'] as num?)?.toInt() ?? 1,
+                barcode: l['barcode']?.toString() ?? '',
+              ),
+        ],
+      );
+
+  final String id;
+  final String code;
+  final String status;
+  final double total;
+  final String paymentMethod;
+  final String paymentState;
+  final String zone;
+  final Map<String, dynamic> address;
+  final String note;
+  final DateTime createdAt;
+  final String customerName;
+  final String customerPhone;
+  final String? driverId;
+  final String pickupPhotoUrl;
+  final DateTime? dispatchedAt;
+  final List<DeliveryLine> lines;
+
+  bool get claimed => driverId != null && driverId!.isNotEmpty;
+  bool get dispatched => dispatchedAt != null;
+
+  /// Cash to collect on the doorstep (online payments are already captured).
+  double get cashToCollect =>
+      paymentMethod == 'cash' || paymentState == 'cashOnDelivery' ? total : 0;
+
+  String get addressText {
+    final savedDetails = address['details']?.toString().trim() ?? '';
+    if (savedDetails.isNotEmpty)
+      return [
+        savedDetails,
+        if (address['building']?.toString().isNotEmpty == true)
+          'عمارة ${address['building']}',
+        if (address['floor']?.toString().isNotEmpty == true)
+          'الدور ${address['floor']}',
+        if (address['apartment']?.toString().isNotEmpty == true)
+          'شقة ${address['apartment']}',
+        if (address['notes']?.toString().isNotEmpty == true)
+          'ملاحظة: ${address['notes']}'
+      ].join('، ');
+    final parts = [
+      address['area'] ?? address['street'] ?? '',
+      address['building'] != null ? 'عمارة ${address['building']}' : '',
+      address['apartment'] != null ? 'شقة ${address['apartment']}' : '',
+      address['landmark'] ?? '',
+    ].where((p) => p.toString().isNotEmpty);
+    return parts.isEmpty ? zone : parts.join('، ');
+  }
+}
+
+class DeliveryLine {
+  DeliveryLine({
+    this.imageUrl = '',
+    required this.id,
+    required this.name,
+    required this.emoji,
+    required this.unit,
+    required this.price,
+    required this.quantity,
+    required this.barcode,
+  });
+
+  final String id;
+  final String name;
+  final String emoji;
+  final String unit;
+  final double price;
+  final int quantity;
+
+  /// The code a scanned barcode must match before dispatch.
+  final String barcode;
+  final String imageUrl;
+}
+
+class DeliveryState extends ChangeNotifier {
+  DeliveryState._();
+
+  static final instance = DeliveryState._();
+
+  Future<void> completeLogin() async {
+    authReady = true;
+    notifyListeners();
+    _startPolling();
+    await refresh();
+  }
+
+  /// Preview-only shortcut. Used by the login screen's demo button,
+  /// never shown when Supabase is configured.
+  void quickDemoLogin() {
+    if (!AppConfig.isDemo) return;
+    authReady = true;
+    notifyListeners();
+    unawaited(refresh());
+  }
+
+  List<DeliveryJob> available = [];
+  List<DeliveryJob> mine = [];
+  bool authReady = false;
+  bool loading = false;
+  String? lastError;
+  String driverName = 'كابتن عثمان';
+
+  /// Available-order ids the app already rang about.
+  final Set<String> _knownAvailableIds = {};
+
+  /// Periodic poll so new available orders ring without a manual refresh.
+  Timer? _pollTimer;
+
+  void _startPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+      if (authReady) unawaited(refresh());
+    });
+  }
+
+  void _stopPolling() {
+    _pollTimer?.cancel();
+    _pollTimer = null;
+  }
+
+
+  Future<bool> _hasRole(String role) async {
+    final c = SupabaseService.instance.client;
+    if (c == null || c.auth.currentSession == null) return false;
+    try {
+      final r = await c
+          .from('profiles')
+          .select('role')
+          .eq('id', c.auth.currentUser!.id)
+          .single();
+      return r['role'] == role;
+    } catch (_) {
+      // Offline or slow server: keep the saved session instead of logging out.
+      return true;
+    }
+  }
+
+  Future<void> logout() async {
+    _stopPolling();
+    await SupabaseService.instance.client?.auth.signOut();
+    authReady = false;
+    notifyListeners();
+  }
+
+  Future<void> boot() async {
+    await StorageService.init();
+    await SupabaseService.instance.init();
+    await NotificationService.instance.init();
+    unawaited(PushService.init(appVariant: 'delivery'));
+    if (!AppConfig.isDemo && await _hasRole('driver')) {
+      authReady = true;
+      notifyListeners();
+      _startPolling();
+      unawaited(refresh());
+      return;
+    }
+    // Live mode: only a real signed-in session opens the dashboard.
+    // Demo mode starts at the login screen; the quick-demo button there
+    // calls quickDemoLogin().
+    authReady = false;
+    notifyListeners();
+    if (AppConfig.isDemo) await refresh();
+  }
+
+  DeliveryJob? jobById(String id) {
+    for (final job in mine) {
+      if (job.id == id) return job;
+    }
+    for (final job in available) {
+      if (job.id == id) return job;
+    }
+    return null;
+  }
+
+  Future<void> refresh() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) {
+      // Demo mode: show realistic jobs so the app is explorable without a
+      // backend, mirroring the merchant app's demo orders.
+      if (available.isEmpty && mine.isEmpty) _seedDemoJobs();
+      return;
+    }
+    loading = true;
+    notifyListeners();
+    final result = await supabase.invoke('delivery/my-orders', {});
+    loading = false;
+    if (result == null) {
+      lastError = supabase.lastError;
+      notifyListeners();
+      return;
+    }
+    available = [
+      for (final row in (result['available'] as List? ?? const []))
+        if (row is Map) DeliveryJob.fromRow(Map<String, dynamic>.from(row)),
+    ];
+    // Ring the looping alert once per newly-available order.
+    for (final job in available) {
+      if (_knownAvailableIds.add(job.id)) {
+        unawaited(
+          NotificationService.instance.showAlert(
+            id: job.id.hashCode & 0x7fffffff,
+            title: 'طلب جاهز للتوصيل 🛵',
+            body: 'طلب ${job.code} — ${egp(job.total)} • ${job.zone}',
+            payload: job.id,
+          ),
+        );
+      }
+    }
+    mine = [
+      for (final row in (result['mine'] as List? ?? const []))
+        if (row is Map) DeliveryJob.fromRow(Map<String, dynamic>.from(row)),
+    ];
+    final active =
+        mine.where((j) => j.dispatched && j.status == 'onTheWay').toList();
+    if (active.isEmpty) {
+      await OrderTrackingService.instance.stop();
+    } else {
+      try {
+        await OrderTrackingService.instance.start(active.first.id, (error) {
+          lastError = error;
+          notifyListeners();
+        });
+      } catch (e) {
+        lastError = e.toString();
+      }
+    }
+    notifyListeners();
+  }
+
+  void _seedDemoJobs() {
+    DeliveryJob job(Map<String, dynamic> row) => DeliveryJob.fromRow(row);
+    final now = DateTime.now();
+    available = [
+      job({
+        'id': 'demo-job-1',
+        'code': 'OM-1042',
+        'status': 'ready',
+        'total': 235.0,
+        'payment_method': 'cash',
+        'payment_state': 'none',
+        'zone': 'سموحة',
+        'address': {
+          'label': 'المنزل',
+          'receiver': 'أحمد سامي',
+          'street': '14 شارع فوزي معاذ',
+          'city': 'الإسكندرية',
+        },
+        'note': 'الاتصال عند الوصول',
+        'created_at':
+            now.subtract(const Duration(minutes: 6)).toIso8601String(),
+        'customer_name': 'أحمد سامي',
+        'customer_phone': '01001234567',
+        'lines': [
+          {
+            'id': 'dl1',
+            'name': 'طماطم بلدي',
+            'emoji': '🍅',
+            'unit': 'كيلو',
+            'price': 18.0,
+            'quantity': 2,
+            'barcode': ''
+          },
+          {
+            'id': 'dl2',
+            'name': 'خس بلدي',
+            'emoji': '🥬',
+            'unit': 'قطعة',
+            'price': 12.0,
+            'quantity': 1,
+            'barcode': ''
+          },
+        ],
+      }),
+      job({
+        'id': 'demo-job-2',
+        'code': 'OM-1043',
+        'status': 'ready',
+        'total': 410.5,
+        'payment_method': 'wallet',
+        'payment_state': 'authorized',
+        'zone': 'سيدي جابر',
+        'address': {
+          'label': 'الشغل',
+          'receiver': 'منى الحسيني',
+          'street': 'شارع السيدة زينب 8',
+          'city': 'الإسكندرية',
+        },
+        'note': '',
+        'created_at':
+            now.subtract(const Duration(minutes: 14)).toIso8601String(),
+        'customer_name': 'منى الحسيني',
+        'customer_phone': '01115556677',
+        'lines': [
+          {
+            'id': 'dl3',
+            'name': 'فراخ بلدي',
+            'emoji': '🐔',
+            'unit': 'كيلو',
+            'price': 120.0,
+            'quantity': 2,
+            'barcode': ''
+          },
+          {
+            'id': 'dl4',
+            'name': 'أرز مصري',
+            'emoji': '🍚',
+            'unit': 'كيلو',
+            'price': 32.0,
+            'quantity': 3,
+            'barcode': ''
+          },
+        ],
+      }),
+    ];
+    mine = [
+      job({
+        'id': 'demo-job-3',
+        'code': 'OM-1039',
+        'status': 'out_for_delivery',
+        'total': 178.0,
+        'payment_method': 'card',
+        'payment_state': 'authorized',
+        'zone': 'العجمي',
+        'address': {
+          'label': 'المنزل',
+          'receiver': 'كريم فؤاد',
+          'street': 'شارع البيطاش الرئيسي 22',
+          'city': 'الإسكندرية',
+        },
+        'note': 'الدور التالت',
+        'created_at':
+            now.subtract(const Duration(minutes: 40)).toIso8601String(),
+        'customer_name': 'كريم فؤاد',
+        'customer_phone': '01229998877',
+        'driver_id': 'demo-driver',
+        'dispatched_at':
+            now.subtract(const Duration(minutes: 12)).toIso8601String(),
+        'lines': [
+          {
+            'id': 'dl5',
+            'name': 'لبن كامل الدسم',
+            'emoji': '🥛',
+            'unit': 'علبة',
+            'price': 34.0,
+            'quantity': 2,
+            'barcode': ''
+          },
+          {
+            'id': 'dl6',
+            'name': 'عيش فينو',
+            'emoji': '🥖',
+            'unit': 'قطعة',
+            'price': 5.0,
+            'quantity': 6,
+            'barcode': ''
+          },
+        ],
+      }),
+    ];
+    notifyListeners();
+  }
+
+  /// Returns an error message or null on success.
+  Future<String?> claimOrder(String orderId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'السيرفر مش متصل';
+    final result = await supabase.invoke('delivery/claim-order', {
+      'order_id': orderId,
+    });
+    if (result?['ok'] != true) {
+      return result?['error']?.toString() ??
+          'مقدرناش نستلم الطلب: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    await refresh();
+    return null;
+  }
+
+  /// Upload the proof-of-pickup photo to the order-photos bucket.
+  /// Returns the public URL, or null with [lastError] set.
+  Future<String?> uploadOrderPhoto(
+    List<int> bytes,
+    String extension,
+    String orderId,
+  ) async {
+    final supabase = SupabaseService.instance;
+    final client = supabase.client;
+    if (!supabase.isReady || client == null) return null;
+    try {
+      final ext = extension.toLowerCase().replaceAll('jpeg', 'jpg');
+      if (!['jpg', 'png', 'webp'].contains(ext) ||
+          bytes.length > 8 * 1024 * 1024) {
+        lastError = 'الصورة لازم تكون JPG أو PNG أو WebP وأقل من ٨ ميجا';
+        return null;
+      }
+      final path =
+          'orders/$orderId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage.from('order-photos').uploadBinary(
+            path,
+            bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+            fileOptions: FileOptions(
+                contentType: ext == 'jpg' ? 'image/jpeg' : 'image/$ext'),
+          );
+      return client.storage.from('order-photos').getPublicUrl(path);
+    } catch (error) {
+      debugPrint('Order photo upload failed: $error');
+      lastError = 'رفع الصورة فشل: $error';
+      return null;
+    }
+  }
+
+  Future<String?> uploadPrivateProof(
+      List<int> bytes, String extension, String orderId, String kind) async {
+    final client = SupabaseService.instance.client;
+    final driver = SupabaseService.instance.userId;
+    if (client == null || driver == null) {
+      lastError = 'السيرفر مش متصل';
+      return null;
+    }
+    final ext = extension.toLowerCase().replaceAll('jpeg', 'jpg');
+    if (!['jpg', 'png', 'webp'].contains(ext) ||
+        bytes.length > 8 * 1024 * 1024) {
+      lastError = 'الصورة لازم تكون JPG أو PNG أو WebP وأقل من ٨ ميجا';
+      return null;
+    }
+    try {
+      final path =
+          '$driver/$orderId/$kind/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await client.storage.from('delivery-proofs').uploadBinary(
+          path, bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+          fileOptions: FileOptions(
+              contentType: ext == 'jpg' ? 'image/jpeg' : 'image/$ext'));
+      return path;
+    } catch (_) {
+      lastError = 'رفع الصورة الخاصة فشل. راجع الاتصال';
+      return null;
+    }
+  }
+
+  Future<String?> dispatchOrder(
+      String orderId, String photoUrl, String selfiePath) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'السيرفر مش متصل';
+    final result = await supabase.invoke('delivery/dispatch-order', {
+      'order_id': orderId,
+      'photo_url': photoUrl,
+      'selfie_path': selfiePath,
+    });
+    if (result?['ok'] != true) {
+      return result?['error']?.toString() ??
+          'مقدرناش نسجل الخروج: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    await refresh();
+    return null;
+  }
+
+  Future<String?> completeOrder(
+      String orderId, String deliveryPhotoPath) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'السيرفر مش متصل';
+    final result = await supabase.invoke('delivery/complete-order', {
+      'order_id': orderId,
+      'delivery_photo_path': deliveryPhotoPath,
+    });
+    if (result?['ok'] != true) {
+      return result?['error']?.toString() ??
+          'مقدرناش نسلّم الطلب: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    await refresh();
+    return null;
+  }
+}

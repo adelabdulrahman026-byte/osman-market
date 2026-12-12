@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "197930657753",
+    "project_id": "elkady-academy",
+    "storage_bucket": "elkady-academy.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:197930657753:android:7edf41b389868ecbf41bc8",
+        "android_client_info": {
+          "package_name": "com.osmanmarket.elkadyacademy"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGakztflgGNMkjK1uGAR-M-Yvn0JEVBMg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:197930657753:android:8b190ffe7bb8cd09f41bc8",
+        "android_client_info": {
+          "package_name": "com.osmanmarket.osman_market"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGakztflgGNMkjK1uGAR-M-Yvn0JEVBMg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

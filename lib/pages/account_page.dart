@@ -1,0 +1,1419 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import '../widgets/logout_sheet.dart';
+import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../core/config.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
+import '../models.dart';
+import '../services/auth_service.dart';
+import '../services/biometric_service.dart';
+import '../services/supabase_service.dart';
+import '../state/app_scope.dart';
+import '../state/app_state.dart';
+import '../widgets/ui.dart';
+import 'assistant_page.dart';
+import 'notifications_page.dart';
+import 'support_page.dart';
+import 'zone_page.dart';
+
+/// Real app version from the platform package info (falls back to a const in
+/// tests and previews where no platform channel exists).
+final Future<String> _appVersion = PackageInfo.fromPlatform()
+    .then((info) => info.version)
+    .catchError((_) => '1.5.25');
+
+class AccountPage extends StatelessWidget {
+  const AccountPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final profile = state.profile;
+    final firstName = profile?.firstName ?? 'عثمان';
+
+    return Scaffold(
+      backgroundColor: kBg,
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: AppPageHeader(
+                title: 'حسابي',
+                subtitle: 'كل حاجة عنك في مكان واحد',
+                showBack: false,
+                actions: [
+                  CircleIconButton(
+                    icon: Icons.notifications_none_rounded,
+                    badgeCount: state.unreadNotifications,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationsPage(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // One state only: a signed-in customer sees the profile card, a
+            // guest sees the sign-in card. Never both.
+            if (state.profile == null)
+              SliverToBoxAdapter(child: _guestCard(context, state))
+            else
+              SliverToBoxAdapter(child: _profileCard(context, state, firstName)),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                child: _quickGrid(context, state),
+              ),
+            ),
+            SliverToBoxAdapter(child: _biometricCard(context, state)),
+            SliverToBoxAdapter(
+              child: _sectionHeader('الأمان والخصوصية', '🔐'),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    children: [
+                      SheetActionTile(
+                        icon: Icons.password_rounded,
+                        color: kViolet,
+                        title: 'تغيير الرقم السري',
+                        subtitle: '٤ أرقام لتأكيد الدفع وفتح الحساب',
+                        onTap: () => _changePin(context, state),
+                      ),
+                      const SoftDivider(),
+                      SheetActionTile(
+                        icon: Icons.shield_rounded,
+                        color: kMint,
+                        title: 'حماية الدفع على مرحلتين',
+                        subtitle: 'حجز المبلغ ثم خصمه بعد تأكيد المتجر',
+                        onTap: () => _paymentProtection(context),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: _sectionHeader('المساعدة', '🎧')),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: AppCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 4,
+                  ),
+                  child: Column(
+                    children: [
+                      // In-app support: complaints and questions never leave
+                      // the app for WhatsApp.
+                      SheetActionTile(
+                        icon: Icons.auto_awesome_rounded,
+                        color: const Color(0xFF7A5CFF),
+                        title: 'اسأل عثمان',
+                        subtitle: 'مساعدك في الماركت، بيجاوب من طلبك وسلتك',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AssistantPage(),
+                          ),
+                        ),
+                      ),
+                      const SoftDivider(),
+                      SheetActionTile(
+                        icon: Icons.support_agent_rounded,
+                        color: kBlue,
+                        title: 'الدعم والشكاوى',
+                        subtitle: 'كلمنا وابعت شكوى من جوه التطبيق',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SupportPage(),
+                          ),
+                        ),
+                      ),
+                      const SoftDivider(),
+                      if (AppConfig.supportPhone != '01000000000') ...[
+                        SheetActionTile(
+                          icon: Icons.call_rounded,
+                          color: kBlue,
+                          title: 'اتصل بينا',
+                          subtitle: AppConfig.supportPhone,
+                          onTap: () {
+                            Clipboard.setData(
+                              const ClipboardData(
+                                text: AppConfig.supportPhone,
+                              ),
+                            );
+                            _toast(context, 'تم نسخ رقم الدعم');
+                          },
+                        ),
+                        const SoftDivider(),
+                      ],
+                      FutureBuilder<String>(
+                        future: _appVersion,
+                        builder: (context, snap) => SheetActionTile(
+                          icon: Icons.info_outline_rounded,
+                          color: kMuted,
+                          title: 'عن التطبيق',
+                          subtitle:
+                              'الإصدار ${snap.data ?? '…'} • عثمان ماركت',
+                          onTap: () => _about(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                child: SoftButton(
+                  label: 'تسجيل الخروج',
+                  icon: Icons.logout_rounded,
+                  color: kRose,
+                  expand: true,
+                  height: 50,
+                  onTap: () => _logout(context, state),
+                ),
+              ),
+            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// What a guest sees where the profile card would be: the app is usable
+  /// without an account, and this says what an account adds.
+  Widget _guestCard(BuildContext context, AppState state) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: AppCard(
+        padding: const EdgeInsets.all(18),
+        gradient: kHeroGradient,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .16),
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Icon(Icons.person_outline_rounded,
+                      color: Colors.white, size: 26),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'أنت بتتفرج كزائر',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'سجّل دخولك علشان تتابع طلباتك ونقطك',
+                        style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            SoftButton(
+              label: 'سجّل دخولك أو اعمل حساب جديد',
+              icon: Icons.login_rounded,
+              color: Colors.white,
+              expand: true,
+              onTap: state.requireAuth,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _profileCard(BuildContext context, AppState state, String firstName) {
+    final profile = state.profile;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: AppCard(
+        padding: const EdgeInsets.all(18),
+        gradient: kHeroGradient,
+        child: Column(
+          children: [
+            Row(
+              children: [
+                _ProfilePhoto(
+                  name: firstName,
+                  photoBase64: profile?.photoBase64,
+                  onTap: () => _pickProfilePhoto(context, state),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              profile?.name ?? 'عثمان محمد',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          const Icon(
+                            Icons.verified_rounded,
+                            color: kSky,
+                            size: 16,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        profile == null ? '' : maskPhone(profile.phone),
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .75),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: .5,
+                        ),
+                      ),
+                      if (profile?.whatsappVerified == true) ...[
+                        const SizedBox(height: 6),
+                        TagChip(
+                          label: 'موثّق واتساب',
+                          icon: Icons.chat_rounded,
+                          bg: Colors.white.withValues(alpha: .16),
+                          fg: Colors.white,
+                          fontSize: 8.5,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                SoftButton(
+                  label: 'تعديل',
+                  icon: Icons.edit_rounded,
+                  color: kSky,
+                  height: 34,
+                  onTap: () => _editProfile(context, state),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Container(
+              height: 1,
+              color: Colors.white.withValues(alpha: .16),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                _ProfileStat(
+                  value: '${state.orders.length}',
+                  label: 'طلب',
+                ),
+                _StatDivider(),
+                _ProfileStat(
+                  value: !AppConfig.isDemo && !state.serverPointsVerified
+                      ? '—'
+                      : '${profile?.points ?? 0}',
+                  label: 'نقطة',
+                ),
+                _StatDivider(),
+                _ProfileStat(
+                  value: egp(state.totalSaved),
+                  label: 'وفّرت',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _quickGrid(BuildContext context, AppState state) {
+    final favorites = state.products
+        .where((product) => state.favorites.contains(product.id))
+        .toList();
+    return Column(children: [
+      _memberCard(context, state),
+      const SizedBox(height: 10),
+      _quickRow(context, state, favorites),
+    ]);
+  }
+
+  Widget _memberCard(BuildContext context, AppState state) {
+    final profile = state.profile;
+    final phone = profile?.phone ?? '';
+    final data = 'OTHMAN-MEMBER:$phone';
+    return GestureDetector(
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (_) => Dialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Text('بطاقة عضوية عثمان',
+                  style: TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w900, color: kBlueDeep)),
+              const SizedBox(height: 14),
+              QrImageView(data: data, size: 230, backgroundColor: Colors.white),
+              const SizedBox(height: 10),
+              Text(profile?.name ?? '',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              const Text('وري الكود للكاشير في المحل عشان يضيف نقطك',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: kInkSoft)),
+            ]),
+          ),
+        ),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+              colors: [Color(0xFF1F5EFF), Color(0xFF0B2F9E)]),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Row(children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(12)),
+            child: QrImageView(data: data, size: 76, padding: EdgeInsets.zero),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('بطاقة العضوية',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text('${profile?.points ?? 0} نقطة • اضغط لتكبير الكود',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _quickRow(BuildContext context, AppState state, List<Product> favorites) {
+    return Row(
+      children: [
+        Expanded(
+          child: _QuickAction(
+            emoji: '📍',
+            title: 'العناوين',
+            subtitle: '${state.address.label} • ${state.zoneName}',
+            colors: const [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
+            onTap: () => _editAddress(context, state),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _QuickAction(
+            emoji: '❤️',
+            title: 'المفضلة',
+            subtitle: favorites.isEmpty
+                ? 'لسه مفيش مفضلة'
+                : '${favorites.length} منتج',
+            colors: const [Color(0xFFFF9CAE), Color(0xFFFF4D6D)],
+            onTap: () => _favorites(context, state, favorites),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _QuickAction(
+            emoji: '🗺️',
+            title: 'منطقتي',
+            subtitle: state.zoneName,
+            colors: const [Color(0xFF63E6BE), Color(0xFF0FAF77)],
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const ZonePage()),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The biometric card: one clear block instead of a settings row, so the
+  /// customer can see at a glance whether the app is locked and flip it.
+  Widget _biometricCard(BuildContext context, AppState state) {
+    final on = state.profile?.biometricsEnabled == true;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24),
+          gradient: const LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Color(0xFF0A2168), Color(0xFF1F5EFF)],
+          ),
+          boxShadow: kShadowBlue,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: .14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: .22),
+                    ),
+                  ),
+                  child: Icon(
+                    on
+                        ? Icons.fingerprint_rounded
+                        : Icons.fingerprint_outlined,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'قفل البصمة',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        on
+                            ? 'التطبيق مقفول بالبصمة. افتحه بلمسة واحدة.'
+                            : 'فعّل البصمة وقفل التطبيق على حسابك وطلباتك.',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: .78),
+                          fontSize: 11.5,
+                          height: 1.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        on ? Icons.lock_rounded : Icons.lock_open_rounded,
+                        color: on
+                            ? const Color(0xFF7BF3C8)
+                            : Colors.white.withValues(alpha: .85),
+                        size: 15,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        on ? 'مفعّلة' : 'مقفولة',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => _toggleBiometrics(context, state, !on),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 11),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        on ? 'اقفل البصمة' : 'فعّل البصمة',
+                        style: const TextStyle(
+                          color: Color(0xFF0A2168),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionHeader(String title, String emoji) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
+      child: Row(
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 16)),
+          const SizedBox(width: 6),
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: kInk,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────  Small widgets  ─────────────────────────────
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .68),
+              fontSize: 9,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatDivider extends StatelessWidget {
+  const _StatDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 1,
+      height: 26,
+      color: Colors.white.withValues(alpha: .18),
+    );
+  }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({
+    required this.emoji,
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final String title;
+
+  /// Drawn with the app icon font instead of an emoji character, so it renders
+  /// the same on every phone.
+  static IconData _iconFor(String emoji) {
+    switch (emoji) {
+      case '\u{1F4CD}':
+        return Icons.location_on_rounded;
+      case '\u2764\uFE0F':
+        return Icons.favorite_rounded;
+      case '\u{1F5FA}\uFE0F':
+        return Icons.map_rounded;
+      default:
+        return Icons.circle_rounded;
+    }
+  }
+  final String subtitle;
+  final List<Color> colors;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(11),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: kLine),
+          boxShadow: kShadowSoft,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                gradient: LinearGradient(
+                  colors: colors,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              child: Icon(_iconFor(emoji), color: Colors.white, size: 19),
+            ),
+            const SizedBox(height: 9),
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                color: kInk,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 8.5, color: kMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────  Actions  ─────────────────────────────
+
+Future<void> _toggleBiometrics(
+  BuildContext context,
+  AppState state,
+  bool value,
+) async {
+  if (!value) {
+    state.setBiometricsEnabled(false);
+    _toast(context, 'قفلنا البصمة. الرقم السري شغال.');
+    return;
+  }
+  final available = await BiometricService.instance.isAvailable();
+  if (!context.mounted) return;
+  if (!available) {
+    _toast(context, 'البصمة مش متاحة على الجهاز ده. الرقم السري هو البديل.');
+    return;
+  }
+  final result = await BiometricService.instance.authenticate(
+    reason: 'فعّل البصمة لحماية حسابك',
+  );
+  if (!context.mounted) return;
+  if (result == BiometricOutcome.success) {
+    state.setBiometricsEnabled(true);
+    _toast(context, 'البصمة اتفعّلت ✅');
+  } else {
+    _toast(context, 'مقدرناش نفعّل البصمة. جرّب تاني.');
+  }
+}
+
+Future<void> _changePin(BuildContext context, AppState state) async {
+  final result = await showAppSheet<bool>(
+    context,
+    (ctx) => const _ChangePinSheet(),
+  );
+  if (result == true && context.mounted) {
+    _toast(context, 'تم تغيير الرقم السري ✅');
+  }
+}
+
+Future<void> _editProfile(BuildContext context, AppState state) async {
+  final controller = TextEditingController(
+    text: state.profile?.name ?? '',
+  );
+  final result = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: const Text('تعديل الاسم'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+        decoration: const InputDecoration(
+          hintText: 'اسمك',
+          prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+          child: const Text('حفظ'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (result == null || result.length < 3) return;
+  state.updateProfile(name: result);
+  if (context.mounted) _toast(context, 'تم تحديث الاسم ✅');
+}
+
+/// Lets the customer set his own picture. The picture is scaled down on the
+/// way in, kept with his profile, and shown wherever the avatar is drawn.
+Future<void> _pickProfilePhoto(BuildContext context, AppState state) async {
+  final picker = ImagePicker();
+  final XFile? picked;
+  try {
+    picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 480,
+      maxHeight: 480,
+      imageQuality: 72,
+    );
+  } catch (error) {
+    if (context.mounted) {
+      _toast(context, 'مش قادرين نفتح الصور، جرّب تاني');
+    }
+    return;
+  }
+  if (picked == null) return;
+  final bytes = await picked.readAsBytes();
+  if (bytes.isEmpty) return;
+  state.updateProfile(photoBase64: base64Encode(bytes));
+  if (context.mounted) _toast(context, 'تم تحديث صورتك ✅');
+}
+
+Future<void> _editAddress(BuildContext context, AppState state) async {
+  final result = await showAppSheet<Address>(
+    context,
+    (ctx) => _AddressSheet(address: state.address, zoneName: state.zoneName),
+  );
+  if (result != null) {
+    state.updateAddress(result);
+    if (context.mounted) _toast(context, 'تم تحديث عنوان التوصيل ✅');
+  }
+}
+
+Future<void> _favorites(
+  BuildContext context,
+  AppState state,
+  List<Product> favorites,
+) async {
+  await showAppSheet<void>(
+    context,
+    (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SheetHeader(
+              title: 'المفضلة',
+              subtitle: favorites.isEmpty
+                  ? 'لسه مضفتش حاجة'
+                  : '${favorites.length} منتج بتحبهم',
+              onClose: () => Navigator.pop(ctx),
+            ),
+            const SizedBox(height: 10),
+            if (favorites.isEmpty)
+              const EmptyState(
+                emoji: '❤️',
+                title: 'مفيش مفضلة لسه',
+                body: 'دوس على القلب في أي منتج وهتلاقيه هنا.',
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: favorites.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final product = favorites[index];
+                    return Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: kBg,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: kLine),
+                      ),
+                      child: Row(
+                        children: [
+                          ProductArt(
+                            product: product,
+                            size: 50,
+                            radius: 14,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  product.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: kInk,
+                                  ),
+                                ),
+                                Text(
+                                  egp(product.price),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    color: kBlue,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          CircleIconButton(
+                            icon: Icons.add_rounded,
+                            size: 34,
+                            background: kBlue,
+                            foreground: Colors.white,
+                            shadow: false,
+                            onTap: () {
+                              state.increment(product);
+                              Navigator.pop(ctx);
+                              _toast(
+                                  context, 'تمت إضافة ${product.name} للسلة');
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _paymentProtection(BuildContext context) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      title: const Row(
+        children: [
+          Icon(Icons.shield_rounded, color: kMint, size: 22),
+          SizedBox(width: 8),
+          Text('حماية الدفع'),
+        ],
+      ),
+      content: const Text(
+        '١. بتأكد العملية بالبصمة أو Face ID أو رقمك السري.\n\n'
+        '٢. في الدفع أونلاين بنحجز المبلغ فقط — مش بنخصمه.\n\n'
+        '٣. المتجر بيراجع الطلب ويأكد التوفر.\n\n'
+        '٤. بعد تأكيد المتجر بس، بيتم خصم المبلغ.\n\n'
+        '٥. لو الطلب اتلغى أو المتجر رفض، الحجز بيتحرر تلقائيًا ومش هتتدفع حاجة.',
+        style: TextStyle(fontSize: 12, height: 1.8, color: kInkSoft),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('تمام'),
+        ),
+      ],
+    ),
+  );
+}
+
+Future<void> _about(BuildContext context) {
+  return showAppSheet<void>(
+    context,
+    (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FutureBuilder<String>(
+              future: _appVersion,
+              builder: (context, snap) => SheetHeader(
+                title: 'عثمان ماركت',
+                subtitle: 'الإصدار ${snap.data ?? '…'}',
+                onClose: () => Navigator.pop(ctx),
+              ),
+            ),
+            const SizedBox(height: 14),
+            const GradientIcon(
+              emoji: '🛒',
+              colors: [Color(0xFF6FC8FF), Color(0xFF1F5EFF)],
+              size: 76,
+              radius: 24,
+              fontSize: 34,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'تسوق أسرع، دفع أأمن، وتوصيل لحد باب البيت.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
+            ),
+            const SizedBox(height: 16),
+            const _AboutRow(
+              icon: Icons.chat_rounded,
+              title: 'تسجيل بواتساب',
+              body: 'كود OTP على واتساب لتأكيد رقمك.',
+            ),
+            const _AboutRow(
+              icon: Icons.shield_rounded,
+              title: 'دفع على مرحلتين',
+              body: 'حجز المبلغ ثم خصمه بعد تأكيد المتجر.',
+            ),
+            const _AboutRow(
+              icon: Icons.my_location_rounded,
+              title: 'زونات و GPS',
+              body: 'تحديد منطقتك تلقائيًا والتصويت للمناطق الجديدة.',
+            ),
+            const _AboutRow(
+              icon: Icons.notifications_active_rounded,
+              title: 'إشعارات فورية',
+              body: 'جوه التطبيق وبره التطبيق لكل تحديث.',
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _logout(BuildContext context, AppState state) async {
+  final confirmed = await confirmLogout(context,
+      title: 'تسجيل الخروج؟',
+      body: 'هتخرج من حسابك، والسلة والطلبات المحلية هتتمسح من الجهاز.');
+  if (confirmed) await state.logout();
+}
+
+void _toast(BuildContext context, String message) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+// ─────────────────────────────  Sheets  ─────────────────────────────
+
+class _ChangePinSheet extends StatefulWidget {
+  const _ChangePinSheet();
+
+  @override
+  State<_ChangePinSheet> createState() => _ChangePinSheetState();
+}
+
+class _ChangePinSheetState extends State<_ChangePinSheet> {
+  final TextEditingController _current = TextEditingController();
+  final TextEditingController _next = TextEditingController();
+  final TextEditingController _confirm = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _current.dispose();
+    _next.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final state = AppScope.of(context, listen: false);
+    if (!AuthService.instance.verifyPin(
+      _current.text,
+      state.profile?.pinHash,
+    )) {
+      setState(() => _error = 'الرقم السري الحالي غلط');
+      return;
+    }
+    final validation = validatePin(_next.text);
+    if (validation != null) {
+      setState(() => _error = validation);
+      return;
+    }
+    if (_next.text != _confirm.text) {
+      setState(() => _error = 'الرقمين مش متطابقين');
+      return;
+    }
+    state.savePin(_next.text);
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetHeader(
+              title: 'تغيير الرقم السري',
+              subtitle: '٤ أرقام تستخدمها في تأكيد الدفع',
+              icon: Icons.password_rounded,
+              onClose: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 16),
+            _PinField(controller: _current, label: 'الرقم الحالي'),
+            const SizedBox(height: 10),
+            _PinField(controller: _next, label: 'الرقم الجديد'),
+            const SizedBox(height: 10),
+            _PinField(controller: _confirm, label: 'تأكيد الرقم الجديد'),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  color: kRose,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: 'حفظ الرقم السري',
+              icon: Icons.check_rounded,
+              onTap: _save,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PinField extends StatelessWidget {
+  const _PinField({required this.controller, required this.label});
+
+  final TextEditingController controller;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      obscureText: true,
+      maxLength: 4,
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(4),
+      ],
+      style: const TextStyle(
+        fontSize: 18,
+        letterSpacing: 10,
+        fontWeight: FontWeight.w900,
+      ),
+      decoration: InputDecoration(
+        labelText: label,
+        counterText: '',
+        prefixIcon: const Icon(Icons.lock_outline_rounded, size: 19),
+      ),
+    );
+  }
+}
+
+class _AddressSheet extends StatefulWidget {
+  const _AddressSheet({required this.address, required this.zoneName});
+
+  final Address address;
+  final String zoneName;
+
+  @override
+  State<_AddressSheet> createState() => _AddressSheetState();
+}
+
+class _AddressSheetState extends State<_AddressSheet> {
+  late final TextEditingController _receiver;
+  late final TextEditingController _phone;
+  late final TextEditingController _label;
+  late final TextEditingController _details;
+
+  @override
+  void initState() {
+    super.initState();
+    _receiver = TextEditingController(text: widget.address.receiver);
+    _phone = TextEditingController(text: widget.address.phone);
+    _label = TextEditingController(text: widget.address.label);
+    _details = TextEditingController(text: widget.address.details);
+  }
+
+  @override
+  void dispose() {
+    _receiver.dispose();
+    _phone.dispose();
+    _label.dispose();
+    _details.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SheetHeader(
+              title: 'عنوان التوصيل',
+              subtitle: 'الزون: ${widget.zoneName}',
+              icon: Icons.location_on_rounded,
+              onClose: () => Navigator.pop(context),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _receiver,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
+                labelText: 'اسم المستلم',
+                prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _phone,
+              keyboardType: TextInputType.phone,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(11),
+              ],
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
+                labelText: 'رقم الموبايل',
+                prefixIcon: Icon(Icons.phone_outlined, size: 19),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
+                labelText: 'اسم العنوان (البيت / الشغل)',
+                prefixIcon: Icon(Icons.bookmark_border_rounded, size: 19),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _details,
+              maxLines: 2,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(
+                labelText: 'تفاصيل العنوان',
+                prefixIcon: Icon(Icons.location_on_outlined, size: 19),
+              ),
+            ),
+            const SizedBox(height: 18),
+            PrimaryButton(
+              label: 'حفظ العنوان',
+              icon: Icons.check_rounded,
+              onTap: () {
+                Navigator.pop(
+                  context,
+                  Address(
+                    label: _label.text.trim().isEmpty
+                        ? 'البيت'
+                        : _label.text.trim(),
+                    details: _details.text.trim(),
+                    zoneName: widget.address.zoneName,
+                    receiver: _receiver.text.trim(),
+                    phone: _phone.text.trim(),
+                    lat: widget.address.lat,
+                    lng: widget.address.lng,
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AboutRow extends StatelessWidget {
+  const _AboutRow({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: kBlue.withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: kBlue, size: 17),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: kInk,
+                  ),
+                ),
+                Text(
+                  body,
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    color: kMuted,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+/// The customer's avatar with a small camera badge, so it is obvious it can be
+/// tapped to change the picture.
+class _ProfilePhoto extends StatelessWidget {
+  const _ProfilePhoto({
+    required this.name,
+    required this.photoBase64,
+    required this.onTap,
+  });
+
+  final String name;
+  final String? photoBase64;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          AvatarCircle(name: name, size: 56, photoBase64: photoBase64),
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: kBlue, width: 1.4),
+              ),
+              child: const Icon(Icons.photo_camera_rounded,
+                  size: 11, color: kBlue),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

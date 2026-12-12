@@ -1,0 +1,39 @@
+const {PGlite}=require('@electric-sql/pglite'),fs=require('fs'),assert=require('assert');
+(async()=>{const db=new PGlite();await db.exec(`create role anon;create role authenticated;create schema auth;create function auth.uid() returns uuid language sql as $$select '00000000-0000-4000-8000-000000000002'::uuid$$;create table profiles(id uuid primary key,role text,points integer not null default 0);create table orders(id uuid primary key,user_id uuid references profiles(id),driver_id uuid references profiles(id),status text,dispatched_at timestamptz,total numeric);insert into profiles values('00000000-0000-4000-8000-000000000001','customer',0),('00000000-0000-4000-8000-000000000002','driver',0);insert into orders values('00000000-0000-4000-8000-000000000011','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','onTheWay',now(),100),('00000000-0000-4000-8000-000000000012','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','onTheWay',now(),200);`);
+let tracking=fs.readFileSync(require('path').join(__dirname,'../supabase/migrations/20261123_order_tracking.sql'),'utf8');tracking=tracking.slice(0,tracking.indexOf('do $$ begin'));await db.exec(tracking);for(let i=0;i<65;i++)await db.exec(`select share_order_location('00000000-0000-4000-8000-000000000011',30.${i},31,10);`);let r=await db.query('select jsonb_array_length(trail) n from order_driver_locations');assert.equal(r.rows[0].n,60);console.log('PASS tracking RPC keeps max60 real points');
+await db.exec("select share_order_location('00000000-0000-4000-8000-000000000011',0,0,0,true)");r=await db.query('select count(*) n from order_driver_locations');assert.equal(Number(r.rows[0].n),0);console.log('PASS stop removes current location and trail');await db.exec("select share_order_location('00000000-0000-4000-8000-000000000011',30,31,10)");
+await db.exec(fs.readFileSync(require('path').join(__dirname,'../supabase/migrations/20261123_loyalty_atomic.sql'),'utf8'));
+await Promise.all([db.exec("update orders set status='delivered' where id='00000000-0000-4000-8000-000000000011'"),db.exec("update orders set status='delivered' where id='00000000-0000-4000-8000-000000000012'")]);r=await db.query("select points from profiles where role='customer'");assert.equal(r.rows[0].points,30);console.log('PASS two delivered orders add30 total points');r=await db.query('select count(*) n from order_driver_locations');assert.equal(Number(r.rows[0].n),0);console.log('PASS completion deletes current trail');await db.exec("update orders set status='onTheWay';update orders set status='delivered'");r=await db.query("select points from profiles where role='customer'");assert.equal(r.rows[0].points,30);console.log('PASS status replay cannot award twice');r=await db.query('select count(*) n from order_loyalty_awards');assert.equal(Number(r.rows[0].n),2);console.log('PASS exactly2 award ledger rows');
+await db.exec(`create or replace function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.uid',true),'')::uuid$$;grant usage on schema auth to authenticated;grant select on profiles,orders to authenticated;set test.uid='00000000-0000-4000-8000-000000000002';set role authenticated;`);
+await db.exec("select share_order_location('00000000-0000-4000-8000-000000000011',0,0,0,true)");
+let denied=false;try{await db.exec("select share_order_location('00000000-0000-4000-8000-000000000011',30,31,10)");}catch(_){denied=true;}assert(denied);console.log('PASS delivered order rejects new tracking reports');
+await db.exec("reset role;update orders set status='onTheWay' where id='00000000-0000-4000-8000-000000000011';set test.uid='00000000-0000-4000-8000-000000000002';set role authenticated;select share_order_location('00000000-0000-4000-8000-000000000011',30,31,10)");
+await db.exec("set test.uid='00000000-0000-4000-8000-000000000003'");r=await db.query('select count(*) n from order_driver_locations');assert.equal(Number(r.rows[0].n),0);denied=false;try{await db.exec("select share_order_location('00000000-0000-4000-8000-000000000011',30,31,10)");}catch(_){denied=true;}assert(denied);console.log('PASS unrelated user cannot read or write tracking');await db.exec("set test.uid='00000000-0000-4000-8000-000000000001'");r=await db.query('select count(*) n from order_driver_locations');assert.equal(Number(r.rows[0].n),1);console.log('PASS order customer can read active tracking');await db.exec('reset role');
+await db.exec(fs.readFileSync(require('path').join(__dirname,'../supabase/migrations/20261123_driver_ratings.sql'),'utf8'));
+await db.exec("set test.uid='00000000-0000-4000-8000-000000000001';set role authenticated;select rate_delivered_driver('00000000-0000-4000-8000-000000000012',4,'test');select rate_delivered_driver('00000000-0000-4000-8000-000000000012',1,'repeat')");r=await db.query('select stars from driver_ratings');assert.equal(r.rows.length,1);assert.equal(r.rows[0].stars,4);console.log('PASS rating saved once and immutable');denied=false;try{await db.exec("select rate_delivered_driver('00000000-0000-4000-8000-000000000011',5,'active')");}catch(_){denied=true;}assert(denied);console.log('PASS active order cannot be rated');await db.exec("set test.uid='00000000-0000-4000-8000-000000000003'");r=await db.query('select count(*) n from driver_ratings');assert.equal(Number(r.rows[0].n),0);denied=false;try{await db.exec("select rate_delivered_driver('00000000-0000-4000-8000-000000000012',5,'foreign')");}catch(_){denied=true;}assert(denied);console.log('PASS unrelated user cannot read or create rating');await db.exec('reset role');
+
+// Reassignment must remove the previous driver's trail and revoke their writes.
+await db.exec("insert into profiles values('00000000-0000-4000-8000-000000000003','driver',0),('00000000-0000-4000-8000-000000000004','merchant',0);update orders set driver_id='00000000-0000-4000-8000-000000000003' where id='00000000-0000-4000-8000-000000000011'");
+r=await db.query('select count(*) n from order_driver_locations');assert.equal(Number(r.rows[0].n),0);
+await db.exec("set test.uid='00000000-0000-4000-8000-000000000002';set role authenticated");
+denied=false;try{await db.exec("select share_order_location('00000000-0000-4000-8000-000000000011',30,31,10)");}catch(_){denied=true;}assert(denied);
+await db.exec("set test.uid='00000000-0000-4000-8000-000000000003';select share_order_location('00000000-0000-4000-8000-000000000011',30,31,10)");
+console.log('PASS reassignment deletes old trail and denies old driver');
+for(const values of ['91,31,10','30,181,10','30,31,-1','null,31,10']){
+ denied=false;try{await db.exec(`select share_order_location('00000000-0000-4000-8000-000000000011',${values})`);}catch(_){denied=true;}assert(denied);
+}
+console.log('PASS invalid tracking coordinates rejected server-side');
+r=await db.query('select count(*) n from order_loyalty_awards');assert.equal(Number(r.rows[0].n),0);
+await db.exec("set test.uid='00000000-0000-4000-8000-000000000001'");
+r=await db.query('select count(*) n from order_loyalty_awards');assert.equal(Number(r.rows[0].n),2);
+denied=false;try{await db.exec("update order_loyalty_awards set points=999");}catch(_){denied=true;}assert(denied);
+await db.exec("set test.uid='00000000-0000-4000-8000-000000000004'");
+r=await db.query('select count(*) n from order_loyalty_awards');assert.equal(Number(r.rows[0].n),2);
+console.log('PASS loyalty ledger private to customer and merchant with no client writes');
+await db.exec("set test.uid='00000000-0000-4000-8000-000000000001'");
+for(const args of ["0,''","6,''","null,''","5,repeat('x',501)"]){
+ denied=false;try{await db.exec(`select rate_delivered_driver('00000000-0000-4000-8000-000000000012',${args})`);}catch(_){denied=true;}assert(denied);
+}
+console.log('PASS invalid rating values rejected before duplicate handling');
+await db.exec('reset role');
+await db.close();})().catch(e=>{console.error(e);process.exit(1)});

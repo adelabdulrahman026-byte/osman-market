@@ -1,0 +1,568 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../core/theme.dart';
+import '../models.dart';
+import '../services/supabase_service.dart';
+import '../widgets/ui.dart';
+import '../widgets/othman_logo.dart';
+import 'state.dart';
+
+/// One catalog row as the merchant search sees it: the product plus the
+/// merchant lock (fields he set by hand) and whether it is hidden.
+class CatalogHit {
+  CatalogHit(this.raw);
+
+  final Map<String, dynamic> raw;
+
+  String get id => raw['id']?.toString() ?? '';
+  String get name => raw['name']?.toString() ?? '';
+  String get barcode => raw['barcode']?.toString() ?? '';
+  String get imageUrl => raw['image_url']?.toString() ?? '';
+  String get categoryId => raw['category_id']?.toString() ?? '';
+  double get price => (raw['price'] as num?)?.toDouble() ?? 0;
+  int get stock => (raw['stock'] as num?)?.toInt() ?? 0;
+  bool get active => raw['is_active'] != false;
+  List<String> get locked => [
+        for (final f in (raw['merchant_locked'] as List? ?? const []))
+          f.toString(),
+      ];
+  bool isLocked(String field) => locked.contains(field);
+}
+
+/// Server calls for merchant catalog editing. All of them are database
+/// functions that check the caller is a merchant; the lock lives in the
+/// database so the catalog sync cannot overwrite a hand edit.
+class CatalogEditApi {
+  CatalogEditApi._();
+
+  static final instance = CatalogEditApi._();
+
+  String lastError = '';
+
+  String _clean(Object error) {
+    final text = error.toString();
+    final m = RegExp(r'message[:=]\s*([^,}]+)').firstMatch(text);
+    return (m?.group(1) ?? text).trim();
+  }
+
+  /// Search by name (Arabic-tolerant, every word must match) or barcode.
+  /// Returns null on failure (see [lastError]).
+  Future<List<CatalogHit>?> search(String q, {int offset = 0}) async {
+    final client = SupabaseService.instance.client;
+    if (client == null) {
+      lastError = 'مفيش اتصال بالسيرفر';
+      return null;
+    }
+    try {
+      final rows = await client
+          .rpc('merchant_search_products',
+              params: {'q': q, 'lim': 40, 'off': offset})
+          .timeout(const Duration(seconds: 20));
+      return [
+        for (final r in (rows as List).whereType<Map>())
+          CatalogHit(Map<String, dynamic>.from(r)),
+      ];
+    } catch (error) {
+      lastError = _clean(error);
+      return null;
+    }
+  }
+
+  Future<String?> editProduct(String id, Map<String, dynamic> patch,
+      {List<String> unlock = const []}) async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return 'مفيش اتصال بالسيرفر';
+    try {
+      final res = await client
+          .rpc('merchant_edit_product',
+              params: {'p_id': id, 'p_patch': patch, 'p_unlock': unlock})
+          .timeout(const Duration(seconds: 20));
+      if (res is Map && res['ok'] == true) return null;
+      return res is Map
+          ? (res['error']?.toString() ?? 'مقدرناش نحفظ')
+          : 'مقدرناش نحفظ';
+    } catch (error) {
+      return 'مقدرناش نحفظ: ${_clean(error)}';
+    }
+  }
+
+  Future<String?> editCategory(String id, Map<String, dynamic> patch,
+      {List<String> unlock = const []}) async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return 'مفيش اتصال بالسيرفر';
+    try {
+      final res = await client
+          .rpc('merchant_edit_category',
+              params: {'p_id': id, 'p_patch': patch, 'p_unlock': unlock})
+          .timeout(const Duration(seconds: 20));
+      if (res is Map && res['ok'] == true) return null;
+      return res is Map
+          ? (res['error']?.toString() ?? 'مقدرناش نحفظ')
+          : 'مقدرناش نحفظ';
+    } catch (error) {
+      return 'مقدرناش نحفظ: ${_clean(error)}';
+    }
+  }
+}
+
+/// Search any product by name or barcode, tap it, edit it.
+class MerchantCatalogEditPage extends StatefulWidget {
+  const MerchantCatalogEditPage({super.key});
+
+  @override
+  State<MerchantCatalogEditPage> createState() => _CatalogEditState();
+}
+
+class _CatalogEditState extends State<MerchantCatalogEditPage> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  List<CatalogHit> _hits = [];
+  bool _loading = false;
+  bool _more = false;
+  String? _error;
+  int _seq = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _run(reset: true);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () => _run(reset: true));
+  }
+
+  Future<void> _run({required bool reset}) async {
+    final seq = ++_seq;
+    setState(() {
+      _loading = true;
+      if (reset) _error = null;
+    });
+    final offset = reset ? 0 : _hits.length;
+    final result =
+        await CatalogEditApi.instance.search(_query.text.trim(), offset: offset);
+    if (!mounted || seq != _seq) return;
+    setState(() {
+      _loading = false;
+      if (result == null) {
+        _error = CatalogEditApi.instance.lastError;
+      } else {
+        _hits = reset ? result : [..._hits, ...result];
+        _more = result.length >= 40;
+      }
+    });
+  }
+
+  Future<void> _open(CatalogHit hit) async {
+    final changed = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ProductEditSheet(hit: hit),
+    );
+    if (changed == true && mounted) {
+      await _run(reset: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        actions: const [
+          Padding(padding: EdgeInsets.all(8), child: OthmanLogo(size: 40))
+        ],
+        title: const Text('بحث وتعديل المنتجات'),
+        centerTitle: true,
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: TextField(
+              controller: _query,
+              onChanged: _onChanged,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _run(reset: true),
+              decoration: InputDecoration(
+                hintText: 'ابحث بالاسم أو الباركود',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _query.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          _query.clear();
+                          _run(reset: true);
+                        },
+                      ),
+              ),
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('مقدرناش نبحث: $_error',
+                  style: const TextStyle(color: Colors.red)),
+            ),
+          Expanded(
+            child: _hits.isEmpty && !_loading && _error == null
+                ? const EmptyState(
+                    emoji: '🔎',
+                    title: 'مفيش نتيجة',
+                    body: 'جرّب كلمة تانية أو الباركود')
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                    itemCount: _hits.length + 1,
+                    itemBuilder: (_, i) {
+                      if (i == _hits.length) {
+                        if (_loading) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        }
+                        if (_more) {
+                          return TextButton(
+                            onPressed: () => _run(reset: false),
+                            child: const Text('عرض المزيد'),
+                          );
+                        }
+                        return const SizedBox.shrink();
+                      }
+                      final h = _hits[i];
+                      return _HitRow(hit: h, onTap: () => _open(h));
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HitRow extends StatelessWidget {
+  const _HitRow({required this.hit, required this.onTap});
+
+  final CatalogHit hit;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: kCard,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: kLine),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(hit.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: kInk)),
+                    const SizedBox(height: 4),
+                    Wrap(spacing: 8, runSpacing: 2, children: [
+                      Text('${hit.price.toStringAsFixed(hit.price % 1 == 0 ? 0 : 2)} ج',
+                          style: const TextStyle(
+                              fontSize: 12, fontWeight: FontWeight.w800)),
+                      Text('الكمية ${hit.stock}',
+                          style: const TextStyle(fontSize: 11.5)),
+                      if (hit.barcode.isNotEmpty)
+                        Text(hit.barcode,
+                            style: const TextStyle(fontSize: 11.5)),
+                      if (!hit.active)
+                        const Text('مخفي',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.red,
+                                fontWeight: FontWeight.w800)),
+                      if (hit.locked.isNotEmpty)
+                        const Text('معدّل بإيدك 🔒',
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: kBlue,
+                                fontWeight: FontWeight.w800)),
+                    ]),
+                  ],
+                ),
+              ),
+              const Icon(Icons.edit_rounded, size: 18, color: kBlue),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProductEditSheet extends StatefulWidget {
+  const _ProductEditSheet({required this.hit});
+
+  final CatalogHit hit;
+
+  @override
+  State<_ProductEditSheet> createState() => _ProductEditSheetState();
+}
+
+class _ProductEditSheetState extends State<_ProductEditSheet> {
+  late final _name = TextEditingController(text: widget.hit.name);
+  late final _price = TextEditingController(
+      text: widget.hit.price % 1 == 0
+          ? widget.hit.price.toStringAsFixed(0)
+          : widget.hit.price.toString());
+  late final _stock = TextEditingController(text: '${widget.hit.stock}');
+  late String _category = widget.hit.categoryId;
+  late String _image = widget.hit.imageUrl;
+  late bool _active = widget.hit.active;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _price.dispose();
+    _stock.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickImage() async {
+    final file = await ImagePicker().pickImage(
+        source: ImageSource.gallery, maxWidth: 1024, imageQuality: 82);
+    if (file == null) return;
+    final url = await MerchantState.instance.uploadProductImage(
+        await file.readAsBytes(), file.name.split('.').last,
+        localPath: file.path);
+    if (!mounted) return;
+    if (url == null) {
+      setState(() => _error = 'تعذر رفع الصورة');
+      return;
+    }
+    setState(() => _image = url);
+  }
+
+  Future<void> _save() async {
+    if (_busy) return;
+    final h = widget.hit;
+    final name = _name.text.trim();
+    final price = double.tryParse(_price.text.trim());
+    final stock = int.tryParse(_stock.text.trim());
+    if (name.isEmpty) {
+      setState(() => _error = 'اكتب اسم المنتج');
+      return;
+    }
+    if (price == null || !price.isFinite || price <= 0) {
+      setState(() => _error = 'اكتب سعر أكبر من صفر');
+      return;
+    }
+    if (stock == null || stock < 0) {
+      setState(() => _error = 'اكتب كمية صحيحة');
+      return;
+    }
+    // Only what actually changed is sent, so only that becomes locked.
+    final patch = <String, dynamic>{
+      if (name != h.name) 'name': name,
+      if (price != h.price) 'price': price,
+      if (stock != h.stock) 'stock': stock,
+      if (_category != h.categoryId) 'category_id': _category,
+      if (_image != h.imageUrl) 'image_url': _image,
+      if (_active != h.active) 'is_active': _active,
+    };
+    if (patch.isEmpty) {
+      Navigator.of(context).pop(false);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await CatalogEditApi.instance.editProduct(h.id, patch);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
+    Navigator.of(context).pop(true);
+  }
+
+  /// Hand the price back to the site: clears the lock; the next sync pass
+  /// (within about 10 minutes) puts the site price back.
+  Future<void> _backToSite(String field) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final error = await CatalogEditApi.instance
+        .editProduct(widget.hit.id, const {},
+            unlock: field == '*' ? widget.hit.locked : [field]);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _busy = false;
+        _error = error;
+      });
+      return;
+    }
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('رجّعناه للموقع. هيتحدّث في خلال حوالي ١٠ دقايق')));
+    Navigator.of(context).pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = widget.hit;
+    final cats = MerchantState.instance.categories;
+    final hasCat = cats.any((c) => c.id == _category);
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: kCard,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('تعديل المنتج',
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w900, color: kInk)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: _name,
+                decoration: InputDecoration(
+                    labelText: 'الاسم${h.isLocked('name') ? '  🔒' : ''}'),
+              ),
+              const SizedBox(height: 8),
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: _price,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                    decoration: InputDecoration(
+                        labelText: 'السعر${h.isLocked('price') ? '  🔒' : ''}'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _stock,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                        labelText:
+                            'الكمية${h.isLocked('stock') ? '  🔒' : ''}'),
+                  ),
+                ),
+              ]),
+              if (h.isLocked('price'))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _busy ? null : () => _backToSite('price'),
+                    icon: const Icon(Icons.sync_rounded, size: 18),
+                    label: const Text('رجّع لسعر الموقع'),
+                  ),
+                ),
+              if (h.locked.any((f) => f != 'price'))
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _busy ? null : () => _backToSite('*'),
+                    icon: const Icon(Icons.lock_open_rounded, size: 18),
+                    label: const Text('فك القفل عن كل الحقول'),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: hasCat ? _category : null,
+                isExpanded: true,
+                decoration: InputDecoration(
+                    labelText:
+                        'القسم${h.isLocked('category_id') ? '  🔒' : ''}'),
+                items: [
+                  for (final c in cats)
+                    DropdownMenuItem(
+                        value: c.id,
+                        child: Text(c.name, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() => _category = v ?? ''),
+              ),
+              const SizedBox(height: 4),
+              Row(children: [
+                TextButton.icon(
+                  onPressed: _pickImage,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: Text(_image == h.imageUrl
+                      ? 'تغيير الصورة'
+                      : 'تم اختيار صورة جديدة ✓'),
+                ),
+                if (h.isLocked('image_url'))
+                  const Text('🔒', style: TextStyle(fontSize: 14)),
+              ]),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _active,
+                onChanged: (v) => setState(() => _active = v),
+                title: Text(_active ? 'ظاهر للعملاء' : 'مخفي عن العملاء',
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.w800)),
+              ),
+              if (h.locked.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 6),
+                  child: Text(
+                      '🔒 اللي عدّلته بإيدك بيفضل زي ما هو، والمزامنة مش هتغيّره.',
+                      style: TextStyle(fontSize: 11.5, color: kBlue)),
+                ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(_error!,
+                      style: const TextStyle(color: Colors.red, fontSize: 12)),
+                ),
+              SoftButton(
+                label: _busy ? 'جاري الحفظ...' : 'حفظ',
+                icon: Icons.check_rounded,
+                color: kBlue,
+                expand: true,
+                onTap: _busy ? null : _save,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

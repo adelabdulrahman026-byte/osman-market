@@ -1,0 +1,557 @@
+import 'dart:math' as math;
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import '../core/config.dart';
+import '../services/customer_password_service.dart';
+import 'motion.dart';
+
+/// Signup / password recovery card. Same look as the customer login: mascot
+/// header, pill fields, gradient button, waves. Step 1 collects the details
+/// and password, step 2 takes the WhatsApp code in animated boxes.
+class CustomerAccountDialog extends StatefulWidget {
+  const CustomerAccountDialog({super.key, required this.reset});
+  final bool reset;
+  @override
+  State<CustomerAccountDialog> createState() => _CustomerAccountDialogState();
+}
+
+class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
+  static const _ink = Color(0xFF002664);
+  final phone = TextEditingController(),
+      name = TextEditingController(),
+      code = TextEditingController(),
+      password = TextEditingController();
+  bool sent = false, busy = false, success = false, _hidden = true;
+  String? error;
+  int errorTick = 0, _left = 0;
+  Timer? _timer;
+  @override
+  void dispose() {
+    _timer?.cancel();
+    phone.dispose();
+    name.dispose();
+    code.dispose();
+    password.dispose();
+    super.dispose();
+  }
+
+  void _startCountdown() {
+    _timer?.cancel();
+    _left = 180;
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => _left = _left > 0 ? _left - 1 : 0);
+      if (_left == 0) t.cancel();
+    });
+  }
+
+  String _msg(Object e) =>
+      e is FormatException ? e.message : e.toString().replaceFirst('Exception: ', '');
+
+  Future<void> submit() async {
+    if (busy || success) return;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      final purpose = widget.reset ? 'reset' : 'signup';
+      if (!sent) {
+        if (password.text.length < 6 || password.text.length > 128) {
+          throw const FormatException('كلمة المرور من ٦ إلى ١٢٨ حرف أو رقم');
+        }
+        if (!widget.reset && name.text.trim().length < 3) {
+          throw const FormatException('اكتب اسمك الكامل');
+        }
+        await CustomerPasswordService.instance.request(phone.text, purpose);
+        if (mounted) {
+          setState(() => sent = true);
+          _startCountdown();
+        }
+      } else {
+        await CustomerPasswordService.instance.confirm(
+            phone: phone.text,
+            purpose: purpose,
+            code: code.text,
+            password: password.text,
+            name: name.text);
+        if (!mounted) return;
+        setState(() => success = true);
+        await Future<void>.delayed(const Duration(milliseconds: 1400));
+        if (mounted) Navigator.pop(context, phone.text);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          error = _msg(e);
+          if (sent) {
+            errorTick++;
+            code.clear();
+          }
+        });
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> resend() async {
+    if (_left > 0 || busy) return;
+    setState(() {
+      busy = true;
+      error = null;
+      code.clear();
+    });
+    try {
+      await CustomerPasswordService.instance
+          .request(phone.text, widget.reset ? 'reset' : 'signup');
+      _startCountdown();
+    } catch (e) {
+      if (mounted) setState(() => error = _msg(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+        // Light page background: the content card used to end mid-screen and
+        // leave a big empty blue area under it.
+        backgroundColor: const Color(0xFFF5F8FF),
+        body: SafeArea(
+            child: LayoutBuilder(builder: (context, size) {
+          final width = size.maxWidth > 520 ? 520.0 : size.maxWidth;
+          // The artwork carries «عثمان ماركت» near its bottom edge, so it keeps
+          // its own aspect ratio instead of being cropped to a quarter screen.
+          final heroH = width * .765;
+          return SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Center(
+                  child: SizedBox(
+                      width: width,
+                      child: ColoredBox(
+                          color: const Color(0xFFF5F8FF),
+                          child: Column(children: [
+                            Stack(children: [
+                              Image.asset('assets/customer_login_hero.jpg',
+                                  width: width,
+                                  height: heroH,
+                                  fit: BoxFit.cover,
+                                  alignment: Alignment.topCenter),
+                              PositionedDirectional(
+                                  top: 6,
+                                  start: 6,
+                                  child: IconButton.filledTonal(
+                                      tooltip: 'رجوع',
+                                      onPressed: busy
+                                          ? null
+                                          : () => Navigator.pop(context),
+                                      icon: const Icon(
+                                          Icons.arrow_forward_rounded))),
+                            ]),
+                            Padding(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: width < 360 ? 22 : 38,
+                                    vertical: 6),
+                                child: AnimatedSize(
+                                    duration:
+                                        const Duration(milliseconds: 280),
+                                    curve: Curves.easeOutCubic,
+                                    alignment: Alignment.topCenter,
+                                    child: AnimatedSwitcher(
+                                        duration:
+                                            const Duration(milliseconds: 360),
+                                        transitionBuilder: (c, a) =>
+                                            FadeTransition(
+                                                opacity: a,
+                                                child: SlideTransition(
+                                                    position: Tween(
+                                                            begin:
+                                                                const Offset(
+                                                                    -.12, 0),
+                                                            end: Offset.zero)
+                                                        .animate(a),
+                                                    child: c)),
+                                        child: sent
+                                            ? _otpStep()
+                                            : _detailsStep()))),
+                            if (error != null)
+                              Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                      24, 6, 24, 0),
+                                  child: Text(error!,
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                          color: Color(0xFFDC2626),
+                                          fontWeight: FontWeight.bold))),
+                            if (busy) const LinearProgressIndicator(),
+                            const SizedBox(height: 18),
+                          ])))));
+        })));
+  }
+
+  Widget _title(String t, String sub) => Column(children: [
+        Text(t,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 24, fontWeight: FontWeight.w900, color: _ink)),
+        const SizedBox(height: 4),
+        Text(sub,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: Color(0xFF4B5870))),
+        const SizedBox(height: 14),
+      ]);
+
+  Widget _detailsStep() => Column(key: const ValueKey('details'), children: [
+        FadeSlideIn(
+            child: _title(widget.reset ? 'استرجاع كلمة المرور' : 'إنشاء حساب جديد',
+                widget.reset
+                    ? 'اكتب رقمك وكلمة المرور الجديدة، وبعدها أكد التغيير بكود واتساب'
+                    : 'اكتب بياناتك وكلمة المرور، وهنبعتلك كود تأكيد على رقمك')),
+        if (!widget.reset) ...[
+          FadeSlideIn(
+              delay: const Duration(milliseconds: 80),
+              child: _field(name, 'الاسم الكامل', Icons.person_outline_rounded)),
+          const SizedBox(height: 10),
+        ],
+        FadeSlideIn(
+            delay: const Duration(milliseconds: 150),
+            child: _field(phone, 'رقم الموبايل', Icons.phone_android_rounded,
+                keyboard: TextInputType.phone)),
+        const SizedBox(height: 10),
+        FadeSlideIn(
+            delay: const Duration(milliseconds: 220),
+            child: _field(password, 'كلمة المرور', Icons.lock_outline_rounded,
+                secret: true, helper: 'من ٦ إلى ١٢٨ حرف أو رقم')),
+        const SizedBox(height: 16),
+        FadeSlideIn(
+            delay: const Duration(milliseconds: 300),
+            child: _gradientButton(
+                widget.reset ? 'أرسل كود التأكيد' : 'إنشاء الحساب',
+                Icons.arrow_back_rounded)),
+        const SizedBox(height: 4),
+        TextButton(
+            onPressed: busy ? null : () => Navigator.pop(context),
+            child: const Text('إلغاء')),
+        if (!widget.reset) ...[
+          const SizedBox(height: 14),
+          _SignupOptions(onPhone: submit),
+        ],
+      ]);
+
+  Widget _otpStep() => Column(key: const ValueKey('otp'), children: [
+        FadeSlideIn(
+            child: Floating(
+                amplitude: 5,
+                child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(colors: [
+                          Color(0xFF19C5F3),
+                          Color(0xFF0061E9)
+                        ])),
+                    child: Icon(
+                        success
+                            ? Icons.verified_rounded
+                            : Icons.mark_chat_read_rounded,
+                        color: Colors.white,
+                        size: 32)))),
+        const SizedBox(height: 10),
+        FadeSlideIn(
+            delay: const Duration(milliseconds: 80),
+            child: _title(success ? 'تم تأكيد حسابك' : 'اكتب كود التأكيد',
+                success ? 'جاري تجهيز تسجيل الدخول' : 'هنبعتلك كود من ٦ أرقام على ${phone.text}')),
+        if (AppConfig.isDemo && !success)
+          Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text('عرض تجريبي فقط. الكود 123456، لا يتم إرسال واتساب',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 12, color: Color(0xFF4B5870)))),
+        Stack(alignment: Alignment.center, children: [
+          OtpBoxes(
+              controller: code,
+              errorTick: errorTick,
+              success: success,
+              enabled: !busy && !success,
+              onCompleted: (_) => Future<void>.delayed(
+                  const Duration(milliseconds: 350), submit)),
+          if (success) const ConfettiBurst(size: 260),
+        ]),
+        const SizedBox(height: 14),
+        if (!success)
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                    value: _left / 180,
+                    strokeWidth: 3,
+                    color: const Color(0xFF0061E9),
+                    backgroundColor: const Color(0xFFDCE8FF))),
+            const SizedBox(width: 10),
+            _left > 0
+                ? Flexible(child: Text(
+                    'إعادة الإرسال بعد ${_left ~/ 60}:${(_left % 60).toString().padLeft(2, '0')}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFF4B5870))))
+                : Flexible(child: TextButton(
+                    onPressed: resend, child: const Text('مستلمتش كود؟ ابعت تاني'))),
+          ]),
+        const SizedBox(height: 10),
+        if (!success)
+          _gradientButton('تأكيد وحفظ', Icons.check_rounded),
+        if (!success)
+          TextButton(
+              onPressed: busy
+                  ? null
+                  : () => setState(() {
+                        sent = false;
+                        error = null;
+                        code.clear();
+                        _timer?.cancel();
+                      }),
+              child: const Text('تعديل البيانات')),
+      ]);
+
+  Widget _field(TextEditingController c, String hint, IconData icon,
+          {TextInputType? keyboard, bool secret = false, String? helper}) =>
+      SizedBox(
+          height: 48,
+          child: TextField(
+              controller: c,
+              obscureText: secret && _hidden,
+              keyboardType: keyboard ??
+                  (secret ? TextInputType.visiblePassword : TextInputType.text),
+              decoration: InputDecoration(
+                  labelText: hint,
+                  labelStyle:
+                      const TextStyle(fontSize: 14, color: Color(0xFF5D6677)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  filled: true,
+                  fillColor: const Color(0xFFEAF0FF),
+                  helperText: helper,
+                  helperStyle: const TextStyle(
+                      fontSize: 10.5, color: Color(0xFF5D6677)),
+                  helperMaxLines: 1,
+                  prefixIcon:
+                      Icon(icon, size: 22, color: const Color(0xFF162E4A)),
+                  suffixIcon: secret
+                      ? IconButton(
+                          onPressed: () => setState(() => _hidden = !_hidden),
+                          icon: Icon(
+                              _hidden
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 20,
+                              color: const Color(0xFF687280)))
+                      : null,
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: const BorderSide(color: Color(0xFFB1B9CB))),
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: const BorderSide(color: Color(0xFFB1B9CB))),
+                  focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(28),
+                      borderSide: const BorderSide(
+                          color: Color(0xFF0061E9), width: 2)))));
+
+  Widget _gradientButton(String label, IconData icon) => Pressable(
+      onTap: busy ? null : submit,
+      child: Container(
+          height: 48,
+          decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: busy
+                      ? const [Color(0xFF9DB6D8), Color(0xFF7C94B8)]
+                      : const [
+                          Color(0xFF19C5F3),
+                          Color(0xFF0061E9),
+                          Color(0xFF002A96)
+                        ]),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x33005ED5),
+                    blurRadius: 12,
+                    offset: Offset(0, 5))
+              ]),
+          child: Center(
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Flexible(child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900))),
+            const SizedBox(width: 10),
+            CircleAvatar(
+                radius: 14,
+                backgroundColor: Colors.white,
+                child: Icon(icon, color: const Color(0xFF0055BB), size: 21))
+          ]))));
+}
+
+/// The sign-in routes under the form: three equal, full-width pill buttons in
+/// the same shape, one per route. The phone route is the live one; the other
+/// two answer with a single line on screen until their accounts are wired up.
+class _SignupOptions extends StatelessWidget {
+  const _SignupOptions({required this.onPhone});
+
+  final VoidCallback onPhone;
+
+  void _notReady(BuildContext context, String provider) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF162E4A),
+        content: Text('الدخول ب$provider لسه مش متاح، استخدم رقم موبايلك',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+      ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _PillButton(
+          label: 'متابعة برقم الموبايل',
+          leading: const _PhoneMark(),
+          onTap: onPhone,
+        ),
+        const SizedBox(height: 10),
+        _PillButton(
+          label: 'متابعة بجوجل',
+          leading: const _GoogleMark(),
+          onTap: () => _notReady(context, 'جوجل'),
+        ),
+        const SizedBox(height: 10),
+        _PillButton(
+          label: 'متابعة بفيسبوك',
+          leading: const SizedBox(
+            width: 20,
+            height: 20,
+            child: Icon(Icons.facebook_rounded,
+                size: 20, color: Color(0xFF1877F2)),
+          ),
+          onTap: () => _notReady(context, 'فيسبوك'),
+        ),
+      ],
+    );
+  }
+}
+
+/// One outlined pill: thin grey outline, white fill, mark then label.
+class _PillButton extends StatelessWidget {
+  const _PillButton(
+      {required this.label, required this.leading, required this.onTap});
+
+  final String label;
+  final Widget leading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        height: 52,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: const Color(0xFFCBD5E4), width: 1.2),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            leading,
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF162E4A)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The handset, sized to the same optical box as the Google and Facebook
+/// marks so the three pills carry marks of one weight.
+class _PhoneMark extends StatelessWidget {
+  const _PhoneMark();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+        width: 20,
+        height: 20,
+        child: Icon(Icons.phone_rounded, size: 20, color: Color(0xFF162E4A)),
+      );
+}
+
+/// The four-colour Google G, drawn so it needs no asset.
+class _GoogleMark extends StatelessWidget {
+  const _GoogleMark();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+        width: 20,
+        height: 20,
+        child: CustomPaint(painter: _GooglePainter()),
+      );
+}
+
+class _GooglePainter extends CustomPainter {
+  const _GooglePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width / 2, size.height / 2);
+    final r = size.width * .46;
+    final rect = Rect.fromCircle(center: c, radius: r);
+    const stroke = 4.0;
+    final deg = math.pi / 180;
+
+    Paint arc(Color color) => Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke;
+
+    canvas.drawArc(rect, -140 * deg, 100 * deg, false, arc(const Color(0xFFEA4335)));
+    canvas.drawArc(rect, 140 * deg, 60 * deg, false, arc(const Color(0xFFFBBC05)));
+    canvas.drawArc(rect, 52 * deg, 88 * deg, false, arc(const Color(0xFF34A853)));
+    canvas.drawArc(rect, -40 * deg, 92 * deg, false, arc(const Color(0xFF4285F4)));
+    canvas.drawRect(
+      Rect.fromLTWH(c.dx - 0.5, c.dy - stroke / 2, r + 0.5, stroke),
+      Paint()..color = const Color(0xFF4285F4),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GooglePainter old) => false;
+}
+

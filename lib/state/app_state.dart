@@ -1,0 +1,2347 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
+
+import 'package:flutter/foundation.dart' hide Category;
+import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
+
+import '../core/config.dart';
+import '../core/format.dart';
+import '../data/demo_data.dart';
+import '../data/price_lock.dart';
+import '../data/server_catalog.dart';
+import '../models.dart';
+import '../services/auth_service.dart';
+import '../services/location_service.dart';
+import '../services/notification_service.dart';
+import '../services/push_service.dart';
+import '../services/payment_service.dart';
+import '../services/storage_service.dart';
+import '../services/secure_session_storage.dart';
+import '../services/supabase_service.dart';
+
+enum AppPhase { booting, auth, ready }
+
+class PromoResult {
+  const PromoResult({required this.ok, required this.message});
+  final bool ok;
+  final String message;
+}
+
+class ZoneVoteResult {
+  const ZoneVoteResult({required this.ok, required this.message, this.zone});
+  final bool ok;
+  final String message;
+  final Zone? zone;
+}
+
+/// The single source of truth for the demo + production-ready app.
+class AppState extends ChangeNotifier {
+  /// Live server→app order/payment events (substitution offers, capture
+  /// confirmations...). Wired in boot() and finishAuth().
+  RealtimeChannel? _serverNotificationsChannel;
+
+  AppState();
+
+  static const _kProfile = 'osman.profile';
+  static const _kCart = 'osman.cart';
+  static const _kFavorites = 'osman.favorites';
+  static const _kOrders = 'osman.orders';
+  static const _kNotifications = 'osman.notifications';
+  static const _kZone = 'osman.zone';
+  static const _kAddress = 'osman.address';
+  static const _kVotes = 'osman.votes';
+  static const _kZoneVotes = 'osman.zone_votes';
+  static const _kCustomZones = 'osman.custom_zones';
+  static const _kPromo = 'osman.promo';
+  static const _kDismissedOffers = 'osman.dismissed_offers';
+  static const _kNotificationsEnabled = 'osman.notifications_enabled';
+  static const _kSequence = 'osman.sequence';
+  static const _kUnsent = 'osman.unsent_orders';
+
+  AppPhase phase = AppPhase.booting;
+
+  /// True while the signed-in app waits behind the biometric lock screen.
+  bool locked = false;
+  bool initialized = false;
+
+  UserProfile? profile;
+  bool serverPointsVerified = false;
+
+  int tab = 0;
+  String selectedCategory = 'all';
+
+  final List<CartLine> cart = [];
+  final Set<String> favorites = {};
+
+  final List<Order> orders = [];
+  final List<AppNotification> notifications = [];
+
+  final List<Zone> zones = List.of(demoZones);
+  final List<Zone> _customZones = [];
+  final Map<String, int> _zoneVotes = {};
+  final Set<String> votedZoneIds = {};
+
+  Zone? zone;
+  GeoPoint? currentPoint;
+
+  /// Neighbourhood name for [currentPoint], filled after the fix.
+  String? placeLabel;
+
+  /// Closest zone when the fix lands outside every delivery zone.
+  Zone? nearestZone;
+
+  bool locating = false;
+  String? locationError;
+  bool locationPermissionDenied = false;
+  bool locationServiceDisabled = false;
+
+  Address address = demoAddress;
+  final List<Address> savedAddresses = [];
+
+  String? _promoCode;
+  double _promoRate = 0;
+  String? paymentError;
+
+  /// Last order-sync problem, surfaced in the orders screen. `null` when the
+  /// latest sync succeeded (or nothing was synced yet).
+  String? syncError;
+
+  /// Server-loaded catalog sections. Each falls back to the bundled demo
+  /// data until the server returns rows for it.
+  List<Product> _serverProducts = const [];
+  List<Category> _serverCategories = const [];
+  List<Shop> _serverShops = const [];
+  List<Brand> _serverBrands = const [];
+  List<PromoBanner> _serverBanners = const [];
+
+  /// Active popup offers curated by the market (newest first).
+  List<Map<String, dynamic>> _serverOffers = const [];
+
+  /// Orders created on this device that never reached the server. They are
+  /// kept so a retry can still send them, but they are never shown as live
+  /// orders.
+  final Set<String> _unsentOrderIds = <String>{};
+
+  List<Order> get unsentOrders =>
+      [for (final order in orders) if (_unsentOrderIds.contains(order.id)) order];
+
+  List<Order> get syncedOrders =>
+      [for (final order in orders) if (!_unsentOrderIds.contains(order.id)) order];
+
+  bool isUnsent(String orderId) => _unsentOrderIds.contains(orderId);
+
+  void _markUnsent(String orderId) {
+    if (_unsentOrderIds.add(orderId)) _persistUnsent();
+  }
+
+  void _markSynced(String orderId) {
+    if (_unsentOrderIds.remove(orderId)) _persistUnsent();
+  }
+
+  void _persistUnsent() {
+    unawaited(StorageService.write(_kUnsent, _unsentOrderIds.join(',')));
+  }
+
+  /// Set when a catalog request failed. The home screen shows a retry
+  /// strip while this is non-null, so a half-filled list never looks
+  /// finished.
+  String? catalogError;
+
+  bool _catalogLoading = false;
+  bool _pagingProducts = false;
+  List<Product>? _popularCache;
+  int _popularCacheKey = -1;
+
+  static const int _kProductPage = 300;
+  static const int _kMaxProductPages = 60;
+
+  /// True while the catalog is being fetched (first page or the pages
+  /// behind it). The poll skips a tick while this is true so downloads
+  /// never stack up on a phone connection.
+  bool get catalogBusy => _catalogLoading || _pagingProducts;
+
+
+  int _orderSequence = 0;
+
+  // ─────────────────────────────  Boot  ─────────────────────────────
+
+  Future<void> boot() async {
+    if (initialized) return;
+    // The launch animation is 1.6 s. Give boot exactly that long, then let the
+    // app through: a slow network must never hold the splash on screen.
+    final capped = _bootWork();
+    await Future.any([
+      capped,
+      Future<void>.delayed(const Duration(milliseconds: 1600)),
+    ]);
+    if (phase == AppPhase.booting) {
+      initialized = true;
+      locked = false;
+      phase = (AppConfig.isDemo && profile == null)
+          ? AppPhase.auth
+          : AppPhase.ready;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _bootWork() async {
+    await StorageService.init();
+    await SupabaseService.instance.init(customerAuth: true);
+    await NotificationService.instance.init();
+    unawaited(PushService.init(appVariant: 'customer'));
+    _restore();
+    if (!AppConfig.isDemo &&
+        (!SupabaseService.instance.hasSession ||
+            !StorageService.readFlag('customer.remember', fallback: true))) {
+      profile = null;
+    }
+    if (!AppConfig.isDemo && profile != null) {
+      profile = profile!.copyWith(points: 0);
+      await refreshServerProfile();
+    }
+    // Guest browsing: the catalog opens without an account; sign-in is
+    // requested only when the customer places an order.
+    if (AppConfig.isDemo) {
+      // Demo/preview keeps the welcome-first boot so the auth flow stays
+      // covered by the suite.
+      phase = profile == null ? AppPhase.auth : AppPhase.ready;
+    } else {
+      phase = AppPhase.ready;
+      // A signed-in customer goes straight to the shop. Biometric belongs to
+      // order confirmation only, so nothing ever locks the app at launch.
+      locked = false;
+      // Legacy builds could switch biometric on at sign-in; that stored value
+      // is cleared here so it can never raise a prompt when the app opens.
+      await StorageService.writeFlag('customer.biometric', false);
+    }
+    initialized = true;
+    notifyListeners();
+    if (profile != null) {
+      unawaited(detectZone(silent: true));
+    }
+    if (SupabaseService.instance.isReady) {
+      unawaited(loadServerCatalog());
+      startCatalogPolling();
+      unawaited(syncOrdersToServer());
+      unawaited(recheckCartPrices());
+      _subscribeServerNotifications();
+    }
+  }
+
+  /// Pulls products, categories, shops, banners and zones from Supabase.
+  /// Any section that comes back empty keeps the bundled demo data, so the
+  /// app stays browsable while the market fills its catalog.
+  bool _offersLoadedOnce = false;
+  Timer? _catalogPoll;
+
+  /// Keeps offers fresh while the app is open: offers alone every minute
+  /// (one small request), the whole catalog every five minutes.
+  int _pollTick = 0;
+  void startCatalogPolling() {
+    _catalogPoll?.cancel();
+    _pollTick = 0;
+    _catalogPoll = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (!SupabaseService.instance.isReady) return;
+      if (catalogBusy) return;
+      _pollTick++;
+      if (_pollTick % 5 == 0) {
+        unawaited(loadServerCatalog());
+      } else {
+        unawaited(loadServerCatalog(offersOnly: true));
+      }
+    });
+  }
+
+  /// One page of active products. `null` means the request failed.
+  Future<List<Map<String, dynamic>>?> _productPage(
+          SupabaseService supabase, int page) =>
+      supabase.selectOrNull('products',
+          notFalseColumn: 'is_active',
+          orderBy: 'id',
+          ascending: true,
+          limit: _kProductPage,
+          offset: page * _kProductPage,
+          timeoutSeconds: 30);
+
+  static const int _kLookupPage = 300;
+  static const int _kMaxLookupPages = 20;
+
+  /// Every row of a lookup table, paged. Nothing in the catalog is read with
+  /// a hidden ceiling: a table that outgrows one page keeps arriving instead
+  /// of being cut off at 100 rows. A later page that fails keeps what already
+  /// arrived; a failed first page returns null like the single-shot read did.
+  Future<List<Map<String, dynamic>>?> _allRows(
+    SupabaseService supabase,
+    String table, {
+    String? eqColumn,
+    Object? eqValue,
+    String? notFalseColumn,
+    String? orderBy,
+    bool ascending = false,
+  }) async {
+    final rows = <Map<String, dynamic>>[];
+    for (var page = 0; page < _kMaxLookupPages; page++) {
+      final batch = await supabase.selectOrNull(
+        table,
+        eqColumn: eqColumn,
+        eqValue: eqValue,
+        notFalseColumn: notFalseColumn,
+        orderBy: orderBy,
+        ascending: ascending,
+        limit: _kLookupPage,
+        offset: page * _kLookupPage,
+        timeoutSeconds: 30,
+      );
+      if (batch == null) return page == 0 ? null : rows;
+      rows.addAll(batch);
+      if (batch.length < _kLookupPage) break;
+    }
+    return rows;
+  }
+
+  /// Loads the catalog without ever blocking the first screen on the whole
+  /// thing. The first page of products and the small sections are requested
+  /// together, each section paints the moment it lands, and the remaining
+  /// product pages stream in behind the first screen.
+  Future<void> loadServerCatalog({bool offersOnly = false}) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    if (_catalogLoading) return;
+    _catalogLoading = true;
+    try {
+      final offerRowsF = supabase.select(
+        'offers',
+        eqColumn: 'active',
+        eqValue: true,
+        orderBy: 'created_at',
+        ascending: false,
+        limit: 20,
+      );
+      if (!offersOnly) {
+        final categoriesF = _allRows(supabase, 'categories',
+            orderBy: 'sort', ascending: true);
+        final shopsF = _allRows(supabase, 'shops');
+        final bannersF = _allRows(supabase, 'banners',
+            eqColumn: 'active',
+            eqValue: true,
+            orderBy: 'sort',
+            ascending: true);
+        final zonesF = _allRows(supabase, 'zones');
+        final brandsF = _allRows(supabase, 'brands',
+            orderBy: 'name', ascending: true);
+        final firstPageF = _productPage(supabase, 0);
+
+        // The small sections paint as they arrive; none of them waits for
+        // the product pages.
+        unawaited(categoriesF.then((rows) {
+          if (rows == null || rows.isEmpty) return;
+          _serverCategories = [for (final row in rows) categoryFromRow(row)];
+          notifyListeners();
+        }));
+        unawaited(shopsF.then((rows) {
+          if (rows == null || rows.isEmpty) return;
+          _serverShops = [for (final row in rows) shopFromRow(row)];
+          notifyListeners();
+        }));
+        unawaited(bannersF.then((rows) {
+          if (rows == null) return;
+          if (rows.isEmpty && AppConfig.isDemo) return;
+          _serverBanners = [for (final row in rows) bannerFromRow(row)];
+          notifyListeners();
+        }));
+        unawaited(brandsF.then((rows) {
+          if (rows == null || rows.isEmpty) return;
+          _serverBrands = [for (final row in rows) brandFromRow(row)];
+          notifyListeners();
+        }));
+        unawaited(zonesF.then(_applyZoneRows));
+
+        final firstPage = await firstPageF;
+        if (firstPage == null) {
+          catalogError =
+              'مش قادرين نحمّل المنتجات. اتأكد من الإنترنت وجرّب تاني.';
+          notifyListeners();
+        } else if (firstPage.isNotEmpty) {
+          _serverProducts = [for (final row in firstPage) productFromRow(row)];
+          _popularCache = null;
+          catalogError = null;
+          notifyListeners();
+          // The rest of the catalog arrives behind the first screen.
+          unawaited(_loadRemainingProducts(supabase, firstPage.length));
+        }
+      }
+
+      final offerRows = await offerRowsF;
+      final previousOfferIds =
+          _serverOffers.map((o) => o['id']?.toString() ?? '').toSet();
+      final firstLoad = !_offersLoadedOnce;
+      _offersLoadedOnce = true;
+      _serverOffers = [
+        for (final row in offerRows) Map<String, dynamic>.from(row),
+      ];
+      notifyListeners();
+      if (!firstLoad && profile != null) {
+        final dismissed =
+            (StorageService.read(_kDismissedOffers) ?? '').split(',').toSet();
+        for (final offer in _serverOffers.reversed) {
+          final id = offer['id']?.toString() ?? '';
+          if (id.isEmpty || previousOfferIds.contains(id)) continue;
+          if (dismissed.contains(id)) continue;
+          pushNotification(
+            title: offer['title']?.toString() ?? 'عرض جديد 🎁',
+            body: offer['body']?.toString() ?? '',
+            kind: NotificationKind.offer,
+            showSystem: true,
+            persistServer: false,
+          );
+        }
+      }
+    } finally {
+      _catalogLoading = false;
+    }
+  }
+
+  /// Pages the rest of the active catalog in, one page at a time, appending
+  /// and repainting per page. A page that fails is retried once; if it still
+  /// fails the list keeps what it has and the home screen offers a retry
+  /// instead of silently stopping half way.
+  Future<void> _loadRemainingProducts(
+      SupabaseService supabase, int firstCount) async {
+    if (_pagingProducts) return;
+    _pagingProducts = true;
+    try {
+      final all = <Product>[..._serverProducts];
+      final seen = {for (final product in all) product.id};
+      var pageSize = firstCount;
+      var page = 1;
+      var retried = false;
+      while (page < _kMaxProductPages && pageSize >= _kProductPage) {
+        final batch = await _productPage(supabase, page);
+        if (batch == null) {
+          if (!retried) {
+            retried = true;
+            continue;
+          }
+          catalogError = 'الكتالوج مش كامل. اضغط لإعادة المحاولة.';
+          notifyListeners();
+          break;
+        }
+        retried = false;
+        if (batch.isEmpty) break;
+        pageSize = batch.length;
+        var added = 0;
+        for (final row in batch) {
+          final product = productFromRow(row);
+          if (seen.add(product.id)) {
+            all.add(product);
+            added++;
+          }
+        }
+        // The server ignored the offset (no new rows): stop instead of
+        // looping on the same page forever.
+        if (added == 0) break;
+        all.sort(
+            (a, b) => (a.name).compareTo(b.name));
+        _serverProducts = List<Product>.unmodifiable(all);
+        _popularCache = null;
+        notifyListeners();
+        page++;
+        if (pageSize < _kProductPage) break;
+      }
+    } finally {
+      _pagingProducts = false;
+    }
+  }
+
+  void _applyZoneRows(List<Map<String, dynamic>>? rows) {
+    if (rows == null || rows.isEmpty) return;
+    final loaded = [for (final row in rows) zoneFromRow(row)];
+    // Keep locally collected votes when they are ahead of the server.
+    for (var i = 0; i < loaded.length; i++) {
+      final localVotes = _zoneVotes[loaded[i].id];
+      if (localVotes != null && localVotes > loaded[i].votes) {
+        loaded[i] = loaded[i].copyWith(votes: localVotes);
+      }
+    }
+    zones
+      ..clear()
+      ..addAll(loaded)
+      ..addAll(_customZones);
+    final currentZone = zone;
+    if (currentZone != null) {
+      for (final candidate in zones) {
+        if (candidate.id == currentZone.id) {
+          zone = candidate;
+          break;
+        }
+      }
+    }
+    notifyListeners();
+  }
+
+  /// User-driven retry from the home screen.
+  Future<void> retryCatalog() async {
+    catalogError = null;
+    notifyListeners();
+    await loadServerCatalog();
+  }
+
+  void _restore() {
+    try {
+      final rawProfile = StorageService.read(_kProfile);
+      if (rawProfile != null) {
+        profile = UserProfile.fromJson(
+          jsonDecode(rawProfile) as Map<String, dynamic>,
+        );
+      }
+
+      final rawCart = StorageService.read(_kCart);
+      if (rawCart != null) {
+        final list = jsonDecode(rawCart) as List;
+        for (final item in list) {
+          if (item is! Map) continue;
+          final id = item['product_id'] as String?;
+          final qty = (item['quantity'] as num?)?.toInt() ?? 0;
+          final product = _productById(id);
+          if (product != null && qty > 0) {
+            cart.add(CartLine(product: product, quantity: qty));
+          }
+        }
+      }
+
+      final rawFavorites = StorageService.read(_kFavorites);
+      if (rawFavorites != null) {
+        favorites.addAll((jsonDecode(rawFavorites) as List).cast<String>());
+      }
+
+      final rawOrders = StorageService.read(_kOrders);
+      if (rawOrders != null) {
+        for (final item in jsonDecode(rawOrders) as List) {
+          if (item is Map) {
+            orders.add(
+              Order.fromJson(
+                Map<String, dynamic>.from(item),
+                products,
+              ),
+            );
+          }
+        }
+      }
+
+      final rawUnsent = StorageService.read(_kUnsent);
+      if (rawUnsent != null && rawUnsent.isNotEmpty) {
+        _unsentOrderIds
+          ..clear()
+          ..addAll(rawUnsent.split(',').where((id) => id.isNotEmpty));
+      }
+
+      final rawNotifications = StorageService.read(_kNotifications);
+      if (rawNotifications != null) {
+        for (final item in jsonDecode(rawNotifications) as List) {
+          if (item is Map) {
+            notifications.add(
+              AppNotification.fromJson(Map<String, dynamic>.from(item)),
+            );
+          }
+        }
+      }
+
+      final rawCustomZones = StorageService.read(_kCustomZones);
+      if (rawCustomZones != null) {
+        for (final item in jsonDecode(rawCustomZones) as List) {
+          if (item is Map) {
+            final map = Map<String, dynamic>.from(item);
+            final custom = Zone(
+              id: map['id'] as String? ?? '',
+              name: map['name'] as String? ?? '',
+              city: map['city'] as String? ?? 'منطقتك',
+              emoji: map['emoji'] as String? ?? '📍',
+              lat: (map['lat'] as num?)?.toDouble() ?? 30.0444,
+              lng: (map['lng'] as num?)?.toDouble() ?? 31.2357,
+              radiusKm: (map['radius_km'] as num?)?.toDouble() ?? 3,
+              votes: (map['votes'] as num?)?.toInt() ?? 1,
+              isActive: false,
+              etaMinutes: 40,
+            );
+            _customZones.add(custom);
+            zones.add(custom);
+          }
+        }
+      }
+
+      final rawZoneVotes = StorageService.read(_kZoneVotes);
+      if (rawZoneVotes != null) {
+        final map = jsonDecode(rawZoneVotes) as Map<String, dynamic>;
+        map.forEach((key, value) {
+          if (value is num) _zoneVotes[key] = value.toInt();
+        });
+        for (var i = 0; i < zones.length; i++) {
+          final votes = _zoneVotes[zones[i].id];
+          if (votes != null) zones[i] = zones[i].copyWith(votes: votes);
+        }
+      }
+
+      final rawVotes = StorageService.read(_kVotes);
+      if (rawVotes != null) {
+        votedZoneIds.addAll((jsonDecode(rawVotes) as List).cast<String>());
+      }
+
+      final zoneId = StorageService.read(_kZone);
+      if (zoneId != null) {
+        for (final item in zones) {
+          if (item.id == zoneId) {
+            zone = item;
+            break;
+          }
+        }
+      }
+
+      final rawAddress = StorageService.read(_kAddress);
+      if (rawAddress != null) {
+        address = Address.fromJson(
+          jsonDecode(rawAddress) as Map<String, dynamic>,
+        );
+      }
+      final book = StorageService.read('osman.address_book');
+      if (book != null) {
+        try {
+          savedAddresses
+            ..clear()
+            ..addAll((jsonDecode(book) as List)
+                .whereType<Map>()
+                .map((r) => Address.fromJson(Map<String, dynamic>.from(r))));
+        } catch (_) {}
+      }
+
+      final rawPromo = StorageService.read(_kPromo);
+      if (rawPromo != null) {
+        final code = rawPromo.toUpperCase();
+        if (demoPromoCodes.containsKey(code)) {
+          _promoCode = code;
+          _promoRate = demoPromoCodes[code] ?? 0;
+        }
+      }
+
+      // Notifications are always on for the customer app: the switch that
+      // used to turn them off is gone, and any value an older build left
+      // behind is cleared so it can never silence an order again.
+      unawaited(StorageService.remove(_kNotificationsEnabled));
+
+      final rawSequence = StorageService.read(_kSequence);
+      _orderSequence = int.tryParse(rawSequence ?? '') ?? orders.length;
+    } catch (error) {
+      debugPrint('Restore failed: $error');
+    }
+  }
+
+  void _persistProfile() {
+    final current = profile;
+    if (current == null) {
+      unawaited(StorageService.remove(_kProfile));
+    } else if (AppConfig.isDemo ||
+        StorageService.readFlag('customer.remember')) {
+      unawaited(StorageService.write(_kProfile, jsonEncode(current.toJson())));
+    } else {
+      unawaited(StorageService.remove(_kProfile));
+    }
+  }
+
+  void _persistCart() {
+    unawaited(
+      StorageService.write(
+        _kCart,
+        jsonEncode(cart.map((line) => line.toJson()).toList()),
+      ),
+    );
+  }
+
+  void _persistOrders() {
+    unawaited(
+      StorageService.write(
+        _kOrders,
+        jsonEncode(orders.map((order) => order.toJson()).toList()),
+      ),
+    );
+    unawaited(StorageService.write(_kSequence, '$_orderSequence'));
+  }
+
+  void _persistNotifications() {
+    unawaited(
+      StorageService.write(
+        _kNotifications,
+        jsonEncode(notifications.map((n) => n.toJson()).toList()),
+      ),
+    );
+  }
+
+  void _persistZone() {
+    unawaited(
+      StorageService.write(_kZone, zone?.id ?? ''),
+    );
+  }
+
+  // ─────────────────────────────  Auth  ─────────────────────────────
+
+  Future<OtpChallenge> requestOtp({
+    required String phone,
+    required String name,
+    String channel = 'sms',
+  }) =>
+      AuthService.instance.requestOtp(
+        phone: phone,
+        name: name,
+        channel: channel,
+      );
+
+  Future<AuthResult> verifyOtp({
+    required String phone,
+    required String code,
+    required String name,
+  }) async {
+    final result = await AuthService.instance.verifyOtp(
+      phone: phone,
+      code: code,
+      name: name,
+    );
+    profile = UserProfile(
+      name: result.name,
+      phone: result.phone,
+      zoneId: zone?.id,
+      zoneName: zone?.name,
+      points: AppConfig.isDemo ? 120 : 0,
+      whatsappVerified: result.verified,
+    );
+    await StorageService.writeFlag('customer.remember', true);
+    SecureSessionStorage.instance.allowPersistence = true;
+    if (!AppConfig.isDemo) {
+      final session = SupabaseService.instance.client?.auth.currentSession;
+      if (session != null) {
+        await SecureSessionStorage.instance
+            .persistSession(jsonEncode(session.toJson()));
+      }
+    }
+    _persistProfile();
+    await _syncProfile();
+    await refreshServerProfile();
+    pushNotification(
+      title: 'أهلًا بيك في عثمان ماركت',
+      body: AppConfig.isDemo
+          ? 'حسابك اتأكد برقم ${maskPhone(result.phone)} عن طريق واتساب. عندك 120 نقطة هدية.'
+          : 'حسابك اتأكد برقم ${maskPhone(result.phone)} عن طريق واتساب.',
+      kind: NotificationKind.account,
+    );
+    notifyListeners();
+    return result;
+  }
+
+  Future<void> acceptPasswordLogin(AuthResult result,
+      {required bool remember}) async {
+    profile = UserProfile(
+        name: result.name,
+        phone: result.phone,
+        points: AppConfig.isDemo ? 120 : 0,
+        whatsappVerified: result.verified,
+        biometricsEnabled:
+            remember && StorageService.readFlag('customer.biometric'));
+    if (!remember) await StorageService.writeFlag('customer.biometric', false);
+    SecureSessionStorage.instance.allowPersistence = remember;
+    if (!AppConfig.isDemo) {
+      final session = SupabaseService.instance.client?.auth.currentSession;
+      if (remember && session != null) {
+        await SecureSessionStorage.instance
+            .persistSession(jsonEncode(session.toJson()));
+      } else {
+        await SecureSessionStorage.instance.removePersistedSession();
+      }
+    }
+    await StorageService.writeFlag('customer.remember', remember);
+    if (remember) {
+      _persistProfile();
+    } else {
+      await StorageService.remove(_kProfile);
+    }
+    await refreshServerProfile();
+    finishAuth();
+  }
+
+  /// Sends a guest to the sign-in flow (e.g. before placing an order).
+  void requireAuth() {
+    locked = false;
+    phase = AppPhase.auth;
+    notifyListeners();
+  }
+
+  /// Opens the signed-in app after the biometric lock accepted the customer.
+  void unlockApp() {
+    if (!locked) return;
+    locked = false;
+    notifyListeners();
+  }
+
+  /// Called after the user finishes the security step (PIN/biometrics).
+  void finishAuth() {
+    locked = false;
+    phase = AppPhase.ready;
+    notifyListeners();
+    unawaited(detectZone(silent: true));
+    _subscribeServerNotifications();
+  }
+
+  /// Preview-only shortcut. Never shown when Supabase is configured.
+  Future<void> quickDemoLogin() async {
+    profile = UserProfile(
+      name: 'عثمان محمد',
+      phone: '01000000000',
+      points: 120,
+      whatsappVerified: true,
+      pinHash: AuthService.instance.hashPin(AppConfig.demoPin),
+    );
+    phase = AppPhase.ready;
+    notifyListeners();
+    _persistProfile();
+    pushNotification(
+      title: 'أهلًا بيك في عثمان ماركت',
+      body: 'وضع التجربة شغال. كل الميزات متاحة للتجربة قبل الربط.',
+      kind: NotificationKind.account,
+    );
+    unawaited(detectZone(silent: true));
+  }
+
+  Future<void> logout() async {
+    final channel = _serverNotificationsChannel;
+    _serverNotificationsChannel = null;
+    if (channel != null)
+      await SupabaseService.instance.client?.removeChannel(channel);
+    await AuthService.instance.signOut();
+    SecureSessionStorage.instance.allowPersistence = false;
+    if (!AppConfig.isDemo)
+      await SecureSessionStorage.instance.removePersistedSession();
+    await StorageService.writeFlag('customer.biometric', false);
+    await StorageService.writeFlag('customer.remember', false);
+    profile = null;
+    serverPointsVerified = false;
+    zone = null;
+    currentPoint = null;
+    cart.clear();
+    orders.clear();
+    notifications.clear();
+    favorites.clear();
+    votedZoneIds.clear();
+    _zoneVotes.clear();
+    _customZones.clear();
+    zones
+      ..clear()
+      ..addAll(demoZones);
+    address = demoAddress;
+    savedAddresses.clear();
+    unawaited(StorageService.remove('osman.address_book'));
+    _promoCode = null;
+    _promoRate = 0;
+    _orderSequence = 0;
+    tab = 0;
+    phase = AppPhase.auth;
+    await Future.wait([
+      StorageService.remove(_kProfile),
+      StorageService.remove(_kCart),
+      StorageService.remove(_kFavorites),
+      StorageService.remove(_kOrders),
+      StorageService.remove(_kNotifications),
+      StorageService.remove(_kZone),
+      StorageService.remove(_kAddress),
+      StorageService.remove(_kVotes),
+      StorageService.remove(_kZoneVotes),
+      StorageService.remove(_kCustomZones),
+      StorageService.remove(_kPromo),
+      StorageService.remove(_kSequence),
+    ]);
+    notifyListeners();
+  }
+
+  void updateProfile({String? name, String? phone, String? photoBase64}) {
+    final current = profile;
+    if (current == null) return;
+    profile = current.copyWith(
+        name: name,
+        phone: AppConfig.isDemo ? phone : null,
+        photoBase64: photoBase64);
+    _persistProfile();
+    _syncProfile();
+    notifyListeners();
+  }
+
+  void setBiometricsEnabled(bool value) {
+    final current = profile;
+    if (current == null) return;
+    profile = current.copyWith(biometricsEnabled: value);
+    _persistProfile();
+    notifyListeners();
+  }
+
+  void savePin(String pin) {
+    final current = profile;
+    if (current == null) return;
+    profile = current.copyWith(pinHash: AuthService.instance.hashPin(pin));
+    _persistProfile();
+    notifyListeners();
+  }
+
+  Future<void> refreshServerProfile() async {
+    final service = SupabaseService.instance;
+    final id = service.userId;
+    if (AppConfig.isDemo || id == null || profile == null) return;
+    try {
+      final row = await service.client!
+          .from('profiles')
+          .select('points,whatsapp_verified')
+          .eq('id', id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 15));
+      if (row == null || service.userId != id || profile == null) return;
+      serverPointsVerified = true;
+      profile = profile!.copyWith(
+          points: (row['points'] as num?)?.toInt() ?? 0,
+          whatsappVerified: row['whatsapp_verified'] == true);
+      _persistProfile();
+      notifyListeners();
+    } catch (_) {
+      /* Retain last server-confirmed balance, never award locally. */
+    }
+  }
+
+  Future<void> _syncProfile() async {
+    final current = profile;
+    final supabase = SupabaseService.instance;
+    if (current == null || !supabase.isReady || supabase.userId == null) return;
+    try {
+      await supabase.client!
+          .from('profiles')
+          .update({'name': current.name}).eq('id', supabase.userId!);
+    } catch (error) {
+      debugPrint('Profile name sync failed: $error');
+    }
+  }
+
+  // ─────────────────────────────  Cart  ─────────────────────────────
+
+  int get cartCount => cart.fold(0, (sum, line) => sum + line.quantity);
+
+  bool get cartIsEmpty => cart.isEmpty;
+
+  double get subtotal => cart.fold(0, (sum, line) => sum + line.total);
+
+  double get discount {
+    if (_promoRate <= 0) return 0;
+    final raw = subtotal * _promoRate;
+    return raw > 150 ? 150 : raw;
+  }
+
+  bool get freeDelivery =>
+      subtotal >= AppConfig.freeDeliveryAt || _promoCode == 'FREEDEL';
+
+  double get deliveryFee {
+    if (cart.isEmpty) return 0;
+    return freeDelivery ? 0 : (zone?.deliveryFee ?? AppConfig.deliveryFee);
+  }
+
+  double get vatAmount => cart.fold<double>(
+      0,
+      (sum, line) =>
+          sum +
+          line.product.vatFor(line.total *
+              (subtotal <= 0 ? 0 : (subtotal - discount) / subtotal)));
+  double get vatAdded =>
+      cart.where((line) => !line.product.vatIncluded).fold<double>(
+          0,
+          (sum, line) =>
+              sum +
+              line.product.vatFor(line.total *
+                  (subtotal <= 0 ? 0 : (subtotal - discount) / subtotal)));
+
+  double get total {
+    final value = subtotal - discount + deliveryFee + vatAdded;
+    return value < 0 ? 0 : value;
+  }
+
+  String? get promoCode => _promoCode;
+
+  /// The newest active popup offer the customer hasn't dismissed yet.
+  Map<String, dynamic>? get pendingPopupOffer {
+    final dismissed =
+        (StorageService.read(_kDismissedOffers) ?? '').split(',').toSet();
+    for (final offer in _serverOffers) {
+      final id = offer['id']?.toString() ?? '';
+      if (id.isNotEmpty && !dismissed.contains(id)) return offer;
+    }
+    return null;
+  }
+
+  /// Marks a popup offer as seen so it never pops again.
+  void dismissOffer(String offerId) {
+    final dismissed = (StorageService.read(_kDismissedOffers) ?? '')
+        .split(',')
+        .where((id) => id.isNotEmpty)
+        .toSet()
+      ..add(offerId);
+    unawaited(
+      StorageService.write(_kDismissedOffers, dismissed.join(',')),
+    );
+    notifyListeners();
+  }
+
+  /// Applies a promo code coming from a popup offer CTA.
+  void applyOfferPromo(Map<String, dynamic> offer) {
+    final code = offer['promo_code']?.toString() ?? '';
+    if (code.isEmpty) return;
+    _promoCode = code;
+    unawaited(StorageService.write(_kPromo, code));
+    notifyListeners();
+  }
+
+  String? get promoLabel {
+    if (_promoCode == null) return null;
+    if (_promoCode == 'FREEDEL') return 'توصيل مجاني';
+    return 'خصم ${(_promoRate * 100).round()}%';
+  }
+
+  double get freeDeliveryRemaining {
+    final remaining = AppConfig.freeDeliveryAt - subtotal;
+    return remaining < 0 ? 0 : remaining;
+  }
+
+  CartLine? lineFor(String productId) {
+    for (final line in cart) {
+      if (line.product.id == productId) return line;
+    }
+    return null;
+  }
+
+  int quantityOf(String productId) => lineFor(productId)?.quantity ?? 0;
+
+  void addToCart(Product product, {int quantity = 1}) {
+    final line = lineFor(product.id);
+    if (line == null) {
+      cart.add(CartLine(product: product, quantity: quantity));
+    } else {
+      line.quantity += quantity;
+    }
+    _persistCart();
+    notifyListeners();
+  }
+
+  void increment(Product product) {
+    final line = lineFor(product.id);
+    if (line == null) {
+      addToCart(product);
+      return;
+    }
+    line.quantity++;
+    _persistCart();
+    notifyListeners();
+  }
+
+  void decrement(Product product) {
+    final line = lineFor(product.id);
+    if (line == null) return;
+    line.quantity--;
+    if (line.quantity <= 0) cart.remove(line);
+    _persistCart();
+    notifyListeners();
+  }
+
+  void removeFromCart(Product product) {
+    cart.removeWhere((line) => line.product.id == product.id);
+    _persistCart();
+    notifyListeners();
+  }
+
+  void clearCart() {
+    if (cart.isEmpty) return;
+    cart.clear();
+    _promoCode = null;
+    _promoRate = 0;
+    unawaited(StorageService.remove(_kPromo));
+    cartPriceChanges = const [];
+    cartPriceUnchecked = const [];
+    cartUnavailable = const [];
+    _persistCart();
+    notifyListeners();
+  }
+
+  // ────────────────────────  Live price checks  ────────────────────────
+
+  /// Lines whose market price moved on the last check. The customer sees
+  /// these and clears them; nothing is charged from here.
+  List<PriceChange> cartPriceChanges = const [];
+
+  /// Lines the last check could not verify because the market site did not
+  /// answer. The order may still go through at the catalog price, but the
+  /// customer is told, never charged in silence.
+  List<String> cartPriceUnchecked = const [];
+
+  /// Lines the market site reported as unavailable on the last check.
+  List<String> cartUnavailable = const [];
+
+  bool cartPriceChecking = false;
+  DateTime? cartPriceCheckedAt;
+
+  Future<List<PriceChange>>? _cartPriceCheck;
+
+  /// Asks the market site for the live price of every cart line, in parallel,
+  /// and adopts what comes back. Cheap enough to run when the cart opens and
+  /// again the moment the money moves.
+  Future<List<PriceChange>> recheckCartPrices() {
+    final running = _cartPriceCheck;
+    if (running != null) return running;
+    final future = _runCartPriceCheck().whenComplete(() {
+      _cartPriceCheck = null;
+    });
+    _cartPriceCheck = future;
+    return future;
+  }
+
+  void dismissCartPriceChanges() {
+    if (cartPriceChanges.isEmpty &&
+        cartPriceUnchecked.isEmpty &&
+        cartUnavailable.isEmpty) {
+      return;
+    }
+    cartPriceChanges = const [];
+    cartPriceUnchecked = const [];
+    cartUnavailable = const [];
+    notifyListeners();
+  }
+
+  Future<List<PriceChange>> _runCartPriceCheck() async {
+    if (cart.isEmpty || AppConfig.isDemo) {
+      cartPriceChanges = const [];
+      cartPriceUnchecked = const [];
+      cartUnavailable = const [];
+      return const [];
+    }
+    cartPriceChecking = true;
+    notifyListeners();
+    try {
+      final lines = List<CartLine>.from(cart);
+      // A merchant-locked price is set by hand in the market's admin, and the
+      // market site can still be showing its own number. Read the lock from the
+      // products table first: for a locked line the table price is the price,
+      // and the site is not allowed to overrule it.
+      final locks = await fetchLockedPrices(
+        lines.map((line) => line.product.id).toList(),
+      );
+      final live = await Future.wait(lines.map(_liveFor));
+      final changes = <PriceChange>[];
+      final unchecked = <String>[];
+      final unavailable = <String>[];
+      for (var i = 0; i < lines.length; i++) {
+        final line = lines[i];
+        final snapshot = live[i];
+        final lockedPrice = _lockedPriceFor(line.product, locks);
+        if (lockedPrice != null) {
+          // Locked: the merchant's price is authoritative, so the site price is
+          // not a change and a silent site is not an unknown price. Stock still
+          // comes from the site when it answers.
+          if (snapshot != null && !snapshot.inStock) {
+            unavailable.add(line.product.name);
+          }
+          if ((lockedPrice - line.product.price).abs() >= 0.005) {
+            changes.add(PriceChange(
+              productId: line.product.id,
+              name: line.product.name,
+              oldPrice: line.product.price,
+              newPrice: lockedPrice,
+            ));
+            line.product = line.product.withPrice(lockedPrice);
+          }
+          continue;
+        }
+        if (snapshot == null) {
+          unchecked.add(line.product.name);
+          continue;
+        }
+        if (!snapshot.inStock) unavailable.add(line.product.name);
+        if ((snapshot.price - line.product.price).abs() >= 0.005) {
+          changes.add(PriceChange(
+            productId: line.product.id,
+            name: line.product.name,
+            oldPrice: line.product.price,
+            newPrice: snapshot.price,
+          ));
+          line.product = line.product.withPrice(snapshot.price);
+        }
+      }
+      cartPriceChanges = changes;
+      cartPriceUnchecked = unchecked;
+      cartUnavailable = unavailable;
+      cartPriceCheckedAt = DateTime.now();
+      if (changes.isNotEmpty) _persistCart();
+      return changes;
+    } finally {
+      cartPriceChecking = false;
+      notifyListeners();
+    }
+  }
+
+  /// The merchant's locked price for [product], or null when its price is not
+  /// locked. [locks] is null when the table read itself failed; the flag the
+  /// catalog row carried is then the only thing left to trust.
+  double? _lockedPriceFor(Product product, Map<String, double>? locks) {
+    if (locks == null) return product.priceLocked ? product.price : null;
+    return locks[product.id];
+  }
+
+  /// The live price and stock for one line, or null when the site did not
+  /// answer. One request per line, all lines fired together.
+  Future<({double price, bool inStock})?> _liveFor(CartLine line) async {
+    if (!AppConfig.hasSupabase) return null;
+    final digits = line.product.barcode.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return null;
+    try {
+      final uri = Uri.parse(
+          '${AppConfig.supabaseUrl}/functions/v1/product-live?id=$digits');
+      final response = await http.get(uri, headers: {
+        'apikey': AppConfig.supabaseAnonKey,
+        'Authorization': 'Bearer ${AppConfig.supabaseAnonKey}',
+      }).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map) return null;
+      final price = (decoded['price'] as num?)?.toDouble();
+      if (price == null || price <= 0) return null;
+      final availability =
+          (decoded['availability'] ?? '').toString().toLowerCase();
+      final inStock = availability.contains('instock') ||
+          availability.contains('in stock') ||
+          availability.contains('available');
+      return (price: price, inStock: inStock);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  void toggleFavorite(String productId) {
+    if (!favorites.add(productId)) favorites.remove(productId);
+    unawaited(
+      StorageService.write(_kFavorites, jsonEncode(favorites.toList())),
+    );
+    notifyListeners();
+  }
+
+  PromoResult applyPromo(String input) {
+    final code = input.trim().toUpperCase();
+    if (code.isEmpty) {
+      return const PromoResult(ok: false, message: 'اكتب كود الخصم الأول');
+    }
+    final rate = demoPromoCodes[code];
+    if (rate == null) {
+      return const PromoResult(
+        ok: false,
+        message: 'الكود مش صحيح أو انتهت صلاحيته',
+      );
+    }
+    _promoCode = code;
+    _promoRate = rate;
+    unawaited(StorageService.write(_kPromo, code));
+    notifyListeners();
+    if (code == 'FREEDEL') {
+      return const PromoResult(
+        ok: true,
+        message: 'تم تفعيل التوصيل المجاني 🚚',
+      );
+    }
+    return PromoResult(
+      ok: true,
+      message: 'تم تطبيق خصم ${(rate * 100).round()}% 🎉',
+    );
+  }
+
+  void clearPromo() {
+    _promoCode = null;
+    _promoRate = 0;
+    unawaited(StorageService.remove(_kPromo));
+    notifyListeners();
+  }
+
+  // ─────────────────────────────  Catalog  ─────────────────────────────
+
+  List<Product> get products =>
+      _serverProducts.isNotEmpty ? _serverProducts : demoProducts;
+
+  List<Category> get categories =>
+      _serverCategories.isNotEmpty ? _serverCategories : demoCategories;
+
+  /// Shop-by-brand list. Stays empty until the catalog exposes readable
+  /// brand rows, and the UI hides the section in that case.
+  ///
+  /// The market's own brand leads the row whatever sort value the server
+  /// gives it; every other brand keeps the server order. Matched on the name
+  /// so it also works when the catalog is re-synced.
+  static const String _kOwnBrandName = 'عثمان ماركت';
+
+  List<Brand> get brands {
+    final rows = _serverBrands;
+    final index =
+        rows.indexWhere((brand) => brand.name.trim() == _kOwnBrandName);
+    if (index <= 0) return rows;
+    return [
+      rows[index],
+      for (var i = 0; i < rows.length; i++)
+        if (i != index) rows[i],
+    ];
+  }
+
+  List<Product> productsForBrand(String brandId) => [
+        for (final product in products)
+          if (product.brandId == brandId) product,
+      ];
+
+  Product? _productById(String? id) {
+    if (id == null) return null;
+    for (final product in products) {
+      if (product.id == id) return product;
+    }
+    if (_serverProducts.isNotEmpty) {
+      // Orders placed against the demo catalog still resolve.
+      for (final product in demoProducts) {
+        if (product.id == id) return product;
+      }
+    }
+    return null;
+  }
+
+  List<Product> productsForCategory(String categoryId) {
+    final source = products;
+    if (categoryId == 'all') return source;
+    return source.where((p) => p.categoryId == categoryId).toList();
+  }
+
+  List<Product> search(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    return products.where((product) {
+      return product.name.toLowerCase().contains(q) ||
+          product.subtitle.toLowerCase().contains(q) ||
+          product.shopName.toLowerCase().contains(q) ||
+          product.categoryId.contains(q);
+    }).toList();
+  }
+
+  List<Shop> get shops => _serverShops.isNotEmpty ? _serverShops : demoShops;
+
+  List<PromoBanner> bannersFor(BannerSlot slot) {
+    final source = (!AppConfig.isDemo && SupabaseService.instance.isReady)
+        ? _serverBanners
+        : (_serverBanners.isNotEmpty ? _serverBanners : demoBanners);
+    return source.where((banner) => banner.slot == slot).toList();
+  }
+
+  /// "مختارات عثمان": a capped pick mixed across departments.
+  ///
+  /// There is no order history and the catalog carries no popularity figure
+  /// (products has no popularity column, and is_popular is set on a single
+  /// row), so this ranks on the evidence that does exist: in stock, flagged
+  /// popular, has a brand, has a photo. One pick per department, rotating,
+  /// so the shelf never collapses into one aisle.
+  List<Product> get popularProducts {
+    final source = products;
+    final cacheable = identical(source, _serverProducts);
+    if (cacheable &&
+        _popularCache != null &&
+        _popularCacheKey == _serverProducts.length) {
+      return _popularCache!;
+    }
+    final computed = _computePopularProducts(source);
+    _popularCache = cacheable ? computed : null;
+    _popularCacheKey = _serverProducts.length;
+    return computed;
+  }
+
+  List<Product> _computePopularProducts(List<Product> source) {
+    const cap = 12;
+    final buckets = <String, List<Product>>{};
+    for (final product in source) {
+      if (product.stock <= 0) continue;
+      buckets.putIfAbsent(product.categoryId, () => <Product>[]).add(product);
+    }
+    if (buckets.isEmpty) return const <Product>[];
+    final keys = buckets.keys.toList()..sort();
+    for (final key in keys) {
+      buckets[key]!.sort((a, b) {
+        if (a.isPopular != b.isPopular) return a.isPopular ? -1 : 1;
+        final aBrand = a.brandId.isEmpty ? 1 : 0;
+        final bBrand = b.brandId.isEmpty ? 1 : 0;
+        if (aBrand != bBrand) return aBrand.compareTo(bBrand);
+        final aImage = a.imageUrl.isEmpty ? 1 : 0;
+        final bImage = b.imageUrl.isEmpty ? 1 : 0;
+        if (aImage != bImage) return aImage.compareTo(bImage);
+        return a.id.compareTo(b.id);
+      });
+    }
+    final picked = <Product>[];
+    var round = 0;
+    while (picked.length < cap) {
+      var added = false;
+      for (final key in keys) {
+        final list = buckets[key]!;
+        if (round >= list.length) continue;
+        picked.add(list[round]);
+        added = true;
+        if (picked.length >= cap) break;
+      }
+      if (!added) break;
+      round++;
+    }
+    return picked;
+  }
+
+  // ─────────────────────────────  Zones  ─────────────────────────────
+
+  String get zoneName => zone?.name ?? 'حدد منطقتك';
+
+  bool get hasZone => zone != null;
+
+  /// Talabat-style "use my current location": GPS fix → zone resolution →
+  /// reverse-geocoded place line, saved as the current address. Returns null
+  /// on success, or an Arabic error message to toast.
+  Future<String?> useCurrentLocation() async {
+    await detectZone();
+    final point = currentPoint;
+    if (point == null) {
+      return locationError ?? 'مقدرناش نحدد موقعك. جرّب تاني.';
+    }
+    String? place;
+    try {
+      place = await LocationService.instance.placeName(point);
+    } catch (_) {
+      place = null;
+    }
+    updateAddress(Address(
+      label: 'موقعي الحالي',
+      details: place ?? (zone?.name ?? ''),
+      zoneName: zone?.name ?? '',
+      receiver: profile?.name ?? '',
+      phone: profile?.phone ?? '',
+      lat: point.lat,
+      lng: point.lng,
+      hasPin: true,
+    ));
+    return null;
+  }
+
+  Future<bool> detectZone({bool silent = false}) async {
+    if (locating) return false;
+    locating = true;
+    locationError = null;
+    locationPermissionDenied = false;
+    locationServiceDisabled = false;
+    if (!silent) notifyListeners();
+
+    final result = await LocationService.instance.getCurrentPosition();
+    locating = false;
+
+    if (!result.success) {
+      locationError = result.error;
+      locationPermissionDenied = result.permissionDenied;
+      locationServiceDisabled = result.serviceDisabled;
+      if (!silent) notifyListeners();
+      return false;
+    }
+
+    currentPoint = result.point;
+    nearestZone = null;
+    unawaited(_loadPlaceLabel(result.point!));
+    final resolved = LocationService.instance.resolveZone(
+      zones,
+      result.point!,
+    );
+
+    if (resolved != null) {
+      _applyZone(resolved, announce: !silent);
+      return true;
+    }
+
+    zone = null;
+    final nearest = LocationService.instance.nearestZone(zones, result.point!);
+    nearestZone = nearest;
+    locationError =
+        'أنت خارج نطاق التوصيل حاليًا${nearest == null ? '' : ' — أقرب زون: ${nearest.name}'}. '
+        'صوّت لمنطقتك وهنوصلها قريب.';
+    notifyListeners();
+    return false;
+  }
+
+  Future<void> _loadPlaceLabel(GeoPoint point) async {
+    final name = await LocationService.instance.placeName(point);
+    if (name == null || name.isEmpty) return;
+    placeLabel = name;
+    notifyListeners();
+  }
+
+  void _applyZone(Zone value, {bool announce = true}) {
+    zone = value;
+    final current = profile;
+    if (current != null) {
+      profile = current.copyWith(zoneId: value.id, zoneName: value.name);
+      _persistProfile();
+      _syncProfile();
+    }
+    address = address.copyWith(zoneName: value.name);
+    unawaited(
+      StorageService.write(_kAddress, jsonEncode(address.toJson())),
+    );
+    _persistZone();
+    if (announce) {
+      pushNotification(
+        title: 'زونك اتحدد: ${value.name}',
+        body: 'التوصيل متاح في منطقتك خلال ${value.etaMinutes} دقيقة.',
+        kind: NotificationKind.zone,
+      );
+    }
+    notifyListeners();
+  }
+
+  void selectZone(Zone value) {
+    _applyZone(value);
+    final current = profile;
+    if (AppConfig.isDemo && current != null && current.points < 120) {
+      profile = current.copyWith(points: current.points + 10);
+      _persistProfile();
+    }
+    notifyListeners();
+  }
+
+  ZoneVoteResult voteZone(Zone value, {String? areaName, String? landmark}) {
+    if (votedZoneIds.contains(value.id)) {
+      return ZoneVoteResult(
+        ok: false,
+        message: 'أنت صوّتت للمنطقة دي قبل كده 🙌',
+        zone: value,
+      );
+    }
+
+    final index = zones.indexWhere((z) => z.id == value.id);
+    final updated = value.copyWith(votes: value.votes + 1);
+    if (index >= 0) {
+      zones[index] = updated;
+      _zoneVotes[value.id] = updated.votes;
+    }
+    votedZoneIds.add(value.id);
+    unawaited(
+      StorageService.write(_kVotes, jsonEncode(votedZoneIds.toList())),
+    );
+    unawaited(
+      StorageService.write(_kZoneVotes, jsonEncode(_zoneVotes)),
+    );
+
+    _sendZoneVote(updated);
+
+    pushNotification(
+      title: 'شكرًا لتصويتك ❤️',
+      body:
+          'صوتك لمنطقة ${areaName ?? updated.name} وصلنا. أول ما الطلبات تزيد هنفتح فرع هناك.',
+      kind: NotificationKind.zone,
+    );
+    notifyListeners();
+
+    return ZoneVoteResult(
+      ok: true,
+      message: 'تم تسجيل صوتك لمنطقة ${areaName ?? updated.name}',
+      zone: updated,
+    );
+  }
+
+  ZoneVoteResult requestZone({
+    required String name,
+    required String landmark,
+  }) {
+    final trimmed = name.trim();
+    if (trimmed.length < 3) {
+      return const ZoneVoteResult(
+        ok: false,
+        message: 'اكتب اسم المنطقة (٣ حروف على الأقل)',
+      );
+    }
+    final existing = zones.where(
+      (z) => z.name.trim() == trimmed,
+    );
+    if (existing.isNotEmpty) {
+      return voteZone(existing.first);
+    }
+    final point = currentPoint ?? const GeoPoint(30.0444, 31.2357);
+    final custom = Zone(
+      id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+      name: trimmed,
+      city: landmark.trim().isEmpty ? 'منطقتك' : landmark.trim(),
+      emoji: '📍',
+      lat: point.lat,
+      lng: point.lng,
+      radiusKm: 3,
+      votes: 1,
+      isActive: false,
+      etaMinutes: 45,
+    );
+    _customZones.add(custom);
+    zones.add(custom);
+    votedZoneIds.add(custom.id);
+    _zoneVotes[custom.id] = 1;
+    unawaited(
+      StorageService.write(
+        _kCustomZones,
+        jsonEncode(_customZones.map((z) => z.toJson()).toList()),
+      ),
+    );
+    unawaited(
+      StorageService.write(_kVotes, jsonEncode(votedZoneIds.toList())),
+    );
+    unawaited(
+      StorageService.write(_kZoneVotes, jsonEncode(_zoneVotes)),
+    );
+    _sendZoneVote(custom);
+
+    pushNotification(
+      title: 'طلب إضافة منطقة جديد 📍',
+      body: 'سجلنا طلبك لمنطقة $trimmed. هنبلغك أول ما التوصيل يفتح هناك.',
+      kind: NotificationKind.zone,
+    );
+    notifyListeners();
+    return ZoneVoteResult(
+      ok: true,
+      message: 'تم تسجيل طلبك لمنطقة $trimmed',
+      zone: custom,
+    );
+  }
+
+  Future<void> _sendZoneVote(Zone value) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    try {
+      await supabase.client?.rpc(
+        'vote_zone',
+        params: {'p_zone_id': value.id},
+      );
+    } catch (error) {
+      debugPrint('Zone vote sync failed: $error');
+    }
+  }
+
+  // ─────────────────────────────  Address  ─────────────────────────────
+
+  void updateAddress(Address value) {
+    final resolved = LocationService.instance
+        .resolveZone(zones, GeoPoint(value.lat, value.lng));
+    final saved = value.copyWith(
+        id: value.id.isEmpty ? newId() : value.id,
+        zoneName: resolved?.name ?? value.zoneName);
+    address = saved;
+    final i = savedAddresses.indexWhere((a) => a.id == saved.id);
+    if (i < 0) {
+      savedAddresses.add(saved);
+    } else {
+      savedAddresses[i] = saved;
+    }
+    if (resolved != null) _applyZone(resolved, announce: false);
+    unawaited(StorageService.write(_kAddress, jsonEncode(address.toJson())));
+    unawaited(StorageService.write('osman.address_book',
+        jsonEncode(savedAddresses.map((a) => a.toJson()).toList())));
+    notifyListeners();
+  }
+
+  bool chooseSavedAddress(Address value) {
+    if (!value.hasPin) return false;
+    final resolved = LocationService.instance
+        .resolveZone(zones, GeoPoint(value.lat, value.lng));
+    if (resolved == null) return false;
+    address = value.copyWith(zoneName: resolved.name);
+    _applyZone(resolved, announce: false);
+    unawaited(StorageService.write(_kAddress, jsonEncode(address.toJson())));
+    notifyListeners();
+    return true;
+  }
+
+  void deleteSavedAddress(String id) {
+    savedAddresses.removeWhere((a) => a.id == id);
+    if (address.id == id) {
+      address = demoAddress.copyWith(id: '', hasPin: false);
+      unawaited(StorageService.write(_kAddress, jsonEncode(address.toJson())));
+    }
+    unawaited(StorageService.write('osman.address_book',
+        jsonEncode(savedAddresses.map((a) => a.toJson()).toList())));
+    notifyListeners();
+  }
+
+  // ─────────────────────────────  Orders & payment  ─────────────────────────────
+
+  Future<Order?> placeOrder({
+    required PaymentMethod method,
+    required String note,
+    required int etaMinutes,
+  }) async {
+    if (!AppConfig.isDemo &&
+        (!address.hasPin ||
+            LocationService.instance
+                    .resolveZone(zones, GeoPoint(address.lat, address.lng)) ==
+                null)) {
+      paymentError = 'اختار عنوان محفوظ وحدد نقطة داخل نطاق التوصيل';
+      notifyListeners();
+      return null;
+    }
+    if (cart.isEmpty) {
+      paymentError = 'السلة فاضية';
+      notifyListeners();
+      return null;
+    }
+    paymentError = null;
+    // Never charge a price the site no longer has: re-read every line at the
+    // moment the order is placed, whatever the caller checked before.
+    final moved = await recheckCartPrices();
+    if (moved.isNotEmpty) {
+      paymentError =
+          'الأسعار اتغيرت على موقع الماركت. راجع السلة ووافق على السعر الجديد.';
+      notifyListeners();
+      return null;
+    }
+    final orderId = newUuid();
+    final code = newOrderCode(++_orderSequence);
+    final orderSubtotal = subtotal;
+    final orderDiscount = discount;
+    final orderDelivery = deliveryFee;
+    final orderVat = vatAmount;
+    final orderVatAdded = vatAdded;
+    final orderTotal = total;
+    final lines = cart
+        .map((line) => CartLine(product: line.product, quantity: line.quantity))
+        .toList();
+
+    final authorization = await PaymentService.instance.authorize(
+      orderId: orderId,
+      amount: orderTotal,
+      method: method,
+      customerPhone: profile?.phone,
+    );
+    if (!authorization.ok) {
+      paymentError = authorization.error;
+      notifyListeners();
+      return null;
+    }
+
+    final order = Order(
+      id: orderId,
+      code: code,
+      lines: lines,
+      subtotal: orderSubtotal,
+      vatAmount: orderVat,
+      vatAdded: orderVatAdded,
+      deliveryFee: orderDelivery,
+      discount: orderDiscount,
+      total: orderTotal,
+      paymentMethod: method,
+      paymentState: authorization.state,
+      status: OrderStatus.awaitingMerchant,
+      createdAt: DateTime.now(),
+      address: address,
+      zoneName: zone?.name ?? address.zoneName,
+      etaMinutes: etaMinutes,
+      paymentReference: authorization.reference,
+      fawryCode: authorization.fawryCode,
+      paymentPageUrl: authorization.paymentPageUrl,
+      promoCode: _promoCode,
+      note: note,
+    );
+
+    orders.insert(0, order);
+    cart.clear();
+    _promoCode = null;
+    _promoRate = 0;
+    unawaited(StorageService.remove(_kPromo));
+    _persistCart();
+    _persistOrders();
+    notifyListeners();
+
+    unawaited(_syncOrder(order));
+
+    pushNotification(
+      title: method == PaymentMethod.cash
+          ? 'تم استلام طلبك ${order.code}'
+          : 'تم حجز ${egp(order.total)} بأمان',
+      body: method == PaymentMethod.cash
+          ? 'طلبك مستني تأكيد المتجر. جهّز ${egp(order.total)} كاش للمندوب.'
+          : 'المبلغ محجوز على ${method.label} ومش هيتخصم غير بعد تأكيد المتجر.',
+      kind: method == PaymentMethod.cash
+          ? NotificationKind.order
+          : NotificationKind.payment,
+      orderId: order.id,
+      showSystem: true,
+    );
+    if (order.fawryCode != null) {
+      pushNotification(
+        title: 'كود فوري: ${order.fawryCode}',
+        body: 'افتح كود فوري وادفع ${egp(order.total)} خلال 20 دقيقة.',
+        kind: NotificationKind.payment,
+        orderId: order.id,
+      );
+    }
+    return order;
+  }
+
+  Future<Order?> confirmMerchant(String orderId) async {
+    final index = orders.indexWhere((order) => order.id == orderId);
+    if (index < 0) return null;
+    final order = orders[index];
+    if (order.status != OrderStatus.awaitingMerchant) return order;
+
+    var paymentState = order.paymentState;
+    DateTime? capturedAt;
+    if (order.paymentState == PaymentState.authorized) {
+      final capture = await PaymentService.instance.capture(
+        orderId: order.id,
+        reference: order.paymentReference,
+        amount: order.total,
+      );
+      if (!capture.ok) {
+        paymentError = capture.error;
+        notifyListeners();
+        return null;
+      }
+      paymentState = PaymentState.captured;
+      capturedAt = DateTime.now();
+    }
+
+    final updated = order.copyWith(
+      status: OrderStatus.confirmed,
+      paymentState: paymentState,
+      merchantConfirmed: true,
+      capturedAt: capturedAt,
+      etaMinutes: math.max(8, order.etaMinutes - 5),
+    );
+    orders[index] = updated;
+    _persistOrders();
+    notifyListeners();
+
+    pushNotification(
+      title: 'المتجر أكد طلبك ✅',
+      body: paymentState == PaymentState.captured
+          ? 'تم خصم ${egp(updated.total)} بعد تأكيد المتجر. طلبك جاري التجهيز.'
+          : paymentState == PaymentState.cashOnDelivery
+              ? 'طلبك ${updated.code} جاري التجهيز. جهّز ${egp(updated.total)} كاش.'
+              : 'طلبك ${updated.code} جاري التجهيز.',
+      kind: NotificationKind.order,
+      orderId: updated.id,
+    );
+    if (paymentState == PaymentState.captured) {
+      pushNotification(
+        title: 'تم تأكيد الدفع 💳',
+        body: 'خصمنا ${egp(updated.total)} بعد موافقة المتجر. شكرًا لثقتك.',
+        kind: NotificationKind.payment,
+        orderId: updated.id,
+      );
+    }
+    unawaited(_syncOrder(updated));
+    return updated;
+  }
+
+  Future<Order?> advanceOrder(String orderId) async {
+    final index = orders.indexWhere((order) => order.id == orderId);
+    if (index < 0) return null;
+    final order = orders[index];
+    final next = switch (order.status) {
+      OrderStatus.awaitingMerchant => OrderStatus.awaitingMerchant,
+      OrderStatus.confirmed => OrderStatus.preparing,
+      OrderStatus.preparing => OrderStatus.onTheWay,
+      OrderStatus.onTheWay => OrderStatus.delivered,
+      OrderStatus.delivered => OrderStatus.delivered,
+      OrderStatus.cancelled => OrderStatus.cancelled,
+    };
+    if (next == order.status) return order;
+
+    var updated = order.copyWith(status: next);
+    if (next == OrderStatus.delivered) {
+      final current = profile;
+      if (current != null) {
+        profile = current.copyWith(
+          points: current.points + (order.total / 10).round(),
+        );
+        _persistProfile();
+      }
+      updated = updated.copyWith(paymentState: PaymentState.captured);
+    }
+    orders[index] = updated;
+    _persistOrders();
+    notifyListeners();
+
+    pushNotification(
+      title: next.label,
+      body: next.hint,
+      kind: NotificationKind.order,
+      orderId: updated.id,
+    );
+    unawaited(_syncOrder(updated));
+    return updated;
+  }
+
+  Future<Order?> cancelOrder(String orderId) async {
+    final index = orders.indexWhere((order) => order.id == orderId);
+    if (index < 0) return null;
+    final order = orders[index];
+    if (order.status == OrderStatus.delivered ||
+        order.status == OrderStatus.cancelled) {
+      return order;
+    }
+    if (order.paymentState == PaymentState.authorized) {
+      await PaymentService.instance.voidHold(
+        reference: order.paymentReference,
+      );
+    }
+    final updated = order.copyWith(
+      status: OrderStatus.cancelled,
+      paymentState: order.paymentState == PaymentState.authorized
+          ? PaymentState.refunded
+          : order.paymentState,
+    );
+    orders[index] = updated;
+    _persistOrders();
+    notifyListeners();
+    pushNotification(
+      title: 'تم إلغاء الطلب',
+      body: order.paymentMethod.isOnline
+          ? 'تم تحرير المبلغ المحجوز ${egp(order.total)} ولن يتم خصمه.'
+          : 'تم إلغاء الطلب ${order.code}.',
+      kind: NotificationKind.order,
+      orderId: order.id,
+    );
+    unawaited(_syncOrder(updated));
+    return updated;
+  }
+
+  /// Realtime: server notification rows become local notifications, and
+  /// order-linked ones trigger a fresh pull of that order (substitution
+  /// offers, capture confirmations...).
+  void _subscribeServerNotifications() {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || supabase.userId == null) return;
+    _serverNotificationsChannel ??= supabase.listenToNotifications((row) {
+      final kindName = row['kind'] as String? ?? 'order';
+      final kind = NotificationKind.values.firstWhere(
+        (k) => k.name == kindName,
+        orElse: () => NotificationKind.order,
+      );
+      final orderId = row['order_id'] as String?;
+      pushNotification(
+        title: row['title'] as String? ?? 'عثمان ماركت',
+        body: row['body'] as String? ?? '',
+        kind: kind,
+        orderId: orderId,
+        showSystem: true,
+        persistServer: false,
+      );
+      if (orderId != null) unawaited(refreshOrderFromServer(orderId));
+    });
+  }
+
+  /// Pulls one order (with its lines, including substitution state) from the
+  /// server and replaces the local copy. Safe to call anytime; no-ops when
+  /// offline or the order isn't on the server yet.
+  Future<void> refreshOrderFromServer(String orderId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    final rows = await supabase.select(
+      'orders',
+      eqColumn: 'id',
+      eqValue: orderId,
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+    final row = Map<String, dynamic>.from(rows.first);
+    final lineRows = await supabase.select(
+      'order_lines',
+      eqColumn: 'order_id',
+      eqValue: orderId,
+      limit: 100,
+    );
+    row['lines'] = lineRows;
+    row['zone'] = row['zone_name'];
+    final refreshed = Order.fromJson(row, products);
+    if (refreshed.status == OrderStatus.delivered)
+      unawaited(refreshServerProfile());
+    final index = orders.indexWhere((order) => order.id == orderId);
+    if (index < 0) return;
+    orders[index] = refreshed;
+    _persistOrders();
+    notifyListeners();
+  }
+
+  /// Customer answer to a substitution offer. The server swaps or removes the
+  /// line, recomputes totals, and cancels + refunds when nothing remains.
+  Future<bool> respondSubstitution(
+    Order order,
+    CartLine line,
+    bool accept,
+  ) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || line.lineId.isEmpty) return false;
+    final response = await supabase.invoke('respond-substitution', {
+      'order_id': order.id,
+      'line_id': line.lineId,
+      'accept': accept,
+    });
+    if (response == null) {
+      paymentError = supabase.lastError ?? 'تعذر إرسال ردك — جرّب تاني';
+      notifyListeners();
+      return false;
+    }
+
+    final index = orders.indexWhere((o) => o.id == order.id);
+    if (index >= 0) {
+      final current = orders[index];
+      final lines = List<CartLine>.of(current.lines);
+      final lineIndex = lines.indexWhere((l) => l.lineId == line.lineId);
+      if (lineIndex >= 0) {
+        lines[lineIndex].lineStatus = accept ? 'substituted' : 'removed';
+      }
+      final cancelled = response['order_cancelled'] == true;
+      orders[index] = current.copyWith(
+        lines: lines,
+        subtotal: (response['subtotal'] as num?)?.toDouble(),
+        total: (response['total'] as num?)?.toDouble(),
+        status: cancelled ? OrderStatus.cancelled : current.status,
+        paymentState:
+            cancelled && current.paymentState == PaymentState.authorized
+                ? PaymentState.refunded
+                : current.paymentState,
+      );
+      _persistOrders();
+      notifyListeners();
+    }
+    // Authoritative state (swapped product, prices) comes from the server.
+    unawaited(refreshOrderFromServer(order.id));
+    return true;
+  }
+
+  @override
+  void dispose() {
+    final channel = _serverNotificationsChannel;
+    _serverNotificationsChannel = null;
+    final client = SupabaseService.instance.client;
+    if (channel != null && client != null) {
+      unawaited(client.removeChannel(channel));
+    }
+    super.dispose();
+  }
+
+  void reorder(Order order) {
+    for (final line in order.lines) {
+      addToCart(line.product, quantity: line.quantity);
+    }
+  }
+
+  Order? orderById(String? id) {
+    if (id == null) return null;
+    for (final order in orders) {
+      if (order.id == id) return order;
+    }
+    return null;
+  }
+
+  List<Order> get activeOrders => orders
+      .where(
+        (order) =>
+            !_unsentOrderIds.contains(order.id) &&
+            order.status != OrderStatus.delivered &&
+            order.status != OrderStatus.cancelled,
+      )
+      .toList();
+
+  List<Order> get pastOrders => orders
+      .where(
+        (order) =>
+            !_unsentOrderIds.contains(order.id) &&
+            (order.status == OrderStatus.delivered ||
+                order.status == OrderStatus.cancelled),
+      )
+      .toList();
+
+  double get totalSaved => orders.fold(0, (sum, order) => sum + order.discount);
+
+  /// Pushes every locally active order to the server (boot + retry path).
+  Future<void> syncOrdersToServer() async {
+    if (!SupabaseService.instance.isReady) return;
+    for (final order in List.of(orders)) {
+      if (order.status == OrderStatus.delivered ||
+          order.status == OrderStatus.cancelled) {
+        continue;
+      }
+      await _syncOrder(order);
+    }
+  }
+
+  /// Syncs one order. Returns false — loudly — when the server rejects it:
+  /// [syncError] is set for the UI and a system notification is shown.
+  Future<bool> _syncOrder(Order order) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || supabase.userId == null) return false;
+    if (!isUuid(order.id)) {
+      // Pre-UUID local ids can't be stored in orders.id (uuid PK). Only
+      // affects orders created before this fix.
+      debugPrint('Skipping server sync for legacy order id ${order.id}');
+      return false;
+    }
+
+    // Once the order exists on the server, the server owns its status,
+    // totals and lines (substitutions, capture). Pushing local copies of
+    // those would wipe substitution offers and recomputed totals, so an
+    // existing order only receives customer-owned field updates — plus a
+    // customer-initiated cancellation.
+    final existing = await supabase.select(
+      'orders',
+      eqColumn: 'id',
+      eqValue: order.id,
+      limit: 1,
+    );
+    final serverManaged = existing.isNotEmpty;
+
+    final payload = <String, dynamic>{
+      'code': order.code,
+      'payment_method': order.paymentMethod.name,
+      'zone_name': order.zoneName,
+      'eta_minutes': order.etaMinutes,
+      'address': order.address.toJson(),
+      'payment_reference': order.paymentReference,
+      'fawry_code': order.fawryCode,
+      'promo_code': order.promoCode,
+      'note': order.note,
+      'created_at': order.createdAt.toIso8601String(),
+    };
+
+    var ok = false;
+    if (!serverManaged) {
+      // First write: the whole row at once, money columns included, so every
+      // NOT NULL column is satisfied.
+      payload.addAll({
+        'id': order.id,
+        'user_id': supabase.userId,
+        'status': order.status.name,
+        'payment_state': order.paymentState.name,
+        'subtotal': order.subtotal,
+        'vat_amount': order.vatAmount,
+        'vat_added': order.vatAdded,
+        'delivery_fee': order.deliveryFee,
+        'discount': order.discount,
+        'total': order.total,
+        'merchant_confirmed': order.merchantConfirmed,
+        'captured_at': order.capturedAt?.toIso8601String(),
+      });
+      ok = await supabase.upsert('orders', payload);
+    } else {
+      if (order.status == OrderStatus.cancelled &&
+          existing.first['status'] != 'cancelled') {
+        payload['status'] = order.status.name;
+        payload['payment_state'] = order.paymentState.name;
+      }
+      // A PATCH, not an upsert: orders.subtotal and orders.total are NOT NULL
+      // with no default, and a partial upsert still builds a full INSERT row,
+      // so it failed with 23502 on every re-sync of an order that exists.
+      ok = await supabase.update(
+        'orders',
+        payload,
+        eqColumn: 'id',
+        eqValue: order.id,
+      );
+    }
+
+    // Lines are written once, at first sync; after that the server owns them
+    // (substitution status, swaps, removals). An order whose row landed but
+    // whose lines never did is healed here instead of staying empty forever.
+    if (ok) {
+      var needsLines = !serverManaged;
+      if (serverManaged && order.lines.isNotEmpty) {
+        final lineRows = await supabase.select(
+          'order_lines',
+          columns: 'id',
+          eqColumn: 'order_id',
+          eqValue: order.id,
+          limit: 1,
+        );
+        needsLines = lineRows.isEmpty;
+      }
+      if (needsLines) {
+        ok = await supabase.deleteRows(
+          'order_lines',
+          eqColumn: 'order_id',
+          eqValue: order.id,
+        );
+        if (ok) {
+          for (final line in order.lines) {
+            ok = await supabase.insert('order_lines', {
+              'order_id': order.id,
+              'product_id': line.product.id,
+              'product_name': line.product.name,
+              'image_url': line.product.imageUrl,
+              'barcode': line.product.barcode,
+              'vat_percent': line.product.vatPercent,
+              'vat_included': line.product.vatIncluded,
+              'emoji': line.product.emoji,
+              'unit': line.product.unit,
+              'price': line.product.price,
+              'quantity': line.quantity,
+            });
+            if (!ok) break;
+          }
+        }
+      }
+    }
+
+    if (ok) {
+      _markSynced(order.id);
+      if (syncError != null) {
+        syncError = null;
+        notifyListeners();
+      }
+      return true;
+    }
+
+    if (!serverManaged) {
+      // The order never reached the server. Keep it on the device so a retry
+      // can send it, but stop showing it as a live order.
+      _markUnsent(order.id);
+    }
+
+    final detail = SupabaseService.instance.lastError;
+    syncError = detail == null
+        ? 'تعذر مزامنة الطلب ${order.code} مع السيرفر.'
+        : 'تعذر مزامنة الطلب ${order.code}: $detail';
+    debugPrint('Order sync failed: $detail');
+    notifyListeners();
+    unawaited(
+      NotificationService.instance.show(
+        id: DateTime.now().millisecondsSinceEpoch & 0x7fffffff,
+        title: 'مشكلة في مزامنة الطلب',
+        body:
+            'طلبك ${order.code} متسجل على جهازك وهيتبعت للسيرفر أول ما الاتصال يستقر.',
+      ),
+    );
+    return false;
+  }
+
+  // ─────────────────────────────  Notifications  ─────────────────────────────
+
+  int get unreadNotifications =>
+      notifications.where((notification) => !notification.read).length;
+
+  void pushNotification({
+    required String title,
+    required String body,
+    NotificationKind kind = NotificationKind.order,
+    String? orderId,
+    bool showSystem = true,
+    bool persistServer = true,
+  }) {
+    final notification = AppNotification(
+      id: newId(),
+      title: title,
+      body: body,
+      createdAt: DateTime.now(),
+      kind: kind,
+      orderId: orderId,
+    );
+    notifications.insert(0, notification);
+    if (notifications.length > 60) {
+      notifications.removeRange(60, notifications.length);
+    }
+    _persistNotifications();
+    notifyListeners();
+    if (showSystem) {
+      // Order/payment/substitution events ring the looping alert sound;
+      // everything else is a normal system notification.
+      final loud = kind == NotificationKind.order ||
+          kind == NotificationKind.payment ||
+          kind == NotificationKind.substitution;
+      unawaited(
+        loud
+            ? NotificationService.instance.showAlert(
+                id: notification.id.hashCode & 0x7fffffff,
+                title: title,
+                body: body,
+                payload: orderId,
+                soft: true,
+              )
+            : NotificationService.instance.show(
+                id: notification.id.hashCode & 0x7fffffff,
+                title: title,
+                body: body,
+                payload: orderId,
+              ),
+      );
+    }
+    final supabase = SupabaseService.instance;
+    if (persistServer && supabase.isReady && supabase.userId != null) {
+      unawaited(
+        supabase.insert('notifications', {
+          'user_id': supabase.userId,
+          'title': title,
+          'body': body,
+          'kind': kind.name,
+          'order_id': orderId,
+          'read': false,
+          'created_at': notification.createdAt.toIso8601String(),
+        }),
+      );
+    }
+  }
+
+  void markNotificationRead(String id) {
+    final index = notifications.indexWhere(
+      (notification) => notification.id == id,
+    );
+    if (index < 0) return;
+    notifications[index] = notifications[index].copyWith(read: true);
+    _persistNotifications();
+    notifyListeners();
+  }
+
+  void markAllNotificationsRead() {
+    for (var i = 0; i < notifications.length; i++) {
+      notifications[i] = notifications[i].copyWith(read: true);
+    }
+    _persistNotifications();
+    notifyListeners();
+  }
+
+  // ─────────────────────────────  Navigation  ─────────────────────────────
+
+  @visibleForTesting
+  void setServerBrandsForTest(List<Brand> items) {
+    _serverBrands = items;
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void setServerProductsForTest(List<Product> items) {
+    _serverProducts = items;
+    _popularCache = null;
+    notifyListeners();
+  }
+
+  void selectTab(int index) {
+    if (tab == index) return;
+    tab = index;
+    notifyListeners();
+  }
+
+  void openCategory(String categoryId) {
+    selectedCategory = categoryId;
+    tab = 1;
+    notifyListeners();
+  }
+
+  /// Used by the preview/test to reset without touching disk.
+  @visibleForTesting
+  void debugResetToAuth() {
+    profile = null;
+    phase = AppPhase.auth;
+    cart.clear();
+    orders.clear();
+    notifications.clear();
+    notifyListeners();
+  }
+}

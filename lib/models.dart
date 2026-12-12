@@ -1,0 +1,1034 @@
+import 'package:flutter/material.dart';
+
+import 'core/theme.dart';
+
+// ─────────────────────────────  Banners  ─────────────────────────────
+
+enum BannerSlot { top, middle, bottom }
+
+class PromoBanner {
+  const PromoBanner({
+    required this.id,
+    required this.slot,
+    required this.eyebrow,
+    required this.title,
+    required this.subtitle,
+    required this.emoji,
+    required this.colors,
+    this.code,
+    this.cta = 'اطلب دلوقتي',
+    this.imageUrl,
+  });
+
+  final String? imageUrl;
+
+  final String id;
+  final BannerSlot slot;
+  final String eyebrow;
+  final String title;
+  final String subtitle;
+  final String emoji;
+  final List<Color> colors;
+  final String? code;
+  final String cta;
+}
+
+// ─────────────────────────────  Catalog  ─────────────────────────────
+
+class Category {
+  const Category({
+    required this.id,
+    required this.name,
+    required this.emoji,
+    required this.colors,
+    this.imageUrl = '',
+  });
+
+  final String imageUrl;
+  final String id;
+  final String name;
+  final String emoji;
+  final List<Color> colors;
+}
+
+class Brand {
+  const Brand({
+    required this.id,
+    required this.name,
+    this.logoUrl = '',
+    this.productCount = 0,
+  });
+
+  final String id;
+  final String name;
+  final String logoUrl;
+  final int productCount;
+}
+
+class Product {
+  const Product({
+    required this.id,
+    required this.name,
+    required this.subtitle,
+    required this.price,
+    required this.unit,
+    required this.categoryId,
+    required this.emoji,
+    required this.tint,
+    this.oldPrice,
+    this.rating = 4.8,
+    this.reviews = 120,
+    this.badge,
+    this.description = '',
+    this.features = const [],
+    this.shopName = 'سوبر ماركت عثمان',
+    this.shopEmoji = '🏬',
+    this.isPopular = false,
+    this.brandId = '',
+    this.imageUrl = '',
+    this.barcode = '',
+    this.stock = 100,
+    this.lowStockThreshold = 5,
+    this.vatPercent = 0,
+    this.vatIncluded = true,
+    this.priceLocked = false,
+  });
+
+  final String id;
+  final String name;
+  final String subtitle;
+  final double price;
+  final double? oldPrice;
+  final String unit;
+  final String categoryId;
+  final String emoji;
+  final Color tint;
+  final double rating;
+  final int reviews;
+  final String? badge;
+  final String description;
+  final List<String> features;
+  final String shopName;
+  final String shopEmoji;
+  final bool isPopular;
+
+  /// Brand id from the catalog (products.brand_id). Empty when unbranded.
+  final String brandId;
+
+  /// Public URL of the product photo (Supabase Storage), or a local file
+  /// path in demo mode. Empty shows a neutral photo placeholder.
+  final String imageUrl;
+
+  /// The market's product code / EAN barcode scanned at verification time.
+  final String barcode;
+  final int stock;
+  final int lowStockThreshold;
+  final double vatPercent;
+  final bool vatIncluded;
+
+  /// True when the merchant pinned this price by hand (products.merchant_locked
+  /// contains `price`). A locked price is the price everywhere; the market site
+  /// does not get to overwrite it.
+  final bool priceLocked;
+  double vatFor(double gross) => vatPercent <= 0
+      ? 0
+      : vatIncluded
+          ? gross * vatPercent / (100 + vatPercent)
+          : gross * vatPercent / 100;
+
+  int get discountPercent {
+    if (oldPrice == null || oldPrice! <= price) return 0;
+    return (((oldPrice! - price) / oldPrice!) * 100).round();
+  }
+
+  /// The same product at a different price. Used when the market site's live
+  /// price must travel with the item into the cart, so the customer is never
+  /// charged a price the site no longer has.
+  Product withPrice(double newPrice) => Product(
+        id: id,
+        name: name,
+        subtitle: subtitle,
+        price: newPrice,
+        oldPrice: oldPrice,
+        unit: unit,
+        categoryId: categoryId,
+        emoji: emoji,
+        tint: tint,
+        rating: rating,
+        reviews: reviews,
+        badge: badge,
+        description: description,
+        features: features,
+        shopName: shopName,
+        shopEmoji: shopEmoji,
+        isPopular: isPopular,
+        brandId: brandId,
+        imageUrl: imageUrl,
+        barcode: barcode,
+        stock: stock,
+        lowStockThreshold: lowStockThreshold,
+        vatPercent: vatPercent,
+        vatIncluded: vatIncluded,
+        priceLocked: priceLocked,
+      );
+}
+
+class Shop {
+  const Shop({
+    required this.id,
+    required this.name,
+    required this.tagline,
+    required this.emoji,
+    required this.tint,
+    required this.rating,
+    required this.minutes,
+    required this.distanceKm,
+    required this.promo,
+    this.isFeatured = false,
+  });
+
+  final String id;
+  final String name;
+  final String tagline;
+  final String emoji;
+  final Color tint;
+  final double rating;
+  final int minutes;
+  final double distanceKm;
+  final String promo;
+  final bool isFeatured;
+}
+
+// ─────────────────────────────  Zones  ─────────────────────────────
+
+class Zone {
+  const Zone({
+    required this.id,
+    required this.name,
+    required this.city,
+    required this.emoji,
+    required this.lat,
+    required this.lng,
+    required this.radiusKm,
+    required this.votes,
+    this.isActive = true,
+    this.etaMinutes = 25,
+    this.deliveryFee = 12,
+    this.polygon = const [],
+  });
+
+  final String id;
+  final String name;
+  final String city;
+  final String emoji;
+  final double lat;
+  final double lng;
+  final double radiusKm;
+  final int votes;
+  final bool isActive;
+  final int etaMinutes;
+  final double deliveryFee;
+  final List<GeoPoint> polygon;
+
+  Zone copyWith({int? votes}) => Zone(
+        id: id,
+        name: name,
+        city: city,
+        emoji: emoji,
+        lat: lat,
+        lng: lng,
+        radiusKm: radiusKm,
+        votes: votes ?? this.votes,
+        isActive: isActive,
+        etaMinutes: etaMinutes,
+        deliveryFee: deliveryFee,
+        polygon: polygon,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'city': city,
+        'emoji': emoji,
+        'lat': lat,
+        'lng': lng,
+        'radius_km': radiusKm,
+        'votes': votes,
+        'is_active': isActive,
+        'eta_minutes': etaMinutes,
+        'delivery_fee': deliveryFee,
+        'polygon': [
+          for (final p in polygon) {'lat': p.lat, 'lng': p.lng}
+        ],
+      };
+}
+
+class GeoPoint {
+  const GeoPoint(this.lat, this.lng);
+  final double lat;
+  final double lng;
+}
+
+// ─────────────────────────────  Cart  ─────────────────────────────
+
+class CartLine {
+  CartLine({
+    required this.product,
+    required this.quantity,
+    this.lineId = '',
+    this.lineStatus = 'ok',
+    this.substituteName = '',
+    this.substituteImageUrl = '',
+    this.substitutePrice,
+    this.substituteOfferedAt,
+  });
+
+  /// The product as it sits in the cart. Its price is the price the customer
+  /// was shown, and it is replaced when a live check moves the market price.
+  Product product;
+  int quantity;
+
+  /// Server-side order_lines.id — empty for cart lines and demo orders.
+  String lineId;
+
+  /// ok | substitute_offered | substituted | removed
+  String lineStatus;
+
+  /// The substitute the market offered (when lineStatus is substitute_offered
+  /// or substituted).
+  String substituteName;
+  String substituteImageUrl;
+  double? substitutePrice;
+
+  /// When the market sent this offer to the customer. Set by the database
+  /// trigger on order_lines, so every code path that offers gets it.
+  DateTime? substituteOfferedAt;
+
+  /// An offer still waiting on the customer.
+  bool get offerOpen => lineStatus == 'substitute_offered';
+
+  double get total => product.price * quantity;
+
+  Map<String, dynamic> toJson() => {
+        'product_id': product.id,
+        'product_name': product.name,
+        'image_url': product.imageUrl,
+        'barcode': product.barcode,
+        'unit': product.unit,
+        'price': product.price,
+        'vat_percent': product.vatPercent,
+        'vat_included': product.vatIncluded,
+        'quantity': quantity,
+        'id': lineId,
+        'status': lineStatus,
+        'substitute_name': substituteName,
+        'substitute_image_url': substituteImageUrl,
+        'substitute_price': substitutePrice,
+      };
+}
+
+/// One line whose market price moved under the customer's feet.
+class PriceChange {
+  const PriceChange({
+    required this.productId,
+    required this.name,
+    required this.oldPrice,
+    required this.newPrice,
+  });
+
+  final String productId;
+  final String name;
+  final double oldPrice;
+  final double newPrice;
+
+  bool get wentUp => newPrice > oldPrice;
+  double get difference => (newPrice - oldPrice).abs();
+}
+
+class Address {
+  Address({
+    this.id = '',
+    this.building = '',
+    this.apartment = '',
+    this.floor = '',
+    this.notes = '',
+    required this.label,
+    required this.details,
+    required this.zoneName,
+    this.receiver = 'عثمان محمد',
+    this.phone = '01000000000',
+    this.hasPin = false,
+    this.lat = 30.0444,
+    this.lng = 31.2357,
+  });
+
+  final String id, building, apartment, floor, notes;
+  final String label;
+  final String details;
+  final String zoneName;
+  final String receiver;
+  final String phone;
+  final bool hasPin;
+  final double lat;
+  final double lng;
+
+  String get fullDetails => [
+        details,
+        if (building.isNotEmpty) 'عمارة $building',
+        if (floor.isNotEmpty) 'الدور $floor',
+        if (apartment.isNotEmpty) 'شقة $apartment',
+        if (notes.isNotEmpty) 'ملاحظة: $notes'
+      ].where((s) => s.isNotEmpty).join('، ');
+
+  Address copyWith({
+    String? id,
+    building,
+    apartment,
+    floor,
+    notes,
+    String? label,
+    String? details,
+    String? zoneName,
+    String? receiver,
+    String? phone,
+    bool? hasPin,
+    double? lat,
+    double? lng,
+  }) =>
+      Address(
+        id: id ?? this.id,
+        building: building ?? this.building,
+        apartment: apartment ?? this.apartment,
+        floor: floor ?? this.floor,
+        notes: notes ?? this.notes,
+        label: label ?? this.label,
+        details: details ?? this.details,
+        zoneName: zoneName ?? this.zoneName,
+        receiver: receiver ?? this.receiver,
+        phone: phone ?? this.phone,
+        hasPin: hasPin ?? this.hasPin,
+        lat: lat ?? this.lat,
+        lng: lng ?? this.lng,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'building': building,
+        'apartment': apartment,
+        'floor': floor,
+        'notes': notes,
+        'label': label,
+        'details': details,
+        'zone': zoneName,
+        'receiver': receiver,
+        'phone': phone,
+        'has_pin': hasPin,
+        'lat': lat,
+        'lng': lng,
+      };
+
+  factory Address.fromJson(Map<String, dynamic> json) => Address(
+        id: json['id']?.toString() ?? '',
+        building: json['building']?.toString() ?? '',
+        apartment: json['apartment']?.toString() ?? '',
+        floor: json['floor']?.toString() ?? '',
+        notes: json['notes']?.toString() ?? '',
+        label: json['label'] as String? ?? 'البيت',
+        details: json['details'] as String? ?? '',
+        zoneName: json['zone'] as String? ?? '',
+        receiver: json['receiver'] as String? ?? '',
+        phone: json['phone'] as String? ?? '',
+        hasPin: json['has_pin'] == true,
+        lat: (json['lat'] as num?)?.toDouble() ?? 30.0444,
+        lng: (json['lng'] as num?)?.toDouble() ?? 31.2357,
+      );
+}
+
+// ─────────────────────────────  Payments  ─────────────────────────────
+
+enum PaymentMethod { cash, card, fawry, wallet }
+
+extension PaymentMethodX on PaymentMethod {
+  String get label => switch (this) {
+        PaymentMethod.cash => 'الدفع عند الاستلام',
+        PaymentMethod.card => 'بطاقة بنكية',
+        PaymentMethod.fawry => 'فوري',
+        PaymentMethod.wallet => 'محفظة إلكترونية',
+      };
+
+  String get subtitle => switch (this) {
+        PaymentMethod.cash => 'ادفع كاش للمندوب بعد تأكيد الطلب',
+        PaymentMethod.card => 'فيزا / ماستركارد',
+        PaymentMethod.fawry => 'كود دفع من أي منفذ فوري',
+        PaymentMethod.wallet => 'من محفظتك الإلكترونية',
+      };
+
+  String get emoji => switch (this) {
+        PaymentMethod.cash => '💵',
+        PaymentMethod.card => '💳',
+        PaymentMethod.fawry => '🏪',
+        PaymentMethod.wallet => '👛',
+      };
+
+  IconData get icon => switch (this) {
+        PaymentMethod.cash => Icons.payments_rounded,
+        PaymentMethod.card => Icons.credit_card_rounded,
+        PaymentMethod.fawry => Icons.storefront_rounded,
+        PaymentMethod.wallet => Icons.account_balance_wallet_rounded,
+      };
+
+  bool get isOnline => this != PaymentMethod.cash;
+
+  String get badge => switch (this) {
+        PaymentMethod.cash => 'الأكثر استخدامًا',
+        PaymentMethod.card => '',
+        PaymentMethod.fawry => 'كود فوري',
+        PaymentMethod.wallet => '',
+      };
+}
+
+enum PaymentState {
+  none,
+  authorized,
+  captured,
+  cashOnDelivery,
+  failed,
+  refunded
+}
+
+extension PaymentStateX on PaymentState {
+  String get label => switch (this) {
+        PaymentState.none => 'لم يتم الدفع',
+        PaymentState.authorized => 'المبلغ محجوز',
+        PaymentState.captured => 'تم الخصم',
+        PaymentState.cashOnDelivery => 'كاش عند الاستلام',
+        PaymentState.failed => 'فشلت العملية',
+        PaymentState.refunded => 'تم الاسترجاع',
+      };
+
+  Color get color => switch (this) {
+        PaymentState.authorized => kAmber,
+        PaymentState.captured => kMint,
+        PaymentState.cashOnDelivery => kBlue,
+        PaymentState.failed => kRose,
+        PaymentState.refunded => kMuted,
+        PaymentState.none => kMuted,
+      };
+
+  bool get isPaid => this == PaymentState.captured;
+}
+
+// ─────────────────────────────  Orders  ─────────────────────────────
+
+enum OrderStatus {
+  awaitingMerchant,
+  confirmed,
+  preparing,
+  onTheWay,
+  delivered,
+  cancelled,
+}
+
+extension OrderStatusX on OrderStatus {
+  String get label => switch (this) {
+        OrderStatus.awaitingMerchant => 'بانتظار تأكيد المتجر',
+        OrderStatus.confirmed => 'تم تأكيد الطلب',
+        OrderStatus.preparing => 'جاري التجهيز',
+        OrderStatus.onTheWay => 'في الطريق إليك',
+        OrderStatus.delivered => 'تم التوصيل',
+        OrderStatus.cancelled => 'ملغي',
+      };
+
+  String get hint => switch (this) {
+        OrderStatus.awaitingMerchant =>
+          'فلوسك محجوزة فقط، ومش هتتخصم غير لما المتجر يأكد الطلب.',
+        OrderStatus.confirmed => 'المتجر وافق على طلبك وبدأ التجهيز.',
+        OrderStatus.preparing => 'بنجهز طلبك بأسرع وقت.',
+        OrderStatus.onTheWay => 'الكابتن في الطريق ليك.',
+        OrderStatus.delivered => 'بالهنا والشفا! نورتنا.',
+        OrderStatus.cancelled => 'تم إلغاء الطلب وإرجاع المبلغ المحجوز.',
+      };
+
+  int get step => switch (this) {
+        OrderStatus.awaitingMerchant => 0,
+        OrderStatus.confirmed => 1,
+        OrderStatus.preparing => 2,
+        OrderStatus.onTheWay => 3,
+        OrderStatus.delivered => 4,
+        OrderStatus.cancelled => 0,
+      };
+
+  IconData get icon => switch (this) {
+        OrderStatus.awaitingMerchant => Icons.hourglass_top_rounded,
+        OrderStatus.confirmed => Icons.verified_rounded,
+        OrderStatus.preparing => Icons.inventory_2_rounded,
+        OrderStatus.onTheWay => Icons.delivery_dining_rounded,
+        OrderStatus.delivered => Icons.check_circle_rounded,
+        OrderStatus.cancelled => Icons.cancel_rounded,
+      };
+}
+
+/// How long a substitute offer may sit unanswered before the market is
+/// allowed to just ring the customer instead of waiting.
+const kSubstituteCallAfter = Duration(minutes: 5);
+
+class Order {
+  Order({
+    required this.id,
+    required this.code,
+    required this.lines,
+    required this.subtotal,
+    this.vatAmount = 0,
+    this.vatAdded = 0,
+    required this.deliveryFee,
+    required this.discount,
+    required this.total,
+    required this.paymentMethod,
+    required this.paymentState,
+    required this.status,
+    required this.createdAt,
+    required this.address,
+    required this.zoneName,
+    required this.etaMinutes,
+    this.paymentReference,
+    this.fawryCode,
+    this.promoCode,
+    this.note = '',
+    this.merchantConfirmed = false,
+    this.capturedAt,
+    this.paymentPageUrl,
+    this.driverName = '',
+    this.driverVehicleType = '',
+    this.driverVehicleModel = '',
+    this.driverPlateNumber = '',
+    this.driverPhone = '',
+    this.driverPhotoUrl = '',
+    this.pickupPhotoUrl = '',
+    this.dispatchedAt,
+    this.deliveredAt,
+  });
+
+  final String id;
+  final String code;
+  final List<CartLine> lines;
+  final double subtotal;
+  final double vatAmount;
+  final double vatAdded;
+  final double deliveryFee;
+  final double discount;
+  final double total;
+  final PaymentMethod paymentMethod;
+  final PaymentState paymentState;
+  final OrderStatus status;
+  final DateTime createdAt;
+  final Address address;
+  final String zoneName;
+  final int etaMinutes;
+  final String? paymentReference;
+  final String? fawryCode;
+  final String? promoCode;
+  final String note;
+  final bool merchantConfirmed;
+  final DateTime? capturedAt;
+
+  /// Paymob (or gateway) hosted payment page to finish an online payment.
+  final String? paymentPageUrl;
+
+  /// Assigned driver details (empty until a driver claims the order).
+  final String driverName;
+  final String driverVehicleType, driverVehicleModel, driverPlateNumber;
+  final String driverPhone;
+
+  /// Public photo of the courier delivering this order (copied onto the
+  /// order by the server at claim time). Empty when none was set yet.
+  final String driverPhotoUrl;
+
+  /// Photo the driver takes of the order before dispatch.
+  final String pickupPhotoUrl;
+  final DateTime? dispatchedAt;
+  final DateTime? deliveredAt;
+
+  int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
+
+  /// When the oldest substitute offer still waiting on the customer went out.
+  /// Lines offered before the timestamp column existed fall back to the order
+  /// time, which can only make the wait look longer, never shorter.
+  DateTime? get oldestOpenOfferAt {
+    DateTime? oldest;
+    for (final line in lines) {
+      if (!line.offerOpen) continue;
+      final at = line.substituteOfferedAt ?? createdAt;
+      if (oldest == null || at.isBefore(oldest)) oldest = at;
+    }
+    return oldest;
+  }
+
+  /// True once a customer has left a substitute offer unanswered for
+  /// [kSubstituteCallAfter], so the market may settle it by phone instead.
+  bool offerNeedsCall(DateTime now) {
+    final at = oldestOpenOfferAt;
+    return at != null && now.difference(at) >= kSubstituteCallAfter;
+  }
+
+  Order copyWith({
+    PaymentState? paymentState,
+    OrderStatus? status,
+    bool? merchantConfirmed,
+    DateTime? capturedAt,
+    String? paymentReference,
+    int? etaMinutes,
+    List<CartLine>? lines,
+    double? subtotal,
+    double? total,
+    String? paymentPageUrl,
+    String? driverName,
+    driverVehicleType,
+    driverVehicleModel,
+    driverPlateNumber,
+    String? driverPhone,
+    String? driverPhotoUrl,
+    String? pickupPhotoUrl,
+    DateTime? dispatchedAt,
+    DateTime? deliveredAt,
+  }) =>
+      Order(
+        id: id,
+        code: code,
+        lines: lines ?? this.lines,
+        subtotal: subtotal ?? this.subtotal,
+        vatAmount: vatAmount,
+        vatAdded: vatAdded,
+        deliveryFee: deliveryFee,
+        discount: discount,
+        total: total ?? this.total,
+        paymentMethod: paymentMethod,
+        paymentState: paymentState ?? this.paymentState,
+        status: status ?? this.status,
+        createdAt: createdAt,
+        address: address,
+        zoneName: zoneName,
+        etaMinutes: etaMinutes ?? this.etaMinutes,
+        paymentReference: paymentReference ?? this.paymentReference,
+        fawryCode: fawryCode,
+        promoCode: promoCode,
+        note: note,
+        merchantConfirmed: merchantConfirmed ?? this.merchantConfirmed,
+        capturedAt: capturedAt ?? this.capturedAt,
+        paymentPageUrl: paymentPageUrl ?? this.paymentPageUrl,
+        driverName: driverName ?? this.driverName,
+        driverVehicleType: driverVehicleType ?? this.driverVehicleType,
+        driverVehicleModel: driverVehicleModel ?? this.driverVehicleModel,
+        driverPlateNumber: driverPlateNumber ?? this.driverPlateNumber,
+        driverPhone: driverPhone ?? this.driverPhone,
+        driverPhotoUrl: driverPhotoUrl ?? this.driverPhotoUrl,
+        pickupPhotoUrl: pickupPhotoUrl ?? this.pickupPhotoUrl,
+        dispatchedAt: dispatchedAt ?? this.dispatchedAt,
+        deliveredAt: deliveredAt ?? this.deliveredAt,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'code': code,
+        'lines': lines.map((l) => l.toJson()).toList(),
+        'subtotal': subtotal,
+        'vat_amount': vatAmount,
+        'vat_added': vatAdded,
+        'delivery_fee': deliveryFee,
+        'discount': discount,
+        'total': total,
+        'payment_method': paymentMethod.name,
+        'payment_state': paymentState.name,
+        'status': status.name,
+        'created_at': createdAt.toIso8601String(),
+        'address': address.toJson(),
+        'zone': zoneName,
+        'eta_minutes': etaMinutes,
+        'payment_reference': paymentReference,
+        'fawry_code': fawryCode,
+        'promo_code': promoCode,
+        'note': note,
+        'merchant_confirmed': merchantConfirmed,
+        'captured_at': capturedAt?.toIso8601String(),
+        'payment_page_url': paymentPageUrl,
+        'driver_name': driverName,
+        'driver_vehicle_type': driverVehicleType,
+        'driver_vehicle_model': driverVehicleModel,
+        'driver_plate_number': driverPlateNumber,
+        'driver_phone': driverPhone,
+        'driver_photo_url': driverPhotoUrl,
+        'pickup_photo_url': pickupPhotoUrl,
+        'dispatched_at': dispatchedAt?.toIso8601String(),
+        'delivered_at': deliveredAt?.toIso8601String(),
+      };
+
+  factory Order.fromJson(
+    Map<String, dynamic> json,
+    List<Product> catalog,
+  ) {
+    final rawLines = (json['lines'] as List? ?? const []);
+    final lines = <CartLine>[];
+    for (final raw in rawLines) {
+      if (raw is! Map) continue;
+      final productId = raw['product_id'] as String?;
+      Product? product;
+      for (final candidate in catalog) {
+        if (candidate.id == productId) {
+          product = candidate;
+          break;
+        }
+      }
+      // Order snapshots take priority over today's catalog prices and photos.
+      final current = product;
+      product = Product(
+        id: productId ?? 'unknown',
+        name: raw['product_name'] as String? ??
+            raw['name'] as String? ??
+            current?.name ??
+            'منتج',
+        subtitle: '',
+        price: (raw['price'] as num?)?.toDouble() ?? current?.price ?? 0,
+        unit: raw['unit'] as String? ?? current?.unit ?? '',
+        categoryId: current?.categoryId ?? '',
+        emoji: raw['emoji'] as String? ?? current?.emoji ?? '',
+        tint: current?.tint ?? kBlue,
+        barcode: raw['barcode'] as String? ?? current?.barcode ?? '',
+        imageUrl: (raw['image_url'] as String?)?.isNotEmpty == true
+            ? raw['image_url'] as String
+            : current?.imageUrl ?? '',
+        vatPercent: (raw['vat_percent'] as num?)?.toDouble() ??
+            current?.vatPercent ??
+            0,
+        vatIncluded:
+            raw['vat_included'] as bool? ?? current?.vatIncluded ?? true,
+      );
+      lines.add(
+        CartLine(
+          product: product,
+          quantity: (raw['quantity'] as num?)?.toInt() ?? 1,
+          lineId: raw['id']?.toString() ?? '',
+          lineStatus: raw['status'] as String? ?? 'ok',
+          substituteName: raw['substitute_name'] as String? ?? '',
+          substituteImageUrl: raw['substitute_image_url'] as String? ?? '',
+          substitutePrice: (raw['substitute_price'] as num?)?.toDouble(),
+          substituteOfferedAt:
+              DateTime.tryParse(raw['substitute_offered_at']?.toString() ?? ''),
+        ),
+      );
+    }
+    return Order(
+      id: json['id'] as String? ?? '',
+      code: json['code'] as String? ?? '',
+      lines: lines,
+      subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
+      vatAmount: (json['vat_amount'] as num?)?.toDouble() ?? 0,
+      vatAdded: (json['vat_added'] as num?)?.toDouble() ?? 0,
+      deliveryFee: (json['delivery_fee'] as num?)?.toDouble() ?? 0,
+      discount: (json['discount'] as num?)?.toDouble() ?? 0,
+      total: (json['total'] as num?)?.toDouble() ?? 0,
+      paymentMethod: PaymentMethod.values.firstWhere(
+        (m) => m.name == json['payment_method'],
+        orElse: () => PaymentMethod.cash,
+      ),
+      paymentState: PaymentState.values.firstWhere(
+        (s) => s.name == json['payment_state'],
+        orElse: () => PaymentState.none,
+      ),
+      status: OrderStatus.values.firstWhere(
+        (s) => s.name == json['status'],
+        orElse: () => OrderStatus.awaitingMerchant,
+      ),
+      createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+          DateTime.now(),
+      address: Address.fromJson(
+        Map<String, dynamic>.from(json['address'] as Map? ?? const {}),
+      ),
+      zoneName: json['zone'] as String? ?? '',
+      etaMinutes: (json['eta_minutes'] as num?)?.toInt() ?? 25,
+      paymentReference: json['payment_reference'] as String?,
+      fawryCode: json['fawry_code'] as String?,
+      promoCode: json['promo_code'] as String?,
+      note: json['note'] as String? ?? '',
+      merchantConfirmed: json['merchant_confirmed'] as bool? ?? false,
+      capturedAt: DateTime.tryParse(json['captured_at'] as String? ?? ''),
+      paymentPageUrl: json['payment_page_url'] as String?,
+      driverName: json['driver_name'] as String? ?? '',
+      driverVehicleType: json['driver_vehicle_type']?.toString() ?? '',
+      driverVehicleModel: json['driver_vehicle_model']?.toString() ?? '',
+      driverPlateNumber: json['driver_plate_number']?.toString() ?? '',
+      driverPhone: json['driver_phone'] as String? ?? '',
+      driverPhotoUrl: json['driver_photo_url'] as String? ?? '',
+      pickupPhotoUrl: json['pickup_photo_url'] as String? ?? '',
+      dispatchedAt: json['dispatched_at'] != null
+          ? DateTime.tryParse(json['dispatched_at'].toString())
+          : null,
+      deliveredAt: json['delivered_at'] != null
+          ? DateTime.tryParse(json['delivered_at'].toString())
+          : null,
+    );
+  }
+}
+
+// ─────────────────────────────  Notifications  ─────────────────────────────
+
+enum NotificationKind { order, offer, account, zone, payment, substitution }
+
+extension NotificationKindX on NotificationKind {
+  IconData get icon => switch (this) {
+        NotificationKind.order => Icons.receipt_long_rounded,
+        NotificationKind.offer => Icons.local_offer_rounded,
+        NotificationKind.account => Icons.person_rounded,
+        NotificationKind.zone => Icons.location_on_rounded,
+        NotificationKind.payment => Icons.credit_card_rounded,
+        NotificationKind.substitution => Icons.swap_horiz_rounded,
+      };
+
+  Color get color => switch (this) {
+        NotificationKind.order => kBlue,
+        NotificationKind.offer => kAmber,
+        NotificationKind.account => kViolet,
+        NotificationKind.zone => kMint,
+        NotificationKind.payment => kSky,
+        NotificationKind.substitution => kAmber,
+      };
+}
+
+class AppNotification {
+  AppNotification({
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.createdAt,
+    this.read = false,
+    this.kind = NotificationKind.order,
+    this.orderId,
+  });
+
+  final String id;
+  final String title;
+  final String body;
+  final DateTime createdAt;
+  final bool read;
+  final NotificationKind kind;
+  final String? orderId;
+
+  AppNotification copyWith({bool? read}) => AppNotification(
+        id: id,
+        title: title,
+        body: body,
+        createdAt: createdAt,
+        read: read ?? this.read,
+        kind: kind,
+        orderId: orderId,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'body': body,
+        'created_at': createdAt.toIso8601String(),
+        'read': read,
+        'kind': kind.name,
+        'order_id': orderId,
+      };
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
+        id: json['id'] as String? ?? '',
+        title: json['title'] as String? ?? '',
+        body: json['body'] as String? ?? '',
+        createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
+            DateTime.now(),
+        read: json['read'] as bool? ?? false,
+        kind: NotificationKind.values.firstWhere(
+          (k) => k.name == json['kind'],
+          orElse: () => NotificationKind.order,
+        ),
+        orderId: json['order_id'] as String?,
+      );
+}
+
+// ─────────────────────────────  Profile  ─────────────────────────────
+
+class UserProfile {
+  UserProfile({
+    required this.name,
+    required this.phone,
+    this.zoneId,
+    this.zoneName,
+    this.points = 0,
+    DateTime? joinedAt,
+    this.pinHash,
+    this.biometricsEnabled = true,
+    this.whatsappVerified = false,
+    this.photoBase64,
+  }) : joinedAt = joinedAt ?? DateTime.now();
+
+  final String name;
+  final String phone;
+  final String? zoneId;
+  final String? zoneName;
+  final int points;
+  final DateTime joinedAt;
+  final String? pinHash;
+  final bool biometricsEnabled;
+  final bool whatsappVerified;
+
+  /// The customer's own profile picture, as a path to a file this app saved
+  /// on the device. Empty means no picture yet, and the initials stand in.
+  final String? photoBase64;
+
+  String get firstName {
+    final parts = name.trim().split(RegExp(r'\s+'));
+    return parts.isEmpty || parts.first.isEmpty ? 'صديقنا' : parts.first;
+  }
+
+  UserProfile copyWith({
+    String? name,
+    String? phone,
+    String? zoneId,
+    String? zoneName,
+    int? points,
+    String? pinHash,
+    bool? biometricsEnabled,
+    bool? whatsappVerified,
+    String? photoBase64,
+  }) =>
+      UserProfile(
+        name: name ?? this.name,
+        phone: phone ?? this.phone,
+        zoneId: zoneId ?? this.zoneId,
+        zoneName: zoneName ?? this.zoneName,
+        points: points ?? this.points,
+        joinedAt: joinedAt,
+        pinHash: pinHash ?? this.pinHash,
+        biometricsEnabled: biometricsEnabled ?? this.biometricsEnabled,
+        whatsappVerified: whatsappVerified ?? this.whatsappVerified,
+        photoBase64: photoBase64 ?? this.photoBase64,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'phone': phone,
+        'zone_id': zoneId,
+        'zone_name': zoneName,
+        'points': points,
+        'joined_at': joinedAt.toIso8601String(),
+        'pin_hash': pinHash,
+        'biometrics_enabled': biometricsEnabled,
+        'whatsapp_verified': whatsappVerified,
+        'photo_base64': photoBase64,
+      };
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
+        name: json['name'] as String? ?? 'عثمان',
+        phone: json['phone'] as String? ?? '',
+        zoneId: json['zone_id'] as String?,
+        zoneName: json['zone_name'] as String?,
+        points: (json['points'] as num?)?.toInt() ?? 0,
+        joinedAt: DateTime.tryParse(json['joined_at'] as String? ?? ''),
+        pinHash: json['pin_hash'] as String?,
+        biometricsEnabled: json['biometrics_enabled'] as bool? ?? true,
+        whatsappVerified: json['whatsapp_verified'] as bool? ?? false,
+        photoBase64: json['photo_base64'] as String?,
+      );
+}

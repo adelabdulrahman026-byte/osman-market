@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The launch background is a colour resource: a literal here is rejected
+         by resource linking as incompatible with the drawable attribute. -->
+    <color name="launch_bg">#FF071B5C</color>
+</resources>

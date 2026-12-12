@@ -1,0 +1,1297 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../chat/chat_page.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
+import '../models.dart';
+import '../state/app_scope.dart';
+import '../widgets/motion_extra.dart';
+import '../state/app_state.dart';
+import '../widgets/ui.dart';
+import '../widgets/order_tracking_map.dart';
+import '../widgets/driver_rating_summary.dart';
+import 'support_page.dart';
+
+class OrderDetailPage extends StatefulWidget {
+  const OrderDetailPage({super.key, required this.orderId});
+
+  final String orderId;
+
+  @override
+  State<OrderDetailPage> createState() => _OrderDetailPageState();
+}
+
+class _OrderDetailPageState extends State<OrderDetailPage> {
+  String get orderId => widget.orderId;
+
+  @override
+  void initState() {
+    super.initState();
+    // Pull the freshest state (substitution offers, capture...) on open.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        AppScope.of(context, listen: false).refreshOrderFromServer(orderId),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final order = state.orderById(orderId);
+
+    if (order == null) {
+      return Scaffold(
+        backgroundColor: kBg,
+        appBar: AppBar(
+          leading: Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: CircleIconButton(
+              icon: Icons.arrow_forward_rounded,
+              size: 40,
+              onTap: () => Navigator.of(context).maybePop(),
+            ),
+          ),
+        ),
+        body: const EmptyState(
+          emoji: '🧾',
+          title: 'الطلب مش موجود',
+          body:
+              'ممكن يكون اتشال أو حصلت مشكلة في تحميله. ارجع لطلباتك وجرب تاني.',
+        ),
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: kBg,
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(child: _hero(context, order)),
+          if (order.status == OrderStatus.onTheWay)
+            SliverToBoxAdapter(
+                child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                    child: OrderTrackingMap(
+                        orderId: order.id, address: order.address))),
+          if (order.driverName.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: _driverCard(order),
+              ),
+            ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+              child: _paymentCard(order),
+            ),
+          ),
+          if (order.fawryCode != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: _fawryCard(context, order),
+              ),
+            ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: _trackerCard(order),
+            ),
+          ),
+          if (order.pickupPhotoUrl.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+                child: _pickupPhotoCard(order),
+              ),
+            ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+              child: _sectionTitle('تفاصيل الطلب', '${order.itemCount} منتج'),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: AppCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  children: [
+                    ...order.lines.map(
+                      (line) => _lineEntry(context, state, order, line),
+                    ),
+                    const SoftDivider(),
+                    const SizedBox(height: 8),
+                    InfoRow(
+                        label: 'المجموع الفرعي', value: egp(order.subtotal)),
+                    InfoRow(
+                        label: 'ضريبة القيمة المضافة',
+                        value: egp(order.vatAmount)),
+                    if (order.vatAmount > 0)
+                      Text(
+                          order.vatAdded == 0
+                              ? 'الضريبة مشمولة في الأسعار'
+                              : 'المضاف للإجمالي: ${egp(order.vatAdded)}',
+                          style: const TextStyle(fontSize: 10, color: kMuted)),
+                    if (order.discount > 0)
+                      InfoRow(
+                        label: 'خصم ${order.promoCode ?? ''}',
+                        value: '- ${egp(order.discount)}',
+                        valueColor: kMint,
+                      ),
+                    InfoRow(
+                      label: 'التوصيل',
+                      value: order.deliveryFee == 0
+                          ? 'مجاني'
+                          : egp(order.deliveryFee),
+                      valueColor: order.deliveryFee == 0 ? kMint : kInk,
+                    ),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 6),
+                      child: SoftDivider(),
+                    ),
+                    InfoRow(
+                      label: 'الإجمالي',
+                      value: egp(order.total),
+                      valueColor: kBlue,
+                      bold: true,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+              child: _sectionTitle('عنوان التوصيل', order.zoneName),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              child: AppCard(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: kBlue.withValues(alpha: .08),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: const Icon(
+                        Icons.location_on_rounded,
+                        color: kBlue,
+                        size: 21,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${order.address.receiver} • ${order.address.label}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: kInk,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            order.address.fullDetails,
+                            style: const TextStyle(
+                              fontSize: 10,
+                              color: kMuted,
+                              height: 1.6,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.phone_rounded,
+                                size: 13,
+                                color: kMint,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                order.address.phone,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: kInkSoft,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              const Icon(
+                                Icons.timer_rounded,
+                                size: 13,
+                                color: kAmber,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  '${order.etaMinutes} دقيقة',
+                                  style: const TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: kInkSoft,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (order.note.trim().isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFAEC),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: kAmber.withValues(alpha: .24)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.edit_note_rounded,
+                        color: kAmber,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          order.note,
+                          style: const TextStyle(
+                            fontSize: 10,
+                            color: Color(0xFF8A5A00),
+                            height: 1.55,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: 130)),
+        ],
+      ),
+      bottomNavigationBar: _bottomBar(context, state, order),
+    );
+  }
+
+  Widget _hero(BuildContext context, Order order) {
+    final top = MediaQuery.of(context).padding.top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, top + 8, 20, 22),
+      decoration: const BoxDecoration(
+        gradient: kHeroGradient,
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleIconButton(
+                icon: Icons.arrow_forward_rounded,
+                background: Colors.white.withValues(alpha: .14),
+                foreground: Colors.white,
+                shadow: false,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .16),
+                ),
+                onTap: () => Navigator.of(context).maybePop(),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'طلب ${order.code}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              CircleIconButton(
+                icon: Icons.support_agent_rounded,
+                background: Colors.white.withValues(alpha: .14),
+                foreground: Colors.white,
+                shadow: false,
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .16),
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SupportPage(),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: .16),
+                  ),
+                ),
+                child: Icon(order.status.icon, color: Colors.white, size: 30),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 380),
+                      switchInCurve: Curves.easeOutCubic,
+                      transitionBuilder: (child, animation) => FadeTransition(
+                        opacity: animation,
+                        child: SlideTransition(
+                          position: Tween<Offset>(
+                            begin: const Offset(0, .35),
+                            end: Offset.zero,
+                          ).animate(animation),
+                          child: child,
+                        ),
+                      ),
+                      child: Text(
+                        order.status.label,
+                        key: ValueKey(order.status),
+                        maxLines: 2,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      order.status.hint,
+                      maxLines: 2,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .72),
+                        fontSize: 10,
+                        height: 1.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .1),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: .12),
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.schedule_rounded,
+                  color: kSky,
+                  size: 17,
+                ),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    'الوصول المتوقع ${order.etaMinutes} دقيقة',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  egp(order.total),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Order lines with substitution state ─────────────────────────────────
+
+  Widget _lineEntry(
+    BuildContext context,
+    AppState state,
+    Order order,
+    CartLine line,
+  ) {
+    final removed = line.lineStatus == 'removed';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        children: [
+          Opacity(
+            opacity: removed ? 0.45 : 1,
+            child: Row(
+              children: [
+                ProductArt(product: line.product, size: 52, radius: 14),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        line.product.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: kInk,
+                          decoration:
+                              removed ? TextDecoration.lineThrough : null,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${line.product.unit} • ${egp(line.product.price)}',
+                        style: const TextStyle(fontSize: 9.5, color: kMuted),
+                      ),
+                      if (line.lineStatus == 'substituted')
+                        const Padding(
+                          padding: EdgeInsets.only(top: 3),
+                          child: _LineChip(
+                            label: 'اتبدل بموافقتك',
+                            color: kMint,
+                          ),
+                        )
+                      else if (removed)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 3),
+                          child: _LineChip(
+                            label: 'اتشال من الطلب',
+                            color: kRose,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                Text(
+                  '× ${line.quantity}',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: kMuted,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Text(
+                  removed ? egp(0) : egp(line.total),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: kInk,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (line.lineStatus == 'substitute_offered')
+            _substitutionCard(context, state, order, line),
+        ],
+      ),
+    );
+  }
+
+  Widget _substitutionCard(
+    BuildContext context,
+    AppState state,
+    Order order,
+    CartLine line,
+  ) {
+    final substitutePrice = line.substitutePrice ?? line.product.price;
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: kAmber.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kAmber.withValues(alpha: 0.4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.swap_horiz_rounded, size: 16, color: kAmber),
+              SizedBox(width: 6),
+              Text(
+                'المتجر بيقترح بديل',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: kInk,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            '«${line.product.name}» مش متوفر. البديل المقترح: «${line.substituteName}» بسعر ${egp(substitutePrice)}.',
+            style: const TextStyle(fontSize: 11, color: kMuted, height: 1.5),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: PrimaryButton(
+                  label: 'وافق على البديل',
+                  height: 38,
+                  onTap: () => _respondSubstitution(
+                    context,
+                    state,
+                    order,
+                    line,
+                    accept: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SoftButton(
+                  label: 'ارفض',
+                  color: kRose,
+                  expand: true,
+                  height: 38,
+                  onTap: () => _confirmReject(
+                    context,
+                    state,
+                    order,
+                    line,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _respondSubstitution(
+    BuildContext context,
+    AppState state,
+    Order order,
+    CartLine line, {
+    required bool accept,
+  }) async {
+    final ok = await state.respondSubstitution(order, line, accept);
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? accept
+                  ? 'وافقت على البديل ✅'
+                  : 'رفضت البديل واتشال من الطلب'
+              : state.paymentError ?? 'حصلت مشكلة — جرّب تاني',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmReject(
+    BuildContext context,
+    AppState state,
+    Order order,
+    CartLine line,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('رفض البديل؟'),
+        content: Text(
+          '«${line.product.name}» هيترفض وهيتشال من طلبك. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('رجوع'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('ارفض البديل'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) {
+      await _respondSubstitution(context, state, order, line, accept: false);
+    }
+  }
+
+  /// The assigned driver: chat + call once a driver claims the order.
+  Widget _driverCard(Order order) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kMint.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kMint.withValues(alpha: .25)),
+      ),
+      child: Row(
+        children: [
+          order.driverPhotoUrl.isNotEmpty
+              ? CircleAvatar(
+                  radius: 24,
+                  backgroundColor: kMint.withValues(alpha: .13),
+                  backgroundImage: NetworkImage(order.driverPhotoUrl),
+                  child: null,
+                )
+              : Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: kMint.withValues(alpha: .13),
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                  child: const Icon(
+                    Icons.delivery_dining_rounded,
+                    color: kMint,
+                    size: 20,
+                  ),
+                ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'الكابتن ${order.driverName}',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: kInk,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                DriverRatingSummary(orderId: order.id),
+                if (order.driverPlateNumber.isNotEmpty)
+                  Text(
+                      'لوحة ${order.driverPlateNumber} • ${order.driverVehicleModel}',
+                      style: const TextStyle(fontSize: 11, color: kInkSoft)),
+                if (order.driverPhone.isNotEmpty)
+                  Text(order.driverPhone,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(fontSize: 11, color: kInk)),
+                const SizedBox(height: 2),
+                Text(
+                  order.dispatchedAt != null
+                      ? 'استلم طلبك من المتجر وجاي لك 🛵'
+                      : 'استلم طلبك وبيجهزه من المتجر',
+                  style: const TextStyle(fontSize: 9.5, color: kMuted),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.chat_bubble_rounded, color: kBlue),
+            tooltip: 'محادثة مع الكابتن',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => OrderChatPage(
+                    orderId: order.id,
+                    title: 'محادثة طلب ${order.code}',
+                    myRole: 'customer',
+                  ),
+                ),
+              );
+            },
+          ),
+          if (order.driverPhone.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.call_rounded, color: kMint),
+              tooltip: 'اتصل بالكابتن',
+              onPressed: () async {
+                final uri = Uri.tryParse('tel:${order.driverPhone}');
+                if (uri != null) await launchUrl(uri);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pickupPhotoCard(Order order) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'صورة طلبك عند الاستلام من المتجر 📷',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              color: kInk,
+            ),
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: CachedNetworkImage(
+              imageUrl: order.pickupPhotoUrl,
+              height: 200,
+              width: double.infinity,
+              fit: BoxFit.cover,
+              errorWidget: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _paymentCard(Order order) {
+    final online = order.paymentMethod.isOnline;
+    final (Color color, IconData icon, String title, String body) =
+        switch (order.paymentState) {
+      PaymentState.authorized => (
+          kAmber,
+          Icons.lock_clock_rounded,
+          'المبلغ محجوز — مش متخصوم',
+          'حجزنا ${egp(order.total)} على ${order.paymentMethod.label}. '
+              'الخصم بيتم لما طلبك يجهز. لو الطلب اتلغى، الحجز بيتحرر تلقائيًا.',
+        ),
+      PaymentState.captured => (
+          kMint,
+          Icons.verified_rounded,
+          'تم الدفع',
+          order.capturedAt == null
+              ? 'تم خصم ${egp(order.total)} لما طلبك جهز.'
+              : 'تم خصم ${egp(order.total)} في ${clockTime(order.capturedAt!)} لما طلبك جهز.',
+        ),
+      PaymentState.cashOnDelivery => (
+          kBlue,
+          Icons.payments_rounded,
+          'الدفع عند الاستلام',
+          'جهّز ${egp(order.total)} كاش للمندوب. مفيش أي خصم من حسابك.',
+        ),
+      PaymentState.refunded => (
+          kMuted,
+          Icons.undo_rounded,
+          'تم تحرير المبلغ',
+          'الحجز اتلغى ومش هيتخصم منك أي مبلغ.',
+        ),
+      PaymentState.failed => (
+          kRose,
+          Icons.error_outline_rounded,
+          'العملية فشلت',
+          'حصلت مشكلة في الدفع. جرّب طريقة تانية.',
+        ),
+      PaymentState.none => (
+          const Color(0xFF3D4C68),
+          Icons.info_outline_rounded,
+          'لم يتم الدفع',
+          online ? 'مفيش عملية دفع مسجلة.' : 'الدفع عند الاستلام.',
+        ),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .07),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withValues(alpha: .2)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: .13),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  body,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: order.paymentState == PaymentState.none
+                        ? const Color(0xFF44536F)
+                        : kInkSoft,
+                    height: 1.6,
+                  ),
+                ),
+                if ((order.paymentReference ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    'رقم المرجع: ${order.paymentReference}',
+                    style: const TextStyle(fontSize: 9, color: kMuted),
+                  ),
+                ],
+                if (order.paymentState == PaymentState.authorized &&
+                    order.paymentPageUrl != null) ...[
+                  const SizedBox(height: 10),
+                  SoftButton(
+                    label: 'أكمل الدفع أونلاين',
+                    icon: Icons.open_in_new_rounded,
+                    color: kMint,
+                    expand: true,
+                    height: 38,
+                    onTap: () async {
+                      final uri = Uri.tryParse(order.paymentPageUrl!);
+                      if (uri != null) {
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _fawryCard(BuildContext context, Order order) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0A1B4F), Color(0xFF173B9E)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.storefront_rounded, color: kSky, size: 26),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'كود فوري للدفع',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 9.5,
+                  ),
+                ),
+                Text(
+                  order.fawryCode!,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    letterSpacing: 5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SoftButton(
+            label: 'نسخ',
+            icon: Icons.copy_rounded,
+            color: kSky,
+            height: 38,
+            onTap: () => _toast(context, 'تم نسخ كود فوري'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _trackerCard(Order order) {
+    final cancelled = order.status == OrderStatus.cancelled;
+    final current = switch (order.status) {
+      OrderStatus.awaitingMerchant => 0,
+      OrderStatus.confirmed => 1,
+      OrderStatus.preparing => 2,
+      OrderStatus.onTheWay => 3,
+      OrderStatus.delivered => 4,
+      OrderStatus.cancelled => 0,
+    };
+    const steps = <(String, String, IconData)>[
+      ('استلام الطلب', 'طلبك وصل للمتجر', Icons.receipt_long_rounded),
+      ('تأكيد المتجر', 'بعد التأكيد بيتم خصم المبلغ', Icons.storefront_rounded),
+      ('التجهيز', 'بنجهز طلبك بأسرع وقت', Icons.inventory_2_rounded),
+      ('في الطريق', 'الكابتن في الطريق ليك', Icons.delivery_dining_rounded),
+      ('التسليم', 'بالهنا والشفا', Icons.check_circle_rounded),
+    ];
+
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'تتبع الطلب',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w900,
+              color: kInk,
+            ),
+          ),
+          const SizedBox(height: 14),
+          ...List.generate(steps.length, (index) {
+            final step = steps[index];
+            final done = !cancelled && index < current;
+            final active = !cancelled && index == current;
+            final color = done || active ? kBlue : kLine;
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 30,
+                    child: Column(
+                      children: [
+                        if (active)
+                          PulseRing(
+                            size: 30,
+                            color: color,
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: color,
+                                border: Border.all(color: color, width: 2),
+                              ),
+                              child: Icon(step.$3, size: 13, color: Colors.white),
+                            ),
+                          )
+                        else
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: done ? color : Colors.white,
+                              border: Border.all(color: color, width: 2),
+                            ),
+                            child: Icon(
+                              done ? Icons.check_rounded : step.$3,
+                              size: 13,
+                              color: done ? Colors.white : kMuted,
+                            ),
+                          ),
+                        if (index < steps.length - 1)
+                          Expanded(
+                            child: Container(
+                              width: 2,
+                              margin: const EdgeInsets.symmetric(vertical: 3),
+                              color: done ? kBlue.withValues(alpha: .5) : kLine,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        bottom: index < steps.length - 1 ? 14 : 0,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  step.$1,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: done || active
+                                        ? FontWeight.w900
+                                        : FontWeight.w700,
+                                    color: done || active ? kInk : kMuted,
+                                  ),
+                                ),
+                              ),
+                              if (active) ...[
+                                const SizedBox(width: 6),
+                                const StatusChip(
+                                  label: 'الآن',
+                                  color: kBlue,
+                                  solid: true,
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            step.$2,
+                            style: const TextStyle(
+                              fontSize: 9,
+                              color: kMuted,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(String title, String trailing) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w900,
+              color: kInk,
+            ),
+          ),
+        ),
+        Text(
+          trailing,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 9.5, color: kMuted),
+        ),
+      ],
+    );
+  }
+
+  Widget _bottomBar(BuildContext context, AppState state, Order order) {
+    final delivered = order.status == OrderStatus.delivered;
+    final cancelled = order.status == OrderStatus.cancelled;
+
+    Widget? primary;
+    String? primaryLabel;
+    IconData? primaryIcon;
+    VoidCallback? primaryAction;
+
+    if (delivered) {
+      primaryLabel = 'اطلب نفس الأوردر';
+      primaryIcon = Icons.replay_rounded;
+      primaryAction = () {
+        state.reorder(order);
+        state.selectTab(2);
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      };
+    }
+
+    if (primaryAction != null) {
+      primary = PrimaryButton(
+        label: primaryLabel!,
+        icon: primaryIcon,
+        onTap: primaryAction,
+      );
+    }
+
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x1A0A1433),
+            blurRadius: 26,
+            offset: Offset(0, -8),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 11, 16, 11),
+          child: Row(
+            children: [
+              if (delivered) ...[
+                SoftButton(
+                  label: 'عندي مشكلة',
+                  icon: Icons.report_problem_outlined,
+                  color: kRose,
+                  height: 50,
+                  onTap: () =>
+                      showComplaintSheet(context, orderCode: order.code),
+                ),
+                const SizedBox(width: 9),
+              ],
+              if (!delivered && !cancelled) ...[
+                SoftButton(
+                  label: 'إلغاء',
+                  icon: Icons.close_rounded,
+                  color: kRose,
+                  height: 50,
+                  onTap: () => _cancel(context, state, order),
+                ),
+                const SizedBox(width: 9),
+              ],
+              if (primary != null)
+                Expanded(child: primary)
+              else
+                Expanded(
+                  child: PrimaryButton(
+                    label: 'متابعة التسوق',
+                    icon: Icons.shopping_bag_rounded,
+                    onTap: () {
+                      state.selectTab(0);
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _cancel(
+    BuildContext context,
+    AppState state,
+    Order order,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        title: const Text('تلغي الطلب؟'),
+        content: Text(
+          order.paymentState == PaymentState.authorized
+              ? 'الحجز هيتحرر فورًا ومش هيتخصم منك أي مبلغ.'
+              : 'مش هتقدر ترجع الطلب بعد الإلغاء.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('رجوع'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: FilledButton.styleFrom(backgroundColor: kRose),
+            child: const Text('إلغاء الطلب'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    await state.cancelOrder(order.id);
+    if (!context.mounted) return;
+    _toast(context, 'تم إلغاء الطلب وتحرير المبلغ المحجوز');
+  }
+
+  void _toast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _LineChip extends StatelessWidget {
+  const _LineChip({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
+    );
+  }
+}

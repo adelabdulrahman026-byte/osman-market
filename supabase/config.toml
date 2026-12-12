@@ -1,0 +1,56 @@
+# Supabase local configuration for عثمان ماركت.
+# Used by `supabase start` / `supabase functions serve` during development.
+project_id = "osman_market"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["https://localhost:3000"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+# Phone auth is handled by the whatsapp-otp edge functions, not Supabase SMS.
+enable_signup = true
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+[functions.whatsapp-otp]
+verify_jwt = false
+
+[functions.verify-whatsapp-otp]
+verify_jwt = false
+
+[functions.payment-authorize]
+verify_jwt = true
+
+[functions.payment-capture]
+verify_jwt = true
+
+[functions.payment-webhook]
+verify_jwt = false
+
+# Signup and recovery run before a user session exists.
+[functions.customer-auth]
+verify_jwt = false
+
+# Login runs before a user session exists; lockout is enforced inside the function.
+[functions.customer-login]
+verify_jwt = false

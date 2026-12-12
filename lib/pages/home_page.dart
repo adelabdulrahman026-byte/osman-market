@@ -1,0 +1,1144 @@
+import 'dart:async';
+import 'dart:io' show Platform;
+
+import 'package:flutter/material.dart';
+
+import '../core/format.dart';
+import '../core/theme.dart';
+import '../models.dart';
+import '../state/app_scope.dart';
+import '../widgets/motion_extra.dart';
+import '../state/app_state.dart';
+import '../widgets/current_place_banner.dart';
+import '../widgets/auto_scroll_row.dart';
+import '../widgets/remote_image.dart';
+import '../widgets/zone_status_strip.dart';
+import '../widgets/motion.dart';
+import '../services/storage_service.dart';
+import '../widgets/ui.dart';
+import '../widgets/home_reviews.dart';
+import '../widgets/othman_logo.dart';
+import 'brands_page.dart';
+import 'notifications_page.dart';
+import 'order_detail_page.dart';
+import 'product_page.dart';
+import 'zone_page.dart';
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  final TextEditingController _search = TextEditingController();
+  final PageController _bannerController = PageController(
+    viewportFraction: .92,
+  );
+  String _query = '';
+  bool _showSuggest = false;
+  int _bannerIndex = 0;
+
+  // The promo banner moves on its own, the same way the offers and review rows
+  // drift: it advances every few seconds, loops, and holds still while a finger
+  // is on it. It does not run under widget tests, which would otherwise never
+  // settle.
+  Timer? _bannerTimer;
+  Timer? _bannerResume;
+  bool _bannerHeld = false;
+  int _bannerCount = 0;
+  static const Duration _bannerEvery = Duration(seconds: 4);
+  static const _kRecent = 'recent_searches';
+
+  static bool get _driftEnabled {
+    final env = Platform.environment;
+    // A screenshot harness can switch the drift back on inside a test run.
+    if (env['OSMAN_DRIFT'] == '1') return true;
+    return env['FLUTTER_TEST'] == null || env['FLUTTER_TEST'] == 'false';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_driftEnabled) {
+      _bannerTimer = Timer.periodic(_bannerEvery, (_) => _advanceBanner());
+    }
+  }
+
+  void _advanceBanner() {
+    if (!mounted || _bannerHeld) return;
+    if (!_bannerController.hasClients) return;
+    if (_bannerCount <= 1) return;
+    final next = (_bannerIndex + 1) % _bannerCount;
+    _bannerController.animateToPage(
+      next,
+      duration: const Duration(milliseconds: 520),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  bool _onBannerScroll(ScrollNotification note) {
+    if (note is ScrollStartNotification && note.dragDetails != null) {
+      _bannerHeld = true;
+      _bannerResume?.cancel();
+    } else if (note is ScrollEndNotification) {
+      _bannerResume?.cancel();
+      _bannerResume = Timer(const Duration(seconds: 3), () {
+        if (mounted) _bannerHeld = false;
+      });
+    }
+    return false;
+  }
+
+  List<String> _recent() {
+    final raw = StorageService.read(_kRecent) ?? '';
+    return raw.split('\n').where((e) => e.trim().isNotEmpty).toList();
+  }
+
+  void _rememberSearch() {
+    final q = _query.trim();
+    if (q.length < 2) return;
+    final list = _recent()..remove(q);
+    list.insert(0, q);
+    StorageService.write(_kRecent, list.take(6).join('\n'));
+  }
+
+  void _useSuggestion(String text) {
+    _search.text = text;
+    _search.selection = TextSelection.collapsed(offset: text.length);
+    setState(() {
+      _query = text;
+      _showSuggest = false;
+    });
+  }
+
+  Widget _suggestions(AppState state) {
+    final recent = _recent();
+    final popular = [for (final c in state.categories) c.name].take(8).toList();
+    Widget chip(String t, IconData icon) => PressableScale(
+          onTap: () => _useSuggestion(t),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0xFFE3ECFA)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 14, color: kMuted),
+              const SizedBox(width: 6),
+              Text(t,
+                  style: const TextStyle(
+                      fontSize: 12, fontWeight: FontWeight.w700, color: kInk)),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (recent.isNotEmpty) ...[
+          const Text('عمليات بحث سابقة',
+              style: TextStyle(
+                  fontSize: 13, fontWeight: FontWeight.w900, color: kInk)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final t in recent) chip(t, Icons.history_rounded),
+          ]),
+          const SizedBox(height: 14),
+        ],
+        const Text('الأكثر بحثًا',
+            style: TextStyle(
+                fontSize: 13, fontWeight: FontWeight.w900, color: kInk)),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final t in popular) chip(t, Icons.trending_up_rounded),
+        ]),
+      ]),
+    );
+  }
+
+  @override
+  void dispose() {
+    _bannerTimer?.cancel();
+    _bannerResume?.cancel();
+    _search.dispose();
+    _bannerController.dispose();
+    super.dispose();
+  }
+
+  void _openProduct(Product product) {
+    _rememberSearch();
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (_, animation, __) => FadeTransition(
+          opacity: animation,
+          child: ProductPage(product: product),
+        ),
+      ),
+    );
+  }
+
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const NotificationsPage()),
+    );
+  }
+
+  void _openZone() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const ZonePage()),
+    );
+  }
+
+  void _openOrder(Order order) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrderDetailPage(orderId: order.id),
+      ),
+    );
+  }
+
+  void _applyBanner(PromoBanner banner) {
+    final state = AppScope.of(context, listen: false);
+    if (banner.code != null) {
+      final result = state.applyPromo(banner.code!);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.message)),
+      );
+      if (result.ok) state.selectTab(2);
+    } else {
+      state.selectTab(1);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final results = state.search(_query);
+    return RefreshIndicator(
+      color: kBlue,
+      onRefresh: () async {
+        await state.detectZone(silent: true);
+      },
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        slivers: [
+          SliverToBoxAdapter(child: _header(state)),
+          if (state.activeOrders.isNotEmpty)
+            SliverToBoxAdapter(
+              child: _activeOrderStrip(state, state.activeOrders.first),
+            ),
+          if (_showSuggest && _query.trim().isEmpty)
+            SliverToBoxAdapter(child: _suggestions(state)),
+          if (_query.trim().isEmpty &&
+              state.catalogBusy &&
+              state.products.isEmpty)
+            // Cold start: the shape of the feed with a light band sweeping
+            // across it, never a blank screen.
+            const SliverToBoxAdapter(child: ProductGridSkeleton(count: 4))
+          else if (_query.trim().isNotEmpty)
+            ..._searchSlivers(state, results)
+          else
+            ..._feedSlivers(state),
+          const SliverToBoxAdapter(child: SizedBox(height: 28)),
+        ],
+      ),
+    );
+  }
+
+  // ─────────────────────────────  Header  ─────────────────────────────
+
+  Widget _header(AppState state) {
+    final firstName = state.profile?.firstName;
+    // The gradient runs behind the status bar; the logo starts below it.
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Container(
+      padding: EdgeInsets.fromLTRB(16, 10 + topInset, 16, 16),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFB9E2FD), Color(0xFFDCEEFE), Color(0xFFF4F8FF)],
+        ),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Center(
+                    child: Image.asset('assets/demo/logo.png',
+                        height: 62, fit: BoxFit.contain)),
+              ),
+              CircleIconButton(
+                icon: Icons.notifications_none_rounded,
+                background: Colors.white,
+                foreground: kBlue,
+                badgeCount: state.unreadNotifications,
+                onTap: _openNotifications,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const ZoneStatusStrip(),
+          const SizedBox(height: 12),
+          AppSearchBar(
+            controller: _search,
+            hint: 'ابحث عن أي منتج',
+            onTap: () => setState(() => _showSuggest = true),
+            onChanged: (value) => setState(() => _query = value),
+            onClear: () {
+              _search.clear();
+              setState(() {
+                _query = '';
+                _showSuggest = false;
+              });
+            },
+            onFilter: () => state.selectTab(1),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _welcomeCard(String? firstName) {
+    return Container(
+      height: 176,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(30),
+        gradient: const LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [Color(0xFFBDE4FD), Color(0xFFBBE2FE)],
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(30),
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              bottom: 0,
+              top: 0,
+              width: 170,
+              child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (rect) => const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Colors.black, Colors.black, Colors.transparent],
+                  stops: [0, .8, 1],
+                ).createShader(rect),
+                child: Image.asset('assets/demo/mascot.png',
+                    fit: BoxFit.cover, alignment: Alignment.topCenter),
+              ),
+            ),
+            Positioned(
+              right: 20,
+              top: 0,
+              bottom: 0,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'أهلاً بيك في',
+                    style: TextStyle(
+                      color: Color(0xFF0B2A7A),
+                      fontSize: 25,
+                      height: 1.15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const Text(
+                    'عثمان ماركت',
+                    style: TextStyle(
+                      color: Color(0xFF0B2A7A),
+                      fontSize: 30,
+                      height: 1.15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'كل احتياجاتك .. بسهولة',
+                    style: TextStyle(
+                      color: kInkSoft,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Container(
+                    width: 120,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: kAmber,
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _zonePrompt(AppState state) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: AppCard(
+        padding: const EdgeInsets.all(14),
+        gradient: const LinearGradient(
+          colors: [Color(0xFFEAF1FF), Color(0xFFF7FAFF)],
+        ),
+        shadow: kShadowSoft,
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                gradient: kBlueGradient,
+                borderRadius: BorderRadius.circular(15),
+                boxShadow: kShadowBlue,
+              ),
+              child: const Icon(
+                Icons.my_location_rounded,
+                color: Colors.white,
+                size: 21,
+              ),
+            ),
+            const SizedBox(width: 11),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'حدد موقعك علشان نعرف الزون',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
+                    ),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'التوصيل بيختلف حسب منطقتك',
+                    style: TextStyle(fontSize: 9.5, color: kMuted),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            SoftButton(
+              label: state.locating ? 'بندور...' : 'تحديد',
+              icon: Icons.gps_fixed_rounded,
+              onTap: state.locating
+                  ? null
+                  : () async {
+                      final ok = await state.detectZone();
+                      if (!mounted) return;
+                      if (!ok && context.mounted) {
+                        _openZone();
+                      }
+                    },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _activeOrderStrip(AppState state, Order order) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: AppCard(
+        padding: const EdgeInsets.all(14),
+        gradient: kBlueGradient,
+        onTap: () => _openOrder(order),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .18),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(order.status.icon, color: Colors.white, size: 21),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    order.status.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${order.code} • ${order.itemCount} منتج • ${egp(order.total)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .75),
+                      fontSize: 9.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.chevron_left_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ─────────────────────────────  Feed  ─────────────────────────────
+
+  /// Same feed, with each block fading and sliding in one after another.
+  List<Widget> _feedSlivers(AppState state) {
+    var i = 0;
+    return [
+      for (final w in _feedSlivers0(state))
+        if (w is SliverToBoxAdapter && w.child != null && w.child is! SizedBox)
+          SliverToBoxAdapter(
+              child: FadeSlideIn(
+                  delay: Duration(milliseconds: 90 * (i++ < 7 ? i : 7)),
+                  child: w.child!))
+        else
+          w
+    ];
+  }
+
+  /// Retry strip: shown when a catalog request failed, so a partial list
+  /// never looks like a finished one.
+  Widget _catalogErrorBanner(BuildContext context, AppState state) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.cloud_off_rounded,
+                size: 20, color: scheme.onErrorContainer),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                state.catalogError ?? '',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: scheme.onErrorContainer,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: state.retryCatalog,
+              child: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _feedSlivers0(AppState state) {
+    final topBanners = state.bannersFor(BannerSlot.top);
+    _bannerCount = topBanners.length;
+    final midBanners = state.bannersFor(BannerSlot.middle);
+    final bottomBanners = state.bannersFor(BannerSlot.bottom);
+    final popular = state.popularProducts;
+    final offers =
+        state.products.where((product) => product.discountPercent > 0).toList();
+    final offerArts = assignGridArts(offers);
+
+    // Products that carry a real picture, for the gallery cards at the bottom.
+    // Pictures that ship inside the app come first, so the strip is never
+    // waiting on the network to fill up.
+    // Only pictures the app already holds: the ones shipped inside it and the
+    // ones the merchant picked, which arrive as data URLs. A remote URL is left
+    // out on purpose so the strip never waits on the network to fill up.
+    final pictured = state.products
+        .where((product) {
+          final url = product.imageUrl.trim();
+          return url.startsWith('asset:') || url.startsWith('data:');
+        })
+        .take(10)
+        .toList();
+
+    return [
+      const SliverToBoxAdapter(child: SizedBox(height: 14)),
+      if (state.catalogError != null)
+        SliverToBoxAdapter(child: _catalogErrorBanner(context, state)),
+      // Categories first, in the calm order the reference uses: big rounded
+      // tiles, one word each, then the wide promo banner under them.
+      SliverToBoxAdapter(child: _categories(state)),
+      if (_quickRow(state) is! SizedBox)
+        SliverToBoxAdapter(child: _quickRow(state)),
+      const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      if (topBanners.isNotEmpty)
+        SliverToBoxAdapter(
+          child: Column(
+            children: [
+              SizedBox(
+                height: 186,
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: _onBannerScroll,
+                  child: PageView.builder(
+                  controller: _bannerController,
+                  itemCount: topBanners.length,
+                  onPageChanged: (index) {
+                    _bannerCount = topBanners.length;
+                    setState(() => _bannerIndex = index);
+                  },
+                  itemBuilder: (context, index) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    child: BannerCard(
+                      banner: topBanners[index],
+                      onTap: () => _applyBanner(topBanners[index]),
+                    ),
+                  ),
+                ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  topBanners.length,
+                  (index) => AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    width: _bannerIndex == index ? 20 : 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: _bannerIndex == index
+                          ? kBlue
+                          : const Color(0xFFD3DDF3),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (state.brands.isNotEmpty) ...[
+        const SliverToBoxAdapter(child: SizedBox(height: 22)),
+        SliverToBoxAdapter(child: _brands(state)),
+      ],
+      const SliverToBoxAdapter(child: SizedBox(height: 26)),
+      // Real customer reviews, low enough that they never crowd the top.
+      const SliverToBoxAdapter(child: HomeReviewsStrip()),
+      const SliverToBoxAdapter(child: SizedBox(height: 26)),
+      // A section with nothing in it is not drawn at all: a title over an
+      // empty space reads as a broken screen.
+      if (offers.isNotEmpty) ...[
+        SliverToBoxAdapter(
+          child: SectionHeader(
+            title: 'عروض خاصة',
+            actionLabel: 'عرض الكل',
+            onAction: () => state.openCategory('all'),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: AutoScrollRow(
+            height: 300,
+            itemWidth: 168,
+            itemCount: offers.length,
+            itemBuilder: (context, index) {
+              final product = offers[index];
+              return ProductCard(
+                product: product,
+                width: 168,
+                art: offerArts[index % offerArts.length],
+                isFavorite: state.favorites.contains(product.id),
+                quantity: state.quantityOf(product.id),
+                onTap: () => _openProduct(product),
+                onAdd: () => state.increment(product),
+                onRemove: () => state.decrement(product),
+                onFavorite: () => state.toggleFavorite(product.id),
+              );
+            },
+          ),
+        ),
+        const SliverToBoxAdapter(child: SizedBox(height: 20)),
+      ],
+      if (popular.isNotEmpty) ...[
+        SliverToBoxAdapter(
+          child: SectionHeader(
+            title: 'مختارات عثمان',
+            subtitle: 'اختيارات من كل قسم',
+            emoji: '✨',
+            actionLabel: 'شوف الكل',
+            onAction: () => state.selectTab(1),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: 300,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              itemCount: popular.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 12),
+              itemBuilder: (context, index) {
+                final product = popular[index];
+                return ProductCard(
+                  product: product,
+                  width: 164,
+                  isFavorite: state.favorites.contains(product.id),
+                  quantity: state.quantityOf(product.id),
+                  onTap: () => _openProduct(product),
+                  onAdd: () => state.increment(product),
+                  onRemove: () => state.decrement(product),
+                  onFavorite: () => state.toggleFavorite(product.id),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+      if (midBanners.isNotEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+            child: BannerCard(
+              banner: midBanners.first,
+              height: 178,
+              onTap: () => _applyBanner(midBanners.first),
+            ),
+          ),
+        ),
+      const SliverToBoxAdapter(child: SizedBox(height: 24)),
+      if (bottomBanners.isNotEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
+            child: BannerCard(
+              banner: bottomBanners.first,
+              height: 176,
+              onTap: () => _applyBanner(bottomBanners.first),
+            ),
+          ),
+        ),
+      if (pictured.isNotEmpty) ...[
+        const SliverToBoxAdapter(child: SizedBox(height: 26)),
+        SliverToBoxAdapter(
+          child: SectionHeader(
+            title: 'صور من السوق',
+            subtitle: 'المنتجات زي ما هي عندنا',
+            emoji: '🖼️',
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: AutoScrollRow(
+            height: 190,
+            itemWidth: 148,
+            itemCount: pictured.length,
+            itemBuilder: (context, index) =>
+                _PictureCard(product: pictured[index]),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  List<Widget> _searchSlivers(AppState state, List<Product> results) {
+    final resultArts = assignGridArts(results);
+    return [
+      const SliverToBoxAdapter(child: SizedBox(height: 20)),
+      SliverToBoxAdapter(
+        child: SectionHeader(
+          title: results.isEmpty
+              ? 'مفيش نتائج'
+              : 'نتائج البحث (${results.length})',
+          subtitle: results.isEmpty
+              ? 'جرّب كلمة تانية أو اختار من الأقسام'
+              : 'لقينا الحاجات دي ليك',
+          emoji: '🔎',
+          actionLabel: 'امسح البحث',
+          onAction: () {
+            _search.clear();
+            setState(() => _query = '');
+          },
+        ),
+      ),
+      if (results.isEmpty)
+        SliverToBoxAdapter(
+          child: EmptyState(
+            emoji: '🕵️',
+            title: 'مفيش نتائج لـ "$_query"',
+            body: 'ممكن نجيبها لك؟ اطلب من الدعم أو دوّر بكلمة تانية.',
+            actionLabel: 'الأقسام',
+            onAction: () => state.selectTab(1),
+          ),
+        )
+      else
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: SliverGrid(
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 12,
+              crossAxisSpacing: 12,
+              mainAxisExtent: 270,
+            ),
+            delegate: SliverChildBuilderDelegate((context, index) {
+              final product = results[index];
+              return ProductCard(
+                product: product,
+                art: resultArts[index],
+                isFavorite: state.favorites.contains(product.id),
+                quantity: state.quantityOf(product.id),
+                onTap: () => _openProduct(product),
+                onAdd: () => state.increment(product),
+                onRemove: () => state.decrement(product),
+                onFavorite: () => state.toggleFavorite(product.id),
+              );
+            }, childCount: results.length),
+          ),
+        ),
+    ];
+  }
+
+  Widget _brands(AppState state) {
+    final brands = state.brands;
+    final shown = brands.length > 12 ? brands.sublist(0, 12) : brands;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+          title: 'تسوق حسب الماركة',
+          subtitle: 'اختار الشركة وشوف منتجاتها',
+          emoji: '🏷️',
+          actionLabel: 'كل الماركات',
+          onAction: _openBrands,
+        ),
+        SizedBox(
+          height: 96,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: shown.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (context, index) => BrandTile(
+              brand: shown[index],
+              size: 60,
+              onTap: () => _openBrandProducts(shown[index]),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _openBrands() {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (_, animation, __) => FadeTransition(
+          opacity: animation,
+          child: const BrandsPage(),
+        ),
+      ),
+    );
+  }
+
+  void _openBrandProducts(Brand brand) {
+    Navigator.of(context).push(
+      PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (_, animation, __) => FadeTransition(
+          opacity: animation,
+          child: BrandProductsPage(brand: brand),
+        ),
+      ),
+    );
+  }
+
+  /// Shortcut cards under the promo banner. A card that could only say
+  /// «nothing here» is left out instead of advertising an empty shelf.
+  Widget _quickRow(AppState state) {
+    final offers =
+        state.products.where((product) => product.discountPercent > 0).length;
+    final cards = <Widget>[
+      if (offers > 0)
+        _QuickCard(
+          icon: Icons.local_offer_rounded,
+          label: 'عروض النهاردة',
+          note: '$offers عرض',
+          color: kBlue,
+          onTap: () => state.selectTab(5),
+        ),
+      if (state.orders.isNotEmpty)
+        _QuickCard(
+          icon: Icons.receipt_long_rounded,
+          label: 'طلباتك',
+          note: '${state.orders.length} طلب',
+          color: const Color(0xFF12A150),
+          onTap: () => state.selectTab(3),
+        ),
+    ];
+    if (cards.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          for (var i = 0; i < cards.length; i++) ...[
+            if (i > 0) const SizedBox(width: 12),
+            Expanded(child: cards[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _categories(AppState state) {
+    final items = <Category>[
+      const Category(
+        id: 'all',
+        name: 'الكل',
+        emoji: '🛍️',
+        colors: [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
+      ),
+      ..._homeCategories(state.categories),
+    ];
+    return SizedBox(
+      height: 118,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 16),
+        itemBuilder: (context, index) {
+          final category = items[index];
+          final look = category.id == 'all'
+              ? (icon: Icons.grid_view_rounded, color: kBlue)
+              : categoryLook(category.name, category.id);
+          return SizedBox(
+            width: 84,
+            child: PressableScale(
+              onTap: () => state.openCategory(category.id),
+              child: Column(
+                children: [
+                  CategoryTile(
+                    icon: look.icon,
+                    color: look.color,
+                    size: 78,
+                    art: category.id == 'all'
+                        ? 'assets/dept3d/shopping_cart.webp'
+                        : categoryArtFor(category.name, category.id),
+                    selected: false,
+                  ),
+                  const SizedBox(height: 9),
+                  Text(
+                    // One word under the tile, like the reference.
+                    _shortName(category.name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      color: kBlueDeep,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// The catalog repeats the same departments under several ids and mixes an
+  /// English tail into the name. The row shows one clean Arabic word per
+  /// department, deduplicated, and drops the catch-all bucket.
+  List<Category> _homeCategories(List<Category> all) {
+    final seen = <String>{};
+    final out = <Category>[];
+    for (final category in all) {
+      final short = _shortName(category.name);
+      if (short.isEmpty || short == 'غير' || short.contains('مصنف')) continue;
+      if (!seen.add(short)) continue;
+      out.add(category);
+      if (out.length == 9) break;
+    }
+    return out;
+  }
+
+  String _shortName(String name) {
+    final arabic = name.split(RegExp(r'[A-Za-z]')).first.trim();
+    final source = arabic.isEmpty ? name.trim() : arabic;
+    return source.split(RegExp(r'\s+')).first;
+  }
+}
+
+/// One gallery card: the product's own picture, its name under it.
+class _PictureCard extends StatelessWidget {
+  const _PictureCard({required this.product});
+
+  final Product product;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(18)),
+              child: Container(
+                color: Colors.white,
+                padding: const EdgeInsets.all(10),
+                child: _picture(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+            child: Text(
+              product.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: kInk,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The picture itself, read straight from the URL. A plain NetworkImage is
+  /// used on purpose: the gallery is decoration, and it must not leave a cache
+  /// manager timer running behind the screen.
+  Widget _picture() {
+    final url = product.imageUrl.trim();
+    if (url.startsWith('asset:')) {
+      return Image.asset(url.substring(6),
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => _fallback());
+    }
+    final provider = remoteImage(url);
+    if (provider == null) return _fallback();
+    return Image(
+      image: provider,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      errorBuilder: (context, error, stackTrace) => _fallback(),
+    );
+  }
+
+  Widget _fallback() => GeneratedProductTile(product: product, radius: 12);
+}
+
+
+class _QuickCard extends StatelessWidget {
+  const _QuickCard({
+    required this.icon,
+    required this.label,
+    required this.note,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String note;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: kLine),
+          boxShadow: kShadowSoft,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    note,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10.5, color: kMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

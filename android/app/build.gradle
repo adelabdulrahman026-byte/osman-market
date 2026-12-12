@@ -1,0 +1,127 @@
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+android {
+    namespace = "com.osmanmarket.osman_market"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled = true
+    }
+
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17
+    }
+
+    // Flutter injects its per-ABI native libs directly, bypassing
+    // ndk.abiFilters, so strip the 32-bit libs at packaging too.
+    packagingOptions {
+        // 1.5.61+63: single-variable test build. Keep 1.5.60 identical except
+        // that every non-arm64 native lib is stripped at packaging, so the APK
+        // carries arm64 only. Flutter injects its per-ABI libs past
+        // ndk.abiFilters, so the packaging exclude is what actually removes them.
+        // The customer app ships arm64-only. The merchant build keeps 32-bit
+        // arm as well, so it installs on older shop phones and tablets too.
+        jniLibs.excludes += ((System.getenv("MERCHANT_BUILD") == "1")
+            ? ['lib/x86_64/**']
+            : ['lib/armeabi-v7a/**', 'lib/x86_64/**'])
+    }
+
+    defaultConfig {
+        // MERCHANT_APP_ID overrides the merchant package id for one build,
+        // without changing the default. Used when a device refuses the usual
+        // id; unset it and the merchant app is com.osmanmarket.osman_market.merchant again.
+        applicationId = (System.getenv("DELIVERY_BUILD") == "1")
+            ? "com.osmanmarket.osman_market.delivery"
+            : (System.getenv("MERCHANT_BUILD") == "1")
+                ? (System.getenv("MERCHANT_APP_ID") ?: "com.osmanmarket.osman_market.merchant")
+                : "com.osmanmarket.osman_market"
+        minSdk = Math.max(flutter.minSdkVersion, 23)
+        targetSdk = flutter.targetSdkVersion
+
+        // Customer app ships arm64-only (user decision 2026-11-28): the
+        // universal APK was ~85MB because it carried 32-bit + x86 native
+        // libs. All target phones are arm64; this drops the APK to ~30MB.
+        ndk {
+            if (System.getenv("MERCHANT_BUILD") == "1") {
+                abiFilters 'arm64-v8a', 'armeabi-v7a'
+            } else {
+                abiFilters 'arm64-v8a'
+            }
+        }
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+
+        // MERCHANT_BUILD=1 / DELIVERY_BUILD=1 swap the launcher icon + label.
+        manifestPlaceholders = [
+            appIcon : (System.getenv("DELIVERY_BUILD") == "1")
+                ? "@mipmap/ic_launcher_delivery"
+                : (System.getenv("MERCHANT_BUILD") == "1")
+                    ? "@mipmap/ic_launcher_merchant" : "@mipmap/ic_launcher",
+            appLabel: (System.getenv("DELIVERY_BUILD") == "1")
+                ? "عثمان ماركت دليفري"
+                : (System.getenv("MERCHANT_BUILD") == "1")
+                    ? "عثمان ماركت للتاجر" : "عثمان ماركت",
+        ]
+    }
+
+    signingConfigs {
+        release {
+            if (System.getenv("ANDROID_KEYSTORE_PATH")) {
+                storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                storePassword System.getenv("ANDROID_STORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+                // Sign with all three schemes so the APK installs on old and new Android alike.
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // Never silently fall back to a fresh runner's debug certificate.
+            signingConfig = signingConfigs.release
+            // Local-install builds: minify/R8 off so a plain laptop can build.
+            // Re-enable both for Play Store uploads (smaller, obfuscated).
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    // Required by flutter_local_notifications for java.time on older Android.
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
+}
+
+// Debug builds remain available without release secrets. Release builds fail closed.
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it.name == "assembleRelease" || it.name == "bundleRelease" }) {
+        ["ANDROID_KEYSTORE_PATH", "ANDROID_STORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD"].each { key ->
+            if (!System.getenv(key)) throw new GradleException("Missing release signing setting: " + key)
+        }
+    }
+}
+
+// android/app/google-services.json carries a client only for the customer
+// package (com.osmanmarket.osman_market). Applying the Firebase plugin for the
+// merchant or delivery variants makes Gradle fail with "No matching client
+// found for package name", so it is applied only where a client exists.
+// PushService.init swallows the missing default Firebase app, so those builds
+// run without push until their packages are registered in the Firebase project.
+if (System.getenv("MERCHANT_BUILD") != "1" &&
+        System.getenv("DELIVERY_BUILD") != "1") {
+    apply plugin: "com.google.gms.google-services"
+}

@@ -1,0 +1,125 @@
+import 'dart:math' as math;
+
+String egp(num value) {
+  final rounded = value.roundToDouble();
+  final text = (value - rounded).abs() < .01
+      ? rounded.toInt().toString()
+      : value.toStringAsFixed(2);
+  return '$text ج.م';
+}
+
+String compactNumber(num value) {
+  if (value >= 1000000) {
+    return '${(value / 1000000).toStringAsFixed(1)}M';
+  }
+  if (value >= 1000) {
+    return '${(value / 1000).toStringAsFixed(1)}K';
+  }
+  return value.toInt().toString();
+}
+
+String timeAgo(DateTime time) {
+  final diff = DateTime.now().difference(time);
+  if (diff.inSeconds < 50) return 'الآن';
+  if (diff.inMinutes < 60) return 'منذ ${diff.inMinutes} دقيقة';
+  if (diff.inHours < 24) return 'منذ ${diff.inHours} ساعة';
+  if (diff.inDays == 1) return 'أمس';
+  if (diff.inDays < 7) return 'منذ ${diff.inDays} أيام';
+  return '${time.day}/${time.month}/${time.year}';
+}
+
+String clockTime(DateTime time) {
+  final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
+  final minute = time.minute.toString().padLeft(2, '0');
+  final suffix = time.hour < 12 ? 'ص' : 'م';
+  return '$hour:$minute $suffix';
+}
+
+String shortDate(DateTime time) =>
+    '${time.day}/${time.month}/${time.year}';
+
+String normalizeDigits(String input) {
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  const persian = '۰۱۲۳۴۵۶۷۸۹';
+  final buffer = StringBuffer();
+  for (final rune in input.runes) {
+    final char = String.fromCharCode(rune);
+    final arabicIndex = arabic.indexOf(char);
+    final persianIndex = persian.indexOf(char);
+    if (arabicIndex >= 0) {
+      buffer.write(arabicIndex);
+    } else if (persianIndex >= 0) {
+      buffer.write(persianIndex);
+    } else {
+      buffer.write(char);
+    }
+  }
+  return buffer.toString();
+}
+
+String normalizePhone(String input) {
+  var value = normalizeDigits(input).replaceAll(RegExp(r'[^0-9+]'), '');
+  if (value.startsWith('+20')) value = '0${value.substring(3)}';
+  if (value.startsWith('0020')) value = '0${value.substring(4)}';
+  if (value.startsWith('20') && value.length == 12) {
+    value = '0${value.substring(2)}';
+  }
+  return value;
+}
+
+bool isValidEgyptianPhone(String input) =>
+    RegExp(r'^01[0125][0-9]{8}$').hasMatch(normalizePhone(input));
+
+String maskPhone(String phone) {
+  final value = normalizePhone(phone);
+  if (value.length < 7) return value;
+  return '${value.substring(0, 3)}••••${value.substring(value.length - 3)}';
+}
+
+String? validatePin(String pin) {
+  if (!RegExp(r'^[0-9]{4}$').hasMatch(pin)) {
+    return 'الرقم السري لازم يكون ٤ أرقام';
+  }
+  return null;
+}
+
+double distanceKm(double lat1, double lng1, double lat2, double lng2) {
+  const earthRadius = 6371.0;
+  final dLat = _radians(lat2 - lat1);
+  final dLng = _radians(lng2 - lng1);
+  final a =
+      math.sin(dLat / 2) * math.sin(dLat / 2) +
+      math.cos(_radians(lat1)) *
+          math.cos(_radians(lat2)) *
+          math.sin(dLng / 2) *
+          math.sin(dLng / 2);
+  return earthRadius * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+}
+
+double _radians(double degrees) => degrees * math.pi / 180;
+
+String newOrderCode(int sequence) =>
+    'OSM-${(1000 + sequence).toString()}';
+
+String newId() {
+  final stamp = DateTime.now().microsecondsSinceEpoch;
+  final random = math.Random().nextInt(9999);
+  return '${stamp}_$random';
+}
+
+/// RFC-4122 v4 UUID. Orders use these as their ids so the Supabase
+/// `orders.id` (uuid primary key) accepts client-generated ids directly.
+String newUuid() {
+  final random = math.Random.secure();
+  final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+  bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 1
+  String hex(int b) => b.toRadixString(16).padLeft(2, '0');
+  final h = bytes.map(hex).join();
+  return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-'
+      '${h.substring(16, 20)}-${h.substring(20)}';
+}
+
+bool isUuid(String value) => RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+).hasMatch(value);

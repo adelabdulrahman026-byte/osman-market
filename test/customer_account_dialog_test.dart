@@ -1,0 +1,55 @@
+import 'pump_helper.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:osman_market/widgets/customer_account_dialog.dart';
+
+void main() {
+  testWidgets('signup dialog fits narrow screen and keyboard and advances',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(body: CustomerAccountDialog(reset: false)),
+      ),
+    ));
+    await tester.enterText(find.byType(TextField).at(0), 'Test User');
+    await tester.enterText(find.byType(TextField).at(1), '01212345678');
+    await tester.enterText(find.byType(TextField).last, '123456');
+    await tester.ensureVisible(find.text('إنشاء الحساب'));
+    await tester.settleFor();
+    await tester.tap(find.text('إنشاء الحساب'));
+    await tester.settleFor();
+    expect(find.text('اكتب كود التأكيد'), findsOneWidget);
+    expect(find.text('كلمة المرور، ٦ أحرف أو أرقام على الأقل'), findsNothing);
+    expect(find.textContaining('عرض تجريبي فقط'), findsOneWidget);
+    expect(tester.takeException(), null);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+    await tester.settleFor();
+    expect(tester.takeException(), null);
+    addTearDown(tester.view.resetViewInsets);
+  });
+
+  testWidgets('recovery takes phone and new password before OTP',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(body: CustomerAccountDialog(reset: true)),
+      ),
+    ));
+    expect(find.byType(TextField), findsNWidgets(2));
+    await tester.enterText(find.byType(TextField).first, '01212345678');
+    await tester.enterText(find.byType(TextField).last, '654321');
+    await tester.ensureVisible(find.text('أرسل كود التأكيد'));
+    await tester.settleFor();
+    await tester.tap(find.text('أرسل كود التأكيد'));
+    await tester.settleFor();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(find.text('الاسم الكامل'), findsNothing);
+    expect(find.textContaining('عرض تجريبي فقط'), findsOneWidget);
+  });
+}

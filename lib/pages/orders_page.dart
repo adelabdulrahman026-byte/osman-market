@@ -1,0 +1,670 @@
+import 'package:flutter/material.dart';
+
+import '../core/config.dart';
+import '../core/format.dart';
+import '../core/theme.dart';
+import '../models.dart';
+import '../state/app_scope.dart';
+import '../state/app_state.dart';
+import '../widgets/motion.dart';
+import '../widgets/ui.dart';
+import 'notifications_page.dart';
+import 'order_detail_page.dart';
+
+class OrdersPage extends StatefulWidget {
+  const OrdersPage({super.key});
+
+  @override
+  State<OrdersPage> createState() => _OrdersPageState();
+}
+
+class _OrdersPageState extends State<OrdersPage> {
+  bool _showPast = false;
+
+  void _open(Order order) {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => OrderDetailPage(orderId: order.id)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final items = _showPast ? state.pastOrders : state.activeOrders;
+
+    return Scaffold(
+      backgroundColor: kBg,
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          physics: const BouncingScrollPhysics(),
+          slivers: [
+            SliverToBoxAdapter(
+              child: AppPageHeader(
+                title: 'طلباتي',
+                subtitle: state.activeOrders.isEmpty
+                    ? 'تابع طلبك خطوة بخطوة'
+                    : 'عندك ${state.activeOrders.length} طلب شغّال',
+                showBack: false,
+                actions: [
+                  CircleIconButton(
+                    icon: Icons.notifications_none_rounded,
+                    badgeCount: state.unreadNotifications,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationsPage(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SliverToBoxAdapter(child: _stats(state)),
+            if (state.unsentOrders.isNotEmpty)
+              SliverToBoxAdapter(child: _unsentStrip(state)),
+            if (state.syncError != null)
+              SliverToBoxAdapter(child: _syncBanner(state)),
+            SliverToBoxAdapter(child: _segments(state)),
+            if (items.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 26),
+                  child: EmptyState(
+                    emoji: _showPast ? '🧾' : '🛍️',
+                    title: _showPast
+                        ? 'مفيش طلبات سابقة'
+                        : 'مفيش طلبات جارية',
+                    body: _showPast
+                        ? 'أول ما تخلص أول طلب، هتلاقيه هنا مع كل التفاصيل.'
+                        : 'اختار اللي نفسك فيه من الأقسام، وطلبك هيظهر هنا لحظة بلحظة.',
+                    actionLabel: _showPast ? 'اطلب دلوقتي' : 'ابدأ التسوق',
+                    onAction: () => state.selectTab(0),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 140),
+                sliver: SliverList.separated(
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    final order = items[index];
+                    return FadeSlideIn(
+                        delay: Duration(milliseconds: 70 * (index < 8 ? index : 8)),
+                        child: _OrderCard(
+                      order: order,
+                      onTap: () => _open(order),
+                      onTrack: () => _open(order),
+                      onReorder: order.status == OrderStatus.delivered
+                          ? () {
+                              state.reorder(order);
+                              state.selectTab(2);
+                            }
+                          : null,
+                    ));
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _unsentStrip(AppState state) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: kAmber.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kAmber.withValues(alpha: .35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.error_outline_rounded, color: kAmber, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${state.unsentOrders.length} طلب لسه ما وصلش للمتجر',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: kInk,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'الطلب متسجل على جهازك بس، ومش موجود عند المتجر. جرّب ترسله تاني.',
+            style: TextStyle(fontSize: 11, height: 1.6, color: kInkSoft),
+          ),
+          for (final order in state.unsentOrders)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'طلب ${order.code} • ${egp(order.total)}',
+                    style: const TextStyle(fontSize: 11.5, color: kInk),
+                  ),
+                ),
+                TextButton(
+                  onPressed: state.syncOrdersToServer,
+                  child: const Text('إرسال',
+                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _syncBanner(AppState state) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: kAmber.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kAmber.withValues(alpha: .35)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off_rounded, color: kAmber, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              state.syncError!,
+              style: const TextStyle(fontSize: 11.5, color: kInk),
+            ),
+          ),
+          TextButton(
+            onPressed: state.syncOrdersToServer,
+            child: const Text('حاول تاني', style: TextStyle(fontSize: 11.5)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stats(AppState state) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+      child: AppCard(
+        padding: const EdgeInsets.all(15),
+        gradient: kHeroGradient,
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .16),
+                ),
+              ),
+              child: const Icon(
+                Icons.delivery_dining_rounded,
+                color: Colors.white,
+                size: 25,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    state.activeOrders.isEmpty
+                        ? 'كل طلباتك وصلت 🎉'
+                        : 'طلبك في أيد أمينة',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'الدفع محمي: مش بيتخصم غير بعد تأكيد المتجر.',
+                    maxLines: 2,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: .72),
+                      fontSize: 9.5,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(
+              children: [
+                Text(
+                  '${state.syncedOrders.length}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                Text(
+                  'طلب',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: .7),
+                    fontSize: 9,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _segments(AppState state) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: kLine),
+        ),
+        child: Row(
+          children: [
+            _Segment(
+              label: 'الجارية',
+              count: state.activeOrders.length,
+              selected: !_showPast,
+              onTap: () => setState(() => _showPast = false),
+            ),
+            _Segment(
+              label: 'السابقة',
+              count: state.pastOrders.length,
+              selected: _showPast,
+              onTap: () => setState(() => _showPast = true),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Segment extends StatelessWidget {
+  const _Segment({
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: PressableScale(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+          decoration: BoxDecoration(
+            color: selected ? kBlue : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: selected ? Colors.white : kMuted,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withValues(alpha: .2)
+                      : kBlue.withValues(alpha: .07),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Text(
+                  '$count',
+                  style: TextStyle(
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w900,
+                    color: selected ? Colors.white : kBlue,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OrderCard extends StatelessWidget {
+  const _OrderCard({
+    required this.order,
+    required this.onTap,
+    required this.onTrack,
+    this.onReorder,
+  });
+
+  final Order order;
+  final VoidCallback onTap;
+  final VoidCallback onTrack;
+  final VoidCallback? onReorder;
+
+  Color get _statusColor => switch (order.status) {
+    OrderStatus.awaitingMerchant => kAmber,
+    OrderStatus.confirmed => kBlue,
+    OrderStatus.preparing => kViolet,
+    OrderStatus.onTheWay => kSky,
+    OrderStatus.delivered => kMint,
+    OrderStatus.cancelled => kRose,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final active = order.status != OrderStatus.delivered &&
+        order.status != OrderStatus.cancelled;
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: active
+                ? _statusColor.withValues(alpha: .18)
+                : kLine,
+          ),
+          boxShadow: kShadowSoft,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: _statusColor.withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(order.status.icon, color: _statusColor, size: 21),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'طلب ${order.code}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                color: kInk,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${shortDate(order.createdAt)} • ${clockTime(order.createdAt)}',
+                        style: const TextStyle(fontSize: 9, color: kMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                StatusChip(label: order.status.label, color: _statusColor),
+              ],
+            ),
+            if (active) ...[
+              const SizedBox(height: 12),
+              _MiniTracker(order: order),
+            ],
+            const SizedBox(height: 11),
+            Row(
+              children: [
+                ...order.lines.take(3).map(
+                  (line) => Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: Text(
+                      line.product.emoji,
+                      style: const TextStyle(fontSize: 18),
+                    ),
+                  ),
+                ),
+                if (order.lines.length > 3)
+                  Text(
+                    '+${order.lines.length - 3}',
+                    style: const TextStyle(
+                      fontSize: 9,
+                      color: kMuted,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${order.itemCount} منتج',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 9.5, color: kMuted),
+                  ),
+                ),
+                Text(
+                  egp(order.total),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: kInk,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(
+                  order.paymentMethod.icon,
+                  size: 13,
+                  color: order.paymentState.color,
+                ),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    '${order.paymentMethod.label} • ${order.paymentState.label}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: order.paymentState.color,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (active) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: SoftDivider(),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: SoftButton(
+                      label: 'تتبع الطلب',
+                      icon: Icons.local_shipping_rounded,
+                      expand: true,
+                      onTap: onTrack,
+                    ),
+                  ),
+                ],
+              ),
+            ] else if (order.status == OrderStatus.delivered) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: SoftDivider(),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: SoftButton(
+                      label: 'اطلب نفس الأوردر',
+                      icon: Icons.replay_rounded,
+                      expand: true,
+                      onTap: onReorder,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SoftButton(
+                      label: 'التفاصيل',
+                      icon: Icons.receipt_long_rounded,
+                      color: kMuted,
+                      expand: true,
+                      onTap: onTap,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniTracker extends StatelessWidget {
+  const _MiniTracker({required this.order});
+
+  final Order order;
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['بانتظار المتجر', 'تم التأكيد', 'في الطريق', 'التسليم'];
+    final step = order.status == OrderStatus.awaitingMerchant
+        ? 0
+        : order.status == OrderStatus.confirmed
+        ? 1
+        : order.status == OrderStatus.preparing
+        ? 1
+        : order.status == OrderStatus.onTheWay
+        ? 2
+        : 3;
+    return Row(
+      children: List.generate(labels.length, (index) {
+        final done = index < step;
+        final current = index == step;
+        return Expanded(
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  if (index > 0)
+                    Expanded(
+                      child: Container(
+                        height: 3,
+                        color: done || current
+                            ? kBlue.withValues(alpha: .55)
+                            : kLine,
+                      ),
+                    ),
+                  Container(
+                    width: current ? 18 : 14,
+                    height: current ? 18 : 14,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: done || current ? kBlue : Colors.white,
+                      border: Border.all(
+                        color: done || current ? kBlue : kLine,
+                        width: 2,
+                      ),
+                    ),
+                    child: done
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: Colors.white,
+                            size: 9,
+                          )
+                        : current
+                        ? Center(
+                            child: Container(
+                              width: 5,
+                              height: 5,
+                              decoration: const BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          )
+                        : null,
+                  ),
+                  if (index < labels.length - 1)
+                    Expanded(
+                      child: Container(
+                        height: 3,
+                        color: index < step ? kBlue.withValues(alpha: .55) : kLine,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                labels[index],
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 7.5,
+                  fontWeight: current ? FontWeight.w900 : FontWeight.w600,
+                  color: current ? kBlue : kMuted,
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}

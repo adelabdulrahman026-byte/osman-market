@@ -1,0 +1,17 @@
+const {PGlite}=require('@electric-sql/pglite');const fs=require('fs'),path=require('path'),assert=require('assert');
+(async()=>{const db=new PGlite();await db.exec('create role anon;create role authenticated;create role service_role;');await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261123_customer_password_auth.sql'),'utf8'));
+await db.exec("select issue_customer_auth_code('01012345678','signup','hash')");
+let nullResult=await db.query("select consume_customer_auth_code('01012345678','signup',null) ok");assert.equal(nullResult.rows[0].ok,false);
+let r=await db.query("select consume_customer_auth_code('01012345678','reset','hash') ok");assert.equal(r.rows[0].ok,false);
+r=await db.query("select consume_customer_auth_code('01012345678','signup','wrong') ok");assert.equal(r.rows[0].ok,false);
+r=await db.query("select consume_customer_auth_code('01012345678','signup','hash') ok");assert.equal(r.rows[0].ok,true);
+r=await db.query("select consume_customer_auth_code('01012345678','signup','hash') ok");assert.equal(r.rows[0].ok,false);
+console.log('PASS OTP purpose binding, wrong code denial, one-time consumption');
+await db.exec("select issue_customer_auth_code('01012345678','reset','second');select issue_customer_auth_code('01012345678','reset','third')");let denied=false;try{await db.exec("select issue_customer_auth_code('01012345678','reset','fourth')");}catch(_){denied=true;}assert(denied);
+r=await db.query("select consume_customer_auth_code('01012345678','reset','second') ok");assert.equal(r.rows[0].ok,false);
+console.log('PASS rate limit and superseded OTP invalidation');
+for(let i=0;i<5;i++)await db.exec("select consume_customer_auth_code('01012345678','reset','wrong')");r=await db.query("select consume_customer_auth_code('01012345678','reset','third') ok");assert.equal(r.rows[0].ok,false);
+console.log('PASS attempt cap prevents later valid code');
+await db.exec("select issue_customer_auth_code('01112345678','reset','expired');update customer_auth_challenges set expires_at=now()-interval '1 second' where phone='01112345678'");r=await db.query("select consume_customer_auth_code('01112345678','reset','expired') ok");assert.equal(r.rows[0].ok,false);console.log('PASS null hash and expired challenge denied');
+await db.exec("set role authenticated");denied=false;try{await db.exec("select issue_customer_auth_code('01012345678','reset','evil')");}catch(_){denied=true;}assert(denied);denied=false;try{await db.exec('select * from customer_auth_challenges');}catch(_){denied=true;}assert(denied);
+console.log('PASS clients cannot issue codes or read challenge hashes');await db.close();})().catch(e=>{console.error(e);process.exit(1)});
