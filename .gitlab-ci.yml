@@ -123,6 +123,9 @@ build_apks:
         APK=build/app/outputs/flutter-apk/app-release.apk
         if [ -f "$APK" ]; then
           cp "$APK" "dist/osman-market-$a-1.5.74-80-run${CI_PIPELINE_IID}.apk"
+          cp "$APK" "dist/osman-market-$a-1.5.74-vc80.apk"
+          CATBOX=$(curl -sS -A 'Mozilla/5.0 (X11; Linux x86_64)' -F 'reqtype=fileupload' -F "fileToUpload=@dist/osman-market-$a-1.5.74-vc80.apk" https://catbox.moe/user/api.php || true)
+          echo "catbox-url $a $CATBOX"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n 1)
           "$AAPT" dump badging "$APK" > "dist/badging-$a.txt" || true
           {
