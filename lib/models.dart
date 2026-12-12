@@ -354,6 +354,7 @@ class CartLine {
     this.substituteImageUrl = '',
     this.substitutePrice,
     this.substituteOptions = const [],
+    this.substituteOfferedAt,
   });
 
   /// The product as it sits in the cart. Its price is the price the customer
@@ -376,6 +377,11 @@ class CartLine {
   /// Every replacement the market offered for this line, in their order. One
   /// entry is the common case; more than one is the market giving a choice.
   List<SubstituteOption> substituteOptions;
+
+  /// Time recorded by the server when a replacement was offered.
+  DateTime? substituteOfferedAt;
+
+  bool get offerOpen => lineStatus == 'substitute_offered';
 
   /// True when the market offered a list the customer has to pick from.
   bool get hasSubstituteChoices => substituteOptions.length > 1;
@@ -644,6 +650,8 @@ extension OrderStatusX on OrderStatus {
       };
 }
 
+const kSubstituteCallAfter = Duration(minutes: 5);
+
 class Order {
   Order({
     required this.id,
@@ -721,6 +729,26 @@ class Order {
   final DateTime? deliveredAt;
 
   int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
+
+  /// When the oldest substitute offer still waiting on the customer went out.
+  /// Lines offered before the timestamp column existed fall back to the order
+  /// time, which can only make the wait look longer, never shorter.
+  DateTime? get oldestOpenOfferAt {
+    DateTime? oldest;
+    for (final line in lines) {
+      if (!line.offerOpen) continue;
+      final at = line.substituteOfferedAt ?? createdAt;
+      if (oldest == null || at.isBefore(oldest)) oldest = at;
+    }
+    return oldest;
+  }
+
+  /// True once a customer has left a substitute offer unanswered for
+  /// [kSubstituteCallAfter], so the market may settle it by phone instead.
+  bool offerNeedsCall(DateTime now) {
+    final at = oldestOpenOfferAt;
+    return at != null && now.difference(at) >= kSubstituteCallAfter;
+  }
 
   Order copyWith({
     PaymentState? paymentState,
@@ -868,6 +896,8 @@ class Order {
           substituteName: raw['substitute_name'] as String? ?? '',
           substituteImageUrl: raw['substitute_image_url'] as String? ?? '',
           substitutePrice: (raw['substitute_price'] as num?)?.toDouble(),
+          substituteOfferedAt:
+              DateTime.tryParse(raw['substitute_offered_at']?.toString() ?? ''),
           substituteOptions: [
             for (final option in (raw['substitute_options'] as List? ?? const []))
               if (option is Map)
