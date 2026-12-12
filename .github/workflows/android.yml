@@ -117,6 +117,23 @@ jobs:
           mkdir -p dist
           cp "$APK" "dist/osman-market-$APP.apk"
 
+      - name: Publish APK to the preview bucket
+        env:
+          APP: ${{ matrix.app }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          test -n "$SUPABASE_SERVICE_KEY" || { echo "Secret SUPABASE_SERVICE_KEY is missing; the APK stays in the artifact only."; exit 1; }
+          NAME="osman-market-$APP-1.5.74-80-run$GITHUB_RUN_NUMBER.apk"
+          TARGET="https://jswandwvasileehciyyt.supabase.co/storage/v1/object/apk-preview/$NAME"
+          CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$TARGET" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            -H "Content-Type: application/vnd.android.package-archive" \
+            -H "x-upsert: true" \
+            --data-binary @"dist/osman-market-$APP.apk")
+          echo "upload HTTP $CODE"
+          test "$CODE" = "200" -o "$CODE" = "201"
+          echo "https://jswandwvasileehciyyt.supabase.co/storage/v1/object/public/apk-preview/$NAME" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Collect Gradle failure diagnostics
         if: failure()
         run: |
