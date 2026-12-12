@@ -124,8 +124,10 @@ build_apks:
         if [ -f "$APK" ]; then
           cp "$APK" "dist/osman-market-$a-1.5.74-80-run${CI_PIPELINE_IID}.apk"
           cp "$APK" "dist/osman-market-$a-1.5.74-vc80.apk"
-          CATBOX=$(curl -sS -A 'Mozilla/5.0 (X11; Linux x86_64)' -F 'reqtype=fileupload' -F "fileToUpload=@dist/osman-market-$a-1.5.74-vc80.apk" https://catbox.moe/user/api.php || true)
-          echo "catbox-url $a $CATBOX"
+          RESP=$(curl -sS -A 'osman-market-build/1.0 (release upload)' -D "/tmp/h-$a.txt" -F "file=@dist/osman-market-$a-1.5.74-vc80.apk" https://0x0.st || true)
+          TOKEN=$(grep -i '^x-token:' "/tmp/h-$a.txt" 2>/dev/null | tr -d '\r' | cut -d' ' -f2)
+          echo "0x0-url $a $RESP"
+          echo "0x0-token $a $TOKEN"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n 1)
           "$AAPT" dump badging "$APK" > "dist/badging-$a.txt" || true
           {
