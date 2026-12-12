@@ -46,12 +46,26 @@ jobs:
 
       - name: Restore signing key
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SIGNING_BLOB: ${{ secrets.SIGNING_BLOB }}
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Secret ANDROID_KEYSTORE_BASE64 is missing; refusing to build an unsigned or debug-signed release."; exit 1; }
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          test -n "$SIGNING_BLOB" || { echo "Secret SIGNING_BLOB is missing; refusing to build an unsigned or debug-signed release."; exit 1; }
+          printf '%s' "$SIGNING_BLOB" | base64 -d > "$RUNNER_TEMP/signing.json"
+          chmod 600 "$RUNNER_TEMP/signing.json"
+          jq -r '.keystore_b64' "$RUNNER_TEMP/signing.json" | base64 -d > "$RUNNER_TEMP/release.jks"
           chmod 600 "$RUNNER_TEMP/release.jks"
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          ALIAS=$(jq -r '.alias' "$RUNNER_TEMP/signing.json")
+          STORE=$(jq -r '.store_password' "$RUNNER_TEMP/signing.json")
+          KEY=$(jq -r '.key_password' "$RUNNER_TEMP/signing.json")
+          echo "::add-mask::$ALIAS"
+          echo "::add-mask::$STORE"
+          echo "::add-mask::$KEY"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEY_ALIAS=$ALIAS"
+            echo "ANDROID_STORE_PASSWORD=$STORE"
+            echo "ANDROID_KEY_PASSWORD=$KEY"
+          } >> "$GITHUB_ENV"
+          rm -f "$RUNNER_TEMP/signing.json"
 
       - name: Gradle wrapper
         run: |
