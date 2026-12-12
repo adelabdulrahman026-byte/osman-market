@@ -1167,7 +1167,26 @@ class ProductCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  if (quantity == 0)
+                  if (!product.inStock)
+                    // Nothing to add: the button says so instead of pretending.
+                    Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: kMuted.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Text(
+                        'خلص',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: kMuted,
+                        ),
+                      ),
+                    )
+                  else if (quantity == 0)
                     _MiniIcon(
                       icon: Icons.add_rounded,
                       color: Colors.white,
@@ -2428,9 +2447,9 @@ int _artHash(String key) {
 /// One drawing per card in a grid. Each card takes the first picture of its own
 /// family that the four cards before it did not use, so two cards side by side
 /// cannot land on the same illustration even when they share a department.
-List<String?> assignGridArts(List<Product> products) {
+List<String?> assignGridArts(List<Product> products, {String? seed}) {
   final out = <String?>[];
-  final recent = <String>[];
+  final recent = <String>[if (seed != null) seed];
   for (final product in products) {
     final key = product.id.isEmpty ? product.name : product.id;
     final family = productArtFamily(product.name, product.id);

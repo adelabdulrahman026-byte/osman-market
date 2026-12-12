@@ -38,8 +38,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
   }
 
   bool get isNew =>
-      (MerchantState.instance.orderOrNull(widget.order.id) ?? widget.order)
-          .status ==
+      MerchantState.instance.orderById(widget.order.id).status ==
       OrderStatus.awaitingMerchant;
 
   bool get allVerified => widget.order.lines
@@ -86,18 +85,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
     }
   }
 
-  Future<void> _withdrawOffer(CartLine line) async {
-    final error = await MerchantState.instance.withdrawSubstitute(line.lineId);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(error ?? 'اتسحب العرض — الطلب رجع عادي ✅')));
-  }
-
-  /// Pick one or more catalog products as substitute offers for a line.
-  /// Several can be chosen; the first goes to the customer now and the rest
-  /// travel with the offer for the customer app to show as alternatives.
+  /// Pick a catalog product (or type a custom one) as a substitute offer.
   Future<void> _proposeSubstitute(Order order, CartLine line) async {
     if (line.lineId.isEmpty) {
       ScaffoldMessenger.of(context)
@@ -109,150 +97,65 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
         );
       return;
     }
-    final chosen = await showModalBottomSheet<List<Product>>(
+    final choice = await showModalBottomSheet<Product>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) {
         final products = MerchantState.instance.products;
-        final picked = <String>{};
-        // Search box: the catalogue is long, so the merchant types the name
-        // instead of scrolling. Matches on the product name.
-        final search = TextEditingController();
-        return StatefulBuilder(
-          builder: (context, setSheet) => SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(sheetContext).size.height * 0.78,
-              child: Column(
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 14, 16, 6),
-                    child: Text(
-                      'اختار البديل (ممكن أكتر من واحد)',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w900,
-                        color: kInk,
-                      ),
+        return SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * 0.7,
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'اختار المنتج البديل',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                    child: TextField(
-                      controller: search,
-                      onChanged: (_) => setSheet(() {}),
-                      textInputAction: TextInputAction.search,
-                      style: const TextStyle(fontSize: 13),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: 'ابحث باسم المنتج',
-                        prefixIcon: const Icon(Icons.search, size: 18),
-                        filled: true,
-                        fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: products.length,
+                    itemBuilder: (_, i) {
+                      final product = products[i];
+                      return ListTile(
+                        leading: Text(
+                          product.emoji,
+                          style: const TextStyle(fontSize: 22),
                         ),
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Builder(builder: (_) {
-                      final needle = search.text.trim().toLowerCase();
-                      final visible = needle.isEmpty
-                          ? products
-                          : products
-                              .where((p) =>
-                                  p.name.toLowerCase().contains(needle))
-                              .toList(growable: false);
-                      if (visible.isEmpty) {
-                        return const Center(
-                          child: Text(
-                            'مفيش منتج بالاسم ده',
-                            style: TextStyle(
-                                fontSize: 12, fontWeight: FontWeight.w700),
+                        title: Text(
+                          product.name,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
                           ),
-                        );
-                      }
-                      return ListView.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (_, i) {
-                        final product = visible[i];
-                        final on = picked.contains(product.id);
-                        return CheckboxListTile(
-                          value: on,
-                          dense: true,
-                          activeColor: kViolet,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(
-                            product.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          subtitle: Text(
-                            '${egp(product.price)} • المخزون ${product.stock}'
-                            '${product.unit.isEmpty ? '' : ' • ${product.unit}'}',
-                            style: const TextStyle(fontSize: 10),
-                          ),
-                          secondary: Text(
-                            product.emoji,
-                            style: const TextStyle(fontSize: 20),
-                          ),
-                          onChanged: (v) => setSheet(() {
-                            if (v == true) {
-                              picked.add(product.id);
-                            } else {
-                              picked.remove(product.id);
-                            }
-                          }),
-                        );
-                      },
+                        ),
+                        subtitle: Text(
+                          '${product.unit} • ${egp(product.price)}',
+                          style: const TextStyle(fontSize: 10),
+                        ),
+                        onTap: () => Navigator.of(sheetContext).pop(product),
                       );
-                    }),
+                    },
                   ),
-                  Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: PrimaryButton(
-                      label: picked.isEmpty
-                          ? 'اختار منتج'
-                          : 'ابعت ${picked.length} بديل للعميل',
-                      height: 44,
-                      onTap: () {
-                        if (picked.isEmpty) return;
-                        Navigator.of(sheetContext).pop([
-                          for (final id in picked)
-                            ...products.where((p) => p.id == id),
-                        ]);
-                      },
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
       },
     );
-    if (chosen == null || chosen.isEmpty || !mounted) return;
+    if (choice == null || !mounted) return;
 
     final error = await MerchantState.instance.proposeSubstitute(
       orderId: order.id,
       lineId: line.lineId,
-      substituteProductId: chosen.first.id,
-      options: [
-        for (final p in chosen)
-          {
-            'product_id': p.id,
-            'name': p.name,
-            'price': p.price,
-            'image_url': p.imageUrl,
-          },
-      ],
+      substituteProductId: choice.id,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -289,8 +192,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
     return AnimatedBuilder(
       animation: MerchantState.instance,
       builder: (_, __) {
-        final order = MerchantState.instance.orderOrNull(widget.order.id) ??
-            widget.order;
+        final order = MerchantState.instance.orderById(widget.order.id);
         return Scaffold(
           backgroundColor: kBg,
           body: CustomScrollView(
@@ -413,25 +315,9 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                       ],
                     ),
                     if (line.lineStatus == 'substitute_offered')
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _lineStatusChip(
-                            'بانتظار رد العميل على البديل: ${line.substituteName}',
-                            kAmber,
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _withdrawOffer(line),
-                            icon: const Icon(Icons.undo_rounded, size: 16),
-                            label: const Text('اسحب العرض',
-                                style: TextStyle(fontSize: 11)),
-                            style: TextButton.styleFrom(
-                              foregroundColor: kRose,
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(0, 28),
-                            ),
-                          ),
-                        ],
+                      _lineStatusChip(
+                        'بانتظار رد العميل على البديل: ${line.substituteName}',
+                        kAmber,
                       )
                     else if (line.lineStatus == 'substituted')
                       _lineStatusChip('العميل وافق على البديل', kMint)
@@ -541,11 +427,8 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
   Widget _actionsCard(Order order) {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 16, 16, 200),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (isNew)
-            Column(
+      child: isNew
+          ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('خطوة المتجر',
@@ -599,30 +482,27 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                         ScaffoldMessenger.of(context)
                             .showSnackBar(SnackBar(content: Text(error)));
                     }),
+                const SizedBox(height: 8),
+                SoftButton(
+                  label: 'محادثة مع العميل 💬',
+                  icon: Icons.chat_bubble_rounded,
+                  color: kBlue,
+                  onTap: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => OrderChatPage(
+                          orderId: widget.order.id,
+                          title: 'محادثة طلب ${widget.order.code}',
+                          myRole: 'merchant',
+                        ),
+                      ),
+                    );
+                  },
+                ),
               ],
             )
-          else
-            Text(order.status.label,
-                style: const TextStyle(fontSize: 12.5, color: kMuted)),
-          const SizedBox(height: 10),
-          SoftButton(
-            label: 'محادثة مع العميل 💬',
-            icon: Icons.chat_bubble_rounded,
-            color: kBlue,
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => OrderChatPage(
-                    orderId: widget.order.id,
-                    title: 'محادثة طلب ${widget.order.code}',
-                    myRole: 'merchant',
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
-      ),
+          : Text(order.status.label,
+              style: const TextStyle(fontSize: 12.5, color: kMuted)),
     );
   }
 }

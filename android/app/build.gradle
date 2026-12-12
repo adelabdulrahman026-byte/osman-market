@@ -2,6 +2,7 @@ plugins {
     id "com.android.application"
     id "kotlin-android"
     id "dev.flutter.flutter-gradle-plugin"
+    id "com.google.gms.google-services"
 }
 
 android {
@@ -26,21 +27,14 @@ android {
         // that every non-arm64 native lib is stripped at packaging, so the APK
         // carries arm64 only. Flutter injects its per-ABI libs past
         // ndk.abiFilters, so the packaging exclude is what actually removes them.
-        // The customer app ships arm64-only. The merchant build keeps 32-bit
-        // arm as well, so it installs on older shop phones and tablets too.
-        jniLibs.excludes += ((System.getenv("MERCHANT_BUILD") == "1")
-            ? ['lib/x86_64/**']
-            : ['lib/armeabi-v7a/**', 'lib/x86_64/**'])
+        jniLibs.excludes += ['lib/armeabi-v7a/**', 'lib/x86_64/**']
     }
 
     defaultConfig {
-        // MERCHANT_APP_ID overrides the merchant package id for one build,
-        // without changing the default. Used when a device refuses the usual
-        // id; unset it and the merchant app is com.osmanmarket.osman_market.merchant again.
         applicationId = (System.getenv("DELIVERY_BUILD") == "1")
             ? "com.osmanmarket.osman_market.delivery"
             : (System.getenv("MERCHANT_BUILD") == "1")
-                ? (System.getenv("MERCHANT_APP_ID") ?: "com.osmanmarket.osman_market.merchant")
+                ? "com.osmanmarket.osman_market.merchant"
                 : "com.osmanmarket.osman_market"
         minSdk = Math.max(flutter.minSdkVersion, 23)
         targetSdk = flutter.targetSdkVersion
@@ -49,11 +43,7 @@ android {
         // universal APK was ~85MB because it carried 32-bit + x86 native
         // libs. All target phones are arm64; this drops the APK to ~30MB.
         ndk {
-            if (System.getenv("MERCHANT_BUILD") == "1") {
-                abiFilters 'arm64-v8a', 'armeabi-v7a'
-            } else {
-                abiFilters 'arm64-v8a'
-            }
+            abiFilters 'arm64-v8a'
         }
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -113,15 +103,4 @@ gradle.taskGraph.whenReady { graph ->
             if (!System.getenv(key)) throw new GradleException("Missing release signing setting: " + key)
         }
     }
-}
-
-// android/app/google-services.json carries a client only for the customer
-// package (com.osmanmarket.osman_market). Applying the Firebase plugin for the
-// merchant or delivery variants makes Gradle fail with "No matching client
-// found for package name", so it is applied only where a client exists.
-// PushService.init swallows the missing default Firebase app, so those builds
-// run without push until their packages are registered in the Firebase project.
-if (System.getenv("MERCHANT_BUILD") != "1" &&
-        System.getenv("DELIVERY_BUILD") != "1") {
-    apply plugin: "com.google.gms.google-services"
 }

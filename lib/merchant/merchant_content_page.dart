@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../core/theme.dart';
-import '../widgets/remote_image.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'state.dart';
 import 'zone_map_page.dart';
 import 'driver_ratings_page.dart';
+import 'merchant_complaints_page.dart';
 import 'create_driver_page.dart';
-import 'merchant_categories_page.dart';
-import 'merchant_promo_codes_page.dart';
 
 /// Market control center: popup offers, home banners and delivery zones,
 /// all managed from the merchant app and reflected in the customer app.
@@ -24,7 +21,7 @@ class MerchantContentPage extends StatelessWidget {
       builder: (context, _) {
         final state = MerchantState.instance;
         return DefaultTabController(
-          length: 4,
+          length: 3,
           child: Scaffold(
             backgroundColor: kBg,
             appBar: AppBar(
@@ -45,6 +42,13 @@ class MerchantContentPage extends StatelessWidget {
                         MaterialPageRoute(
                             builder: (_) => const CreateDriverPage()))),
                 IconButton(
+                    tooltip: 'شكاوى العملاء',
+                    icon: const Icon(Icons.report_problem_outlined),
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const MerchantComplaintsPage()))),
+                IconButton(
                     tooltip: 'تقييمات الكباتن',
                     icon: const Icon(Icons.star_rounded),
                     onPressed: () => Navigator.push(
@@ -60,7 +64,6 @@ class MerchantContentPage extends StatelessWidget {
                   Tab(text: 'العروض'),
                   Tab(text: 'البانرات'),
                   Tab(text: 'الزونات'),
-                  Tab(text: 'الكتالوج'),
                 ],
               ),
             ),
@@ -69,7 +72,6 @@ class MerchantContentPage extends StatelessWidget {
                 _ContentList(
                   rows: state.offers,
                   table: 'offers',
-                  imageKey: 'image_url',
                   titleOf: (r) => r['title']?.toString() ?? '',
                   subtitleOf: (r) =>
                       '${r['emoji'] ?? '🎁'} ${r['promo_code'] ?? ''}'.trim(),
@@ -77,7 +79,6 @@ class MerchantContentPage extends StatelessWidget {
                   fields: const [
                     ('title', 'عنوان العرض', true),
                     ('body', 'نص العرض', false),
-                    ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
                     ('emoji', 'إيموجي', false),
                     ('promo_code', 'كود الخصم (اختياري)', false),
                     ('cta', 'نص الزر', false),
@@ -88,15 +89,12 @@ class MerchantContentPage extends StatelessWidget {
                 _ContentList(
                   rows: state.banners,
                   table: 'banners',
-                  imageKey: 'image_url',
                   titleOf: (r) => r['title']?.toString() ?? '',
                   subtitleOf: (r) => r['subtitle']?.toString() ?? '',
                   emptyLabel: 'مفيش بانرات — أضف بانر للصفحة الرئيسية',
                   fields: const [
                     ('title', 'عنوان البانر', true),
                     ('subtitle', 'النص الفرعي', false),
-                    ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
-                    ('code', 'كود الخصم اللي يتطبق بالدوس', false),
                     ('emoji', 'إيموجي', false),
                     ('cta', 'نص الزر', false),
                     ('slot', 'المكان (top/middle/bottom)', false),
@@ -135,7 +133,6 @@ class MerchantContentPage extends StatelessWidget {
                     ],
                   ))
                 ]),
-                _CatalogTab(),
               ],
             ),
           ),
@@ -153,8 +150,6 @@ class _ContentList extends StatelessWidget {
     required this.subtitleOf,
     required this.emptyLabel,
     required this.fields,
-    this.imageKey = '',
-    this.showToggle = true,
   });
 
   final List<Map<String, dynamic>> rows;
@@ -162,12 +157,6 @@ class _ContentList extends StatelessWidget {
   final String Function(Map<String, dynamic>) titleOf;
   final String Function(Map<String, dynamic>) subtitleOf;
   final String emptyLabel;
-
-  /// Column that holds the card's picture, when the table has one.
-  final String imageKey;
-
-  /// Tables without an `active` column hide the on/off switch.
-  final bool showToggle;
 
   /// (field key, field label, required)
   final List<(String, String, bool)> fields;
@@ -184,26 +173,12 @@ class _ContentList extends StatelessWidget {
               itemBuilder: (context, i) {
                 final row = rows[i];
                 final active = row['active'] != false;
-                final imageUrl =
-                    imageKey.isEmpty ? '' : (row[imageKey]?.toString() ?? '');
-                final picture = remoteImage(imageUrl);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: AppCard(
                     padding: const EdgeInsets.all(12),
                     child: Row(
                       children: [
-                        if (picture != null) ...[
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: SizedBox(
-                              width: 46,
-                              height: 46,
-                              child: Image(image: picture, fit: BoxFit.cover),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                        ],
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -229,12 +204,11 @@ class _ContentList extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (showToggle)
-                          Switch(
-                            value: active,
-                            activeColor: kMint,
-                            onChanged: (value) => _toggle(context, row, value),
-                          ),
+                        Switch(
+                          value: active,
+                          activeColor: kMint,
+                          onChanged: (value) => _toggle(context, row, value),
+                        ),
                         IconButton(
                           icon: const Icon(
                             Icons.edit_rounded,
@@ -270,10 +244,10 @@ class _ContentList extends StatelessWidget {
     Map<String, dynamic> row,
     bool active,
   ) async {
-    final id = row['id']?.toString() ?? '';
-    if (id.isEmpty) return;
-    final error = await MerchantState.instance
-        .updateContentRow(table, id, {'active': active});
+    final error = await MerchantState.instance.saveContentRow(table, {
+      'id': row['id'],
+      'active': active,
+    });
     if (error != null && context.mounted) _showError(context, error);
   }
 
@@ -312,7 +286,6 @@ class _ContentList extends StatelessWidget {
       for (final (key, _, __) in fields)
         key: TextEditingController(text: row?[key]?.toString() ?? ''),
     };
-    var image = imageKey.isEmpty ? '' : (row?[imageKey]?.toString() ?? '');
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -338,14 +311,6 @@ class _ContentList extends StatelessWidget {
                     color: kInk,
                   ),
                 ),
-                if (imageKey.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _ImageField(
-                    label: 'صورة الكارت اللي تظهر للعميل',
-                    initial: image,
-                    onChanged: (url) => image = url,
-                  ),
-                ],
                 const SizedBox(height: 14),
                 for (final (key, label, _) in fields)
                   Padding(
@@ -366,8 +331,6 @@ class _ContentList extends StatelessWidget {
                   onTap: () async {
                     final payload = <String, dynamic>{
                       if (row?['id'] != null) 'id': row!['id'],
-                      if (imageKey.isNotEmpty && image.isNotEmpty)
-                        imageKey: image,
                     };
                     var invalid = false;
                     for (final (key, _, required) in fields) {
@@ -446,210 +409,5 @@ class _ContentList extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(error)));
-  }
-}
-
-/// The picture on a home card: shows what is saved, and uploads a new one the
-/// merchant picks from the phone.
-class _ImageField extends StatefulWidget {
-  const _ImageField({
-    required this.label,
-    required this.initial,
-    required this.onChanged,
-  });
-
-  final String label;
-  final String initial;
-  final ValueChanged<String> onChanged;
-
-  @override
-  State<_ImageField> createState() => _ImageFieldState();
-}
-
-class _ImageFieldState extends State<_ImageField> {
-  late String _url = widget.initial;
-  bool _busy = false;
-  String? _error;
-
-  Future<void> _pick() async {
-    final file = await ImagePicker().pickImage(
-        source: ImageSource.gallery, maxWidth: 1400, imageQuality: 85);
-    if (file == null) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    final url = await MerchantState.instance.uploadContentImage(
-        await file.readAsBytes(), file.name.split('.').last);
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      if (url == null) {
-        _error = 'الصورة ما اترفعتش — جرّب تاني';
-      } else {
-        _url = url;
-        widget.onChanged(url);
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final picture = remoteImage(_url);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(widget.label,
-            style: const TextStyle(fontSize: 11.5, color: kMuted)),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: kBg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: kLine),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: picture == null
-                  ? const Icon(Icons.image_outlined, color: kMuted)
-                  : Image(image: picture, fit: BoxFit.cover),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: _busy ? null : _pick,
-                    icon: _busy
-                        ? const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.upload_rounded, size: 18),
-                    label: Text(_busy
-                        ? 'بيرفع...'
-                        : (_url.isEmpty ? 'ارفع صورة' : 'غيّر الصورة')),
-                  ),
-                  if (_url.isNotEmpty)
-                    TextButton(
-                      onPressed: () {
-                        setState(() => _url = '');
-                        widget.onChanged('');
-                      },
-                      child: const Text('امسح الصورة',
-                          style: TextStyle(fontSize: 11.5, color: kRose)),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(_error!,
-                style: const TextStyle(fontSize: 11, color: kRose)),
-          ),
-      ],
-    );
-  }
-}
-
-/// The catalog side of the content screen: categories and brands, the two
-/// lists that shape how the customer app groups everything it sells.
-class _CatalogTab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final state = MerchantState.instance;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        SoftButton(
-          label: 'الأقسام (${state.categories.length})',
-          icon: Icons.category_rounded,
-          color: kBlue,
-          expand: true,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-                builder: (_) => const MerchantCategoriesPage()),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SoftButton(
-          label: 'الماركات (${state.brands.length})',
-          icon: Icons.sell_rounded,
-          color: kMint,
-          expand: true,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MerchantBrandsPage()),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SoftButton(
-          label: 'كوبونات الخصم',
-          icon: Icons.local_offer_rounded,
-          color: kViolet,
-          expand: true,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MerchantPromoCodesPage()),
-          ),
-        ),
-        const SizedBox(height: 14),
-        const Text(
-          'الأقسام والماركات اللي تعدّلها هنا هي اللي العميل يشوفها في المتجر. '
-          'الصورة اللي ترفعها للأماركة بتظهر جنب منتجاتها.',
-          style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.6),
-        ),
-      ],
-    );
-  }
-}
-
-/// Brands: name, logo and the order they appear in, written straight to the
-/// `brands` table (merchant write policy).
-class MerchantBrandsPage extends StatelessWidget {
-  const MerchantBrandsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: MerchantState.instance,
-      builder: (context, _) {
-        final state = MerchantState.instance;
-        return Scaffold(
-          backgroundColor: kBg,
-          appBar: AppBar(
-            leading: const Padding(
-                padding: EdgeInsets.all(8), child: OthmanLogo(size: 40)),
-            backgroundColor: kBlueDeep,
-            foregroundColor: Colors.white,
-            title: const Text(
-              'الماركات',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-            ),
-          ),
-          body: _ContentList(
-            rows: state.brands,
-            table: 'brands',
-            imageKey: 'logo_url',
-            showToggle: false,
-            titleOf: (r) => r['name']?.toString() ?? '',
-            subtitleOf: (r) => 'الترتيب: ${r['sort'] ?? '—'}',
-            emptyLabel: 'مفيش ماركات — أضف أول ماركة',
-            fields: const [
-              ('name', 'اسم الماركة', true),
-              ('sort', 'الترتيب (رقم)', false),
-            ],
-          ),
-        );
-      },
-    );
   }
 }

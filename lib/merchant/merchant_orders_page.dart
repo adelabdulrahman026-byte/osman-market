@@ -1,765 +1,110 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
-import '../chat/chat_page.dart';
 import '../core/format.dart';
 import '../models.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'merchant_order_detail_page.dart';
-import 'scan_page.dart';
 import 'state.dart';
 
-/// Dial a customer from an order card. Same cleaning the detail pane does:
-/// keep digits and a leading plus, drop everything else.
-Future<void> dialPhone(String phone) async {
-  final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
-  if (digits.isEmpty) return;
-  await launchUrl(Uri.parse('tel:$digits'));
-}
-
-/// Orders screen.
-///
-/// Wide screens get the split view the merchant asked for: the orders list
-/// with each order's customer details on the right, and the tapped order's
-/// details on the left. On a phone the list opens the full order page instead.
-class MerchantOrdersPage extends StatefulWidget {
+class MerchantOrdersPage extends StatelessWidget {
   const MerchantOrdersPage({super.key});
-
-  @override
-  State<MerchantOrdersPage> createState() => _MerchantOrdersPageState();
-}
-
-class _MerchantOrdersPageState extends State<MerchantOrdersPage>
-    with WidgetsBindingObserver {
-  String? _selectedId;
-  bool _onlyActive = false;
-  /// On a phone: list on top, the tapped order underneath, instead of
-  /// sending the merchant to a second screen.
-  bool _splitPhone = true;
-
-  /// Rebuilds once a second so the prep clocks on the cards stay live.
-  Timer? _clock;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    final state = MerchantState.instance;
-    // After the first frame: the live refresh notifies listeners, and that is
-    // not allowed while this page is still being built.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      state.startLiveOrders();
-      unawaited(state.refreshOrders());
-    });
-    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _clock?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
-    if (lifecycleState == AppLifecycleState.resumed) {
-      MerchantState.instance.startLiveOrders();
-      unawaited(MerchantState.instance.refreshOrders());
-    }
-  }
-
-  List<Order> _visibleOrders(MerchantState state) {
-    final list = state.orders.toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    if (!_onlyActive) return list;
-    return list
-        .where((o) =>
-            o.status == OrderStatus.awaitingMerchant ||
-            o.status == OrderStatus.confirmed ||
-            o.status == OrderStatus.preparing ||
-            o.status == OrderStatus.onTheWay)
-        .toList();
-  }
-
-  void _select(Order order, bool twoPane) {
-    if (twoPane) {
-      setState(() => _selectedId = order.id);
-      return;
-    }    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => MerchantOrderDetailPage(order: order)),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
     final state = MerchantState.instance;
+
     return AnimatedBuilder(
       animation: state,
-      builder: (_, __) {
-        final width = MediaQuery.of(context).size.width;
-        final wide = width >= 900;
-        // A second pane only exists when there is room for it: the details
-        // pane keeps at least 420 logical pixels, so a long Arabic product
-        // name is never squeezed into a one-character column.
-        final canSplit = width >= 700;
-        final phoneSplit = !wide && canSplit && _splitPhone;
-        final twoPane = wide || phoneSplit;
-        final orders = _visibleOrders(state);
-        Order? selected;
-        if (_selectedId != null) {
-          for (final order in orders) {
-            if (order.id == _selectedId) {
-              selected = order;
-              break;
-            }
-          }
-        }
-        if (twoPane && selected == null && orders.isNotEmpty) {
-          // First order opens on its own so the details pane is never dead space.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted) return;
-            setState(() => _selectedId = orders.first.id);
-          });
-        }
-
-        return Scaffold(
-          appBar: AppBar(
+      builder: (_, __) => Scaffold(
+        appBar: AppBar(
             leading: const Padding(
                 padding: EdgeInsets.all(8), child: OthmanLogo(size: 40)),
             title: const Text('الطلبات'),
-            centerTitle: true,
-            actions: [
-              IconButton(
-                tooltip: 'وقت التجهيز (${state.prepMinutes} دقيقة)',
-                icon: const Icon(Icons.timer_outlined),
-                onPressed: () => _editPrepMinutes(state),
-              ),
-              _StorePill(open: state.storeOpen, onTap: _toggleStore),
-              if (!wide && canSplit)
-                IconButton(
-                  tooltip: _splitPhone ? 'شاشة كاملة' : 'شاشة مقسومة',
-                  icon: Icon(_splitPhone
-                      ? Icons.view_agenda_rounded
-                      : Icons.vertical_split_rounded),
-                  onPressed: () => setState(() => _splitPhone = !_splitPhone),
-                ),
-              _LiveBadge(live: state.liveOrdersOn),
-              IconButton(
-                tooltip: 'تحديث',
-                icon: const Icon(Icons.refresh_rounded),
-                onPressed: () => unawaited(state.refreshOrders(reportError: true)),
-              ),
-            ],
-          ),
-          body: Column(
-            children: [
-              if (state.loadError != null) _errorBar(state),
-              if (!state.storeOpen) _closedBar(),
-              Expanded(
-                child: wide
-                    ? Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          SizedBox(
-                            width: 400,
-                            child: _listPane(state, orders, wide: true),
-                          ),
-                          const VerticalDivider(width: 1, color: kLine),
-                          Expanded(
-                            child: selected == null
-                                ? const EmptyState(
-                                    emoji: '👈',
-                                    title: 'اختار طلب',
-                                    body:
-                                        'دوس على أي طلب من اليمين وهتلاقي تفاصيله هنا.',
-                                  )
-                                : _OrderDetailsPane(
-                                    key: ValueKey(selected.id),
-                                    orderId: selected.id,
-                                  ),
-                          ),
-                        ],
-                      )
-                    : phoneSplit
-                        ? LayoutBuilder(builder: (context, constraints) {
-                            // Orders on one side and the tapped order on the
-                            // other, with the details pane never narrower than
-                            // 420 pixels.
-                            if (orders.isEmpty) {
-                              return _listPane(state, orders, wide: false);
-                            }
-                            final listWidth = (constraints.maxWidth - 420)
-                                .clamp(220.0, 320.0);
-                            return Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SizedBox(
-                                  width: listWidth,
-                                  child: _listPane(state, orders,
-                                      wide: false, split: true),
-                                ),
-                                const VerticalDivider(width: 1, color: kLine),
-                                Expanded(
-                                  child: selected == null
-                                      ? const _PickOrderHint()
-                                      : _OrderDetailsPane(
-                                          key: ValueKey(selected.id),
-                                          orderId: selected.id,
-                                          embedded: true,
-                                        ),
-                                ),
-                              ],
-                            );
-                          })
-                        : _listPane(state, orders, wide: false),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _errorBar(MerchantState state) => Container(
-        width: double.infinity,
-        color: kAmber.withValues(alpha: .15),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(
+            centerTitle: true),
+        body: Column(
           children: [
-            const Icon(Icons.cloud_off_rounded, size: 16, color: kAmber),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                state.loadError!,
-                style: const TextStyle(fontSize: 11.5, color: kInk),
-              ),
-            ),
-            TextButton(
-              onPressed: () => unawaited(state.refresh()),
-              child: const Text('إعادة المحاولة',
-                  style: TextStyle(fontSize: 11.5)),
-            ),
-          ],
-        ),
-      );
-
-  /// Close or open the shop. The customer app reads the same flag before it
-  /// lets anyone check out.
-  Future<void> _toggleStore() async {
-    final state = MerchantState.instance;
-    final open = state.storeOpen;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(open ? 'تقفل المتجر؟' : 'تفتح المتجر؟'),
-        content: Text(open
-            ? 'المتجر هيوقف استقبال الطلبات الجديدة لحد ما تفتحه تاني. الطلبات اللي عندك مش هتتأثر.'
-            : 'المتجر هيستقبل طلبات جديدة تاني من العملا.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('رجوع')),
-          TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(open ? 'اقفل المتجر' : 'افتح المتجر')),
-        ],
-      ),
-    );
-    if (go != true || !mounted) return;
-    final error = await state.setStoreOpen(!open);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(error ??
-              (!open ? 'المتجر اتقفل — مفيش طلبات جديدة' : 'المتجر اتفتح ✅'))));
-  }
-
-  /// Prep time: one number for the shop, kept on the server so every staff
-  /// phone counts down the same.
-  Future<void> _editPrepMinutes(MerchantState state) async {
-    var value = state.prepMinutes;
-    final result = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setLocal) => AlertDialog(
-          icon: const Icon(Icons.timer_outlined, color: kBlue, size: 30),
-          title: const Text('وقت تجهيز الطلب'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'كام دقيقة بتاخد تجهز الطلب؟ العداد في كل طلب بيبدأ من وقت الطلب، '
-                'ولو الوقت عدّى بيكمل عدّ تصاعدي كتأخير لحد ما تقفله.',
-                style: TextStyle(fontSize: 12, color: kInkSoft, height: 1.6),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  IconButton(
-                    tooltip: 'أقل',
-                    onPressed:
-                        value > 5 ? () => setLocal(() => value -= 5) : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: Text('$value دقيقة',
-                          style: const TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              color: kInk)),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'أكتر',
-                    onPressed: value < 120
-                        ? () => setLocal(() => value += 5)
-                        : null,
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                ],
-              ),
-              Slider(
-                value: value.toDouble(),
-                min: 5,
-                max: 120,
-                divisions: 23,
-                label: '$value',
-                onChanged: (v) => setLocal(() => value = (v / 5).round() * 5),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('رجوع')),
-            FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop(value),
-                child: const Text('حفظ')),
-          ],
-        ),
-      ),
-    );
-    if (result == null || !mounted) return;
-    final error = await state.setPrepMinutes(result);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(error ?? 'وقت التجهيز بقى $result دقيقة')));
-  }
-
-  Widget _closedBar() => Container(
-        width: double.infinity,
-        color: kRose.withValues(alpha: .12),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-        child: Row(
-          children: [
-            const Icon(Icons.storefront_rounded, size: 16, color: kRose),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'المتجر مقفول — العملا مش هيقدروا يطلبوا دلوقتي.',
-                style: TextStyle(fontSize: 11.5, color: kInk),
-              ),
-            ),
-            TextButton(
-              onPressed: _toggleStore,
-              child: const Text('افتح المتجر',
-                  style: TextStyle(fontSize: 11.5)),
-            ),
-          ],
-        ),
-      );
-
-  Widget _listPane(MerchantState state, List<Order> orders,
-      {required bool wide, bool split = false}) {
-    final awaiting = state.orders
-        .where((o) => o.status == OrderStatus.awaitingMerchant)
-        .length;
-    return Column(
-      children: [
-        if (!split)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+            if (state.loadError != null)
+              Container(
+                width: double.infinity,
+                color: kAmber.withValues(alpha: .15),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Row(
                   children: [
-                    ChoiceChip(
-                      label: Text('كل الطلبات (${state.orders.length})'),
-                      selected: !_onlyActive,
-                      onSelected: (_) => setState(() => _onlyActive = false),
+                    const Icon(Icons.cloud_off_rounded,
+                        size: 16, color: kAmber),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        state.loadError!,
+                        style: const TextStyle(fontSize: 11.5, color: kInk),
+                      ),
                     ),
-                    ChoiceChip(
-                      label: Text('الشغال (${orders.length})'),
-                      selected: _onlyActive,
-                      onSelected: (_) => setState(() => _onlyActive = true),
+                    TextButton(
+                      onPressed: state.refresh,
+                      child: const Text('إعادة المحاولة',
+                          style: TextStyle(fontSize: 11.5)),
                     ),
                   ],
                 ),
               ),
-              if (awaiting > 0)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: kRose.withValues(alpha: .12),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    '$awaiting جديد',
-                    style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        color: kRose),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: state.isLoading && state.orders.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : orders.isEmpty
-                  ? const Center(
-                      child: EmptyState(
-                        emoji: '📭',
-                        title: 'لا يوجد طلبات جديدة',
-                        body: 'أول ما يجي طلب هيظهر هنا لوحده على طول.',
-                      ),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
-                      itemCount: orders.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
-                      itemBuilder: (_, i) {
-                        final order = orders[i];
-                        return split
-                            ? _SplitTile(
-                                order: order,
-                                selected: order.id == _selectedId,
-                                onTap: () => _select(order, true),
-                              )
-                            : _OrderCard(
-                                order: order,
-                                selected:
-                                    (wide || split) && order.id == _selectedId,
-                                onTap: () => _select(order, wide || split),
-                              );
-                      },
-                    ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Placeholder for the bottom half of the phone split before anything is
-/// tapped. Kept scrollable so a very short pane never overflows.
-class _PickOrderHint extends StatelessWidget {
-  const _PickOrderHint();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: const [
-            Text('👆', style: TextStyle(fontSize: 26)),
-            SizedBox(height: 8),
-            Text(
-              'دوس على أي طلب من فوق وهتلاقي تفاصيله هنا.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: kMuted),
+            Expanded(
+              child: state.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : state.activeOrders.isEmpty && state.orders.isEmpty
+                      ? const Center(
+                          child: EmptyState(
+                            emoji: '📭',
+                            title: 'لا يوجد طلبات جديدة',
+                            body: 'إذا جاء طلب جديد هتوصلك تحديث فوراً.',
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 8),
+                          itemCount: state.orders.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (_, i) {
+                            final o = state.orders[i];
+                            return _OrderCard(
+                              order: o,
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      MerchantOrderDetailPage(order: o),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-/// A narrow order row for the phone split, where the list gets roughly half
-/// the width and a full card would not fit.
-class _SplitTile extends StatelessWidget {
-  const _SplitTile({
-    required this.order,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  final Order order;
-  final VoidCallback onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final isNew = order.status == OrderStatus.awaitingMerchant;
-    return PressableScale(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: BoxDecoration(
-          color: kCard,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-              color: selected ? kBlue : kLine,
-              width: selected ? 1.6 : 1),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              order.code,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 12.5, fontWeight: FontWeight.w900, color: kInk),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              order.address.receiver,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: kInkSoft),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    egp(order.total),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: kBlue),
-                  ),
-                ),
-                if (isNew)
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                        shape: BoxShape.circle, color: kRose),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              order.status.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 9.5, color: kMuted),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                if (_PrepClockChip.countsDown(order.status)) ...[
-                  _PrepClockChip(
-                      order: order,
-                      prepMinutes: MerchantState.instance.prepMinutes,
-                      compact: true),
-                  const SizedBox(width: 6),
-                ],
-                Expanded(
-                  child: Text(
-                    'اتعمل ${clockTime(order.createdAt)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, color: kMuted),
-                  ),
-                ),
-                if (order.offerNeedsCall(DateTime.now()))
-                  IconButton(
-                    tooltip: 'اتصل بالعميل — البديل مستني',
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints:
-                        const BoxConstraints(minWidth: 30, minHeight: 26),
-                    icon: const Icon(Icons.call_rounded, size: 16, color: kRose),
-                    onPressed: () => dialPhone(order.address.phone),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Store open/closed switch: the merchant's side of the shop status.
-class _StorePill extends StatelessWidget {
-  const _StorePill({required this.open, required this.onTap});
-
-  final bool open;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = open ? kMint : kRose;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: color.withValues(alpha: .35)),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(Icons.storefront_rounded, size: 13, color: color),
-              const SizedBox(width: 4),
-              Text(
-                open ? 'مفتوح' : 'مقفول',
-                style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
-                    color: color),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _LiveBadge extends StatelessWidget {
-  const _LiveBadge({required this.live});
-
-  final bool live;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: live ? kMint : kMuted,
-            ),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            live ? 'لحظي' : 'يدوي',
-            style: const TextStyle(fontSize: 10.5, color: kMuted),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One order in the list: the customer and the headline facts.
-/// The prep clock on an order: how long is left before the promised time,
-/// and once that passes it keeps counting up as late instead of vanishing.
-class _PrepClockChip extends StatelessWidget {
-  const _PrepClockChip({
-    required this.order,
-    required this.prepMinutes,
-    this.compact = false,
-  });
-
-  final Order order;
-  final int prepMinutes;
-  final bool compact;
-
-  static bool countsDown(OrderStatus status) =>
-      status == OrderStatus.awaitingMerchant ||
-      status == OrderStatus.confirmed ||
-      status == OrderStatus.preparing ||
-      status == OrderStatus.onTheWay;
-
-  @override
-  Widget build(BuildContext context) {
-    final left = order.createdAt
-        .add(Duration(minutes: prepMinutes))
-        .difference(DateTime.now());
-    final late = left.isNegative;
-    final d = late ? -left : left;
-    final h = d.inHours;
-    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    final clock = h > 0 ? '$h:$m:$s' : '$m:$s';
-    final text = late ? 'متأخر $clock' : 'باقي $clock';
-    final urgent = !late && left.inSeconds * 4 <= prepMinutes * 60;
-    final color = late ? kRose : (urgent ? kAmber : kBlue);
-    return Container(
-      padding: EdgeInsets.symmetric(
-          horizontal: compact ? 7 : 9, vertical: compact ? 3 : 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: late || urgent ? .16 : .10),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: .35)),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(late ? Icons.alarm_rounded : Icons.timer_outlined,
-            size: compact ? 11 : 12, color: color),
-        const SizedBox(width: 4),
-        Text(text,
-            style: TextStyle(
-                fontSize: compact ? 9.5 : 10.5,
-                fontWeight: FontWeight.w900,
-                color: color)),
-      ]),
     );
   }
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({
-    required this.order,
-    required this.onTap,
-    this.selected = false,
-  });
+  const _OrderCard({required this.order, required this.onTap});
 
   final Order order;
   final VoidCallback onTap;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    final isNew = order.status == OrderStatus.awaitingMerchant;
     return PressableScale(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: kCard,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-              color: selected ? kBlue : kLine,
-              width: selected ? 1.6 : 1),
+          border: Border.all(color: kLine),
           boxShadow: kShadowSoft,
         ),
         child: Column(
@@ -771,554 +116,49 @@ class _OrderCard extends StatelessWidget {
                   child: Text(
                     'طلب ${order.code}',
                     style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                        color: kInk),
+                        fontSize: 15, fontWeight: FontWeight.w900, color: kInk),
                   ),
                 ),
-                StatusChip(
-                    label: order.status.label,
-                    color: isNew ? kRose : kBlue),
+                StatusChip(label: order.status.label, color: kBlue),
               ],
             ),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.person_outline_rounded,
-                    size: 15, color: kMuted),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    order.address.receiver,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: kInk),
-                  ),
-                ),
-                Text(order.address.phone,
-                    style: const TextStyle(fontSize: 11.5, color: kInkSoft)),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Icon(Icons.location_on_outlined,
-                    size: 15, color: kMuted),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    '${order.address.fullDetails} • ${order.zoneName}',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: kMuted),
-                  ),
-                ),
-              ],
-            ),
+            for (final line in order.lines.take(3))
+              Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(children: [
+                    ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: ProductImage(
+                                product: line.product, emojiFontSize: 18))),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Text('${line.product.name} × ${line.quantity}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600)))
+                  ])),
+            if (order.lines.length > 3)
+              Text('+ ${order.lines.length - 3} أصناف أخرى',
+                  style: const TextStyle(color: kMuted, fontSize: 11)),
             const SizedBox(height: 8),
-            Row(
-              children: [
-                Text('${order.itemCount} قطعة',
-                    style: const TextStyle(fontSize: 11, color: kInkSoft)),
-                const SizedBox(width: 10),
-                Text(clockTime(order.createdAt),
-                    style: const TextStyle(fontSize: 11, color: kMuted)),
-                const Spacer(),
-                Text(egp(order.total),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w900,
-                        color: kBlue,
-                        fontSize: 16)),
-              ],
+            Text('${order.address.receiver} • ${order.address.phone}',
+                style: const TextStyle(color: kInkSoft, fontSize: 11)),
+            const SizedBox(height: 5),
+            Text(egp(order.total),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w900, color: kBlue, fontSize: 17)),
+            const SizedBox(height: 10),
+            Text(
+              'التوصيل: ${egp(order.deliveryFee)} • الخصم: -${egp(order.discount)}',
+              style: const TextStyle(fontSize: 12, color: kMuted),
             ),
-            if (_PrepClockChip.countsDown(order.status)) ...[
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  _PrepClockChip(
-                      order: order,
-                      prepMinutes: MerchantState.instance.prepMinutes),
-                  const SizedBox(width: 6),
-                  const Text('وقت التجهيز',
-                      style: TextStyle(fontSize: 10, color: kMuted)),
-                ],
-              ),
-            ],
-            if (order.offerNeedsCall(DateTime.now())) ...[
-              const SizedBox(height: 8),
-              SoftButton(
-                label: 'البديل مستني رد — اتصل بالعميل',
-                icon: Icons.call_rounded,
-                color: kRose,
-                height: 38,
-                onTap: () => dialPhone(order.address.phone),
-              ),
-            ],
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The left pane: one order in full, with the actions that move it forward.
-class _OrderDetailsPane extends StatefulWidget {
-  const _OrderDetailsPane({
-    super.key,
-    required this.orderId,
-    this.embedded = false,
-  });
-
-  final String orderId;
-
-  /// True when it sits in the bottom half of a phone screen, where the
-  /// surrounding chrome is tighter.
-  final bool embedded;
-
-  @override
-  State<_OrderDetailsPane> createState() => _OrderDetailsPaneState();
-}
-
-class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
-  final Set<String> _verified = {};
-
-  Order? get _order {
-    final state = MerchantState.instance;
-    for (final o in state.orders) {
-      if (o.id == widget.orderId) return o;
-    }
-    return null;
-  }
-
-  String _expectedCode(CartLine line) => line.product.barcode.isNotEmpty
-      ? line.product.barcode
-      : (line.product.subtitle.isNotEmpty
-          ? line.product.subtitle
-          : line.product.id);
-
-  bool get _allVerified {
-    final order = _order;
-    if (order == null) return false;
-    final lines =
-        order.lines.where((line) => line.lineStatus != 'removed').toList();
-    if (lines.isEmpty) return false;
-    return lines.every((line) => _verified.contains(line.product.id));
-  }
-
-  Future<void> _scan(CartLine line) async {
-    final scanned = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (_) => const ScanPage()),
-    );
-    if (scanned == null || !mounted) return;
-    if (scanned == _expectedCode(line)) {
-      setState(() => _verified.add(line.product.id));
-    } else {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            content: Text('الباركود ($scanned) مش مطابق لـ ${line.product.name}'),
-          ),
-        );
-    }
-  }
-
-  Future<void> _confirm() async {
-    if (!_allVerified) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-            content: Text('أكد باركود كل المنتجات الأول قبل تأكيد الطلب')));
-      return;
-    }
-    final error = await MerchantState.instance.confirmOrder(widget.orderId);
-    if (!mounted) return;
-    if (error != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error)));
-    }
-  }
-
-  Future<void> _reject() async {
-    final yes = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('رفض الطلب؟'),
-        content: const Text('هتتلغي الأوردر ويتحرر أي مبلغ محجوز حسب حالة الدفع.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('رجوع')),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('رفض الطلب')),
-        ],
-      ),
-    );
-    if (yes != true || !mounted) return;
-    final error = await MerchantState.instance.rejectOrder(widget.orderId);
-    if (mounted && error != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
-    }
-  }
-
-  void _openChat(Order order) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => OrderChatPage(
-          orderId: order.id,
-          title: 'محادثة طلب ${order.code}',
-          myRole: 'merchant',
-        ),
-      ),
-    );
-  }
-
-  void _openFull(Order order) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MerchantOrderDetailPage(order: order),
-      ),
-    );
-  }
-
-  Future<void> _call(String phone) async {
-    final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
-    if (digits.isEmpty) return;
-    await launchUrl(Uri.parse('tel:$digits'));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: MerchantState.instance,
-      builder: (_, __) {
-        final order = _order;
-        if (order == null) {
-          return const EmptyState(
-            emoji: '🔄',
-            title: 'الطلب مش موجود',
-            body: 'يمكن اتشال أو اتقفل — اختار طلب تاني من اليمين.',
-          );
-        }
-        final isNew = order.status == OrderStatus.awaitingMerchant;
-        return ListView(
-          padding: EdgeInsets.all(widget.embedded ? 12 : 18),
-          children: [
-            if (widget.embedded) ...[
-              Text('طلب ${order.code}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: kInk)),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  StatusChip(
-                      label: order.status.label,
-                      color: isNew ? kRose : kBlue),
-                  const SizedBox(width: 8),
-                  Text(clockTime(order.createdAt),
-                      style: const TextStyle(fontSize: 11, color: kMuted)),
-                ],
-              ),
-            ] else
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('طلب ${order.code}',
-                        style: const TextStyle(
-                            fontSize: 19,
-                            fontWeight: FontWeight.w900,
-                            color: kInk)),
-                  ),
-                  StatusChip(
-                      label: order.status.label,
-                      color: isNew ? kRose : kBlue),
-                  const SizedBox(width: 8),
-                  Text(clockTime(order.createdAt),
-                      style: const TextStyle(fontSize: 11, color: kMuted)),
-                ],
-              ),
-            const SizedBox(height: 14),
-            _customerCard(order),
-            const SizedBox(height: 12),
-            _itemsCard(order, isNew),
-            const SizedBox(height: 12),
-            _totalsCard(order),
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                SoftButton(
-                  label: 'محادثة مع العميل 💬',
-                  icon: Icons.chat_bubble_rounded,
-                  color: kBlue,
-                  onTap: () => _openChat(order),
-                ),
-                SoftButton(
-                  label: 'فتح الطلب كامل',
-                  icon: Icons.open_in_new_rounded,
-                  color: kInkSoft,
-                  onTap: () => _openFull(order),
-                ),
-                if (order.offerNeedsCall(DateTime.now()))
-                  SoftButton(
-                    label: 'اتصل بالعميل — البديل مستني',
-                    icon: Icons.call_rounded,
-                    color: kRose,
-                    onTap: () => _call(order.address.phone),
-                  ),
-                if (isNew)
-                  SoftButton(
-                    label: 'أكد الطلب ✅',
-                    icon: Icons.verified_rounded,
-                    color: kMint,
-                    onTap: _confirm,
-                  ),
-                if (isNew)
-                  SoftButton(
-                    label: 'رفض الطلب',
-                    icon: Icons.cancel_outlined,
-                    color: kRose,
-                    onTap: _reject,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 24),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _customerCard(Order order) {
-    const style = TextStyle(fontSize: 12, color: kInkSoft, height: 1.6);
-    return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text('تفاصيل العميل',
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: kMuted)),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Icon(Icons.person_rounded, size: 17, color: kBlue),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(order.address.receiver,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
-                            color: kInk)),
-                    TextButton.icon(
-                      onPressed: () => _call(order.address.phone),
-                      icon: const Icon(Icons.call_rounded, size: 15),
-                      label: Text(order.address.phone,
-                          style: const TextStyle(fontSize: 11.5)),
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 26),
-                        alignment: AlignmentDirectional.centerStart,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text('العنوان: ${order.address.fullDetails}', style: style),
-          Text('المنطقة: ${order.address.zoneName} • '
-              'التوصيل خلال ${order.etaMinutes} دقيقة', style: style),
-          if (order.note.trim().isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: kAmber.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text('ملاحظة العميل: ${order.note}',
-                    style: const TextStyle(fontSize: 11.5, color: kInk)),
-              ),
-            ),
-          if (order.driverName.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                  'الكابتن: ${order.driverName} • ${order.driverPhone} • لوحة ${order.driverPlateNumber}',
-                  style: style),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _itemsCard(Order order, bool isNew) {
-    return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Text('تفاصيل الطلب',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: kMuted)),
-              const Spacer(),
-              if (isNew)
-                Text(
-                  'اتأكد ${order.lines.where((l) => _verified.contains(l.product.id)).length} من ${order.lines.length}',
-                  style: const TextStyle(fontSize: 11, color: kAmber),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (final line in order.lines)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: LayoutBuilder(builder: (context, constraints) {
-                // A narrow pane moves the price and the buttons under the
-                // name instead of squeezing the name into a one-letter column.
-                final tight = constraints.maxWidth < 330;
-                final thumb = ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: ProductImage(
-                          product: line.product, emojiFontSize: 20)),
-                );
-                final name = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(line.product.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: kInk)),
-                    Text(
-                      '${line.quantity} × ${egp(line.product.price)}'
-                      '${line.lineStatus == 'removed' ? ' • اتشال' : ''}',
-                      style: const TextStyle(fontSize: 11, color: kMuted),
-                    ),
-                    if (line.substituteName.isNotEmpty)
-                      Text('بديل: ${line.substituteName}',
-                          style: const TextStyle(
-                              fontSize: 10.5, color: kAmber)),
-                  ],
-                );
-                final trailing = <Widget>[
-                  Text(egp(line.total),
-                      style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: kInk)),
-                  if (isNew) ...[
-                    Checkbox(
-                      value: _verified.contains(line.product.id),
-                      onChanged: (_) => setState(() {
-                        if (!_verified.remove(line.product.id)) {
-                          _verified.add(line.product.id);
-                        }
-                      }),
-                    ),
-                    IconButton(
-                      tooltip: 'امسح الباركود',
-                      icon: const Icon(Icons.qr_code_scanner_rounded,
-                          size: 19, color: kBlue),
-                      onPressed: () => _scan(line),
-                    ),
-                  ],
-                ];
-                final head = Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    thumb,
-                    const SizedBox(width: 10),
-                    Expanded(child: name),
-                    if (!tight) ...trailing,
-                  ],
-                );
-                if (!tight) return head;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    head,
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Row(
-                          mainAxisSize: MainAxisSize.min, children: trailing),
-                    ),
-                  ],
-                );
-              }),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _totalsCard(Order order) {
-    Widget row(String label, String value, {bool strong = false}) => Padding(
-          padding: const EdgeInsets.only(bottom: 5),
-          child: Row(
-            children: [
-              Text(label,
-                  style: TextStyle(
-                      fontSize: strong ? 13 : 11.5,
-                      fontWeight:
-                          strong ? FontWeight.w900 : FontWeight.w500,
-                      color: strong ? kInk : kMuted)),
-              const Spacer(),
-              Text(value,
-                  style: TextStyle(
-                      fontSize: strong ? 15 : 11.5,
-                      fontWeight:
-                          strong ? FontWeight.w900 : FontWeight.w600,
-                      color: strong ? kBlue : kInkSoft)),
-            ],
-          ),
-        );
-
-    return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          row('المجموع قبل التوصيل', egp(order.subtotal)),
-          if (order.vatAdded > 0) row('ضريبة', egp(order.vatAdded)),
-          row('التوصيل', egp(order.deliveryFee)),
-          if (order.discount > 0) row('الخصم', '-${egp(order.discount)}'),
-          const Divider(height: 14),
-          row('الإجمالي', egp(order.total), strong: true),
-          row('الدفع', order.paymentMethod.label),
-        ],
       ),
     );
   }

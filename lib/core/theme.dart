@@ -134,25 +134,6 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
       .apply(fontFamily: 'Tajawal');
   return base.copyWith(
     textTheme: textTheme,
-    // Dialog titles were rendering in white on the white dialog surface: the
-    // text theme's plain TextStyles carry no colour and the dialog falls back
-    // to a light default. Every AlertDialog title in the app was invisible.
-    dialogTheme: const DialogThemeData(
-      backgroundColor: Colors.white,
-      surfaceTintColor: Colors.white,
-      titleTextStyle: TextStyle(
-        fontFamily: 'Tajawal',
-        color: kInk,
-        fontSize: 18,
-        fontWeight: FontWeight.w900,
-      ),
-      contentTextStyle: TextStyle(
-        fontFamily: 'Tajawal',
-        color: kInkSoft,
-        fontSize: 13,
-        height: 1.5,
-      ),
-    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,

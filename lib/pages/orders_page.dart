@@ -6,9 +6,12 @@ import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
+import '../services/order_chat_badges.dart';
 import '../widgets/motion.dart';
 import '../widgets/ui.dart';
+import '../chat/chat_page.dart';
 import 'notifications_page.dart';
+import 'support_page.dart';
 import 'order_detail_page.dart';
 
 class OrdersPage extends StatefulWidget {
@@ -19,7 +22,31 @@ class OrdersPage extends StatefulWidget {
 }
 
 class _OrdersPageState extends State<OrdersPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Keeps the chat badges and the "message arrived" notifications alive
+    // while the customer is looking at his orders.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppScope.of(context, listen: false).startOrderChatWatch();
+    });
+  }
+
   bool _showPast = false;
+
+  /// Opens this order's chat and clears its unread count.
+  void _openChat(Order order) {
+    OrderChatBadges.instance.markRead(order.id);
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OrderChatPage(
+          orderId: order.id,
+          title: 'محادثة طلب ${order.code}',
+          myRole: 'customer',
+        ),
+      ),
+    );
+  }
 
   void _open(Order order) {
     Navigator.of(context).push(
@@ -102,6 +129,11 @@ class _OrdersPageState extends State<OrdersPage> {
                               state.selectTab(2);
                             }
                           : null,
+                      onComplain: () =>
+                          showComplaintSheet(context, orderCode: order.code),
+                      onChat: () => _openChat(order),
+                      unreadChat:
+                          OrderChatBadges.instance.unreadFor(order.id),
                     ));
                   },
                 ),
@@ -377,12 +409,26 @@ class _OrderCard extends StatelessWidget {
     required this.onTap,
     required this.onTrack,
     this.onReorder,
+    this.onComplain,
+    this.onChat,
+    this.unreadChat = 0,
   });
 
   final Order order;
   final VoidCallback onTap;
   final VoidCallback onTrack;
   final VoidCallback? onReorder;
+
+  /// A complaint about this order, sent from the card so the customer never
+  /// has to dig into the details to file one.
+  final VoidCallback? onComplain;
+
+  /// Opens the order chat. Every order has one, whatever its status: the
+  /// merchant answers on orders the driver has not taken yet.
+  final VoidCallback? onChat;
+
+  /// Unread messages waiting on this order's chat.
+  final int unreadChat;
 
   Color get _statusColor => switch (order.status) {
     OrderStatus.awaitingMerchant => kAmber,
@@ -454,7 +500,18 @@ class _OrderCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                StatusChip(label: order.status.label, color: _statusColor),
+                // The chip keeps its whole label even when the order title is
+                // long: it shrinks rather than clipping the status word.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: StatusChip(
+                      label: order.status.label,
+                      color: _statusColor,
+                    ),
+                  ),
+                ),
               ],
             ),
             if (active) ...[
@@ -539,8 +596,13 @@ class _OrderCard extends StatelessWidget {
                       onTap: onTrack,
                     ),
                   ),
+                  if (onChat != null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(child: _chatButton()),
+                  ],
                 ],
               ),
+              if (onComplain != null) _complaintLink(),
             ] else if (order.status == OrderStatus.delivered) ...[
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 10),
@@ -550,7 +612,7 @@ class _OrderCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: SoftButton(
-                      label: 'اطلب نفس الأوردر',
+                      label: 'اطلب تاني',
                       icon: Icons.replay_rounded,
                       expand: true,
                       onTap: onReorder,
@@ -566,14 +628,79 @@ class _OrderCard extends StatelessWidget {
                       onTap: onTap,
                     ),
                   ),
+                  if (onChat != null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(child: _chatButton()),
+                  ],
                 ],
               ),
+              if (onComplain != null) _complaintLink(),
             ],
           ],
         ),
       ),
     );
   }
+
+  /// Chat on this order, with a count when messages are waiting.
+  Widget _chatButton() => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          SoftButton(
+            label: 'محادثة',
+            icon: Icons.chat_bubble_outline_rounded,
+            expand: true,
+            onTap: onChat,
+          ),
+          if (unreadChat > 0)
+            PositionedDirectional(
+              top: -4,
+              end: -4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                constraints: const BoxConstraints(minWidth: 17),
+                decoration: BoxDecoration(
+                  color: kRose,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                child: Text(
+                  unreadChat > 9 ? '٩+' : '$unreadChat',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+
+  /// One quiet line under the buttons: a complaint is always one tap away from
+  /// the order it is about, and it never competes with the main action.
+  Widget _complaintLink() => Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          onPressed: onComplain,
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            minimumSize: const Size(0, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: const Icon(Icons.report_problem_outlined,
+              size: 15, color: kMuted),
+          label: const Text(
+            'عندك شكوى على الأوردر؟',
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              color: kMuted,
+            ),
+          ),
+        ),
+      );
 }
 
 class _MiniTracker extends StatelessWidget {

@@ -61,7 +61,7 @@ class _ProductPageState extends State<ProductPage> {
   }
 
   /// False only when the market site itself says the item is unavailable.
-  bool get _available => _live?.inStock ?? true;
+  bool get _available => (product.stock > 0) && (_live?.inStock ?? true);
 
   /// The product carrying [_price], so the cart holds what was displayed.
   Product get _priced =>
@@ -159,13 +159,24 @@ class _ProductPageState extends State<ProductPage> {
         break;
       }
     }
+    // Only things the market actually has, and the nearest in price first, so
+    // the row is a way forward when the product above it is sold out.
     final related = state.products
         .where(
           (item) =>
-              item.categoryId == product.categoryId && item.id != product.id,
+              item.categoryId == product.categoryId &&
+              item.id != product.id &&
+              item.inStock,
         )
-        .take(6)
-        .toList();
+        .toList()
+      ..sort((a, b) => (a.price - product.price)
+          .abs()
+          .compareTo((b.price - product.price).abs()));
+    final relatedPicks = related.take(6).toList();
+    // One drawing per card, and never the same as the big one above the row.
+    final heroArt = (category == null ? null : categoryArtFor(category, product.id)) ??
+        categoryArtFor(product.name, product.id);
+    final relatedArts = assignGridArts(relatedPicks, seed: heroArt);
     final top = MediaQuery.of(context).padding.top;
 
     return Scaffold(
@@ -213,11 +224,13 @@ class _ProductPageState extends State<ProductPage> {
         slivers: [
           SliverToBoxAdapter(child: _hero(context, top)),
           SliverToBoxAdapter(child: _details(state, category, isFavorite)),
-          if (related.isNotEmpty) ...[
+          if (relatedPicks.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: SectionHeader(
-                title: 'حاجات ممكن تعجبك',
-                subtitle: 'من نفس القسم',
+                title: !_available
+                    ? 'بدائل متوفرة من نفس القسم'
+                    : 'حاجات ممكن تعجبك',
+                subtitle: !_available ? 'الأقرب في السعر' : 'من نفس القسم',
                 emoji: '💡',
                 padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
               ),
@@ -228,10 +241,10 @@ class _ProductPageState extends State<ProductPage> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: related.length,
+                  itemCount: relatedPicks.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 12),
                   itemBuilder: (context, index) {
-                    final item = related[index];
+                    final item = relatedPicks[index];
                     return ProductCard(
                       product: item,
                       width: 152,
@@ -245,6 +258,7 @@ class _ProductPageState extends State<ProductPage> {
                       onAdd: () => state.increment(item),
                       onRemove: () => state.decrement(item),
                       onFavorite: () => state.toggleFavorite(item.id),
+                      art: relatedArts[index],
                     );
                   },
                 ),
@@ -624,4 +638,5 @@ class _ProductPageState extends State<ProductPage> {
       ),
     );
   }
+
 }
