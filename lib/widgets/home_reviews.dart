@@ -299,6 +299,7 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
   var stars = 5;
   var sending = false;
   var done = false;
+  String? reviewError;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -387,6 +388,18 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                       hintText: 'اكتب رأيك في الخدمة والطلب والتوصيل',
                     ),
                   ),
+                  if (reviewError != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      reviewError!,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        height: 1.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFD14343),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   PrimaryButton(
                     label: 'انشر التقييم',
@@ -396,7 +409,7 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                       final body = text.text.trim();
                       if (body.isEmpty || sending) return;
                       setSheet(() => sending = true);
-                      await ReviewService.instance.addReview(
+                      final saved = await ReviewService.instance.addReview(
                         name: state.profile?.name ?? '',
                         stars: stars,
                         text: body,
@@ -405,7 +418,11 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                       if (!sheetContext.mounted) return;
                       setSheet(() {
                         sending = false;
-                        done = true;
+                        done = saved.saved;
+                        if (!saved.saved) {
+                          reviewError = saved.error ??
+                              'التقييم ماطلعش للسيرفر. جرّب تاني.';
+                        }
                       });
                     },
                   ),

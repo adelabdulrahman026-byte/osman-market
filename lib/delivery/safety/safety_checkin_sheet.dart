@@ -12,6 +12,58 @@ import 'safety_status.dart';
 /// line, which is what a driver in a crash needs first.
 const String kDriverEmergencyNumber = '122';
 
+/// One of the two calm answers: a short pill with the icon inline, so the pair
+/// reads as one either-or choice rather than two blocks.
+class _SafetyPill extends StatelessWidget {
+  const _SafetyPill({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressableScale(
+      onTap: onTap,
+      child: Container(
+        height: 50,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: color.withValues(alpha: .3)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: color, size: 16),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The check-in itself: a sheet that comes up over whatever the driver is
 /// looking at, with the map still visible above it.
 ///
@@ -246,37 +298,92 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
                 ),
               ],
               const SizedBox(height: 14),
-              PrimaryButton(
-                label: 'اتصل بالطوارئ $kDriverEmergencyNumber',
-                icon: Icons.call_rounded,
-                gradient: kRoseGradient,
-                height: 50,
-                loading: _calling,
-                onTap: _callEmergency,
+              // Emergency leads: a flat full-width band with the handset at the
+              // far edge, so it reads as the one thing to press in an emergency.
+              PressableScale(
+                onTap: _calling ? null : _callEmergency,
+                child: Container(
+                  height: 62,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    gradient: kRoseGradient,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      _calling
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.call_rounded,
+                              color: Colors.white, size: 20),
+                      const Spacer(),
+                      Text(
+                        'اتصل بالطوارئ $kDriverEmergencyNumber',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 9),
-              PrimaryButton(
-                label: 'تعرضتُ لحادث، لكني بخير',
-                icon: Icons.health_and_safety_rounded,
-                gradient: kAmberGradient,
-                height: 50,
-                onTap: () => widget.onAnswer(SafetyAnswer.accidentButFine),
+              const SizedBox(height: 10),
+              // The two calm answers as one short pair, not two more slabs.
+              Row(
+                children: [
+                  Expanded(
+                    child: _SafetyPill(
+                      label: 'تعرضتُ لحادث، لكني بخير',
+                      icon: Icons.health_and_safety_rounded,
+                      color: kAmber,
+                      onTap: () => widget.onAnswer(SafetyAnswer.accidentButFine),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _SafetyPill(
+                      label: 'لم يحدث شيء',
+                      icon: Icons.check_circle_rounded,
+                      color: kMint,
+                      onTap: () => widget.onAnswer(SafetyAnswer.nothingHappened),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 9),
-              PrimaryButton(
-                label: 'لم يحدث شيء',
-                icon: Icons.check_circle_rounded,
-                gradient: kMintGradient,
-                height: 50,
-                onTap: () => widget.onAnswer(SafetyAnswer.nothingHappened),
-              ),
-              const SizedBox(height: 9),
-              SoftButton(
-                label: 'في زحمة',
-                icon: Icons.traffic_rounded,
-                color: kBlue,
-                expand: true,
-                onTap: widget.onTraffic,
+              const SizedBox(height: 2),
+              // «في زحمة» stays quiet: it is a postponement, not an answer.
+              SizedBox(
+                height: 36,
+                child: TextButton(
+                  onPressed: widget.onTraffic,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.traffic_rounded, size: 15, color: kMuted),
+                      SizedBox(width: 6),
+                      Text(
+                        'في زحمة',
+                        style: TextStyle(
+                          color: kMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

@@ -298,28 +298,55 @@ class MerchantState extends ChangeNotifier {
   String? get ringingOrderId =>
       _ringingOrders.isEmpty ? null : _ringingOrders.first;
 
-  /// Ring the looping alert once per newly-arrived order.
+  /// One notification id for every new-order alert.
+  ///
+  /// Android plays one alarm-stream sound at a time, so one notification per
+  /// order meant two orders arriving together rang once and left a silent
+  /// notification behind. One id, re-posted with the running count, rings once
+  /// for the batch and updates in place.
+  static const int newOrderAlertId = 77001;
+
+  /// Ring the looping alert for the orders that are new to this phone.
   void _ringNewOrders() {
     final fresh = orders.where(
       (o) =>
           o.status == OrderStatus.awaitingMerchant &&
           !_knownOrderIds.contains(o.id),
     );
-    var rang = false;
+    if (fresh.isEmpty) return;
     for (final order in fresh) {
       _knownOrderIds.add(order.id);
       _ringingOrders.add(order.id);
-      rang = true;
-      unawaited(
-        NotificationService.instance.showAlert(
-          id: order.id.hashCode & 0x7fffffff,
-          title: 'طلب جديد 🔔',
-          body: 'طلب ${order.code} — ${order.lines.length} صنف بانتظار التأكيد',
-          payload: order.id,
-        ),
-      );
     }
-    if (rang) notifyListeners();
+    final ringing = [
+      for (final order in orders)
+        if (_ringingOrders.contains(order.id)) order,
+    ];
+    final codes = [for (final order in ringing) order.code];
+    final title =
+        ringing.length == 1 ? 'طلب جديد 🔔' : '${ringing.length} طلبات جديدة 🔔';
+    final body = ringing.length == 1
+        ? 'طلب ${codes.first} — ${ringing.first.lines.length} صنف بانتظار التأكيد'
+        : '${codes.join('، ')} — بانتظار التأكيد';
+    unawaited(NotificationService.instance.showAlert(
+      id: newOrderAlertId,
+      title: title,
+      body: body,
+      payload: ringing.isEmpty ? null : ringing.first.id,
+    ));
+    notifyListeners();
+  }
+
+  /// Test seam: run the ring pass without a server.
+  @visibleForTesting
+  void ringNewOrdersForTest() => _ringNewOrders();
+
+  /// Test seam: forget which orders rang and which are still ringing.
+  @visibleForTesting
+  void resetAlertsForTest() {
+    _knownOrderIds.clear();
+    _ringingOrders.clear();
+    notifyListeners();
   }
 
   /// Stop the looping sound. Called when the app comes back to the front, when
@@ -332,7 +359,11 @@ class MerchantState extends ChangeNotifier {
     if (targets.isEmpty) return;
     for (final id in targets) {
       _ringingOrders.remove(id);
-      await NotificationService.instance.cancelAlert(id.hashCode & 0x7fffffff);
+    }
+    // One notification carries them all, so it goes once, when the last one
+    // stops ringing.
+    if (_ringingOrders.isEmpty) {
+      await NotificationService.instance.cancelAlert(newOrderAlertId);
     }
     notifyListeners();
   }

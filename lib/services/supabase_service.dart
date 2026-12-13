@@ -165,11 +165,17 @@ class SupabaseService {
     return null;
   }
 
-  Future<bool> insert(String table, Map<String, dynamic> values) async {
+  Future<bool> insert(String table, Map<String, dynamic> values,
+      {int timeoutSeconds = 20}) async {
     final supabase = client;
     if (supabase == null) return false;
     try {
-      await supabase.from(table).insert(values);
+      // A write on a bad connection must give up rather than hang the caller:
+      // an order that never returns leaves the customer on a spinner.
+      await supabase
+          .from(table)
+          .insert(values)
+          .timeout(Duration(seconds: timeoutSeconds));
       lastServerMessage = null;
       lastServerCode = null;
       return true;
@@ -186,11 +192,15 @@ class SupabaseService {
     String table,
     Map<String, dynamic> values, {
     String onConflict = 'id',
+    int timeoutSeconds = 20,
   }) async {
     final supabase = client;
     if (supabase == null) return false;
     try {
-      await supabase.from(table).upsert(values, onConflict: onConflict);
+      await supabase
+          .from(table)
+          .upsert(values, onConflict: onConflict)
+          .timeout(Duration(seconds: timeoutSeconds));
       lastServerMessage = null;
       lastServerCode = null;
       return true;

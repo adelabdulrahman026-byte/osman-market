@@ -290,19 +290,26 @@ class _ComposerCardState extends State<_ComposerCard> {
     if (body.isEmpty || _sending) return;
     setState(() => _sending = true);
     final state = AppScope.of(context, listen: false);
-    await ReviewService.instance.addReview(
+    final saved = await ReviewService.instance.addReview(
       productId: widget.productId,
       name: state.profile?.name ?? '',
       stars: _stars,
       text: body,
       phone: state.profile?.phone ?? '',
+      orderId: state.lastDeliveredOrderIdFor(widget.productId),
     );
     if (!mounted) return;
-    setState(() {
-      _sending = false;
-      _text.clear();
-    });
-    if (mounted) ThanksToast.show(context, 'شكراً على تقييمك. ظهر مع تقييمات المنتج.');
+    setState(() => _sending = false);
+    if (!saved.saved) {
+      // Nothing is cleared: his words stay in the box so he can send them again.
+      ThanksToast.show(
+        context,
+        saved.error ?? 'التقييم ماطلعش للسيرفر. جرّب تاني.',
+      );
+      return;
+    }
+    setState(() => _text.clear());
+    ThanksToast.show(context, 'شكراً على تقييمك. ظهر مع تقييمات المنتج.');
     await widget.onPosted();
   }
 
@@ -393,6 +400,7 @@ Future<void> showReviewSheet(
   var stars = 5;
   var sending = false;
   var done = false;
+  String? error;
 
   await showModalBottomSheet<void>(
     context: context,
@@ -477,6 +485,18 @@ Future<void> showReviewSheet(
                       hintText: 'قولنا رأيك في المنتج',
                     ),
                   ),
+                  if (error != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      error!,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        height: 1.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFD14343),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   PrimaryButton(
                     label: 'انشر التقييم',
@@ -484,17 +504,22 @@ Future<void> showReviewSheet(
                     loading: sending,
                     onTap: () async {
                       setSheet(() => sending = true);
-                      await ReviewService.instance.addReview(
+                      final saved = await ReviewService.instance.addReview(
                         productId: productId,
                         name: state.profile?.name ?? '',
                         stars: stars,
                         text: text.text,
                         phone: state.profile?.phone ?? '',
+                        orderId: state.lastDeliveredOrderIdFor(productId),
                       );
                       if (!sheetContext.mounted) return;
                       setSheet(() {
                         sending = false;
-                        done = true;
+                        done = saved.saved;
+                        if (!saved.saved) {
+                          error = saved.error ??
+                              'التقييم ماطلعش للسيرفر. جرّب تاني.';
+                        }
                       });
                     },
                   ),

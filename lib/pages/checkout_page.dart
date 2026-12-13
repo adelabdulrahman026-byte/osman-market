@@ -1664,11 +1664,22 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       _error = null;
     });
     final state = AppScope.of(context, listen: false);
-    final order = await state.placeOrder(
-      method: widget.method,
-      note: widget.note,
-      etaMinutes: widget.etaMinutes,
-    );
+    // A ceiling on the whole order: whatever is slow underneath, the sheet
+    // must come back with a message instead of spinning for ever.
+    Order? order;
+    try {
+      order = await state
+          .placeOrder(
+            method: widget.method,
+            note: widget.note,
+            etaMinutes: widget.etaMinutes,
+          )
+          .timeout(const Duration(seconds: 60));
+    } catch (_) {
+      order = null;
+      state.paymentError =
+          'الطلب اتأخر عن الرد. متقلقش، متكررش الطلب، جرّب تاني بعد شوية.';
+    }
     if (!mounted) return;
     if (order == null) {
       setState(() {

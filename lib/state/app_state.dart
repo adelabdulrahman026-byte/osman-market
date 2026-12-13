@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -126,6 +127,10 @@ class AppState extends ChangeNotifier {
 
   /// One order-history pull at a time.
   bool _ordersPullInFlight = false;
+
+  /// Watches the phone's own connection state, so the offline page appears the
+  /// moment the network drops instead of after a request times out.
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
   String? paymentError;
 
   /// Last order-sync problem, surfaced in the orders screen. `null` when the
@@ -181,6 +186,26 @@ class AppState extends ChangeNotifier {
           })
         : null;
     notifyListeners();
+  }
+
+  /// Starts watching the connection. The page reacts to a drop immediately and
+  /// comes back by itself when the network returns, with no restart.
+  void watchConnectivity() {
+    if (_connectivitySub != null || AppConfig.isDemo) return;
+    try {
+      _connectivitySub = Connectivity().onConnectivityChanged.listen(
+        (results) {
+          final lost = results.isEmpty ||
+              results.every((r) => r == ConnectivityResult.none);
+          _setOffline(lost);
+          if (!lost) unawaited(retryConnection());
+        },
+        onError: (Object _) {},
+      );
+    } catch (_) {
+      // A phone with no connectivity plugin still works: the request timeouts
+      // and the catalog retry keep the app honest.
+    }
   }
 
   /// The customer's own retry from the offline page.
@@ -274,6 +299,7 @@ class AppState extends ChangeNotifier {
       unawaited(_adoptLocalOrders());
       unawaited(loadOrdersFromServer());
       unawaited(loadAddressBookFromAccount());
+      watchConnectivity();
       unawaited(syncOrdersToServer());
       unawaited(recheckCartPrices());
       _subscribeServerNotifications();
@@ -853,17 +879,31 @@ class AppState extends ChangeNotifier {
   Future<void> _pushAddressBook() async {
     final supabase = SupabaseService.instance;
     if (AppConfig.isDemo || !supabase.isReady || supabase.userId == null) return;
+    final snapshot = jsonEncode({
+      'addresses': [for (final a in savedAddresses) a.toJson()],
+      'default_address': address.toJson(),
+    });
+    // Nothing changed since the last successful push: do not spend a session
+    // call on it.
+    if (snapshot == _lastAddressPush) return;
     try {
-      await supabase.client!.auth.updateUser(
-        UserAttributes(data: {
-          'addresses': [for (final a in savedAddresses) a.toJson()],
-          'default_address': address.toJson(),
-        }),
-      );
+      await supabase.client!.auth
+          .updateUser(
+            UserAttributes(data: {
+              'addresses': [for (final a in savedAddresses) a.toJson()],
+              'default_address': address.toJson(),
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+      _lastAddressPush = snapshot;
     } catch (error) {
       debugPrint('Address book push failed: $error');
     }
   }
+
+  /// The last address book that reached the account, so an unchanged book is
+  /// not pushed again.
+  String? _lastAddressPush;
 
   /// Reads the address book back from the account.
   ///
@@ -2061,10 +2101,9 @@ class AppState extends ChangeNotifier {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return;
     try {
-      await supabase.client?.rpc(
-        'vote_zone',
-        params: {'p_zone_id': value.id},
-      );
+      await supabase.client
+          ?.rpc('vote_zone', params: {'p_zone_id': value.id})
+          .timeout(const Duration(seconds: 15));
     } catch (error) {
       debugPrint('Zone vote sync failed: $error');
     }
@@ -2271,6 +2310,21 @@ class AppState extends ChangeNotifier {
       ));
     }
 
+    // The order counts only once the server has it. Until then the cart stays
+    // exactly as it was, so a failed write costs him a retry and nothing else.
+    // The demo build has no server, so there the order is accepted locally.
+    final accepted =
+        AppConfig.isDemo ? true : await _syncOrder(order, rejectable: true);
+    if (!accepted) {
+      final detail = SupabaseService.instance.lastServerMessage ??
+          SupabaseService.instance.lastError;
+      paymentError = (detail != null && detail.trim().isNotEmpty)
+          ? 'الطلب ماسجلش على السيرفر: $detail — السلة زي ما هي، جرّب تاني.'
+          : 'الطلب ماسجلش على السيرفر. السلة زي ما هي، جرّب تاني.';
+      notifyListeners();
+      return null;
+    }
+
     orders.insert(0, order);
     cart.clear();
     _promoCode = null;
@@ -2279,8 +2333,6 @@ class AppState extends ChangeNotifier {
     _persistCart();
     _persistOrders();
     notifyListeners();
-
-    unawaited(_syncOrder(order));
 
     pushNotification(
       title: method == PaymentMethod.cash
@@ -2547,6 +2599,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _connectivitySub?.cancel();
     _promoPreviewTimer?.cancel();
     _offlineRetryTimer?.cancel();
     final channel = _serverNotificationsChannel;
@@ -2562,6 +2615,18 @@ class AppState extends ChangeNotifier {
     for (final line in order.lines) {
       addToCart(line.product, quantity: line.quantity);
     }
+  }
+
+  /// The most recent delivered order that contained this product, used to tie
+  /// a product review to the order it came from.
+  String? lastDeliveredOrderIdFor(String productId) {
+    for (final order in orders) {
+      if (order.status != OrderStatus.delivered) continue;
+      if (order.lines.any((line) => line.product.id == productId)) {
+        return order.id;
+      }
+    }
+    return null;
   }
 
   Order? orderById(String? id) {
@@ -2612,7 +2677,7 @@ class AppState extends ChangeNotifier {
 
   /// Syncs one order. Returns false — loudly — when the server rejects it:
   /// [syncError] is set for the UI and a system notification is shown.
-  Future<bool> _syncOrder(Order order) async {
+  Future<bool> _syncOrder(Order order, {bool rejectable = false}) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady || supabase.userId == null) return false;
     if (!isUuid(order.id)) {
@@ -2757,6 +2822,14 @@ class AppState extends ChangeNotifier {
       }
       debugPrint('Order ${order.code} is on the server; local queue cleared.');
       return true;
+    }
+
+    if (rejectable) {
+      // The caller is about to tell the customer the order was not placed, so
+      // there is nothing to keep or to warn about.
+      syncError = SupabaseService.instance.lastError;
+      notifyListeners();
+      return false;
     }
 
     // The order really is only on this device. Keep it so a retry can send it,

@@ -23,6 +23,11 @@ class NotificationService {
 
   bool _initialized = false;
 
+  /// Test seam: records every alert this service is asked to post, even when
+  /// the platform plugin is not initialised (as in widget tests).
+  @visibleForTesting
+  static void Function(int id, String title, String body)? debugRecorder;
+
   Future<void> init() async {
     if (kIsWeb || _initialized) return;
     try {
@@ -112,6 +117,7 @@ class NotificationService {
     String? payload,
     bool soft = false,
   }) async {
+    debugRecorder?.call(id, title, body);
     if (!_initialized) return;
     try {
       await _plugin.show(

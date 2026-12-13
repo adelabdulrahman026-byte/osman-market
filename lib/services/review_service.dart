@@ -176,12 +176,16 @@ class ReviewService {
     return all.take(limit).toList();
   }
 
-  Future<ProductReview> addReview({
+  /// Saves a review. A review counts only when the server has it: the phone
+  /// keeps nothing that the market cannot see, because the customer would
+  /// otherwise be told it was published when it was not.
+  Future<ReviewSave> addReview({
     String productId = '',
     required String name,
     required int stars,
     required String text,
     String phone = '',
+    String? orderId,
   }) async {
     await load();
     final review = ProductReview(
@@ -192,25 +196,71 @@ class ReviewService {
       at: DateTime.now(),
       mine: true,
     );
+
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) {
+      // Demo build: there is no server to disagree with.
+      await _keepLocally(review);
+      return ReviewSave(review: review, saved: true);
+    }
+
+    final base = <String, dynamic>{
+      'product_id': productId,
+      if (phone.trim().isNotEmpty) 'author_hash': authorHash(phone),
+      'name': review.name,
+      'stars': review.stars,
+      'body': review.text,
+    };
+
+    var ok = false;
+    if (orderId != null && orderId.trim().isNotEmpty) {
+      ok = await supabase.insert('product_reviews', {
+        ...base,
+        'order_id': orderId.trim(),
+      });
+      // A project that has not taken the order_id column yet must not lose the
+      // review: write it without the reference and say so.
+      if (!ok && _missingColumn(supabase)) {
+        ok = await supabase.insert('product_reviews', base);
+      }
+    } else {
+      ok = await supabase.insert('product_reviews', base);
+    }
+
+    if (!ok) {
+      return ReviewSave(
+        review: review,
+        saved: false,
+        error: supabase.lastServerMessage?.trim().isNotEmpty == true
+            ? supabase.lastServerMessage
+            : 'التقييم ماطلعش للسيرفر. جرّب تاني.',
+      );
+    }
+    await _keepLocally(review);
+    return ReviewSave(review: review, saved: true);
+  }
+
+  bool _missingColumn(SupabaseService supabase) {
+    final code = supabase.lastServerCode ?? '';
+    final message = (supabase.lastServerMessage ?? '').toLowerCase();
+    return code == 'PGRST204' || message.contains('order_id');
+  }
+
+  Future<void> _keepLocally(ProductReview review) async {
     _mine.insert(0, review);
     await StorageService.write(
       _kKey,
       jsonEncode(_mine.map((r) => r.toJson()).toList()),
     );
-    final supabase = SupabaseService.instance;
-    if (supabase.isReady) {
-      try {
-        await supabase.insert('product_reviews', {
-          'product_id': productId,
-          if (phone.trim().isNotEmpty) 'author_hash': authorHash(phone),
-          'name': review.name,
-          'stars': review.stars,
-          'body': review.text,
-        });
-      } catch (error) {
-        debugPrint('review kept locally: $error');
-      }
-    }
-    return review;
   }
+}
+
+/// The outcome of writing a review: the review itself, and whether the market
+/// actually has it.
+class ReviewSave {
+  const ReviewSave({required this.review, required this.saved, this.error});
+
+  final ProductReview review;
+  final bool saved;
+  final String? error;
 }
