@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -24,6 +25,8 @@ class PushService {
   PushService._();
 
   static bool _started = false;
+  static bool _registering = false;
+  static StreamSubscription<AuthState>? _authSub;
 
   /// Registered by the app once it has a BuildContext, with the data block of
   /// the push that was tapped. The contract is the market's: `type` says what
@@ -93,12 +96,7 @@ class PushService {
     if (kIsWeb || _started) return;
     _started = true;
     _appVariant = appVariant;
-    // A cold start with a saved session must re-register the token: _upload
-    // refuses to run without a phone, so without this a rotated token was
-    // dropped and the device stopped receiving push until the next sign-in.
     await _diagnose('start');
-    _phone = await _resolvePhone();
-    await _diagnose(_phone == null ? 'no_phone' : 'phone_resolved');
     try {
       await Firebase.initializeApp();
       // A tapped local notification (a mirrored foreground push) comes back
@@ -107,13 +105,6 @@ class PushService {
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
       await messaging.setAutoInitEnabled(true);
-      final token = await messaging.getToken();
-      if (token == null) {
-        lastError = 'فايربيز مرجّعش توكن للجهاز ده';
-        await _diagnose('boot_no_token');
-      } else {
-        await _upload(token);
-      }
       FirebaseMessaging.instance.onTokenRefresh.listen(
         _upload,
         onError: (Object e) => debugPrint('PushService token refresh: $e'),
@@ -137,6 +128,11 @@ class PushService {
           payload: message.data.isEmpty ? null : jsonEncode(message.data),
         );
       });
+      // The session is the trigger, not the first frame of the app: on a cold
+      // start the saved session is still restoring, so resolving the phone here
+      // returns nothing and registration used to give up before it began.
+      _watchAuthState();
+      unawaited(_registerWhenReady());
       // Tapped while the app was in the background: the handler is already
       // registered, so it is called at once.
       FirebaseMessaging.onMessageOpenedApp
@@ -149,6 +145,51 @@ class PushService {
       lastError = 'فايربيز مش متظبط على الجهاز ده';
       await _diagnose('firebase_init_failed', e);
       debugPrint('PushService init skipped: $e');
+    }
+  }
+
+  /// Register whenever a session appears: the restored one at a cold start, or
+  /// the one a login just created. Idempotent, because the upsert is keyed on
+  /// the token and [_registering] stops two passes running at once.
+  static void _watchAuthState() {
+    if (_authSub != null) return;
+    try {
+      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+        if (state.session != null) unawaited(_registerWhenReady());
+      });
+    } catch (e) {
+      debugPrint('PushService auth watch skipped: $e');
+    }
+  }
+
+  /// Wait for a session and a resolvable phone, then register once.
+  ///
+  /// Signed out is not a failure and never warns: it is a device with nobody on
+  /// it yet. A session that exists but carries no readable phone is the case the
+  /// merchant app hit, and that one is reported as `no_phone`.
+  static Future<void> _registerWhenReady() async {
+    if (_registering) return;
+    _registering = true;
+    try {
+      for (var attempt = 0; attempt < 8; attempt++) {
+        final user = Supabase.instance.client.auth.currentUser;
+        if (user != null) {
+          final phone = await _resolvePhone();
+          if (phone != null) {
+            await sync(phone);
+            return;
+          }
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      if (Supabase.instance.client.auth.currentUser == null) {
+        await _diagnose('no_session');
+        return;
+      }
+      lastError = 'مفيش رقم على الحساب، فالتوكن مش هيتسجل';
+      await _diagnose('no_phone');
+    } finally {
+      _registering = false;
     }
   }
 
@@ -173,6 +214,7 @@ class PushService {
       return phone.isEmpty ? null : phone;
     } catch (e) {
       lastError = 'قراءة رقم الحساب فشلت: $e';
+      await _diagnose('profile_unreadable', e);
       return null;
     }
   }

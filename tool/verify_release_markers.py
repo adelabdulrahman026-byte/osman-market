@@ -36,7 +36,7 @@ MARKERS = {
         'aggregate new-order alert': 'طلبات جديدة',
         'orders export action': 'تصدير الطلبات لإكسيل',
         'orders export empty period': 'مفيش طلبات في المدة دي',
-        'push diagnostics boot stage': 'boot_no_token',
+        'push diagnostics session stage': 'no_session',
         'push diagnostics init failure': 'firebase_init_failed',
     },
     'delivery': {},
