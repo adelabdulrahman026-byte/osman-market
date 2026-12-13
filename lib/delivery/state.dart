@@ -6,12 +6,14 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../core/config.dart';
 import '../core/format.dart';
+import '../models.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/push_service.dart';
 import '../services/order_tracking_service.dart';
 import '../services/storage_service.dart';
 import '../services/supabase_service.dart';
+import 'safety/safety_service.dart';
 
 /// Auth helpers for the delivery app.
 class DeliveryAuth {
@@ -241,6 +243,7 @@ class DeliveryState extends ChangeNotifier {
 
   Future<void> logout() async {
     _stopPolling();
+    DriverSafetyService.instance.syncActive(orderId: null);
     await SupabaseService.instance.client?.auth.signOut();
     authReady = false;
     notifyListeners();
@@ -314,6 +317,7 @@ class DeliveryState extends ChangeNotifier {
       for (final row in (result['mine'] as List? ?? const []))
         if (row is Map) DeliveryJob.fromRow(Map<String, dynamic>.from(row)),
     ];
+    _syncSafetyMonitor();
     final active =
         mine.where((j) => j.dispatched && j.status == 'onTheWay').toList();
     if (active.isEmpty) {
@@ -329,6 +333,29 @@ class DeliveryState extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// Driver safety monitoring runs only while an order is picked up and not
+  /// yet delivered; anything else cancels every sensor subscription.
+  void _syncSafetyMonitor() {
+    DeliveryJob? active;
+    for (final job in mine) {
+      if (job.dispatched && job.status == 'onTheWay') {
+        active = job;
+        break;
+      }
+    }
+    GeoPoint? destination;
+    if (active != null &&
+        active.address['lat'] is num &&
+        active.address['lng'] is num) {
+      destination = GeoPoint(
+        (active.address['lat'] as num).toDouble(),
+        (active.address['lng'] as num).toDouble(),
+      );
+    }
+    DriverSafetyService.instance
+        .syncActive(orderId: active?.id, destination: destination);
   }
 
   void _seedDemoJobs() {

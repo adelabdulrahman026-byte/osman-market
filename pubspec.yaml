@@ -1,7 +1,7 @@
 name: osman_market
 description: تطبيق عثمان ماركت للتسوق والتوصيل السريع.
 publish_to: "none"
-version: 1.5.75+81
+version: 1.5.76+82
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -32,6 +32,7 @@ dependencies:
   lottie: ^3.0.0
   maplibre_gl: ^0.25.0
   video_player: ^2.14.1
+  sensors_plus: ^7.1.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -42,6 +43,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/othman_logo.png
+    - assets/safety_checkin.png
     - assets/othman_mascot.png
     - assets/customer_login_reference.jpg
     - assets/customer_login_hero.jpg

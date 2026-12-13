@@ -14,6 +14,7 @@ import '../widgets/ui.dart';
 import '../services/order_tracking_service.dart';
 import 'state.dart';
 import 'delivery_navigation_page.dart';
+import 'safety/order_safety_card.dart';
 import '../models.dart';
 
 /// One delivery: scan every line's barcode before leaving the market, take
@@ -295,6 +296,7 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
             padding: const EdgeInsets.all(16),
             children: [
               _customerCard(job),
+              OrderSafetyCard(orderId: widget.jobId),
               if (job.dispatched && !delivered) ...[
                 const SizedBox(height: 12),
                 AppCard(

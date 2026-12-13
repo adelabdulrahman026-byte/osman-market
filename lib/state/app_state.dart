@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:http/http.dart' as http;
-import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show RealtimeChannel, FileOptions, UserAttributes;
 
 import '../core/config.dart';
 import '../core/format.dart';
@@ -49,6 +51,13 @@ class AppState extends ChangeNotifier {
   static const _kCart = 'osman.cart';
   static const _kFavorites = 'osman.favorites';
   static const _kOrders = 'osman.orders';
+
+  /// Where a customer's own picture is kept on the account.
+  static const _kAvatarBucket = 'customer-avatars';
+
+  /// Which account the local order list belongs to. Empty means the list is
+  /// from guest orders placed before anyone signed in on this phone.
+  static const _kOrdersOwner = 'osman.orders.owner';
   static const _kNotifications = 'osman.notifications';
   static const _kZone = 'osman.zone';
   static const _kAddress = 'osman.address';
@@ -114,6 +123,9 @@ class AppState extends ChangeNotifier {
   /// offline page instead of the shop, and the app keeps retrying quietly.
   bool offline = false;
   Timer? _offlineRetryTimer;
+
+  /// One order-history pull at a time.
+  bool _ordersPullInFlight = false;
   String? paymentError;
 
   /// Last order-sync problem, surfaced in the orders screen. `null` when the
@@ -259,6 +271,9 @@ class AppState extends ChangeNotifier {
     if (SupabaseService.instance.isReady) {
       unawaited(loadServerCatalog());
       startCatalogPolling();
+      unawaited(_adoptLocalOrders());
+      unawaited(loadOrdersFromServer());
+      unawaited(loadAddressBookFromAccount());
       unawaited(syncOrdersToServer());
       unawaited(recheckCartPrices());
       _subscribeServerNotifications();
@@ -700,6 +715,224 @@ class AppState extends ChangeNotifier {
     );
   }
 
+  /// Ties the local order list to the account that is signed in now.
+  ///
+  /// A phone can hold orders from a guest session or from an earlier account.
+  /// Guest orders belong to whoever signs in next, so they are claimed and
+  /// pushed with that account's id. Orders that belong to a different account
+  /// are dropped, because showing them here would be showing someone else's
+  /// orders.
+  Future<void> _adoptLocalOrders() async {
+    final uid = SupabaseService.instance.userId;
+    if (AppConfig.isDemo || uid == null) return;
+    final owner = StorageService.read(_kOrdersOwner) ?? '';
+    if (owner == uid) return;
+    if (owner.isNotEmpty) {
+      // Another account's orders: keep only what has not reached the server,
+      // which is this phone's own unsent work and gets claimed below.
+      orders.removeWhere((order) => !_unsentOrderIds.contains(order.id));
+    }
+    if (orders.isNotEmpty) {
+      // Guest orders (or the kept unsent ones) now belong to this account, so
+      // the next sync writes them with this user id.
+      unawaited(syncOrdersToServer());
+    }
+    await StorageService.write(_kOrdersOwner, uid);
+    _persistOrders();
+    notifyListeners();
+  }
+
+  /// Pulls this account's orders from the server and folds them into the list.
+  ///
+  /// The local store only knows what happened on this phone. The server knows
+  /// what happened on any phone this account used, which is what the customer
+  /// expects to see in his order history.
+  Future<void> loadOrdersFromServer() async {
+    final supabase = SupabaseService.instance;
+    final uid = supabase.userId;
+    if (AppConfig.isDemo || !supabase.isReady || uid == null) return;
+    if (_ordersPullInFlight) return;
+    _ordersPullInFlight = true;
+    try {
+      final rows = await supabase.client!
+          .from('orders')
+          .select()
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .limit(60)
+          .timeout(const Duration(seconds: 20));
+      final list = (rows as List).cast<Map<String, dynamic>>();
+      if (list.isEmpty) return;
+      final ids = [for (final row in list) row['id'].toString()];
+      final lineRows = await supabase.client!
+          .from('order_lines')
+          .select()
+          .inFilter('order_id', ids)
+          .timeout(const Duration(seconds: 20));
+      final byOrder = <String, List<Map<String, dynamic>>>{};
+      for (final raw in (lineRows as List)) {
+        final line = (raw as Map).cast<String, dynamic>();
+        byOrder.putIfAbsent(line['order_id'].toString(), () => []).add(line);
+      }
+      var changed = false;
+      for (final raw in list) {
+        final row = Map<String, dynamic>.from(raw);
+        row['lines'] = byOrder[row['id'].toString()] ?? const [];
+        row['zone'] = row['zone_name'];
+        final order = Order.fromJson(row, products);
+        final index = orders.indexWhere((local) => local.id == order.id);
+        if (index < 0) {
+          orders.add(order);
+          changed = true;
+        } else if (_unsentOrderIds.contains(order.id)) {
+          // The device copy is newer than the server's: leave it for the sync.
+          continue;
+        } else {
+          orders[index] = order;
+          changed = true;
+        }
+      }
+      if (!changed) return;
+      orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      _persistOrders();
+      notifyListeners();
+    } catch (error) {
+      debugPrint('Order history pull failed: $error');
+    } finally {
+      _ordersPullInFlight = false;
+    }
+  }
+
+  /// Saves the customer's picture to the account, not only to this phone.
+  ///
+  /// The bytes go to the product-images bucket under avatars/<uid>.jpg, the
+  /// URL is written into the account's own metadata, and the local copy stays
+  /// as an offline cache. If the upload is refused the picture still shows on
+  /// this phone; the account keeps whatever URL it already had.
+  Future<void> uploadProfilePhoto(Uint8List bytes) async {
+    final supabase = SupabaseService.instance;
+    final uid = supabase.userId;
+    if (AppConfig.isDemo || !supabase.isReady || uid == null) return;
+    try {
+      final path = 'avatars/$uid.jpg';
+      await supabase.client!.storage.from(_kAvatarBucket).uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(
+              upsert: true,
+              contentType: 'image/jpeg',
+            ),
+          );
+      final base =
+          supabase.client!.storage.from(_kAvatarBucket).getPublicUrl(path);
+      final url = '$base?v=${DateTime.now().millisecondsSinceEpoch}';
+      await supabase.client!.auth.updateUser(
+        UserAttributes(data: {'avatar_url': url}),
+      );
+      final current = profile;
+      if (current != null) {
+        profile = current.copyWith(avatarUrl: url);
+        _persistProfile();
+        notifyListeners();
+      }
+    } catch (error) {
+      debugPrint('Profile photo upload failed: $error');
+    }
+  }
+
+  // ─────────────────────────  Saved addresses  ─────────────────────────
+
+  void _persistAddressBook() {
+    unawaited(StorageService.write('osman.address_book',
+        jsonEncode(savedAddresses.map((a) => a.toJson()).toList())));
+  }
+
+  /// Writes the address book onto the account, so it follows the customer to
+  /// another phone and survives a reinstall. The phone keeps its own copy, so
+  /// the list still works with no network.
+  Future<void> _pushAddressBook() async {
+    final supabase = SupabaseService.instance;
+    if (AppConfig.isDemo || !supabase.isReady || supabase.userId == null) return;
+    try {
+      await supabase.client!.auth.updateUser(
+        UserAttributes(data: {
+          'addresses': [for (final a in savedAddresses) a.toJson()],
+          'default_address': address.toJson(),
+        }),
+      );
+    } catch (error) {
+      debugPrint('Address book push failed: $error');
+    }
+  }
+
+  /// Reads the address book back from the account.
+  ///
+  /// On an account that has never stored one, what is already on this phone
+  /// becomes the account's book, which is the migration for everyone who saved
+  /// addresses before this existed. Otherwise the account's copy wins by id and
+  /// anything only on this phone is kept and pushed up.
+  Future<void> loadAddressBookFromAccount() async {
+    final supabase = SupabaseService.instance;
+    if (AppConfig.isDemo || !supabase.isReady || supabase.userId == null) return;
+    final meta = supabase.client!.auth.currentUser?.userMetadata;
+    final remote = <Address>[];
+    final raw = meta?['addresses'];
+    if (raw is List) {
+      for (final item in raw) {
+        if (item is Map) {
+          try {
+            remote.add(Address.fromJson(Map<String, dynamic>.from(item)));
+          } catch (_) {
+            /* one bad row must not lose the rest */
+          }
+        }
+      }
+    }
+
+    if (remote.isEmpty) {
+      if (savedAddresses.isNotEmpty) await _pushAddressBook();
+      return;
+    }
+
+    var changed = false;
+    for (final stored in remote) {
+      final index = savedAddresses.indexWhere((local) => local.id == stored.id);
+      if (index < 0) {
+        savedAddresses.add(stored);
+        changed = true;
+      } else if (jsonEncode(savedAddresses[index].toJson()) !=
+          jsonEncode(stored.toJson())) {
+        savedAddresses[index] = stored;
+        changed = true;
+      }
+    }
+    // The delivery address in use comes back too, but only when this phone has
+    // no pinned address of its own; a pin the customer just dropped wins.
+    final storedDefault = meta?['default_address'];
+    if (!address.hasPin && storedDefault is Map) {
+      try {
+        final restored =
+            Address.fromJson(Map<String, dynamic>.from(storedDefault));
+        if (restored.hasPin) {
+          address = restored;
+          unawaited(
+              StorageService.write(_kAddress, jsonEncode(address.toJson())));
+          changed = true;
+        }
+      } catch (_) {
+        /* keep the local one */
+      }
+    }
+    if (changed) {
+      _persistAddressBook();
+      notifyListeners();
+    }
+    final localOnly = savedAddresses
+        .where((local) => !remote.any((stored) => stored.id == local.id))
+        .toList();
+    if (localOnly.isNotEmpty) await _pushAddressBook();
+  }
+
   void _persistOrders() {
     unawaited(
       StorageService.write(
@@ -708,6 +941,10 @@ class AppState extends ChangeNotifier {
       ),
     );
     unawaited(StorageService.write(_kSequence, '$_orderSequence'));
+    unawaited(StorageService.write(
+      _kOrdersOwner,
+      SupabaseService.instance.userId ?? '',
+    ));
   }
 
   void _persistNotifications() {
@@ -768,6 +1005,9 @@ class AppState extends ChangeNotifier {
     _persistProfile();
     await _syncProfile();
     await refreshServerProfile();
+    await _adoptLocalOrders();
+    unawaited(loadOrdersFromServer());
+    unawaited(loadAddressBookFromAccount());
     pushNotification(
       title: 'أهلًا بيك في عثمان ماركت',
       body: AppConfig.isDemo
@@ -806,6 +1046,9 @@ class AppState extends ChangeNotifier {
       await StorageService.remove(_kProfile);
     }
     await refreshServerProfile();
+    await _adoptLocalOrders();
+    unawaited(loadOrdersFromServer());
+    unawaited(loadAddressBookFromAccount());
     finishAuth();
   }
 
@@ -943,9 +1186,14 @@ class AppState extends ChangeNotifier {
           .timeout(const Duration(seconds: 15));
       if (row == null || service.userId != id || profile == null) return;
       serverPointsVerified = true;
+      // The picture lives on the account itself, so it survives a reinstall
+      // and shows up on any phone this customer signs in on.
+      final meta = service.client?.auth.currentUser?.userMetadata;
+      final avatar = (meta?['avatar_url'] as String?)?.trim() ?? '';
       profile = profile!.copyWith(
           points: (row['points'] as num?)?.toInt() ?? 0,
-          whatsappVerified: row['whatsapp_verified'] == true);
+          whatsappVerified: row['whatsapp_verified'] == true,
+          avatarUrl: avatar.isEmpty ? null : avatar);
       _persistProfile();
       notifyListeners();
     } catch (_) {
@@ -1839,8 +2087,8 @@ class AppState extends ChangeNotifier {
     }
     if (resolved != null) _applyZone(resolved, announce: false);
     unawaited(StorageService.write(_kAddress, jsonEncode(address.toJson())));
-    unawaited(StorageService.write('osman.address_book',
-        jsonEncode(savedAddresses.map((a) => a.toJson()).toList())));
+    _persistAddressBook();
+    unawaited(_pushAddressBook());
     notifyListeners();
   }
 
@@ -1852,6 +2100,8 @@ class AppState extends ChangeNotifier {
     address = value.copyWith(zoneName: resolved.name);
     _applyZone(resolved, announce: false);
     unawaited(StorageService.write(_kAddress, jsonEncode(address.toJson())));
+    // The address in use is part of what the account remembers.
+    unawaited(_pushAddressBook());
     notifyListeners();
     return true;
   }
@@ -1862,8 +2112,8 @@ class AppState extends ChangeNotifier {
       address = demoAddress.copyWith(id: '', hasPin: false);
       unawaited(StorageService.write(_kAddress, jsonEncode(address.toJson())));
     }
-    unawaited(StorageService.write('osman.address_book',
-        jsonEncode(savedAddresses.map((a) => a.toJson()).toList())));
+    _persistAddressBook();
+    unawaited(_pushAddressBook());
     notifyListeners();
   }
 

@@ -1052,6 +1052,7 @@ class UserProfile {
     this.biometricsEnabled = true,
     this.whatsappVerified = false,
     this.photoBase64,
+    this.avatarUrl,
   }) : joinedAt = joinedAt ?? DateTime.now();
 
   final String name;
@@ -1068,6 +1069,11 @@ class UserProfile {
   /// on the device. Empty means no picture yet, and the initials stand in.
   final String? photoBase64;
 
+  /// The same picture on the account itself, so it comes back after a
+  /// reinstall or on another phone. The local bytes above win while they are
+  /// there, because they work with no network.
+  final String? avatarUrl;
+
   String get firstName {
     final parts = name.trim().split(RegExp(r'\s+'));
     return parts.isEmpty || parts.first.isEmpty ? 'صديقنا' : parts.first;
@@ -1083,6 +1089,7 @@ class UserProfile {
     bool? biometricsEnabled,
     bool? whatsappVerified,
     String? photoBase64,
+    String? avatarUrl,
   }) =>
       UserProfile(
         name: name ?? this.name,
@@ -1095,6 +1102,7 @@ class UserProfile {
         biometricsEnabled: biometricsEnabled ?? this.biometricsEnabled,
         whatsappVerified: whatsappVerified ?? this.whatsappVerified,
         photoBase64: photoBase64 ?? this.photoBase64,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1108,6 +1116,7 @@ class UserProfile {
         'biometrics_enabled': biometricsEnabled,
         'whatsapp_verified': whatsappVerified,
         'photo_base64': photoBase64,
+        'avatar_url': avatarUrl,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
@@ -1121,5 +1130,6 @@ class UserProfile {
         biometricsEnabled: json['biometrics_enabled'] as bool? ?? true,
         whatsappVerified: json['whatsapp_verified'] as bool? ?? false,
         photoBase64: json['photo_base64'] as String?,
+        avatarUrl: json['avatar_url'] as String?,
       );
 }

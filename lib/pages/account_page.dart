@@ -273,6 +273,7 @@ class AccountPage extends StatelessWidget {
                 _ProfilePhoto(
                   name: firstName,
                   photoBase64: profile?.photoBase64,
+                  photoUrl: profile?.avatarUrl,
                   onTap: () => _pickProfilePhoto(context, state),
                 ),
                 const SizedBox(width: 12),
@@ -862,6 +863,8 @@ Future<void> _pickProfilePhoto(BuildContext context, AppState state) async {
   final bytes = await picked.readAsBytes();
   if (bytes.isEmpty) return;
   state.updateProfile(photoBase64: base64Encode(bytes));
+  // Put it on the account as well, so it is still there after a reinstall.
+  await state.uploadProfilePhoto(bytes);
   if (context.mounted) _toast(context, 'تم تحديث صورتك ✅');
 }
 
@@ -1382,11 +1385,13 @@ class _ProfilePhoto extends StatelessWidget {
   const _ProfilePhoto({
     required this.name,
     required this.photoBase64,
+    this.photoUrl,
     required this.onTap,
   });
 
   final String name;
   final String? photoBase64;
+  final String? photoUrl;
   final VoidCallback onTap;
 
   @override
@@ -1396,7 +1401,12 @@ class _ProfilePhoto extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          AvatarCircle(name: name, size: 56, photoBase64: photoBase64),
+          AvatarCircle(
+            name: name,
+            size: 56,
+            photoBase64: photoBase64,
+            photoUrl: photoUrl,
+          ),
           Positioned(
             right: -2,
             bottom: -2,

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../chat/chat_page.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../delivery/safety/order_safety_card.dart';
 import '../models.dart';
 import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
@@ -303,6 +304,12 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                       style: const TextStyle(
                           color: Colors.white, fontWeight: FontWeight.w800))),
               SliverToBoxAdapter(child: _metaCard(order)),
+              // Safety rows recorded on this order by the delivery side.
+              // Reads order_safety_events; renders nothing when there are none.
+              SliverToBoxAdapter(
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: OrderSafetyCard(orderId: order.id))),
               if (order.status == OrderStatus.onTheWay)
                 SliverToBoxAdapter(
                     child: Padding(

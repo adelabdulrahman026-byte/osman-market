@@ -1692,6 +1692,7 @@ class AvatarCircle extends StatelessWidget {
     this.size = 44,
     this.emoji = '👨🏻‍💼',
     this.photoBase64,
+    this.photoUrl,
   });
 
   final String name;
@@ -1702,6 +1703,10 @@ class AvatarCircle extends StatelessWidget {
   /// missing or cannot be decoded, the initials take over instead of an empty
   /// circle.
   final String? photoBase64;
+
+  /// The same picture as it lives on his account, used when this phone has no
+  /// local copy yet, which is what happens after a reinstall.
+  final String? photoUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -1724,38 +1729,48 @@ class AvatarCircle extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipOval(
-        child: photoBase64 == null || photoBase64!.isEmpty
-            ? Center(
-                child: Text(
-                  _initials(name),
-                  style: TextStyle(
-                    fontSize: size * .36,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                  ),
-                ),
-              )
-            : Image.memory(
-                base64Decode(photoBase64!),
-                width: size,
-                height: size,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                errorBuilder: (context, error, stackTrace) => Center(
-                  child: Text(
-                    _initials(name),
-                    style: TextStyle(
-                      fontSize: size * .36,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ),
-      ),
+      child: ClipOval(child: _picture()),
     );
   }
+
+  /// The local copy first, because it works with no network, then the copy on
+  /// the account, then his initials. Never an empty circle.
+  Widget _picture() {
+    final local = photoBase64;
+    if (local != null && local.isNotEmpty) {
+      return Image.memory(
+        base64Decode(local),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) => _initialsView(),
+      );
+    }
+    final remote = photoUrl;
+    if (remote != null && remote.isNotEmpty) {
+      return Image.network(
+        remote,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (context, error, stackTrace) => _initialsView(),
+      );
+    }
+    return _initialsView();
+  }
+
+  Widget _initialsView() => Center(
+        child: Text(
+          _initials(name),
+          style: TextStyle(
+            fontSize: size * .36,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+          ),
+        ),
+      );
 
   /// The customer's initials. Drawn from the app font, so it can never come
   /// out as an empty box on a device that has no emoji for it.

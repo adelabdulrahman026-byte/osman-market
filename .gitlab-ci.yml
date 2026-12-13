@@ -46,7 +46,7 @@ build_apks:
     - |
       set -e
       apt-get update -qq
-      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends curl unzip git xz-utils jq ca-certificates openjdk-17-jdk-headless
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends curl unzip git xz-utils jq python3 ca-certificates openjdk-17-jdk-headless
       export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
       export PATH="$JAVA_HOME/bin:$PATH"
       mkdir -p "$CI_PROJECT_DIR/.toolchain"
@@ -127,14 +127,21 @@ build_apks:
         fi
         APK=build/app/outputs/flutter-apk/app-release.apk
         if [ "$rc" -eq 0 ] && [ -f "$APK" ]; then
-          cp "$APK" "dist/osman-market-$a-1.5.75-81-run${CI_PIPELINE_IID}.apk"
+          cp "$APK" "dist/osman-market-$a-1.5.76-82-run${CI_PIPELINE_IID}.apk"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n 1)
           "$AAPT" dump badging "$APK" > "dist/badging-$a.txt"
+          if [ "$a" = merchant ]; then
+            "$AAPT" dump resources "$APK" > /tmp/merchant-apk-resources.txt
+            grep -E 'raw/order_alert([[:space:]]|$)' /tmp/merchant-apk-resources.txt > dist/merchant-order-alert.txt
+            grep -E 'raw/safety_alert([[:space:]]|$)' /tmp/merchant-apk-resources.txt >> dist/merchant-order-alert.txt
+            python3 tool/verify_order_alert_apk.py "$APK" android/app/src/main/res/raw/order_alert.wav android/app/src/main/res/raw/safety_alert.wav >> dist/merchant-order-alert.txt
+            cat dist/merchant-order-alert.txt
+          fi
           case "$a" in
             customer) PKG=com.osmanmarket.osman_market ;;
             *) PKG="com.osmanmarket.osman_market.$a" ;;
           esac
-          grep -F "package: name='$PKG' versionCode='81' versionName='1.5.75'" "dist/badging-$a.txt"
+          grep -F "package: name='$PKG' versionCode='82' versionName='1.5.76'" "dist/badging-$a.txt"
           "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "$APK" > "dist/signature-$a.txt"
           grep -Fi 'certificate SHA-256 digest: 2fec995eadb47d40368d2be2a147bdfc3e382b3e62d2f96da7a0acc11159b2cd' "dist/signature-$a.txt"
           {

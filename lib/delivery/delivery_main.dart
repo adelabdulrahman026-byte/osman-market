@@ -1,9 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import 'delivery_auth_page.dart';
 import 'delivery_dashboard_page.dart';
+import 'safety/safety_service.dart';
 import 'state.dart';
+
+/// Root navigator. The safety check-in has to be able to cover whatever screen
+/// the driver is on, so it is pushed here rather than from a page.
+final GlobalKey<NavigatorState> deliveryNavigatorKey =
+    GlobalKey<NavigatorState>();
 
 /// Delivery app entry: `flutter build --dart-define=DELIVERY=true`.
 class DeliveryApp extends StatefulWidget {
@@ -18,6 +26,7 @@ class _DeliveryAppState extends State<DeliveryApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
+      navigatorKey: deliveryNavigatorKey,
       title: 'عثمان ماركت — كابتن',
       theme: buildAppTheme(isMerchant: true),
       builder: (context, child) => Directionality(
@@ -42,6 +51,8 @@ class _DeliveryHomeState extends State<DeliveryHome> {
   @override
   void initState() {
     super.initState();
+    DriverSafetyService.instance.attachNavigator(deliveryNavigatorKey);
+    unawaited(DriverSafetyService.instance.init());
     DeliveryState.instance.boot();
   }
 
