@@ -2,6 +2,11 @@ plugins {
     id "com.android.application"
     id "kotlin-android"
     id "dev.flutter.flutter-gradle-plugin"
+    // Every variant has a client in android/app/google-services.json, so the
+    // Firebase plugin is applied for all of them. It used to be applied only to
+    // the customer build, which left the merchant and delivery apps without a
+    // default Firebase app and therefore without push.
+    id "com.google.gms.google-services"
 }
 
 android {
@@ -64,6 +69,10 @@ android {
                 ? "@mipmap/ic_launcher_delivery"
                 : (System.getenv("MERCHANT_BUILD") == "1")
                     ? "@mipmap/ic_launcher_merchant" : "@mipmap/ic_launcher",
+            appRoundIcon: (System.getenv("DELIVERY_BUILD") == "1")
+                ? "@mipmap/ic_launcher_delivery_round"
+                : (System.getenv("MERCHANT_BUILD") == "1")
+                    ? "@mipmap/ic_launcher_merchant_round" : "@mipmap/ic_launcher_round",
             appLabel: (System.getenv("DELIVERY_BUILD") == "1")
                 ? "عثمان ماركت دليفري"
                 : (System.getenv("MERCHANT_BUILD") == "1")
@@ -113,15 +122,4 @@ gradle.taskGraph.whenReady { graph ->
             if (!System.getenv(key)) throw new GradleException("Missing release signing setting: " + key)
         }
     }
-}
-
-// android/app/google-services.json carries a client only for the customer
-// package (com.osmanmarket.osman_market). Applying the Firebase plugin for the
-// merchant or delivery variants makes Gradle fail with "No matching client
-// found for package name", so it is applied only where a client exists.
-// PushService.init swallows the missing default Firebase app, so those builds
-// run without push until their packages are registered in the Firebase project.
-if (System.getenv("MERCHANT_BUILD") != "1" &&
-        System.getenv("DELIVERY_BUILD") != "1") {
-    apply plugin: "com.google.gms.google-services"
 }

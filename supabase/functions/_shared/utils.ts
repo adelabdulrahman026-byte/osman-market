@@ -111,3 +111,17 @@ export async function requireDriver(
   }
   return { user };
 }
+
+/**
+ * Who may sign in to the customer app.
+ *
+ * One phone can be both a customer and a member of staff: the market owner
+ * shops in the customer app with the same number he runs the merchant app
+ * with. So the customer app accepts every staff role. profiles.role is never
+ * changed by this: the merchant functions require role = 'merchant'.
+ */
+export const customerAppRoles = ['customer', 'merchant', 'driver'] as const;
+
+export function isCustomerAppRole(role: unknown): boolean {
+  return typeof role === 'string' && (customerAppRoles as readonly string[]).includes(role);
+}

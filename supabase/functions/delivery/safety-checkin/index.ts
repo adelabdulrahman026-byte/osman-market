@@ -91,7 +91,11 @@ function b64url(input: string | Uint8Array): string {
 
 /** OAuth2 access token for FCM from the service-account JSON, or null. */
 async function fcmToken(): Promise<{ token: string; projectId: string } | null> {
-  const raw = Deno.env.get("FCM_SERVICE_ACCOUNT");
+  // The project secret is FIREBASE_SERVICE_ACCOUNT; FCM_SERVICE_ACCOUNT is kept
+  // as a fallback for a deployment that renamed it. Reading only the second name
+  // silently skipped every push.
+  const raw = Deno.env.get("FCM_SERVICE_ACCOUNT") ??
+    Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
   if (!raw) return null;
   try {
     const creds = JSON.parse(raw);
@@ -298,7 +302,8 @@ Deno.serve(async (req) => {
       const { data: devices } = await admin
         .from("device_tokens")
         .select("token")
-        .in("phone", phones);
+        .in("phone", phones)
+        .eq("app", "merchant");
       pushed = await pushToMerchants(
         (devices ?? []).map((d: any) => d.token).filter(Boolean),
         title,

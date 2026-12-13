@@ -1,5 +1,9 @@
 // delivery/my-orders — everything the driver needs:
-//   available: orders ready for pickup (status onTheWay, no driver yet)
+//   available: unassigned orders the driver can take from the market. The
+//              market confirms an order (confirmed), may start preparing it
+//              (preparing) and finally marks it ready (onTheWay); a driver can
+//              pick it up at any of those three points, so all three are
+//              listed. See delivery/claim-order for the claim itself.
 //   mine:      orders assigned to this driver (active + recently delivered)
 //
 // Response: { "available": [...], "mine": [...] }
@@ -18,7 +22,7 @@ Deno.serve(async (req) => {
     .from("orders")
     .select("*")
     .is("driver_id", null)
-    .eq("status", "onTheWay")
+    .in("status", ["confirmed", "preparing", "onTheWay"])
     .order("created_at", { ascending: true })
     .limit(50);
   if (e1) return json({ ok: false, error: e1.message }, 400);

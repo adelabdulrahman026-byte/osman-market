@@ -14,7 +14,8 @@
     <application
         android:allowBackup="false"
         android:label="${appLabel}"
-        android:icon="${appIcon}">
+        android:icon="${appIcon}"
+        android:roundIcon="${appRoundIcon}">
         <activity
             android:name=".MainActivity"
             android:exported="true"

@@ -50,17 +50,19 @@ class AccountPage extends StatelessWidget {
                 title: 'حسابي',
                 subtitle: 'كل حاجة عنك في مكان واحد',
                 showBack: false,
-                actions: [
-                  CircleIconButton(
-                    icon: Icons.notifications_none_rounded,
-                    badgeCount: state.unreadNotifications,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => const NotificationsPage(),
-                      ),
-                    ),
-                  ),
-                ],
+                actions: profile == null
+                    ? const <Widget>[]
+                    : [
+                        CircleIconButton(
+                          icon: Icons.notifications_none_rounded,
+                          badgeCount: state.unreadNotifications,
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationsPage(),
+                            ),
+                          ),
+                        ),
+                      ],
               ),
             ),
             // One state only: a signed-in customer sees the profile card, a
@@ -68,47 +70,52 @@ class AccountPage extends StatelessWidget {
             if (state.profile == null)
               SliverToBoxAdapter(child: _guestCard(context, state))
             else
-              SliverToBoxAdapter(child: _profileCard(context, state, firstName)),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                child: _quickGrid(context, state),
+              SliverToBoxAdapter(
+                  child: _profileCard(context, state, firstName)),
+            if (profile != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                  child: _quickGrid(context, state),
+                ),
               ),
-            ),
-            SliverToBoxAdapter(child: _biometricCard(context, state)),
-            SliverToBoxAdapter(
-              child: _sectionHeader('الأمان والخصوصية', '🔐'),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
-                  child: Column(
-                    children: [
-                      SheetActionTile(
-                        icon: Icons.password_rounded,
-                        color: kViolet,
-                        title: 'تغيير الرقم السري',
-                        subtitle: '٤ أرقام لتأكيد الدفع وفتح الحساب',
-                        onTap: () => _changePin(context, state),
-                      ),
-                      const SoftDivider(),
-                      SheetActionTile(
-                        icon: Icons.shield_rounded,
-                        color: kMint,
-                        title: 'حماية الدفع على مرحلتين',
-                        subtitle: 'حجز المبلغ ثم خصمه بعد تأكيد المتجر',
-                        onTap: () => _paymentProtection(context),
-                      ),
-                    ],
+            if (profile != null)
+              SliverToBoxAdapter(child: _biometricCard(context, state)),
+            if (profile != null)
+              SliverToBoxAdapter(
+                child: _sectionHeader('الأمان والخصوصية', '🔐'),
+              ),
+            if (profile != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: AppCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 4,
+                    ),
+                    child: Column(
+                      children: [
+                        SheetActionTile(
+                          icon: Icons.password_rounded,
+                          color: kViolet,
+                          title: 'تغيير الرقم السري',
+                          subtitle: '٤ أرقام لتأكيد الدفع وفتح الحساب',
+                          onTap: () => _changePin(context, state),
+                        ),
+                        const SoftDivider(),
+                        SheetActionTile(
+                          icon: Icons.shield_rounded,
+                          color: kMint,
+                          title: 'حماية الدفع على مرحلتين',
+                          subtitle: 'حجز المبلغ ثم خصمه بعد تأكيد المتجر',
+                          onTap: () => _paymentProtection(context),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             SliverToBoxAdapter(child: _sectionHeader('المساعدة', '🎧')),
             SliverToBoxAdapter(
               child: Padding(
@@ -169,8 +176,7 @@ class AccountPage extends StatelessWidget {
                           icon: Icons.info_outline_rounded,
                           color: kMuted,
                           title: 'عن التطبيق',
-                          subtitle:
-                              'الإصدار ${snap.data ?? '…'} • عثمان ماركت',
+                          subtitle: 'الإصدار ${snap.data ?? '…'} • عثمان ماركت',
                           onTap: () => _about(context),
                         ),
                       ),
@@ -179,19 +185,20 @@ class AccountPage extends StatelessWidget {
                 ),
               ),
             ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                child: SoftButton(
-                  label: 'تسجيل الخروج',
-                  icon: Icons.logout_rounded,
-                  color: kRose,
-                  expand: true,
-                  height: 50,
-                  onTap: () => _logout(context, state),
+            if (profile != null)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                  child: SoftButton(
+                    label: 'تسجيل الخروج',
+                    icon: Icons.logout_rounded,
+                    color: kRose,
+                    expand: true,
+                    height: 50,
+                    onTap: () => _logout(context, state),
+                  ),
                 ),
               ),
-            ),
             const SliverToBoxAdapter(child: SizedBox(height: 28)),
           ],
         ),
@@ -238,7 +245,8 @@ class AccountPage extends StatelessWidget {
                       SizedBox(height: 3),
                       Text(
                         'سجّل دخولك علشان تتابع طلباتك ونقطك',
-                        style: TextStyle(color: Color(0xCCFFFFFF), fontSize: 11),
+                        style:
+                            TextStyle(color: Color(0xCCFFFFFF), fontSize: 11),
                       ),
                     ],
                   ),
@@ -386,13 +394,16 @@ class AccountPage extends StatelessWidget {
       onTap: () => showDialog<void>(
         context: context,
         builder: (_) => Dialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           child: Padding(
             padding: const EdgeInsets.all(22),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Text('بطاقة عضوية عثمان',
                   style: TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w900, color: kBlueDeep)),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: kBlueDeep)),
               const SizedBox(height: 14),
               QrImageView(data: data, size: 230, backgroundColor: Colors.white),
               const SizedBox(height: 10),
@@ -422,7 +433,8 @@ class AccountPage extends StatelessWidget {
           ),
           const SizedBox(width: 14),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('بطاقة العضوية',
                   style: TextStyle(
                       color: Colors.white,
@@ -438,7 +450,8 @@ class AccountPage extends StatelessWidget {
     );
   }
 
-  Widget _quickRow(BuildContext context, AppState state, List<Product> favorites) {
+  Widget _quickRow(
+      BuildContext context, AppState state, List<Product> favorites) {
     return Row(
       children: [
         Expanded(
@@ -511,9 +524,7 @@ class AccountPage extends StatelessWidget {
                     ),
                   ),
                   child: Icon(
-                    on
-                        ? Icons.fingerprint_rounded
-                        : Icons.fingerprint_outlined,
+                    on ? Icons.fingerprint_rounded : Icons.fingerprint_outlined,
                     color: Colors.white,
                     size: 30,
                   ),
@@ -708,6 +719,7 @@ class _QuickAction extends StatelessWidget {
         return Icons.circle_rounded;
     }
   }
+
   final String subtitle;
   final List<Color> colors;
   final VoidCallback onTap;
@@ -1377,7 +1389,6 @@ class _AboutRow extends StatelessWidget {
     );
   }
 }
-
 
 /// The customer's avatar with a small camera badge, so it is obvious it can be
 /// tapped to change the picture.

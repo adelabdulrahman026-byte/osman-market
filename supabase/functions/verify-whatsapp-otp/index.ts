@@ -4,7 +4,7 @@
 //
 // Request : { "phone": "01012345678", "code": "1234", "name": "عثمان محمد" }
 // Response: { "verified": true, "access_token": "...", "refresh_token": "..." }
-import { adminClient, corsHeaders, json, sha256 } from "../_shared/utils.ts";
+import {adminClient, corsHeaders, json, sha256} from "../_shared/utils.ts";
 
 const MAX_ATTEMPTS = 5;
 

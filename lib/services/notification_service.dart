@@ -45,10 +45,51 @@ class NotificationService {
         ),
       );
       _initialized = true;
+      await _createChannels();
       await _requestPermissions();
     } catch (error) {
       debugPrint('Local notifications unavailable: $error');
       _initialized = false;
+    }
+  }
+
+  /// Channels have to exist before a push arrives: a remote notification that
+  /// names a channel the app never created lands on Android's fallback channel
+  /// with the default sound, which is why a backgrounded alert used to arrive
+  /// silently. Create them all at start.
+  Future<void> _createChannels() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      if (android == null) return;
+      const channels = <AndroidNotificationChannel>[
+        AndroidNotificationChannel(
+          'osman_updates',
+          'تحديثات عثمان ماركت',
+          description: 'تحديثات الطلبات والعروض والزون',
+          importance: Importance.max,
+        ),
+        AndroidNotificationChannel(
+          'osman_alerts',
+          'تنبيهات عثمان ماركت المهمة',
+          description: 'طلبات جديدة وأحداث دفع وتبديل — بصوت متكرر',
+          importance: Importance.max,
+          sound: RawResourceAndroidNotificationSound('alert_loop'),
+        ),
+        AndroidNotificationChannel(
+          'osman_customer_chime_v2',
+          'تنبيهات طلباتك',
+          description: 'تأكيد الطلب وتحديثات الدفع والتبديل',
+          importance: Importance.high,
+          sound: RawResourceAndroidNotificationSound('order_confirmed'),
+        ),
+      ];
+      for (final channel in channels) {
+        await android.createNotificationChannel(channel);
+      }
+    } catch (error) {
+      debugPrint('Creating notification channels failed: $error');
     }
   }
 

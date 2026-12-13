@@ -380,6 +380,8 @@ class MerchantState extends ChangeNotifier {
   Future<void> completeLogin() async {
     authReady = true;
     notifyListeners();
+    // Bind this device's push token to the account that just signed in.
+    unawaited(PushService.syncFromSession());
     await refreshStaffPermissions();
     _ordersCursor = null;
     await refresh();

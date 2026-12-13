@@ -153,11 +153,15 @@ class AppState extends ChangeNotifier {
   /// orders.
   final Set<String> _unsentOrderIds = <String>{};
 
-  List<Order> get unsentOrders =>
-      [for (final order in orders) if (_unsentOrderIds.contains(order.id)) order];
+  List<Order> get unsentOrders => [
+        for (final order in orders)
+          if (_unsentOrderIds.contains(order.id)) order
+      ];
 
-  List<Order> get syncedOrders =>
-      [for (final order in orders) if (!_unsentOrderIds.contains(order.id)) order];
+  List<Order> get syncedOrders => [
+        for (final order in orders)
+          if (!_unsentOrderIds.contains(order.id)) order
+      ];
 
   bool isUnsent(String orderId) => _unsentOrderIds.contains(orderId);
 
@@ -234,7 +238,6 @@ class AppState extends ChangeNotifier {
   /// never stack up on a phone connection.
   bool get catalogBusy => _catalogLoading || _pagingProducts;
 
-
   int _orderSequence = 0;
 
   // ─────────────────────────────  Boot  ─────────────────────────────
@@ -268,6 +271,11 @@ class AppState extends ChangeNotifier {
         (!SupabaseService.instance.hasSession ||
             !StorageService.readFlag('customer.remember', fallback: true))) {
       profile = null;
+      // No session means no account on this phone: whatever the cache still
+      // holds belonged to whoever was signed in last. Orders, the address
+      // book, the profile and the notifications go; the cart stays, because
+      // it belongs to the device and not to the account.
+      await _clearAccountCache();
     }
     if (!AppConfig.isDemo && profile != null) {
       profile = profile!.copyWith(points: 0);
@@ -396,8 +404,8 @@ class AppState extends ChangeNotifier {
         limit: 20,
       );
       if (!offersOnly) {
-        final categoriesF = _allRows(supabase, 'categories',
-            orderBy: 'sort', ascending: true);
+        final categoriesF =
+            _allRows(supabase, 'categories', orderBy: 'sort', ascending: true);
         final shopsF = _allRows(supabase, 'shops');
         final bannersF = _allRows(supabase, 'banners',
             eqColumn: 'active',
@@ -405,8 +413,8 @@ class AppState extends ChangeNotifier {
             orderBy: 'sort',
             ascending: true);
         final zonesF = _allRows(supabase, 'zones');
-        final brandsF = _allRows(supabase, 'brands',
-            orderBy: 'name', ascending: true);
+        final brandsF =
+            _allRows(supabase, 'brands', orderBy: 'name', ascending: true);
         final firstPageF = _productPage(supabase, 0);
 
         // The small sections paint as they arrive; none of them waits for
@@ -434,8 +442,8 @@ class AppState extends ChangeNotifier {
         }));
         unawaited(zonesF.then(_applyZoneRows));
 
-        final firstPage = await firstPageF
-            .timeout(const Duration(seconds: 6), onTimeout: () => null);
+        final firstPage = await firstPageF.timeout(const Duration(seconds: 6),
+            onTimeout: () => null);
         if (firstPage == null) {
           catalogError =
               'مش قادرين نحمّل المنتجات. اتأكد من الإنترنت وجرّب تاني.';
@@ -522,8 +530,7 @@ class AppState extends ChangeNotifier {
         // The server ignored the offset (no new rows): stop instead of
         // looping on the same page forever.
         if (added == 0) break;
-        all.sort(
-            (a, b) => (a.name).compareTo(b.name));
+        all.sort((a, b) => (a.name).compareTo(b.name));
         _serverProducts = List<Product>.unmodifiable(all);
         _popularCache = null;
         notifyListeners();
@@ -878,7 +885,8 @@ class AppState extends ChangeNotifier {
   /// the list still works with no network.
   Future<void> _pushAddressBook() async {
     final supabase = SupabaseService.instance;
-    if (AppConfig.isDemo || !supabase.isReady || supabase.userId == null) return;
+    if (AppConfig.isDemo || !supabase.isReady || supabase.userId == null)
+      return;
     final snapshot = jsonEncode({
       'addresses': [for (final a in savedAddresses) a.toJson()],
       'default_address': address.toJson(),
@@ -913,7 +921,8 @@ class AppState extends ChangeNotifier {
   /// anything only on this phone is kept and pushed up.
   Future<void> loadAddressBookFromAccount() async {
     final supabase = SupabaseService.instance;
-    if (AppConfig.isDemo || !supabase.isReady || supabase.userId == null) return;
+    if (AppConfig.isDemo || !supabase.isReady || supabase.userId == null)
+      return;
     final meta = supabase.client!.auth.currentUser?.userMetadata;
     final remote = <Address>[];
     final raw = meta?['addresses'];
@@ -1135,6 +1144,42 @@ class AppState extends ChangeNotifier {
     unawaited(detectZone(silent: true));
   }
 
+  /// Everything on this phone that belongs to the account, and nothing else.
+  /// The cart, the zone and the device settings are deliberately left alone:
+  /// they are device-level, and the cart survives a sign-out.
+  Future<void> _clearAccountCache() async {
+    profile = null;
+    serverPointsVerified = false;
+    orders.clear();
+    notifications.clear();
+    favorites.clear();
+    votedZoneIds.clear();
+    _zoneVotes.clear();
+    _customZones.clear();
+    savedAddresses.clear();
+    address = demoAddress;
+    _promoCode = null;
+    _promoRate = 0;
+    _orderSequence = 0;
+    unawaited(StorageService.remove('osman.address_book'));
+    await Future.wait([
+      StorageService.remove(_kProfile),
+      StorageService.remove(_kFavorites),
+      StorageService.remove(_kOrders),
+      StorageService.remove(_kNotifications),
+      StorageService.remove(_kAddress),
+      StorageService.remove(_kVotes),
+      StorageService.remove(_kZoneVotes),
+      StorageService.remove(_kCustomZones),
+      StorageService.remove(_kPromo),
+      StorageService.remove(_kSequence),
+    ]);
+  }
+
+  /// The same clear the signed-out boot and the sign-out run, opened up so a
+  /// test can prove what leaves the phone and what stays.
+  Future<void> clearAccountCacheForTest() => _clearAccountCache();
+
   Future<void> logout() async {
     final channel = _serverNotificationsChannel;
     _serverNotificationsChannel = null;
@@ -1146,42 +1191,17 @@ class AppState extends ChangeNotifier {
       await SecureSessionStorage.instance.removePersistedSession();
     await StorageService.writeFlag('customer.biometric', false);
     await StorageService.writeFlag('customer.remember', false);
-    profile = null;
-    serverPointsVerified = false;
     zone = null;
     currentPoint = null;
-    cart.clear();
-    orders.clear();
-    notifications.clear();
-    favorites.clear();
-    votedZoneIds.clear();
-    _zoneVotes.clear();
-    _customZones.clear();
     zones
       ..clear()
       ..addAll(demoZones);
-    address = demoAddress;
-    savedAddresses.clear();
-    unawaited(StorageService.remove('osman.address_book'));
-    _promoCode = null;
-    _promoRate = 0;
-    _orderSequence = 0;
+    // Sign-out wipes the account, not the device: the cart the customer was
+    // building is still there when he signs back in.
+    await _clearAccountCache();
+    await StorageService.remove(_kZone);
     tab = 0;
     phase = AppPhase.auth;
-    await Future.wait([
-      StorageService.remove(_kProfile),
-      StorageService.remove(_kCart),
-      StorageService.remove(_kFavorites),
-      StorageService.remove(_kOrders),
-      StorageService.remove(_kNotifications),
-      StorageService.remove(_kZone),
-      StorageService.remove(_kAddress),
-      StorageService.remove(_kVotes),
-      StorageService.remove(_kZoneVotes),
-      StorageService.remove(_kCustomZones),
-      StorageService.remove(_kPromo),
-      StorageService.remove(_kSequence),
-    ]);
     notifyListeners();
   }
 
@@ -1458,8 +1478,7 @@ class AppState extends ChangeNotifier {
       ));
     } else {
       if (line.quantity >= product.stock) return false;
-      line.quantity =
-          (line.quantity + quantity).clamp(1, product.stock);
+      line.quantity = (line.quantity + quantity).clamp(1, product.stock);
     }
     _persistCart();
     notifyListeners();
@@ -1495,8 +1514,10 @@ class AppState extends ChangeNotifier {
 
   /// Lines in the cart whose product has run out, so the cart and the checkout
   /// can refuse them by name.
-  List<CartLine> get outOfStockLines =>
-      [for (final line in cart) if (!line.product.inStock) line];
+  List<CartLine> get outOfStockLines => [
+        for (final line in cart)
+          if (!line.product.inStock) line
+      ];
 
   void decrement(Product product) {
     final line = lineFor(product.id);
@@ -2101,9 +2122,8 @@ class AppState extends ChangeNotifier {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return;
     try {
-      await supabase.client
-          ?.rpc('vote_zone', params: {'p_zone_id': value.id})
-          .timeout(const Duration(seconds: 15));
+      await supabase.client?.rpc('vote_zone',
+          params: {'p_zone_id': value.id}).timeout(const Duration(seconds: 15));
     } catch (error) {
       debugPrint('Zone vote sync failed: $error');
     }
@@ -2207,7 +2227,8 @@ class AppState extends ChangeNotifier {
     final promo = AppConfig.isDemo ? null : _promoCode;
     final supabase = SupabaseService.instance;
     if (promo != null && (!supabase.isReady || supabase.userId == null)) {
-      paymentError = 'كود الخصم محتاج نت عشان يتأكد. شيل الكود أو جرّب تاني بعد '
+      paymentError =
+          'كود الخصم محتاج نت عشان يتأكد. شيل الكود أو جرّب تاني بعد '
           'ما النت يرجع.';
       notifyListeners();
       return null;
@@ -2774,7 +2795,22 @@ class AppState extends ChangeNotifier {
           eqValue: order.id,
         );
         if (ok) {
+          // The table keeps one line per product per order
+          // (order_lines_order_product_idx), so the same product twice is
+          // refused and would take the whole order with it. Merge first, then
+          // write, so the quantity the customer sees is the quantity stored.
+          final merged = <String, CartLine>{};
           for (final line in order.lines) {
+            final id = line.product.id;
+            final existing = merged[id];
+            merged[id] = existing == null
+                ? line
+                : CartLine(
+                    product: existing.product,
+                    quantity: existing.quantity + line.quantity,
+                  );
+          }
+          for (final line in merged.values) {
             ok = await supabase.insert('order_lines', {
               'order_id': order.id,
               'product_id': line.product.id,
@@ -2788,7 +2824,26 @@ class AppState extends ChangeNotifier {
               'price': line.product.price,
               'quantity': line.quantity,
             });
-            if (!ok) break;
+            if (!ok) {
+              // Say which line the market refused, not just that something
+              // failed, and take the half-written order out of the market's
+              // way so a retry does not leave a ghost.
+              final detail = supabase.lastServerMessage?.trim();
+              syncError = 'تعذر تسجيل سطر «${line.product.name}» في الطلب'
+                  '${detail == null || detail.isEmpty ? '' : ': $detail'}';
+              if (!serverManaged) {
+                await supabase.update(
+                  'orders',
+                  {
+                    'status': OrderStatus.cancelled.name,
+                    'payment_state': PaymentState.failed.name,
+                  },
+                  eqColumn: 'id',
+                  eqValue: order.id,
+                );
+              }
+              break;
+            }
           }
         }
       }

@@ -1,10 +1,14 @@
-// delivery/claim-order — the driver claims an order that is ready for
-// pickup. Stores the driver identity on the order so the customer can see
-// and contact them.
+// delivery/claim-order — the driver takes an order from the market.
+//
+// Available orders are the unassigned ones in confirmed / preparing / onTheWay
+// (see delivery/my-orders). The claim itself — assign driver, move to
+// onTheWay, capture an authorized hold — lives in claim.ts so it can be tested
+// without an HTTP server.
 //
 // Request : { "order_id": "..." }
 // Response: { "ok": true }
 import { adminClient, corsHeaders, json, requireDriver } from "../../_shared/utils.ts";
+import { claimOrder } from "./claim.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -12,49 +16,6 @@ Deno.serve(async (req) => {
   if (guard.error) return guard.error;
 
   const body = await req.json().catch(() => ({}));
-  const admin = adminClient();
-
-  const { data: profile } = await admin
-    .from("profiles")
-    .select("name, phone")
-    .eq("id", guard.user.id)
-    .maybeSingle();
-
-  const {data:vehicle}=await admin.from('driver_vehicles').select('vehicle_type,model,plate_number').eq('driver_id',guard.user.id).maybeSingle();
-
-  // Claim atomically: only succeeds while the order is unassigned + ready.
-  const { data: order, error } = await admin
-    .from("orders")
-    .update({
-      driver_id: guard.user.id,
-      driver_vehicle_type:vehicle?.vehicle_type??'',
-      driver_vehicle_model:vehicle?.model??'',
-      driver_plate_number:vehicle?.plate_number??'',
-      driver_name: profile?.name ?? "",
-      driver_phone: profile?.phone ?? "",
-    })
-    .eq("id", body.order_id)
-    .is("driver_id", null)
-    .eq("status", "onTheWay")
-    .select()
-    .maybeSingle();
-
-  if (error) return json({ ok: false, error: error.message }, 400);
-  if (!order) {
-    return json({
-      ok: false,
-      error: "الطلب ده اتاخد بكابتن تاني أو مش جاهز",
-    }, 409);
-  }
-
-  await admin.from("notifications").insert({
-    user_id: order.user_id,
-    title: "الكابتن استلم طلبك 🛵",
-    body:
-      `الكابتن ${profile?.name || "عثمان ماركت"} في طريقه للمتجر يستلم طلب ${order.code}.`,
-    kind: "order",
-    order_id: order.id,
-  });
-
-  return json({ ok: true });
+  const result = await claimOrder(adminClient(), guard.user.id, body.order_id);
+  return json(result.body, result.status);
 });

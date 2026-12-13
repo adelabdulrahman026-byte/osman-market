@@ -220,31 +220,49 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-      backgroundColor: kBg,
-      resizeToAvoidBottomInset: false,
-      // No connection is a page of its own, not a shop with empty shelves:
-      // every tab gives way to it, and it comes back by itself.
-      body: AbsorbPointer(
-          absorbing: !_ratingChecked || _ratingOpen,
-          child: state.offline
-              ? OfflineView(
-                  onRetry: state.retryConnection,
-                  retrying: state.catalogBusy,
-                )
-              : IndexedStack(
-                  index: index,
-                  children: const [
-                    HomePage(),
-                    CategoriesPage(),
-                    CartPage(),
-                    OrdersPage(),
-                    AccountPage(),
-                    OffersPage(),
-                  ],
-                )),
-      bottomNavigationBar: AbsorbPointer(
-          absorbing: !_ratingChecked || _ratingOpen,
-          child: _BottomArea(state: state)),
+        backgroundColor: kBg,
+        resizeToAvoidBottomInset: false,
+        // No connection is a page of its own, not a shop with empty shelves:
+        // every tab gives way to it, and it comes back by itself.
+        body: AbsorbPointer(
+            absorbing: !_ratingChecked || _ratingOpen,
+            child: state.offline
+                ? OfflineView(
+                    onRetry: state.retryConnection,
+                    retrying: state.catalogBusy,
+                  )
+                : IndexedStack(
+                    index: index,
+                    children: [
+                      const HomePage(),
+                      const CategoriesPage(),
+                      const CartPage(),
+                      // A personal tab never draws the last account's data. With
+                      // no session the tab shows the sign-in card instead, so a
+                      // signed-out phone cannot show orders, the address book or
+                      // the membership code.
+                      state.profile == null
+                          ? const _SignInGate(
+                              icon: Icons.receipt_long_rounded,
+                              title: 'طلباتي',
+                              body:
+                                  'سجّل دخولك عشان تشوف طلباتك وتتابع التوصيل ومحادثات الطلبات.',
+                            )
+                          : const OrdersPage(),
+                      state.profile == null
+                          ? const _SignInGate(
+                              icon: Icons.person_rounded,
+                              title: 'حسابي',
+                              body:
+                                  'سجّل دخولك عشان تشوف حسابك وعنوانك وكارت العضوية ونقاطك.',
+                            )
+                          : const AccountPage(),
+                      const OffersPage(),
+                    ],
+                  )),
+        bottomNavigationBar: AbsorbPointer(
+            absorbing: !_ratingChecked || _ratingOpen,
+            child: _BottomArea(state: state)),
       ),
     );
   }
@@ -264,6 +282,93 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         builder: (dialogContext) => _OfferPopup(offer: offer),
       );
     });
+  }
+}
+
+/// What a signed-out phone sees in place of a personal tab. It is a door, not
+/// a page: no cached order, address or membership code is drawn behind it.
+class _SignInGate extends StatelessWidget {
+  const _SignInGate({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context, listen: false);
+    return Scaffold(
+      backgroundColor: kBg,
+      body: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppPageHeader(
+                title: title,
+                subtitle: 'محتاج تسجيل دخول',
+                showBack: false,
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                child: AppCard(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 64,
+                        height: 64,
+                        decoration: BoxDecoration(
+                          color: kMint.withValues(alpha: .16),
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: Icon(icon, color: kMint, size: 32),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        'سجّل دخولك الأول',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: kInk,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        body,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: kMuted,
+                          fontSize: 13,
+                          height: 1.6,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      SoftButton(
+                        label: 'تسجيل الدخول',
+                        icon: Icons.login_rounded,
+                        expand: true,
+                        height: 50,
+                        onTap: state.requireAuth,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -641,33 +746,33 @@ class _NavBar extends StatelessWidget {
                               child: PopBadge(
                                 count: badge,
                                 child: Container(
-                                constraints: const BoxConstraints(
-                                  minWidth: 16,
-                                  minHeight: 16,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: kRose,
-                                  borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 1.4,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 16,
+                                    minHeight: 16,
                                   ),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    badge > 9 ? '9+' : '$badge',
-                                    style: const TextStyle(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: kRose,
+                                    borderRadius: BorderRadius.circular(9),
+                                    border: Border.all(
                                       color: Colors.white,
-                                      fontSize: 8,
-                                      height: 1.1,
-                                      fontWeight: FontWeight.w900,
+                                      width: 1.4,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      badge > 9 ? '9+' : '$badge',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 8,
+                                        height: 1.1,
+                                        fontWeight: FontWeight.w900,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                               ),
                             ),
                         ],

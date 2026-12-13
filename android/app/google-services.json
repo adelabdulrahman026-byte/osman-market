@@ -42,6 +42,44 @@
           "other_platform_oauth_client": []
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:197930657753:android:04da8d710d7ab42df41bc8",
+        "android_client_info": {
+          "package_name": "com.osmanmarket.osman_market.delivery"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGakztflgGNMkjK1uGAR-M-Yvn0JEVBMg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:197930657753:android:33a7188c4997dc18f41bc8",
+        "android_client_info": {
+          "package_name": "com.osmanmarket.osman_market.merchant"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGakztflgGNMkjK1uGAR-M-Yvn0JEVBMg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
     }
   ],
   "configuration_version": "1"

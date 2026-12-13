@@ -186,6 +186,8 @@ class DeliveryState extends ChangeNotifier {
   Future<void> completeLogin() async {
     authReady = true;
     notifyListeners();
+    // Bind this device's push token to the account that just signed in.
+    unawaited(PushService.syncFromSession());
     _startPolling();
     await refresh();
   }
