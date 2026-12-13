@@ -66,15 +66,16 @@ def main():
             if missing:
                 failures.append(f'{abi} missing {", ".join(missing)}')
 
-        for abi, data in sorted(code.items()):
-            for label, text in dex_markers.items():
-                if not contains(data, text):
-                    failures.append(f'{abi} missing {label}')
-            if dex_markers:
-                print(f'MARKERS {app} {abi}: packaged Android code carries '
-                      + ', '.join(dex_markers))
         if dex_markers and not dexes:
             failures.append('no classes.dex in APK')
+        # An APK splits its Android code over several dex files, so a class
+        # only has to be in one of them.
+        for label, text in dex_markers.items():
+            hit = [n for n, data in sorted(code.items()) if contains(data, text)]
+            if hit:
+                print(f'MARKERS {app} {hit[0]}: packaged Android code carries {label}')
+            else:
+                failures.append(f'no packaged dex carries {label}')
 
     if failures:
         sys.exit('MARKER CHECK FAILED: ' + '; '.join(failures))

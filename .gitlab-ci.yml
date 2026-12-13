@@ -142,7 +142,10 @@ build_apks:
             *) PKG="com.osmanmarket.osman_market.$a" ;;
           esac
           if [ "$a" = customer ] || [ "$a" = merchant ]; then
-            python3 tool/verify_release_markers.py "$APK" "$a" > "dist/release-markers-$a.txt"
+            if ! python3 tool/verify_release_markers.py "$APK" "$a" > "dist/release-markers-$a.txt"; then
+              cat "dist/release-markers-$a.txt"
+              exit 1
+            fi
             cat "dist/release-markers-$a.txt"
           fi
           grep -F "package: name='$PKG' versionCode='83' versionName='1.5.77'" "dist/badging-$a.txt"
