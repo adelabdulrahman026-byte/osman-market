@@ -139,7 +139,7 @@ build_apks:
             grep -E 'raw/marimba([[:space:]]|$)' /tmp/merchant-apk-resources.txt >> dist/merchant-order-alert.txt
             { grep -E 'string/google_app_id' /tmp/merchant-apk-resources.txt || echo "google_app_id absent from the merchant resources"; } > dist/merchant-firebase.txt
             cat dist/merchant-firebase.txt
-            python3 tool/verify_order_alert_apk.py "$APK" android/app/src/main/res/raw/order_alert.wav android/app/src/main/res/raw/safety_alert.wav >> dist/merchant-order-alert.txt
+            python3 tool/verify_order_alert_apk.py "$APK" android/app/src/main/res/raw/order_alert.wav android/app/src/main/res/raw/safety_alert.wav android/app/src/main/res/raw/marimba.wav >> dist/merchant-order-alert.txt
             cat dist/merchant-order-alert.txt
           fi
           case "$a" in
