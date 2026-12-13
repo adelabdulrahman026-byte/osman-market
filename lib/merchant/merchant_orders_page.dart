@@ -11,6 +11,7 @@ import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'merchant_notifications_page.dart';
 import 'merchant_order_detail_page.dart';
+import 'orders_export.dart';
 import 'safety_feed.dart';
 import 'scan_page.dart';
 import 'state.dart';
@@ -21,6 +22,12 @@ Future<void> dialPhone(String phone) async {
   final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
   if (digits.isEmpty) return;
   await launchUrl(Uri.parse('tel:$digits'));
+}
+
+/// The merchant's orders filter, kept for the whole session: the choice
+/// survives leaving the screen. Live orders only until they say otherwise.
+class OrdersListFilter {
+  static bool onlyActive = true;
 }
 
 /// Orders screen.
@@ -38,7 +45,14 @@ class MerchantOrdersPage extends StatefulWidget {
 class _MerchantOrdersPageState extends State<MerchantOrdersPage>
     with WidgetsBindingObserver {
   String? _selectedId;
-  bool _onlyActive = false;
+
+  /// Live orders only is the default: finished ones are noise on a phone at
+  /// the counter. The merchant's choice is remembered for the session, so
+  /// leaving the screen and coming back keeps it.
+  bool get _onlyActive => OrdersListFilter.onlyActive;
+
+  /// True while the Excel export is running, so a double tap cannot start two.
+  bool _exporting = false;
   /// On a phone: list on top, the tapped order underneath, instead of
   /// sending the merchant to a second screen.
   bool _splitPhone = true;
@@ -83,17 +97,19 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
     }
   }
 
+  /// Live means the merchant still has something to do: waiting on him, being
+  /// prepared, or on its way. Delivered and cancelled are finished.
+  static bool isLive(Order order) =>
+      order.status == OrderStatus.awaitingMerchant ||
+      order.status == OrderStatus.confirmed ||
+      order.status == OrderStatus.preparing ||
+      order.status == OrderStatus.onTheWay;
+
   List<Order> _visibleOrders(MerchantState state) {
     final list = state.orders.toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     if (!_onlyActive) return list;
-    return list
-        .where((o) =>
-            o.status == OrderStatus.awaitingMerchant ||
-            o.status == OrderStatus.confirmed ||
-            o.status == OrderStatus.preparing ||
-            o.status == OrderStatus.onTheWay)
-        .toList();
+    return list.where(isLive).toList();
   }
 
   void _select(Order order, bool twoPane) {
@@ -187,6 +203,11 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
               // On a phone the bar is too crowded for every control, and the
               // list refreshes itself anyway; the manual refresh stays on the
               // wider screens where there is room for it.
+              IconButton(
+                tooltip: 'تصدير الطلبات لإكسيل',
+                icon: const Icon(Icons.table_view_rounded),
+                onPressed: _exporting ? null : () => unawaited(_exportOrders()),
+              ),
               if (width >= 520)
                 IconButton(
                   tooltip: 'تحديث',
@@ -319,6 +340,32 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
       ..showSnackBar(SnackBar(
           content: Text(error ??
               (!open ? 'المتجر اتقفل — مفيش طلبات جديدة' : 'المتجر اتفتح ✅'))));
+  }
+
+  /// Orders to Excel: the merchant picks a period, and the rows come from
+  /// the database at that moment, not from the list on screen.
+  Future<void> _exportOrders() async {
+    if (_exporting) return;
+    setState(() => _exporting = true);
+    try {
+      final path = await exportOrdersToFile(context);
+      if (!mounted) return;
+      if (path == null) return; // cancelled
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(path.isEmpty
+                ? 'مفيش طلبات في المدة دي'
+                : 'تم تصدير الطلبات لإكسيل — $path')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+            SnackBar(content: Text('مقدرناش نصدّر الطلبات: $error')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
   }
 
   /// Prep time: one number for the shop, kept on the server so every staff
@@ -458,32 +505,44 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
     final awaiting = state.orders
         .where((o) => o.status == OrderStatus.awaitingMerchant)
         .length;
+    // الشغال always says how many live orders there are, whichever chip is on.
+    final live = state.orders.where(isLive).length;
     return Column(
       children: [
-        if (!split)
+        // The chips stay on every layout, including the phone split, where
+        // the list pane is thin: they shrink instead of disappearing.
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: EdgeInsets.fromLTRB(split ? 6 : 16, split ? 8 : 12,
+              split ? 6 : 16, 4),
           child: Row(
             children: [
               Expanded(
                 child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+                  spacing: split ? 4 : 8,
+                  runSpacing: split ? 4 : 6,
                   children: [
                     ChoiceChip(
                       label: Text('كل الطلبات (${state.orders.length})'),
+                      labelStyle: TextStyle(fontSize: split ? 10 : 14),
+                      visualDensity:
+                          split ? VisualDensity.compact : VisualDensity.standard,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       selected: !_onlyActive,
-                      onSelected: (_) => setState(() => _onlyActive = false),
+                      onSelected: (_) => setState(() => OrdersListFilter.onlyActive = false),
                     ),
                     ChoiceChip(
-                      label: Text('الشغال (${orders.length})'),
+                      label: Text('الشغال ($live)'),
+                      labelStyle: TextStyle(fontSize: split ? 10 : 14),
+                      visualDensity:
+                          split ? VisualDensity.compact : VisualDensity.standard,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       selected: _onlyActive,
-                      onSelected: (_) => setState(() => _onlyActive = true),
+                      onSelected: (_) => setState(() => OrdersListFilter.onlyActive = true),
                     ),
                   ],
                 ),
               ),
-              if (awaiting > 0)
+              if (awaiting > 0 && !split)
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

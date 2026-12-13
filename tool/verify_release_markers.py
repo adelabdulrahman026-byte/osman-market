@@ -34,6 +34,8 @@ MARKERS = {
     },
     'merchant': {
         'aggregate new-order alert': 'طلبات جديدة',
+        'orders export action': 'تصدير الطلبات لإكسيل',
+        'orders export empty period': 'مفيش طلبات في المدة دي',
     },
     'delivery': {},
 }
