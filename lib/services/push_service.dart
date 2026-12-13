@@ -72,7 +72,7 @@ class PushService {
     // A cold start with a saved session must re-register the token: _upload
     // refuses to run without a phone, so without this a rotated token was
     // dropped and the device stopped receiving push until the next sign-in.
-    _phone = _sessionPhone();
+    _phone = await _resolvePhone();
     try {
       await Firebase.initializeApp();
       // A tapped local notification (a mirrored foreground push) comes back
@@ -93,16 +93,17 @@ class PushService {
       FirebaseMessaging.onMessage.listen((message) {
         final n = message.notification;
         if (n == null) return;
-        NotificationService.instance.show(
+        NotificationService.instance.showPush(
           id: message.sentTime?.millisecondsSinceEpoch.remainder(1 << 31) ??
               DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
           title: n.title ?? 'عثمان ماركت',
           body: n.body ?? '',
+          // The server names the channel, so a safety push rings the siren
+          // even while the app is open. Without a name, the event type picks
+          // the customer's chime. The whole data block rides along so a tap can
+          // route on its type.
+          channelId: n.android?.channelId ?? _channelFor(message),
           payload: message.data.isEmpty ? null : jsonEncode(message.data),
-          channelId: _channelFor(message),
-          channelName: _channelFor(message) == kOrderChimeChannel
-              ? 'تأكيد الطلب والبدائل'
-              : 'تحديثات عثمان ماركت',
         );
       });
       // Tapped while the app was in the background: the handler is already
@@ -118,8 +119,33 @@ class PushService {
     }
   }
 
+  /// The phone this device should register under.
+  ///
+  /// The session claim is preferred. A staff account can also sign in with an
+  /// email, and then the session carries no phone at all, which used to stop
+  /// the token upload silently. In that case the phone is read from this user's
+  /// own profile row, matched on the signed-in id and nothing looser.
+  static Future<String?> _resolvePhone() async {
+    final fromSession = _sessionPhone();
+    if (fromSession != null) return fromSession;
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return null;
+      final row = await Supabase.instance.client
+          .from('profiles')
+          .select('phone')
+          .eq('id', user.id)
+          .maybeSingle();
+      final phone = normalizePhone('${row?['phone'] ?? ''}');
+      return phone.isEmpty ? null : phone;
+    } catch (e) {
+      lastError = 'قراءة رقم الحساب فشلت: $e';
+      return null;
+    }
+  }
+
   /// The signed-in phone in the format device_tokens stores (01xxxxxxxxx), or
-  /// null when nobody is signed in.
+  /// null when the session has no phone claim.
   static String? _sessionPhone() {
     try {
       final phone = Supabase.instance.client.auth.currentUser?.phone;
@@ -134,8 +160,11 @@ class PushService {
   /// Register this device for whoever is signed in, reading the phone from the
   /// saved session. Safe to call from a login path that has no phone handy.
   static Future<void> syncFromSession() async {
-    final phone = _sessionPhone();
-    if (phone == null) return;
+    final phone = await _resolvePhone();
+    if (phone == null) {
+      lastError = 'الحساب ده مش مربوط برقم موبايل، فالتوكن مش هيتسجل';
+      return;
+    }
     await sync(phone);
   }
 
@@ -161,8 +190,13 @@ class PushService {
     if (kIsWeb) return;
     try {
       final token = await FirebaseMessaging.instance.getToken();
-      if (token != null) await _upload(token);
+      if (token == null) {
+        lastError = 'فايربيز مرجّعش توكن للجهاز ده';
+        return;
+      }
+      await _upload(token);
     } catch (e) {
+      lastError = '$e';
       debugPrint('PushService sync skipped: $e');
     }
   }
@@ -192,8 +226,12 @@ class PushService {
   }
 
   static Future<void> _upload(String token) async {
-    final phone = _phone;
-    if (phone == null) return; // synced after login
+    final phone = _phone ?? await _resolvePhone();
+    if (phone == null) {
+      lastError = 'مفيش رقم على الحساب ده، فالتوكن مش هيتسجل';
+      return;
+    }
+    _phone = phone;
     try {
       await Supabase.instance.client.from('device_tokens').upsert({
         'phone': phone,
@@ -204,6 +242,7 @@ class PushService {
             : 'other',
         'updated_at': DateTime.now().toIso8601String(),
       }, onConflict: 'token');
+      lastError = null;
     } catch (e) {
       lastError = '$e';
       debugPrint('PushService token upload failed: $e');

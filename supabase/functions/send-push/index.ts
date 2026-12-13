@@ -13,13 +13,14 @@
 //     "channel_id": "osman_safety_v1",                 (required)
 //     "sound": "safety_alert",                         (optional)
 //     "data": { "type": "substitution", ... },         (optional, all strings)
-//     "notification_id": "<uuid>"                      (optional, echoed back)
+//     "notification_id": "<uuid>"                      (optional: also records
+//                                                       the push delivery row)
 //   }
 //
 //   200 {
 //     "ok": true,
 //     "minted": true,                    the Firebase credential produced a token
-//     "notification_id": "...",          echoed so the caller can write its row
+//     "notification_id": "...",          echoed; the delivery row is written here
 //     "sent": 2, "failed": 1,
 //     "recipients": [
 //       { "user_id": "...", "phone": "01099990004", "tokens": 2,
@@ -30,9 +31,13 @@
 //     ]
 //   }
 //
-// The sender never writes the notifications row: the caller owns it, writes it
-// in its own transaction, and passes notification_id here so the delivery row
-// it writes afterwards can point at both.
+// The sender never writes the notifications row: the caller owns it and writes
+// it in its own transaction. The delivery row is the sender's job: pass
+// notification_id and this function records the push channel itself, from the
+// answer it just produced. That is the only design that works for a
+// fire-and-forget caller: a trigger through pg_net never sees this response,
+// so it could not write a truthful row. One row per (notification, channel):
+// a retry replaces the row instead of stacking a second one.
 //
 // Nothing here throws on a bad token: a caller must never lose its own work
 // because a phone was offline or a token was stale. A missing credential is
@@ -79,6 +84,45 @@ function pemToPkcs8(pem: string): ArrayBuffer {
   const bytes = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
   return bytes.buffer;
+}
+
+/**
+ * Record the push channel for a notification the caller already wrote.
+ *
+ * Only runs when the caller passed notification_id. Best-effort by design: a
+ * delivery record must never turn a successful send into an error. The upsert
+ * key is (notification_id, channel), so a retried send updates its row.
+ */
+async function recordDelivery(
+  admin: ReturnType<typeof adminClient>,
+  notificationId: string | undefined,
+  app: string,
+  payload: Record<string, any>,
+): Promise<void> {
+  if (!notificationId) return;
+  const sent = typeof payload.sent === "number" ? payload.sent : 0;
+  const ok = sent > 0;
+  const error = ok
+    ? null
+    : String(payload.error ?? "no_device_tokens").slice(0, 300);
+  try {
+    const { error: insertError } = await admin
+      .from("notification_deliveries")
+      .upsert(
+        {
+          notification_id: notificationId,
+          channel: "push",
+          status: ok ? "sent" : "failed",
+          error,
+          attempted_at: new Date().toISOString(),
+          detail: { app, ...payload },
+        },
+        { onConflict: "notification_id,channel" },
+      );
+    if (insertError) console.log("delivery record failed", insertError.message);
+  } catch (err) {
+    console.log("delivery record failed", String(err).slice(0, 200));
+  }
 }
 
 /** OAuth2 access token for FCM from the service-account JSON, or null. */
@@ -223,6 +267,14 @@ Deno.serve(async (req) => {
 
   const admin = adminClient();
 
+  // Every exit below goes through here, so a caller that passed notification_id
+  // gets its delivery row whatever the outcome, written from the same body the
+  // caller (or nobody, in the trigger case) would have seen.
+  const finish = async (payload: Record<string, any>, status = 200) => {
+    await recordDelivery(admin, parsed.notification_id, app, payload);
+    return json(payload, status);
+  };
+
   // Recipients: a user_id is resolved to its profile phone, because that is what
   // device_tokens is keyed by. Explicit phones are accepted for triggers and
   // scripts that already hold one.
@@ -236,7 +288,7 @@ Deno.serve(async (req) => {
       .select("id, phone")
       .in("id", parsed.userIds);
     if (profileError) {
-      return json({ ok: false, error: profileError.message, minted: false }, 400);
+      return await finish({ ok: false, error: profileError.message, minted: false }, 400);
     }
     for (const profile of profiles ?? []) {
       const phone = normalizePhone((profile as any).phone);
@@ -246,7 +298,7 @@ Deno.serve(async (req) => {
     }
   }
   if (!recipients.length) {
-    return json({
+    return await finish({
       ok: true,
       minted: false,
       error: "no recipient phone resolved",
@@ -264,7 +316,7 @@ Deno.serve(async (req) => {
     .in("phone", phones)
     .eq("app", app);
   if (tokenError) {
-    return json({ ok: false, error: tokenError.message, minted: false, tokens: 0 }, 400);
+    return await finish({ ok: false, error: tokenError.message, minted: false, tokens: 0 }, 400);
   }
 
   const tokensByPhone = new Map<string, string[]>();
@@ -281,7 +333,7 @@ Deno.serve(async (req) => {
   // from "the credential is broken".
   const auth = await fcmToken();
   if (!auth) {
-    return json({
+    return await finish({
       ok: false,
       error: "Firebase credential missing or rejected",
       minted: false,
@@ -362,7 +414,7 @@ Deno.serve(async (req) => {
     });
   }
 
-  return json({
+  return await finish({
     ok: true,
     minted: true,
     app,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/config.dart';
 import '../core/theme.dart';
+import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
 import 'login_motion.dart';
@@ -27,6 +28,7 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
   bool _busy = false;
   bool _hidden = true;
   String? _error;
+  String? _pushWarning;
 
   @override
   void dispose() {
@@ -72,6 +74,15 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
             'الحساب ده مش مفعّل ${widget.driver ? 'للمندوب' : 'للتاجر'}. راجع إدارة المتجر.');
       }
       await widget.onSignedIn();
+      // Push registration used to fail with nothing on screen: a staff account
+      // signed in by email has no phone in its session, the token was never
+      // saved, and no alert would ever arrive. Ask once, and say so if it did
+      // not land.
+      await PushService.syncFromSession();
+      final problem = PushService.lastError;
+      if (mounted && problem != null) {
+        setState(() => _pushWarning = problem);
+      }
     } catch (_) {
       await SupabaseService.instance.client?.auth.signOut();
       if (mounted)
@@ -191,6 +202,25 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
                             loading: _busy,
                             onTap: _login),
                       ])),
+                  if (_pushWarning != null)
+                    Padding(
+                        padding: const EdgeInsets.only(top: 14),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                              color: kAmber.withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(16)),
+                          child: Row(children: [
+                            const Icon(Icons.notifications_off_outlined,
+                                color: kAmber),
+                            const SizedBox(width: 10),
+                            Expanded(
+                                child: Text(
+                                    'الإشعارات مش متفعّلة على الجهاز ده، فممكن يوصلك طلب من غير تنبيه.\n$_pushWarning',
+                                    style: const TextStyle(
+                                        color: kInk, fontSize: 12))),
+                          ]),
+                        )),
                   if (AppConfig.isDemo)
                     Padding(
                         padding: const EdgeInsets.only(top: 14),

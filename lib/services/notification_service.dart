@@ -233,6 +233,67 @@ class NotificationService {
     }
   }
 
+  /// The channel a push named in its payload, when this variant created it.
+  AndroidNotificationChannel? _channelById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final channel in _channelsFor(_variant)) {
+      if (channel.id == id) return channel;
+    }
+    return null;
+  }
+
+  /// Mirror of an incoming push while the app is open.
+  ///
+  /// Backgrounded or killed, Android's own tray shows a push on the channel the
+  /// payload names (`android.notification.channel_id`), so a driver's safety
+  /// alert rings the siren. In the foreground the app builds the notification
+  /// itself, and it used to land on the ordinary updates channel: a safety
+  /// alert then rang the order sound. This takes the payload's channel, when
+  /// this variant created it, and only falls back to the updates channel for an
+  /// id the app does not know.
+  Future<void> showPush({
+    required int id,
+    required String title,
+    required String body,
+    String? channelId,
+    String? payload,
+  }) async {
+    if (!_initialized) return;
+    final named = _channelById(channelId);
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            named?.id ?? _updatesChannel,
+            named?.name ?? 'تحديثات عثمان ماركت',
+            channelDescription: named?.description ??
+                'تحديثات الطلبات والعروض والزون',
+            importance: named?.importance ?? Importance.max,
+            priority: Priority.high,
+            icon: '@mipmap/ic_launcher',
+            color: const Color(0xFF1F5EFF),
+            sound: named?.sound,
+          ),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (error) {
+      debugPrint('Show push notification failed: $error');
+    }
+  }
+
+  /// Loud alert: a new order for the market, a payment/substitution event
+  /// for the customer. Uses a dedicated channel whose sound is the bundled
+  /// chime loop (android/res/raw/alert_loop.wav); FLAG_INSISTENT keeps it
+  /// ringing until the user interacts with the notification.
   /// Loud alert: a new order for the market, a low-stock warning, a delivery
   /// job. Uses a dedicated channel whose sound is the bundled marimba run
   /// (android/res/raw/order_alert.wav, 1.3 s, peak -0.35 dBFS, RMS -10.8
