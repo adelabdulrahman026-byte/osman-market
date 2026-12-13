@@ -139,19 +139,122 @@ void main() {
       expect(recorder.checkIns, isEmpty);
     });
 
-    test('bad accuracy fixes never count as movement or as a fire', () {
+    test('a driver who is really stopped is asked, with no sensor help', () {
+      final recorder = _Recorder();
+      final monitor = _movingDelivery(recorder);
+      var at = _t0.add(const Duration(seconds: 30));
+      for (var i = 0; i < 12; i++) {
+        at = at.add(const Duration(seconds: 30));
+        monitor.addFix(_fix(250, at, speed: 0));
+        monitor.tick(at);
+      }
+      expect(recorder.checkIns, [SafetyTrigger.stationary]);
+      expect(monitor.usedTimerFallback, isFalse);
+    });
+
+    test('a slow crawl in traffic never asks', () {
+      final recorder = _Recorder();
+      final monitor = DriverSafetyMonitor();
+      recorder.attach(monitor);
+      monitor.startDelivery(orderId: 'order-1');
+
+      var at = _t0;
+      var north = 0.0;
+      // 10 m every 20 s for twelve minutes: about 1.8 km/h.
+      for (var i = 0; i < 36; i++) {
+        monitor.addFix(_fix(north, at, speed: 2));
+        monitor.tick(at);
+        at = at.add(const Duration(seconds: 20));
+        north += 10;
+      }
+      expect(recorder.checkIns, isEmpty);
+    });
+
+    test('creeping back and forth in a jam never asks', () {
+      final recorder = _Recorder();
+      final monitor = DriverSafetyMonitor();
+      recorder.attach(monitor);
+      monitor.startDelivery(orderId: 'order-1');
+
+      var at = _t0;
+      // Ten metres forward, ten back, for fourteen minutes. Net distance from
+      // the window start stays tiny; ground covered does not.
+      for (var i = 0; i < 42; i++) {
+        monitor.addFix(_fix(i.isEven ? 10 : 0, at, speed: 1));
+        monitor.tick(at);
+        at = at.add(const Duration(seconds: 20));
+      }
+      expect(recorder.checkIns, isEmpty);
+    });
+
+    test('with no usable location the timer asks and says it is on time', () {
       final recorder = _Recorder();
       final monitor = _movingDelivery(recorder);
       var at = _t0.add(const Duration(seconds: 30));
 
       for (var i = 0; i < 14; i++) {
         at = at.add(const Duration(seconds: 30));
-        // 140 m of reported jump with 200 m accuracy: ignored outright.
+        // 140 m of reported jump with 200 m accuracy: ignored outright, so the
+        // last good fix keeps getting older.
         monitor.addFix(_fix(250 + (i.isEven ? 140 : 0), at, accuracy: 200));
         monitor.tick(at);
       }
 
-      expect(recorder.checkIns, isEmpty);
+      expect(recorder.checkIns, [SafetyTrigger.stationary]);
+      expect(monitor.usedTimerFallback, isTrue);
+    });
+
+    test('«في زحمة» buys ten more minutes before the next ask', () {
+      final recorder = _Recorder();
+      final monitor = _movingDelivery(recorder);
+      var at = _t0.add(const Duration(seconds: 30));
+      while (recorder.checkIns.isEmpty) {
+        at = at.add(const Duration(seconds: 30));
+        monitor.addFix(_fix(250, at));
+        monitor.tick(at);
+      }
+      final firedAt = at;
+      monitor.answer(SafetyAnswer.nothingHappened);
+      monitor.postponeStationary(const Duration(minutes: 10));
+      expect(recorder.checkIns.length, 1);
+
+      var t = firedAt;
+      for (var i = 0; i < 18; i++) {
+        t = t.add(const Duration(seconds: 30));
+        monitor.addFix(_fix(250, t));
+        monitor.tick(t);
+      }
+      expect(recorder.checkIns.length, 1);
+
+      for (var i = 0; i < 6; i++) {
+        t = t.add(const Duration(seconds: 30));
+        monitor.addFix(_fix(250, t));
+        monitor.tick(t);
+      }
+      expect(recorder.checkIns.length, 2);
+    });
+
+    test('a second check-in never opens while one is unanswered', () {
+      final recorder = _Recorder();
+      final monitor = _movingDelivery(recorder);
+      var at = _t0.add(const Duration(seconds: 30));
+      while (recorder.checkIns.isEmpty) {
+        at = at.add(const Duration(seconds: 30));
+        monitor.addFix(_fix(250, at));
+        monitor.tick(at);
+      }
+      expect(recorder.checkIns.length, 1);
+
+      // A crash while the sheet is already up must not open a second one.
+      monitor.addFix(_fix(300, at, speed: 40));
+      monitor.addAccel(_accel(42, at.add(const Duration(seconds: 1))));
+      for (var ms = 1700; ms <= 5000; ms += 500) {
+        monitor.addAccel(_accel(9.9, at.add(Duration(milliseconds: ms))));
+      }
+      expect(recorder.checkIns.length, 1);
+
+      monitor.tick(at.add(const Duration(minutes: 3)));
+      expect(recorder.escalations.length, 1);
     });
   });
 

@@ -32,14 +32,13 @@ String _clock(DateTime time) {
 /// Three different facts, and none of them may stand for another:
 ///  * the record reached the server ([recorded]);
 ///  * the merchant was actually notified (only ever [SafetyEscalation.sent]);
-///  * the supervisor was contacted (there is no supervisor channel yet, so the
-///    copy says so instead of implying it).
+///  * the supervisor was contacted, which never appears here: there is no
+///    supervisor channel yet, so the sheet does not mention one at all.
 SafetyStatusLine safetyStatusLine({
   required SafetyEscalation escalation,
   required Duration? remaining,
   required DateTime? sentAt,
   required bool recorded,
-  required bool supervisorChannel,
 }) {
   switch (escalation) {
     case SafetyEscalation.sending:
@@ -52,9 +51,6 @@ SafetyStatusLine safetyStatusLine({
       return SafetyStatusLine(
         text: 'تم تسجيل التنبيه وإبلاغ المتجر$at',
         tone: SafetyStatusTone.ok,
-        note: supervisorChannel
-            ? 'مشرف التوصيل اتبلّغ كمان.'
-            : 'مشرف التوصيل لسه مفيش وسيلة إبلاغ ليه. اتصل بالطوارئ لو محتاج.',
       );
     case SafetyEscalation.failed:
       return SafetyStatusLine(
@@ -62,9 +58,7 @@ SafetyStatusLine safetyStatusLine({
             ? 'اتسجل التنبيه، بس مقدرناش نبلّغ المتجر'
             : 'مقدرناش نبلّغ المتجر',
         tone: SafetyStatusTone.error,
-        note: supervisorChannel
-            ? 'بنحاول تاني. تقدر تتصل بالمشرف من تحت.'
-            : 'بنحاول تاني في الخلفية. اتصل بالطوارئ لو محتاج مساعدة.',
+        note: 'بنحاول تاني في الخلفية. اتصل بالطوارئ لو محتاج مساعدة.',
       );
     case SafetyEscalation.none:
       final left = remaining;

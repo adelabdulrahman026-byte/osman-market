@@ -28,6 +28,7 @@ class SafetyCheckInSheet extends StatefulWidget {
     required this.onEmergencyCall,
     required this.onCallSupervisor,
     required this.onRetry,
+    required this.onTraffic,
   });
 
   final DriverSafetyMonitor monitor;
@@ -36,6 +37,7 @@ class SafetyCheckInSheet extends StatefulWidget {
   final Future<void> Function() onEmergencyCall;
   final Future<void> Function() onCallSupervisor;
   final VoidCallback onRetry;
+  final VoidCallback onTraffic;
 
   @override
   State<SafetyCheckInSheet> createState() => _SafetyCheckInSheetState();
@@ -101,7 +103,6 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
           : Duration(seconds: widget.monitor.answerSecondsLeft!),
       sentAt: service.escalatedAt,
       recorded: service.recorded,
-      supervisorChannel: service.supervisorPhone != null,
     );
     final failed = service.escalation == SafetyEscalation.failed;
     final tone = _toneColor(line.tone);
@@ -209,6 +210,14 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
                   ],
                 ),
               ),
+              if (!impact && widget.monitor.usedTimerFallback) ...[
+                const SizedBox(height: 6),
+                const Text(
+                  'مفيش إشارة GPS — التنبيه ده على الوقت مش على الحركة.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 10.5, color: kMuted),
+                ),
+              ],
               if (failed) ...[
                 const SizedBox(height: 8),
                 Row(
@@ -260,6 +269,14 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
                 gradient: kMintGradient,
                 height: 50,
                 onTap: () => widget.onAnswer(SafetyAnswer.nothingHappened),
+              ),
+              const SizedBox(height: 9),
+              SoftButton(
+                label: 'في زحمة',
+                icon: Icons.traffic_rounded,
+                color: kBlue,
+                expand: true,
+                onTap: widget.onTraffic,
               ),
             ],
           ),

@@ -255,6 +255,7 @@ class DriverSafetyService extends ChangeNotifier {
         onEmergencyCall: callEmergency,
         onCallSupervisor: callSupervisor,
         onRetry: retryEscalation,
+        onTraffic: postponeForTraffic,
       ),
     );
     _checkInOpen = false;
@@ -266,6 +267,27 @@ class DriverSafetyService extends ChangeNotifier {
     notifyListeners();
     final navigator = _navigatorKey?.currentState;
     if (navigator != null && navigator.canPop()) navigator.pop();
+  }
+
+  /// «في زحمة»: settle the check-in without reporting anything, and do not ask
+  /// about movement again for ten minutes. A traffic delay is not a safety
+  /// event, so nothing is written to the order.
+  void postponeForTraffic() {
+    monitor.answer(SafetyAnswer.nothingHappened);
+    monitor.postponeStationary(const Duration(minutes: 10));
+    notifyListeners();
+    final navigator = _navigatorKey?.currentState;
+    if (navigator != null && navigator.canPop()) navigator.pop();
+    _snack('تمام، مش هنسأل تاني قبل عشر دقايق');
+  }
+
+  void _snack(String message) {
+    final context = _navigatorKey?.currentState?.context;
+    if (context == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(message)));
+    });
   }
 
   Future<void> callEmergency() => _dial(kDriverEmergencyNumber);

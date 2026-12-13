@@ -81,6 +81,33 @@ DriverSafetyMonitor _firedMonitor() {
   return monitor;
 }
 
+/// A check-in raised on elapsed time because the location went bad.
+DriverSafetyMonitor _timerFallbackMonitor() {
+  final monitor = DriverSafetyMonitor();
+  final start = DateTime(2026, 12, 13, 10);
+  monitor.startDelivery(orderId: 'demo-job-3');
+  monitor.addFix(SafetyFix(
+      lat: 31.2, lng: 29.9, accuracyM: 8, at: start, speedKmh: 20));
+  monitor.addFix(SafetyFix(
+      lat: 31.2 + 250 / _deg,
+      lng: 29.9,
+      accuracyM: 8,
+      at: start.add(const Duration(seconds: 30)),
+      speedKmh: 20));
+  var at = start.add(const Duration(seconds: 30));
+  for (var i = 0; i < 14 && monitor.stage != SafetyStage.asking; i++) {
+    at = at.add(const Duration(seconds: 30));
+    monitor.addFix(SafetyFix(
+        lat: 31.2 + 250 / _deg + (i.isEven ? 0.0013 : 0),
+        lng: 29.9,
+        accuracyM: 200,
+        at: at,
+        speedKmh: 0));
+    monitor.tick(at);
+  }
+  return monitor;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -129,6 +156,7 @@ void main() {
           onEmergencyCall: () async {},
           onCallSupervisor: () async {},
           onRetry: () {},
+          onTraffic: () {},
         );
 
     // 1. As it first comes up, the two minute window running.
@@ -171,7 +199,12 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 100));
 
-    // 6. The impact copy.
+    // 6. Raised on elapsed time because the location went stale.
+    await tester.pumpWidget(app(overMap(sheet(_timerFallbackMonitor(), SafetyTrigger.stationary))));
+    await tester.pump(const Duration(seconds: 1));
+    await _snap(tester, 'safety-sheet-no-gps');
+
+    // 7. The impact copy.
     final impactMonitor = _firedMonitor();
     DriverSafetyService.instance.setEscalationForTest(SafetyEscalation.none);
     await tester.pumpWidget(app(overMap(sheet(impactMonitor, SafetyTrigger.impact))));

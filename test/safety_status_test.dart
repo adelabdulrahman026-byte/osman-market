@@ -13,20 +13,17 @@ void main() {
       (SafetyEscalation.failed, Duration(seconds: 5)),
     ];
     for (final (state, remaining) in cases) {
-      for (final configured in [true, false]) {
-        for (final recorded in [true, false]) {
-          final line = safetyStatusLine(
-            escalation: state,
-            remaining: remaining,
-            sentAt: null,
-            recorded: recorded,
-            supervisorChannel: configured,
-          );
-          expect(line.text.contains(claim), isFalse,
-              reason: '$state must not claim help is coming');
-          expect(line.note?.contains(claim) ?? false, isFalse,
-              reason: '$state note must not claim help is coming');
-        }
+      for (final recorded in [true, false]) {
+        final line = safetyStatusLine(
+          escalation: state,
+          remaining: remaining,
+          sentAt: null,
+          recorded: recorded,
+        );
+        expect(line.text.contains(claim), isFalse,
+            reason: '$state must not claim help is coming');
+        expect(line.note?.contains(claim) ?? false, isFalse,
+            reason: '$state note must not claim help is coming');
       }
     }
   });
@@ -38,7 +35,6 @@ void main() {
       remaining: null,
       sentAt: null,
       recorded: true,
-      supervisorChannel: false,
     );
     expect(line.text, 'اتسجل التنبيه، بس مقدرناش نبلّغ المتجر');
     expect(line.tone, SafetyStatusTone.error);
@@ -48,29 +44,21 @@ void main() {
       remaining: null,
       sentAt: null,
       recorded: false,
-      supervisorChannel: false,
     );
     expect(nothingLanded.text, 'مقدرناش نبلّغ المتجر');
   });
 
-  test('the supervisor is never claimed without a channel for it', () {
-    final withChannel = safetyStatusLine(
-      escalation: SafetyEscalation.sent,
-      remaining: null,
-      sentAt: DateTime(2026, 12, 13, 10, 42),
-      recorded: true,
-      supervisorChannel: true,
-    );
-    expect(withChannel.note, contains('مشرف التوصيل اتبلّغ'));
-
-    final without = safetyStatusLine(
-      escalation: SafetyEscalation.sent,
-      remaining: null,
-      sentAt: DateTime(2026, 12, 13, 10, 42),
-      recorded: true,
-      supervisorChannel: false,
-    );
-    expect(without.note, contains('مفيش وسيلة إبلاغ'));
+  test('the sheet never mentions a supervisor at all', () {
+    for (final state in SafetyEscalation.values) {
+      final line = safetyStatusLine(
+        escalation: state,
+        remaining: const Duration(seconds: 60),
+        sentAt: DateTime(2026, 12, 13, 10, 42),
+        recorded: true,
+      );
+      expect(line.text.contains('مشرف'), isFalse, reason: '$state text');
+      expect(line.note?.contains('مشرف') ?? false, isFalse, reason: '$state note');
+    }
   });
 
   test('the order card label follows the same rule', () {
@@ -107,7 +95,6 @@ void main() {
       remaining: null,
       sentAt: DateTime(2026, 12, 13, 10, 42),
       recorded: true,
-      supervisorChannel: false,
     );
     expect(line.text, 'تم تسجيل التنبيه وإبلاغ المتجر الساعة 10:42');
     expect(line.tone, SafetyStatusTone.ok);
@@ -119,33 +106,22 @@ void main() {
       remaining: const Duration(seconds: 10),
       sentAt: null,
       recorded: false,
-      supervisorChannel: true,
     );
     expect(line.text, 'جاري إبلاغ المتجر...');
     expect(line.tone, SafetyStatusTone.pending);
   });
 
-  test('failure is stated plainly and points at a human', () {
-    final withSupervisor = safetyStatusLine(
+  test('failure is stated plainly and points at the emergency number', () {
+    final line = safetyStatusLine(
       escalation: SafetyEscalation.failed,
       remaining: null,
       sentAt: null,
       recorded: false,
-      supervisorChannel: true,
     );
-    expect(withSupervisor.text, contains('مقدرناش نبلّغ المتجر'));
-    expect(withSupervisor.note, contains('بالمشرف'));
-    expect(withSupervisor.tone, SafetyStatusTone.error);
-
-    final withoutSupervisor = safetyStatusLine(
-      escalation: SafetyEscalation.failed,
-      remaining: null,
-      sentAt: null,
-      recorded: false,
-      supervisorChannel: false,
-    );
-    expect(withoutSupervisor.text, contains('مقدرناش نبلّغ المتجر'));
-    expect(withoutSupervisor.note, contains('بنحاول تاني'));
+    expect(line.text, 'مقدرناش نبلّغ المتجر');
+    expect(line.tone, SafetyStatusTone.error);
+    expect(line.note, contains('بنحاول تاني'));
+    expect(line.note, contains('الطوارئ'));
   });
 
   test('the countdown counts down', () {
@@ -154,7 +130,6 @@ void main() {
       remaining: const Duration(seconds: 95),
       sentAt: null,
       recorded: false,
-      supervisorChannel: true,
     );
     expect(line.text, contains('01:35'));
   });

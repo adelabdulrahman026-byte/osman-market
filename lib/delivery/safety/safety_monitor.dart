@@ -74,7 +74,8 @@ class SafetyAccelSample {
 class SafetyConfig {
   const SafetyConfig({
     this.stationaryWindow = const Duration(minutes: 5, seconds: 20),
-    this.stillRadiusMeters = 45,
+    this.progressNetMeters = 80,
+    this.progressPathMeters = 120,
     this.armAfterMeters = 220,
     this.destinationRadiusMeters = 150,
     this.accelMotionLevel = 1.3,
@@ -91,11 +92,18 @@ class SafetyConfig {
     this.motionFreshFor = const Duration(seconds: 20),
   });
 
-  /// How long the phone must be still before the stationary trigger fires.
+  /// The length of the observation. It is not itself the trigger: the trigger
+  /// is that no real progress happened inside it.
   final Duration stationaryWindow;
 
-  /// Movement beyond this radius from the still anchor counts as movement.
-  final double stillRadiusMeters;
+  /// Straight-line distance from where the window started that counts as
+  /// progress.
+  final double progressNetMeters;
+
+  /// Distance actually covered inside the window that counts as progress. This
+  /// is the one that makes a traffic jam quiet: crawling back and forth can end
+  /// up near where it started while having covered real ground.
+  final double progressPathMeters;
 
   /// The stationary trigger only arms once the driver has actually left the
   /// market: this many metres away from the first fix of the delivery. Waiting
@@ -196,8 +204,10 @@ class DriverSafetyMonitor {
   // Stationary.
   bool _armed = false;
   SafetyFix? _dispatchFix;
-  SafetyFix? _anchor;
   DateTime? _stillSince;
+  SafetyFix? _pathStart;
+  double _pathMeters = 0;
+  bool _usedTimerFallback = false;
   SafetyFix? _lastFix;
   bool _nearDestination = false;
   DateTime? _nextStationaryAt;
@@ -218,6 +228,10 @@ class DriverSafetyMonitor {
 
   bool get armed => _armed;
   bool get nearDestination => _nearDestination;
+
+  /// True when the check-in on screen was raised on elapsed time because the
+  /// location was missing or stale, not on movement. The sheet says so.
+  bool get usedTimerFallback => _usedTimerFallback;
 
   /// Last accepted fix, for the record written on escalation.
   SafetyFix? get lastFix => _lastFix;
@@ -265,8 +279,10 @@ class DriverSafetyMonitor {
     _now = null;
     _armed = false;
     _dispatchFix = null;
-    _anchor = null;
     _stillSince = null;
+    _pathStart = null;
+    _pathMeters = 0;
+    _usedTimerFallback = false;
     _lastFix = null;
     _nearDestination = false;
     _nextStationaryAt = null;
@@ -292,6 +308,7 @@ class DriverSafetyMonitor {
       return;
     }
     _advance(fix.at);
+    final previous = _lastFix;
     _lastFix = fix;
     final speed = fix.speedKmh;
     if (speed != null && speed.isFinite) {
@@ -304,16 +321,27 @@ class DriverSafetyMonitor {
       final from = _dispatchFix!;
       if (_distance(fix.lat, fix.lng, from.lat, from.lng) >= config.armAfterMeters) {
         _armed = true;
-        _anchor = fix;
         _stillSince = fix.at;
+        _pathStart = fix;
+        _pathMeters = 0;
       }
       return;
     }
-    final anchor = _anchor;
-    if (anchor == null) return;
-    final radius = math.max(config.stillRadiusMeters, fix.accuracyM * 1.5);
-    if (_distance(fix.lat, fix.lng, anchor.lat, anchor.lng) > radius) {
-      _anchor = fix;
+    // Progress is what the window measures, not speed. Ground covered counts
+    // even when it ends up back where it started.
+    if (previous != null) {
+      _pathMeters += _distance(previous.lat, previous.lng, fix.lat, fix.lng);
+    }
+    final start = _pathStart;
+    final net = start == null
+        ? 0.0
+        : _distance(start.lat, start.lng, fix.lat, fix.lng);
+    if (start == null ||
+        net > config.progressNetMeters ||
+        _pathMeters > config.progressPathMeters) {
+      // Real progress inside the window: it restarts from here.
+      _pathStart = fix;
+      _pathMeters = 0;
       _stillSince = fix.at;
     }
   }
@@ -329,7 +357,10 @@ class DriverSafetyMonitor {
     if (deviation > config.accelMotionLevel) {
       _lastMotionAt = sample.at;
       if (_armed && (_stillSince == null || sample.at.isAfter(_stillSince!))) {
+        // The phone itself is moving: that is progress for this purpose.
         _stillSince = sample.at;
+        _pathStart = _lastFix;
+        _pathMeters = 0;
       }
     }
 
@@ -383,17 +414,13 @@ class DriverSafetyMonitor {
     if (next != null && now.isBefore(next)) return;
     final fix = _lastFix;
     if (fix == null) return;
-    if (now.difference(fix.at) > config.fixFreshFor) {
-      // No usable GPS any more. This may only fire when the last thing we knew
-      // was that the vehicle had already stopped; a phone that loses GPS in the
-      // middle of a ride must never raise a check-in on its own.
-      final speed = _lastSpeedKmh;
-      final knownStopped = speed != null && speed < config.impactMinSpeedKmh;
-      if (!knownStopped) return;
-    }
     final since = _stillSince;
     if (since == null) return;
     if (now.difference(since) < config.stationaryWindow) return;
+    // With a fresh fix the window itself is the evidence: addFix restarts it on
+    // any real progress, so reaching here means the driver has not moved. With
+    // no usable fix the only thing left is elapsed time, and the sheet says so.
+    _usedTimerFallback = now.difference(fix.at) > config.fixFreshFor;
     _ask(SafetyTrigger.stationary, now);
   }
 
@@ -404,6 +431,17 @@ class DriverSafetyMonitor {
     final at = _now ?? DateTime.now();
     _settle(at);
     onAnswered?.call(trigger, answer);
+  }
+
+  /// «في زحمة»: the driver is stopped in traffic, not in trouble. Do not ask
+  /// about movement again for [howLong]. Each call buys another window.
+  void postponeStationary(Duration howLong) {
+    final at = _now ?? DateTime.now();
+    _nextStationaryAt = at.add(howLong);
+    _stillSince = at;
+    _pathStart = _lastFix;
+    _pathMeters = 0;
+    _usedTimerFallback = false;
   }
 
   /// Hide the check-in without answering. The answer window keeps running, so
@@ -428,8 +466,10 @@ class DriverSafetyMonitor {
     _impactAt = null;
     _quietRun = 0;
     _stillSince = at;
+    _pathStart = _lastFix;
+    _pathMeters = 0;
+    _usedTimerFallback = false;
     _nextStationaryAt = at.add(config.rearmCooldown);
-    if (_lastFix != null) _anchor = _lastFix;
   }
 
   bool _canConsiderImpact(DateTime at, DateTime? motionBefore) {
