@@ -6,6 +6,7 @@ import '../models.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import '../services/notification_service.dart';
+import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'merchant_content_page.dart';
@@ -24,6 +25,9 @@ class MerchantDashboard extends StatefulWidget {
 }
 
 class _MerchantDashboardState extends State<MerchantDashboard> {
+  /// Dismissed for this session only: the warning must never sit in the way of
+  /// the orders list, so one tap hides it until the app restarts.
+  bool _pushBannerHidden = false;
   int _tab = 0;
   bool _stockDialogOpen = false;
   final Map<String, String> _stockAcknowledged = {};
@@ -158,15 +162,50 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         if (tab.$4 == 'staff' || state.can(tab.$4)) tab,
     ];
     final index = tabs.isEmpty ? 0 : _tab.clamp(0, tabs.length - 1);
+    final pushProblem = PushService.lastError;
     return Scaffold(
       backgroundColor: kBg,
-      body: IndexedStack(
-        index: index,
-        children: [for (final tab in tabs) tab.$5],
+      body: Column(
+        children: [
+          if (!_pushBannerHidden && pushProblem != null)
+            SafeArea(bottom: false, child: _pushBanner(pushProblem)),
+          Expanded(
+            child: IndexedStack(
+              index: index,
+              children: [for (final tab in tabs) tab.$5],
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: _navBar(tabs, index),
     );
   }
+
+  /// One thin line above the tabs when this device cannot receive push. It
+  /// states the reason and takes no space from the list, and dismissing it
+  /// changes nothing except the banner.
+  Widget _pushBanner(String reason) => Material(
+        color: kAmber.withValues(alpha: .14),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
+          child: Row(children: [
+            const Icon(Icons.notifications_off_outlined,
+                size: 17, color: kAmber),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text(
+                    'الإشعارات مش متفعّلة على الجهاز ده، فممكن الطلب يوصلك من غير تنبيه. $reason',
+                    style: const TextStyle(fontSize: 11.5, color: kInk),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis)),
+            IconButton(
+                onPressed: () => setState(() => _pushBannerHidden = true),
+                icon: const Icon(Icons.close_rounded, size: 16),
+                visualDensity: VisualDensity.compact,
+                tooltip: 'إخفاء'),
+          ]),
+        ),
+      );
 
   /// Floating pill nav matching the customer app's bottom bar.
   Widget _navBar(List<(IconData, IconData, String, String, Widget)> tabs,

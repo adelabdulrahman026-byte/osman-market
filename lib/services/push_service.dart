@@ -65,6 +65,29 @@ class PushService {
   /// "just broken" with no signal anywhere.
   static String? lastError;
 
+  /// One row per registration attempt, written from the phone so the failing
+  /// stage is readable from the server instead of only from the device. Best
+  /// effort by construction: it never throws, and it carries no phone number
+  /// and no token.
+  static Future<void> _diagnose(String stage, [Object? error]) async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) return;
+      final text = error?.toString();
+      await Supabase.instance.client.from('push_diagnostics').insert({
+        'user_id': user.id,
+        'app': _appVariant,
+        'stage': stage,
+        'detail': text == null
+            ? null
+            : (text.length > 300 ? text.substring(0, 300) : text),
+        'platform': defaultTargetPlatform.name,
+      });
+    } catch (_) {
+      // A diagnostic must never become the failure it is diagnosing.
+    }
+  }
+
   /// Call once after Supabase is ready. Never throws.
   static Future<void> init({required String appVariant}) async {
     if (kIsWeb || _started) return;
@@ -73,7 +96,9 @@ class PushService {
     // A cold start with a saved session must re-register the token: _upload
     // refuses to run without a phone, so without this a rotated token was
     // dropped and the device stopped receiving push until the next sign-in.
+    await _diagnose('start');
     _phone = await _resolvePhone();
+    await _diagnose(_phone == null ? 'no_phone' : 'phone_resolved');
     try {
       await Firebase.initializeApp();
       // A tapped local notification (a mirrored foreground push) comes back
@@ -83,7 +108,12 @@ class PushService {
       await messaging.requestPermission();
       await messaging.setAutoInitEnabled(true);
       final token = await messaging.getToken();
-      if (token != null) await _upload(token);
+      if (token == null) {
+        lastError = 'فايربيز مرجّعش توكن للجهاز ده';
+        await _diagnose('boot_no_token');
+      } else {
+        await _upload(token);
+      }
       FirebaseMessaging.instance.onTokenRefresh.listen(
         _upload,
         onError: (Object e) => debugPrint('PushService token refresh: $e'),
@@ -116,6 +146,8 @@ class PushService {
       final initial = await messaging.getInitialMessage();
       if (initial != null) deliver(initial.data);
     } catch (e) {
+      lastError = 'فايربيز مش متظبط على الجهاز ده';
+      await _diagnose('firebase_init_failed', e);
       debugPrint('PushService init skipped: $e');
     }
   }
@@ -189,15 +221,18 @@ class PushService {
   static Future<void> sync(String phone) async {
     _phone = phone;
     if (kIsWeb) return;
+    await _diagnose('sync_start');
     try {
       final token = await FirebaseMessaging.instance.getToken();
       if (token == null) {
         lastError = 'فايربيز مرجّعش توكن للجهاز ده';
+        await _diagnose('sync_no_token');
         return;
       }
       await _upload(token);
     } catch (e) {
       lastError = '$e';
+      await _diagnose('firebase_error', e);
       debugPrint('PushService sync skipped: $e');
     }
   }
@@ -230,6 +265,7 @@ class PushService {
     final phone = _phone ?? await _resolvePhone();
     if (phone == null) {
       lastError = 'مفيش رقم على الحساب ده، فالتوكن مش هيتسجل';
+      await _diagnose('upload_no_phone');
       return;
     }
     _phone = phone;
@@ -244,8 +280,10 @@ class PushService {
         'updated_at': serverIso(DateTime.now()),
       }, onConflict: 'token');
       lastError = null;
+      await _diagnose('registered');
     } catch (e) {
       lastError = '$e';
+      await _diagnose('upload_failed', e);
       debugPrint('PushService token upload failed: $e');
     }
   }
