@@ -288,6 +288,16 @@ class MerchantState extends ChangeNotifier {
     }
   }
 
+  /// Order ids whose looping new-order sound is still going on this phone.
+  /// FLAG_INSISTENT keeps the sound alive until something cancels it, so the
+  /// market needs both a way to see that it is ringing and a way to stop it.
+  final Set<String> _ringingOrders = <String>{};
+
+  bool get alertRinging => _ringingOrders.isNotEmpty;
+  int get ringingCount => _ringingOrders.length;
+  String? get ringingOrderId =>
+      _ringingOrders.isEmpty ? null : _ringingOrders.first;
+
   /// Ring the looping alert once per newly-arrived order.
   void _ringNewOrders() {
     final fresh = orders.where(
@@ -295,8 +305,11 @@ class MerchantState extends ChangeNotifier {
           o.status == OrderStatus.awaitingMerchant &&
           !_knownOrderIds.contains(o.id),
     );
+    var rang = false;
     for (final order in fresh) {
       _knownOrderIds.add(order.id);
+      _ringingOrders.add(order.id);
+      rang = true;
       unawaited(
         NotificationService.instance.showAlert(
           id: order.id.hashCode & 0x7fffffff,
@@ -306,6 +319,31 @@ class MerchantState extends ChangeNotifier {
         ),
       );
     }
+    if (rang) notifyListeners();
+  }
+
+  /// Stop the looping sound. Called when the app comes back to the front, when
+  /// the merchant opens the order it is about, and from «إيقاف الصوت».
+  Future<void> stopAlertSound({String? orderId}) async {
+    if (_ringingOrders.isEmpty) return;
+    final targets = orderId == null
+        ? _ringingOrders.toList()
+        : (_ringingOrders.contains(orderId) ? <String>[orderId] : <String>[]);
+    if (targets.isEmpty) return;
+    for (final id in targets) {
+      _ringingOrders.remove(id);
+      await NotificationService.instance.cancelAlert(id.hashCode & 0x7fffffff);
+    }
+    notifyListeners();
+  }
+
+  /// Test seam: pretend these orders are ringing.
+  @visibleForTesting
+  void markRingingForTest(List<String> orderIds) {
+    _ringingOrders
+      ..clear()
+      ..addAll(orderIds);
+    notifyListeners();
   }
 
   Future<void> completeLogin() async {
@@ -475,6 +513,9 @@ class MerchantState extends ChangeNotifier {
   Future<void> boot() async {
     await SupabaseService.instance.init();
     await NotificationService.instance.init();
+    // A leftover looping alert from a previous run must not keep ringing now
+    // that the market is looking at the app.
+    unawaited(NotificationService.instance.cancelAll());
     unawaited(PushService.init(appVariant: 'merchant'));
     if (!AppConfig.isDemo && await _hasRole('merchant')) {
       ready = true;

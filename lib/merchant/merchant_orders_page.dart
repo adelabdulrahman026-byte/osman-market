@@ -76,6 +76,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState lifecycleState) {
     if (lifecycleState == AppLifecycleState.resumed) {
+      // Opening the app is the merchant answering: the loop has done its job.
+      unawaited(MerchantState.instance.stopAlertSound());
       MerchantState.instance.startLiveOrders();
       unawaited(MerchantState.instance.refreshOrders());
     }
@@ -95,6 +97,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
   }
 
   void _select(Order order, bool twoPane) {
+    // Touching the order the alert is about means it was heard.
+    unawaited(MerchantState.instance.stopAlertSound(orderId: order.id));
     if (twoPane) {
       setState(() => _selectedId = order.id);
       return;
@@ -196,6 +200,7 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
             children: [
               if (state.loadError != null) _errorBar(state),
               if (!state.storeOpen) _closedBar(),
+              if (state.alertRinging) _soundBar(state),
               Expanded(
                 child: wide
                     ? Row(
@@ -415,6 +420,39 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
         ),
       );
 
+  /// The looping new-order sound is still going: say so, and give one tap to
+  /// stop it. The order card keeps its own highlight; this is only the sound.
+  Widget _soundBar(MerchantState state) => Container(
+        width: double.infinity,
+        color: kRose.withValues(alpha: .14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+        child: Row(
+          children: [
+            const Icon(Icons.notifications_active_rounded,
+                size: 17, color: kRose),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                state.ringingCount > 1
+                    ? 'صوت تنبيه ${state.ringingCount} طلبات شغال'
+                    : 'صوت تنبيه طلب جديد شغال',
+                style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: kInk),
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => unawaited(state.stopAlertSound()),
+              icon: const Icon(Icons.volume_off_rounded, size: 16),
+              label: const Text('إيقاف الصوت',
+                  style: TextStyle(fontSize: 11.5)),
+              style: TextButton.styleFrom(foregroundColor: kRose),
+            ),
+          ],
+        ),
+      );
+
   Widget _listPane(MerchantState state, List<Order> orders,
       {required bool wide, bool split = false}) {
     final awaiting = state.orders
@@ -603,35 +641,33 @@ class _SplitTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 9.5, color: kMuted),
             ),
-            const SizedBox(height: 6),
-            // The tile is thin, so only the clock and the call fit here; the
-            // ordered time and the full details are in the pane beside it.
-            Row(
-              children: [
-                if (_PrepClockChip.countsDown(order.status))
-                  Flexible(
-                    child: _PrepClockChip(
-                        order: order,
-                        prepMinutes: MerchantState.instance.prepMinutes,
-                        compact: true,
-                        bare: true),
+            // The prep countdown gets its own full-width band under the card,
+            // not a chip squeezed into a row: on a narrow phone this is the
+            // only place it can be read at a glance, and it must clearly
+            // belong to this order.
+            if (_PrepClockChip.countsDown(order.status))
+              Padding(
+                padding: const EdgeInsets.only(top: 7),
+                child: _PrepClockBand(
+                    order: order,
+                    prepMinutes: MerchantState.instance.prepMinutes),
+              ),
+            if (order.offerNeedsCall(DateTime.now()))
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: SizedBox(
+                  width: 30,
+                  height: 28,
+                  child: IconButton(
+                    tooltip: 'اتصل بالعميل — البديل مستني',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    icon:
+                        const Icon(Icons.call_rounded, size: 17, color: kRose),
+                    onPressed: () => dialPhone(order.address.phone),
                   ),
-                const Spacer(),
-                if (order.offerNeedsCall(DateTime.now()))
-                  SizedBox(
-                    width: 28,
-                    height: 26,
-                    child: IconButton(
-                      tooltip: 'اتصل بالعميل — البديل مستني',
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      icon: const Icon(Icons.call_rounded,
-                          size: 16, color: kRose),
-                      onPressed: () => dialPhone(order.address.phone),
-                    ),
-                  ),
-              ],
-            ),
+                ),
+              ),
           ],
         ),
       ),
@@ -774,6 +810,77 @@ class _PrepClockChip extends StatelessWidget {
                   fontWeight: FontWeight.w900,
                   color: color)),
         ]),
+      ),
+    );
+  }
+}
+
+/// The prep countdown as a full-width band on a narrow order tile.
+///
+/// Same three states and colours as the chip in the details pane, but laid out
+/// to be read across the card: the label on top, the clock big underneath.
+class _PrepClockBand extends StatelessWidget {
+  const _PrepClockBand({required this.order, required this.prepMinutes});
+
+  final Order order;
+  final int prepMinutes;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = order.createdAt
+        .add(Duration(minutes: prepMinutes))
+        .difference(DateTime.now());
+    final late = left.isNegative;
+    final d = late ? -left : left;
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final clock = h > 0 ? '$h:$m:$s' : '$m:$s';
+    final urgent = !late && left.inSeconds * 4 <= prepMinutes * 60;
+    final color = late ? kRose : (urgent ? kAmber : kBlue);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: late || urgent ? .16 : .10),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: .38)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              'وقت التجهيز',
+              maxLines: 1,
+              style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  color: color.withValues(alpha: .9)),
+            ),
+          ),
+          const SizedBox(height: 1),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(late ? Icons.alarm_rounded : Icons.timer_outlined,
+                    size: 13, color: color),
+                const SizedBox(width: 3),
+                Text(
+                  late ? 'متأخر $clock' : 'باقي $clock',
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: color),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -22,6 +22,7 @@ with zipfile.ZipFile(apk) as archive:
         'order-alert channel osman_alerts_v4': 'osman_alerts_v4',
         'safety channel osman_safety_v1': 'osman_safety_v1',
         'phone split-screen control': 'شاشة مقسومة',
+        'merchant stop-sound action': 'إيقاف الصوت',
         'prep clock settings': 'وقت تجهيز الطلب',
         'prep clock overdue label': 'متأخر ',
     }

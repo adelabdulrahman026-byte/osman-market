@@ -225,5 +225,16 @@ class NotificationService {
     }
   }
 
+  /// Clear everything this app posted. Used when the merchant app starts, so
+  /// a looping alert left over from a previous run cannot keep sounding.
+  Future<void> cancelAll() async {
+    if (!_initialized) return;
+    try {
+      await _plugin.cancelAll();
+    } catch (error) {
+      debugPrint('Cancel all notifications failed: $error');
+    }
+  }
+
   Future<String?> registerPushToken() async => null;
 }
