@@ -127,13 +127,16 @@ build_apks:
         fi
         APK=build/app/outputs/flutter-apk/app-release.apk
         if [ "$rc" -eq 0 ] && [ -f "$APK" ]; then
-          cp "$APK" "dist/osman-market-$a-1.5.78-84-run${CI_PIPELINE_IID}.apk"
+          cp "$APK" "dist/osman-market-$a-1.5.79-85-run${CI_PIPELINE_IID}.apk"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n 1)
           "$AAPT" dump badging "$APK" > "dist/badging-$a.txt"
           if [ "$a" = merchant ]; then
             "$AAPT" dump resources "$APK" > /tmp/merchant-apk-resources.txt
             grep -E 'raw/order_alert([[:space:]]|$)' /tmp/merchant-apk-resources.txt > dist/merchant-order-alert.txt
             grep -E 'raw/safety_alert([[:space:]]|$)' /tmp/merchant-apk-resources.txt >> dist/merchant-order-alert.txt
+            # The merchant order channel's sound is raw/marimba; a missing entry
+            # is a channel that exists on the phone and stays silent.
+            grep -E 'raw/marimba([[:space:]]|$)' /tmp/merchant-apk-resources.txt >> dist/merchant-order-alert.txt
             { grep -E 'string/google_app_id' /tmp/merchant-apk-resources.txt || echo "google_app_id absent from the merchant resources"; } > dist/merchant-firebase.txt
             cat dist/merchant-firebase.txt
             python3 tool/verify_order_alert_apk.py "$APK" android/app/src/main/res/raw/order_alert.wav android/app/src/main/res/raw/safety_alert.wav >> dist/merchant-order-alert.txt
@@ -143,7 +146,7 @@ build_apks:
             customer) PKG=com.osmanmarket.osman_market ;;
             *) PKG="com.osmanmarket.osman_market.$a" ;;
           esac
-          grep -F "package: name='$PKG' versionCode='84' versionName='1.5.78'" "dist/badging-$a.txt"
+          grep -F "package: name='$PKG' versionCode='85' versionName='1.5.79'" "dist/badging-$a.txt"
           "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "$APK" > "dist/signature-$a.txt"
           grep -Fi 'certificate SHA-256 digest: 2fec995eadb47d40368d2be2a147bdfc3e382b3e62d2f96da7a0acc11159b2cd' "dist/signature-$a.txt"
           {
@@ -162,7 +165,7 @@ build_apks:
       test -z "$FAILED"
       MARKER_FAILED=""
       for a in $APPS; do
-        APK=$(ls "dist/osman-market-$a-1.5.78-84-run${CI_PIPELINE_IID}.apk" 2>/dev/null || true)
+        APK=$(ls "dist/osman-market-$a-1.5.79-85-run${CI_PIPELINE_IID}.apk" 2>/dev/null || true)
         if [ -z "$APK" ]; then
           echo "no APK to check for $a"
           MARKER_FAILED="$MARKER_FAILED $a(no-apk)"

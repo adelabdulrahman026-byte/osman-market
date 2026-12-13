@@ -9,6 +9,11 @@ import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
 
 /// One chat message on an order.
+///
+/// [kind] is 'text' for a normal message, 'substitute_offer' for the card the
+/// market sends when an item is out of stock, and 'substitute_answer' for the
+/// customer's reply to that card. A card carries its data in [payload] and
+/// points at the order line it is about through [lineId].
 class ChatMessage {
   ChatMessage({
     required this.id,
@@ -16,6 +21,9 @@ class ChatMessage {
     required this.senderRole,
     required this.body,
     required this.createdAt,
+    this.kind = 'text',
+    this.payload,
+    this.lineId = '',
   });
 
   factory ChatMessage.fromRow(Map<String, dynamic> row) => ChatMessage(
@@ -23,9 +31,13 @@ class ChatMessage {
         senderId: row['sender_id']?.toString() ?? '',
         senderRole: row['sender_role']?.toString() ?? 'customer',
         body: row['body']?.toString() ?? '',
-        createdAt:
-            DateTime.tryParse(row['created_at']?.toString() ?? '') ??
-                DateTime.now(),
+        createdAt: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+            DateTime.now(),
+        kind: row['kind']?.toString() ?? 'text',
+        payload: row['payload'] is Map
+            ? Map<String, dynamic>.from(row['payload'] as Map)
+            : null,
+        lineId: row['line_id']?.toString() ?? '',
       );
 
   final String id;
@@ -33,6 +45,283 @@ class ChatMessage {
   final String senderRole;
   final String body;
   final DateTime createdAt;
+  final String kind;
+  final Map<String, dynamic>? payload;
+  final String lineId;
+
+  bool get isSubstituteOffer => kind == 'substitute_offer';
+  bool get isSubstituteAnswer => kind == 'substitute_answer';
+
+  /// The options the market offered, in the order it offered them.
+  List<Map<String, dynamic>> get options {
+    final raw = payload?['options'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((option) => Map<String, dynamic>.from(option))
+        .toList(growable: false);
+  }
+
+  String get productName => payload?['product_name']?.toString() ?? '';
+}
+
+/// One message bubble, including the substitution card.
+///
+/// The card is the offer itself: the sold-out item, each substitute with its
+/// price and a «موافق» button, and one «مش عايزه» for the whole offer. Once
+/// [answer] is set the card collapses to «تم الرد» and the answer text, so a
+/// second answer is not possible from here.
+class OrderChatBubble extends StatelessWidget {
+  const OrderChatBubble({
+    super.key,
+    required this.message,
+    required this.mine,
+    this.answer,
+    this.busy = false,
+    this.onAccept,
+    this.onReject,
+  });
+
+  final ChatMessage message;
+  final bool mine;
+  final ChatMessage? answer;
+  final bool busy;
+  final void Function(int optionIndex, String productId)? onAccept;
+  final VoidCallback? onReject;
+
+  @override
+  Widget build(BuildContext context) {
+    if (message.isSubstituteOffer) return _offerCard(context);
+    return _textBubble(context);
+  }
+
+  Color get _roleColor => switch (message.senderRole) {
+        'driver' => kMint,
+        'merchant' => kViolet,
+        _ => kInkSoft,
+      };
+
+  String get _roleLabel => switch (message.senderRole) {
+        'driver' => 'الكابتن',
+        'merchant' => 'المتجر',
+        _ => 'العميل',
+      };
+
+  Widget _textBubble(BuildContext context) {
+    final color = mine ? kBlue : _roleColor;
+    return Align(
+      alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
+        decoration: BoxDecoration(
+          color: mine ? color : kCard,
+          borderRadius: BorderRadius.circular(16),
+          border: mine ? null : Border.all(color: kLine),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (!mine)
+              Text(
+                _roleLabel,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                ),
+              ),
+            Text(
+              message.body,
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.5,
+                color: mine ? Colors.white : kInk,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              clockTime(message.createdAt),
+              style: TextStyle(
+                fontSize: 8.5,
+                color: mine ? Colors.white70 : kMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _offerCard(BuildContext context) {
+    final answered = answer != null;
+    final options = message.options;
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.82,
+        ),
+        decoration: BoxDecoration(
+          color: kCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: answered ? kMint : kViolet, width: 1.4),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(
+                  _roleLabel,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
+                    color: kViolet,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                const Text('🔄', style: TextStyle(fontSize: 11)),
+                const SizedBox(width: 4),
+                const Text(
+                  'عرض بديل',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    color: kViolet,
+                  ),
+                ),
+              ],
+            ),
+            if (message.productName.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                '«${message.productName}» مش متوفر',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: kInkSoft,
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            if (answered)
+              _answeredState()
+            else ...[
+              for (var i = 0; i < options.length; i++)
+                _optionRow(i, options[i]),
+              if (onReject != null) ...[
+                const SizedBox(height: 2),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: SoftButton(
+                    label: 'مش عايزه',
+                    // A refusal reads rose everywhere else in this app.
+                    color: kRose,
+                    onTap: busy ? null : onReject,
+                  ),
+                ),
+              ],
+            ],
+            const SizedBox(height: 6),
+            Text(
+              clockTime(message.createdAt),
+              style: const TextStyle(fontSize: 8.5, color: kMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _answeredState() {
+    return Row(
+      children: [
+        const Text('✅', style: TextStyle(fontSize: 12)),
+        const SizedBox(width: 6),
+        const Text(
+          'تم الرد',
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w900,
+            color: kMint,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            answer?.body ?? '',
+            style: const TextStyle(
+              fontSize: 11,
+              height: 1.4,
+              color: kInkSoft,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _optionRow(int index, Map<String, dynamic> option) {
+    final name = option['name']?.toString() ?? '';
+    final price = option['price'];
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: kBg,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: kLine),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '«$name»',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: kInk,
+                  ),
+                ),
+                if (price is num)
+                  Text(
+                    egp(price),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      color: kBlue,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (onAccept != null) ...[
+            const SizedBox(width: 8),
+            PrimaryButton(
+              label: 'موافق',
+              height: 34,
+              expand: false,
+              onTap: busy
+                  ? null
+                  : () => onAccept!(
+                        index,
+                        option['product_id']?.toString() ?? '',
+                      ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 /// Order chat — shared by the customer app, the market app and the delivery
@@ -62,6 +351,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
   RealtimeChannel? _channel;
   bool _loading = true;
   bool _sending = false;
+  String _busyLineId = '';
 
   @override
   void initState() {
@@ -129,6 +419,63 @@ class _OrderChatPageState extends State<OrderChatPage> {
     }
   }
 
+  /// Answer a substitution card. The server settles the line and recomputes
+  /// the order; a second answer comes back as already_answered, which we show
+  /// as a quiet note rather than an error.
+  Future<void> _answer(
+    ChatMessage card, {
+    required bool accept,
+    int optionIndex = 0,
+    String productId = '',
+  }) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || card.lineId.isEmpty) return;
+    setState(() => _busyLineId = card.lineId);
+    final response = await supabase.invoke('respond-substitution', {
+      'order_id': widget.orderId,
+      'line_id': card.lineId,
+      'accept': accept,
+      // The product id is the safe key: the function matches it against the
+      // line's own options, so a difference in list order cannot pick the
+      // wrong substitute. The index is the fallback for an option with no id.
+      if (accept && productId.isNotEmpty)
+        'option_product_id': productId
+      else if (accept)
+        'option_index': optionIndex,
+    });
+    if (!mounted) return;
+    setState(() => _busyLineId = '');
+    if (response == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              supabase.lastError ?? 'تعذر إرسال ردك — جرّب تاني',
+            ),
+          ),
+        );
+    } else if (response['already_answered'] == true) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text('تم الرد على العرض بالفعل')),
+        );
+    }
+    unawaited(_load());
+  }
+
+  /// The answer message for an offer card, when the customer already answered.
+  ChatMessage? _answerFor(ChatMessage card) {
+    if (card.lineId.isEmpty) return null;
+    for (final message in _messages) {
+      if (message.isSubstituteAnswer && message.lineId == card.lineId) {
+        return message;
+      }
+    }
+    return null;
+  }
+
   @override
   void dispose() {
     final channel = _channel;
@@ -153,7 +500,11 @@ class _OrderChatPageState extends State<OrderChatPage> {
         foregroundColor: Colors.white,
         title: Text(
           widget.title,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w900,
+          ),
         ),
       ),
       body: Column(
@@ -207,61 +558,23 @@ class _OrderChatPageState extends State<OrderChatPage> {
 
   Widget _bubble(ChatMessage message) {
     final mine = _isMine(message);
-    final color = mine
-        ? kBlue
-        : switch (message.senderRole) {
-            'driver' => kMint,
-            'merchant' => kViolet,
-            _ => kInkSoft,
-          };
-    return Align(
-      alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.75,
-        ),
-        decoration: BoxDecoration(
-          color: mine ? color : kCard,
-          borderRadius: BorderRadius.circular(16),
-          border: mine ? null : Border.all(color: kLine),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!mine)
-              Text(
-                switch (message.senderRole) {
-                  'driver' => 'الكابتن',
-                  'merchant' => 'المتجر',
-                  _ => 'العميل',
-                },
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                  color: color,
-                ),
-              ),
-            Text(
-              message.body,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.5,
-                color: mine ? Colors.white : kInk,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              clockTime(message.createdAt),
-              style: TextStyle(
-                fontSize: 8.5,
-                color: mine ? Colors.white70 : kMuted,
-              ),
-            ),
-          ],
-        ),
-      ),
+    final isCard = message.isSubstituteOffer;
+    return OrderChatBubble(
+      message: message,
+      mine: mine,
+      answer: isCard ? _answerFor(message) : null,
+      busy: _busyLineId == message.lineId,
+      onAccept: isCard && widget.myRole == 'customer'
+          ? (index, productId) => _answer(
+                message,
+                accept: true,
+                optionIndex: index,
+                productId: productId,
+              )
+          : null,
+      onReject: isCard && widget.myRole == 'customer'
+          ? () => _answer(message, accept: false)
+          : null,
     );
   }
 }

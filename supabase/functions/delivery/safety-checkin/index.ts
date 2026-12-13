@@ -82,108 +82,37 @@ const TRIGGER_TEXT: Record<string, string> = {
   stationary: "مفيش حركة أكتر من ٥ دقايق",
 };
 
-function b64url(input: string | Uint8Array): string {
-  const text = typeof input === "string"
-    ? input
-    : String.fromCharCode(...input);
-  return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-/** OAuth2 access token for FCM from the service-account JSON, or null. */
-async function fcmToken(): Promise<{ token: string; projectId: string } | null> {
-  // The project secret is FIREBASE_SERVICE_ACCOUNT; FCM_SERVICE_ACCOUNT is kept
-  // as a fallback for a deployment that renamed it. Reading only the second name
-  // silently skipped every push.
-  const raw = Deno.env.get("FCM_SERVICE_ACCOUNT") ??
-    Deno.env.get("FIREBASE_SERVICE_ACCOUNT");
-  if (!raw) return null;
+/**
+ * Hand the push to send-push, the one place that talks to FCM. Best effort by
+ * design: a push that fails must never cost the caller its record, so this
+ * returns the number sent and swallows everything else.
+ */
+async function sendPush(payload: {
+  app: string;
+  phones: string[];
+  title: string;
+  body: string;
+  channel_id: string;
+  data?: Record<string, string>;
+  notification_id?: string;
+}): Promise<number> {
   try {
-    const creds = JSON.parse(raw);
-    const now = Math.floor(Date.now() / 1000);
-    const unsigned = `${b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${
-      b64url(JSON.stringify({
-        iss: creds.client_email,
-        scope: "https://www.googleapis.com/auth/firebase.messaging",
-        aud: "https://oauth2.googleapis.com/token",
-        iat: now,
-        exp: now + 3600,
-      }))
-    }`;
-    const pem = (creds.private_key as string)
-      .replace("-----BEGIN PRIVATE KEY-----", "")
-      .replace("-----END PRIVATE KEY-----", "")
-      .replace(/\s+/g, "");
-    const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
-    const key = await crypto.subtle.importKey(
-      "pkcs8",
-      der,
-      { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-      false,
-      ["sign"],
-    );
-    const signature = new Uint8Array(
-      await crypto.subtle.sign(
-        "RSASSA-PKCS1-v1_5",
-        key,
-        new TextEncoder().encode(unsigned),
-      ),
-    );
-    const assertion = `${unsigned}.${b64url(signature)}`;
-    const response = await fetch("https://oauth2.googleapis.com/token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: new URLSearchParams({
-        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-        assertion,
-      }),
-    });
-    const data = await response.json();
-    if (!data.access_token) return null;
-    return { token: data.access_token, projectId: creds.project_id };
-  } catch (_) {
-    return null;
-  }
-}
-
-async function pushToMerchants(
-  tokens: string[],
-  title: string,
-  body: string,
-  orderId: string,
-): Promise<number> {
-  if (!tokens.length) return 0;
-  const auth = await fcmToken();
-  if (!auth) return 0;
-  let sent = 0;
-  for (const token of tokens) {
-    try {
-      const response = await fetch(
-        `https://fcm.googleapis.com/v1/projects/${auth.projectId}/messages:send`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${auth.token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            message: {
-              token,
-              notification: { title, body },
-              data: { order_id: orderId, kind: "safety" },
-              android: {
-                priority: "high",
-                notification: { channel_id: "osman_alerts", sound: "alert_loop" },
-              },
-            },
-          }),
+    const res = await fetch(
+      `${Deno.env.get("SUPABASE_URL")}/functions/v1/send-push`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
+          "Content-Type": "application/json",
         },
-      );
-      if (response.ok) sent++;
-    } catch (_) {
-      /* One bad token must not stop the rest. */
-    }
+        body: JSON.stringify(payload),
+      },
+    );
+    const data = await res.json().catch(() => ({}));
+    return typeof data.sent === "number" ? data.sent : 0;
+  } catch (_) {
+    return 0;
   }
-  return sent;
 }
 
 Deno.serve(async (req) => {
@@ -299,17 +228,16 @@ Deno.serve(async (req) => {
       .map((m: any) => m.phone)
       .filter((p: any) => typeof p === "string" && p.length > 0);
     if (phones.length) {
-      const { data: devices } = await admin
-        .from("device_tokens")
-        .select("token")
-        .in("phone", phones)
-        .eq("app", "merchant");
-      pushed = await pushToMerchants(
-        (devices ?? []).map((d: any) => d.token).filter(Boolean),
+      pushed = await sendPush({
+        app: "merchant",
+        phones,
         title,
-        text,
-        orderId,
-      );
+        body: text,
+        // The merchant app's siren channel: res/raw/safety_alert. Naming a
+        // channel the app never created would fall back to the default sound.
+        channel_id: "osman_safety_v1",
+        data: { type: "safety", order_id: orderId },
+      });
     }
   } catch (_) {
     /* Push is best-effort; the record and the in-app rows already landed. */

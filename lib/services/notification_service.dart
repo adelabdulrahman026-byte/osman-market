@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -28,7 +29,33 @@ class NotificationService {
   @visibleForTesting
   static void Function(int id, String title, String body)? debugRecorder;
 
-  Future<void> init() async {
+  /// Called when the customer taps a notification, with the data block the
+  /// payload carried. The app decides where that goes.
+  static void Function(Map<String, dynamic> data)? onOpen;
+
+  /// The data block inside a notification payload: a JSON object of the push's
+  /// own data, or a bare order id from an older notification.
+  static Map<String, dynamic>? dataFromPayload(String? payload) {
+    final raw = payload?.trim() ?? '';
+    if (raw.isEmpty) return null;
+    if (raw.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      } catch (_) {
+        // Not JSON after all: fall through and treat it as an id.
+      }
+    }
+    return {'type': 'order', 'order_id': raw};
+  }
+
+  /// Which app this is: customer, merchant or delivery. Each variant gets its
+  /// own channel ids so two apps on one phone never share a channel, and the
+  /// sound that plays is the one that variant needs.
+  String _variant = 'customer';
+
+  Future<void> init({String appVariant = 'customer'}) async {
+    _variant = appVariant;
     if (kIsWeb || _initialized) return;
     try {
       const android = AndroidInitializationSettings('@mipmap/ic_launcher');
@@ -43,10 +70,20 @@ class NotificationService {
           iOS: darwin,
           macOS: darwin,
         ),
+        onDidReceiveNotificationResponse: (response) {
+          final data = dataFromPayload(response.payload);
+          if (data != null) onOpen?.call(data);
+        },
       );
       _initialized = true;
       await _createChannels();
       await _requestPermissions();
+      // A tap that launched the app arrives here, not through the callback.
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp ?? false) {
+        final data = dataFromPayload(launch?.notificationResponse?.payload);
+        if (data != null) onOpen?.call(data);
+      }
     } catch (error) {
       debugPrint('Local notifications unavailable: $error');
       _initialized = false;
@@ -56,42 +93,94 @@ class NotificationService {
   /// Channels have to exist before a push arrives: a remote notification that
   /// names a channel the app never created lands on Android's fallback channel
   /// with the default sound, which is why a backgrounded alert used to arrive
-  /// silently. Create them all at start.
+  /// silently. Create this variant's channels at start.
+  ///
+  /// Ids are settled with the merchant side:
+  ///   customer: osman_updates, osman_customer_chime_v2
+  ///   merchant: osman_alerts_v4, osman_safety_v1
+  ///   delivery: osman_delivery_orders
+  /// Android keeps the first sound a channel id is created with, so a new sound
+  /// needs a new id, never an edit.
   Future<void> _createChannels() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       final android = _plugin.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       if (android == null) return;
-      const channels = <AndroidNotificationChannel>[
-        AndroidNotificationChannel(
-          'osman_updates',
-          'تحديثات عثمان ماركت',
-          description: 'تحديثات الطلبات والعروض والزون',
-          importance: Importance.max,
-        ),
-        AndroidNotificationChannel(
-          'osman_alerts',
-          'تنبيهات عثمان ماركت المهمة',
-          description: 'طلبات جديدة وأحداث دفع وتبديل — بصوت متكرر',
-          importance: Importance.max,
-          sound: RawResourceAndroidNotificationSound('alert_loop'),
-        ),
-        AndroidNotificationChannel(
-          'osman_customer_chime_v2',
-          'تنبيهات طلباتك',
-          description: 'تأكيد الطلب وتحديثات الدفع والتبديل',
-          importance: Importance.high,
-          sound: RawResourceAndroidNotificationSound('order_confirmed'),
-        ),
-      ];
-      for (final channel in channels) {
+      for (final channel in _channelsFor(_variant)) {
         await android.createNotificationChannel(channel);
       }
     } catch (error) {
       debugPrint('Creating notification channels failed: $error');
     }
   }
+
+  List<AndroidNotificationChannel> _channelsFor(String variant) {
+    switch (variant) {
+      case 'merchant':
+        return const [
+          AndroidNotificationChannel(
+            'osman_alerts_v4',
+            'طلبات المتجر',
+            description: 'طلب جديد وصوت الطلبات',
+            importance: Importance.max,
+            sound: RawResourceAndroidNotificationSound('marimba'),
+          ),
+          AndroidNotificationChannel(
+            'osman_safety_v1',
+            'تنبيه سلامة الكابتن',
+            description: 'صافرة تنبيه لما كابتن يبعت إنه في خطر',
+            importance: Importance.max,
+            sound: RawResourceAndroidNotificationSound('safety_alert'),
+          ),
+        ];
+      case 'delivery':
+        return const [
+          AndroidNotificationChannel(
+            'osman_delivery_orders',
+            'طلبات التوصيل',
+            description: 'طلب جديد جاهز للاستلام',
+            importance: Importance.max,
+            sound: RawResourceAndroidNotificationSound('alert_loop'),
+          ),
+        ];
+      default:
+        return const [
+          AndroidNotificationChannel(
+            'osman_updates',
+            'تحديثات عثمان ماركت',
+            description: 'تحديثات الطلبات والعروض والزون',
+            importance: Importance.max,
+          ),
+          AndroidNotificationChannel(
+            'osman_customer_chime_v2',
+            'تنبيهات طلباتك',
+            description: 'تأكيد الطلب وتحديثات الدفع والتبديل',
+            importance: Importance.high,
+            sound: RawResourceAndroidNotificationSound('order_confirmed'),
+          ),
+        ];
+    }
+  }
+
+  /// The channel this variant uses for ordinary updates.
+  String get _updatesChannel => switch (_variant) {
+        'merchant' => 'osman_alerts_v4',
+        'delivery' => 'osman_delivery_orders',
+        _ => 'osman_updates',
+      };
+
+  /// The channel this variant uses for its louder alert.
+  ///
+  /// The merchant rings new orders and low stock on the order channel, whose
+  /// sound is the marimba; osman_safety_v1 stays the captain-safety siren that
+  /// the server names when it pushes a driver's emergency, so a routine order
+  /// never plays the siren.
+  String get _alertChannel => switch (_variant) {
+        'merchant' => 'osman_alerts_v4',
+        'delivery' => 'osman_delivery_orders',
+        _ => 'osman_updates',
+      };
 
   Future<void> _requestPermissions() async {
     try {
@@ -111,6 +200,9 @@ class NotificationService {
     required String title,
     required String body,
     String? payload,
+    /// A push may name its own channel; otherwise this variant's channel wins.
+    String? channelId,
+    String? channelName,
   }) async {
     if (!_initialized) return;
     try {
@@ -120,8 +212,8 @@ class NotificationService {
         body,
         NotificationDetails(
           android: AndroidNotificationDetails(
-            'osman_updates',
-            'تحديثات عثمان ماركت',
+            channelId ?? _updatesChannel,
+            channelName ?? 'تحديثات عثمان ماركت',
             channelDescription: 'تحديثات الطلبات والعروض والزون',
             importance: Importance.max,
             priority: Priority.high,
@@ -168,9 +260,10 @@ class NotificationService {
         NotificationDetails(
           android: soft
               ? AndroidNotificationDetails(
-                  // Customer app: one short soft chime, no looping. New channel
-                  // id because Android keeps the first sound of a channel.
-                  'osman_customer_chime_v2',
+                  // One short soft chime, no looping.
+                  _variant == 'customer'
+                      ? 'osman_customer_chime_v2'
+                      : _updatesChannel,
                   'تنبيهات طلباتك',
                   channelDescription: 'تأكيد الطلب وتحديثات الدفع والتبديل',
                   importance: Importance.high,
@@ -181,7 +274,7 @@ class NotificationService {
                       'order_confirmed'),
                 )
               : AndroidNotificationDetails(
-            'osman_alerts_v4',
+            _alertChannel,
             'تنبيهات عثمان ماركت المهمة',
             channelDescription: 'طلبات جديدة وأحداث دفع وتبديل — بصوت متكرر',
             importance: Importance.max,

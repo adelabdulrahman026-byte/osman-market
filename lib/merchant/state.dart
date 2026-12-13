@@ -545,7 +545,7 @@ class MerchantState extends ChangeNotifier {
 
   Future<void> boot() async {
     await SupabaseService.instance.init();
-    await NotificationService.instance.init();
+    await NotificationService.instance.init(appVariant: 'merchant');
     // A leftover looping alert from a previous run must not keep ringing now
     // that the market is looking at the app.
     unawaited(NotificationService.instance.cancelAll());

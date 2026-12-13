@@ -264,7 +264,7 @@ class AppState extends ChangeNotifier {
   Future<void> _bootWork() async {
     await StorageService.init();
     await SupabaseService.instance.init(customerAuth: true);
-    await NotificationService.instance.init();
+    await NotificationService.instance.init(appVariant: 'customer');
     unawaited(PushService.init(appVariant: 'customer'));
     _restore();
     if (!AppConfig.isDemo &&

@@ -385,6 +385,12 @@ create table if not exists public.order_messages (
   sender_id uuid not null references public.profiles (id),
   sender_role text not null check (sender_role in ('customer','merchant','driver')),
   body text not null,
+  -- A substitute offer is a card, not a sentence: kind says which, payload
+  -- carries the options, and line_id ties the card to the order line it is
+  -- about so the customer's answer can close it.
+  kind text not null default 'text',
+  payload jsonb,
+  line_id uuid references public.order_lines (id) on delete cascade,
   created_at timestamptz not null default now()
 );
 create index if not exists order_messages_order_idx on public.order_messages (order_id, created_at);

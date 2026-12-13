@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +23,39 @@ class PushService {
   PushService._();
 
   static bool _started = false;
+
+  /// Registered by the app once it has a BuildContext, with the data block of
+  /// the push that was tapped. The contract is the market's: `type` says what
+  /// happened, `order_id` says which order, `line_id` when a line applies, and
+  /// an unrecognised type is ignored by the handler.
+  static void Function(Map<String, dynamic> data)? onOpen;
+
+  /// A tap that arrived before anything registered, kept so it can be taken
+  /// exactly once when the app is ready.
+  static Map<String, dynamic>? _pendingOpen;
+
+  /// Hands a tapped push to the registered handler, or keeps it for the first
+  /// one. Anything without an order is not openable and is dropped.
+  static void deliver(Map<String, dynamic> data) {
+    if ((data['order_id']?.toString().trim() ?? '').isEmpty) return;
+    final handler = onOpen;
+    if (handler != null) {
+      handler(data);
+      return;
+    }
+    _pendingOpen = Map<String, dynamic>.from(data);
+  }
+
+  /// The tap that came in before the app could take it. Clears as it returns,
+  /// so the same tap can never open two pages.
+  static Map<String, dynamic>? takePendingOpen() {
+    final data = _pendingOpen;
+    _pendingOpen = null;
+    return data;
+  }
+
+  /// Test seam: forget any stored tap.
+  static void clearPendingOpenForTest() => _pendingOpen = null;
   static String? _phone;
   static String _appVariant = 'customer';
 
@@ -40,6 +75,9 @@ class PushService {
     _phone = _sessionPhone();
     try {
       await Firebase.initializeApp();
+      // A tapped local notification (a mirrored foreground push) comes back
+      // through the same door as a tray tap.
+      NotificationService.onOpen = deliver;
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
       await messaging.setAutoInitEnabled(true);
@@ -50,7 +88,8 @@ class PushService {
         onError: (Object e) => debugPrint('PushService token refresh: $e'),
       );
       // Foreground: FCM does not show a tray notification while the app is
-      // open, so mirror it into a local system notification ourselves.
+      // open, so mirror it into a local system notification ourselves, on the
+      // channel the server named so the sound matches the server-side send.
       FirebaseMessaging.onMessage.listen((message) {
         final n = message.notification;
         if (n == null) return;
@@ -59,9 +98,21 @@ class PushService {
               DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
           title: n.title ?? 'عثمان ماركت',
           body: n.body ?? '',
-          payload: message.data['order_id']?.toString(),
+          payload: message.data.isEmpty ? null : jsonEncode(message.data),
+          channelId: _channelFor(message),
+          channelName: _channelFor(message) == kOrderChimeChannel
+              ? 'تأكيد الطلب والبدائل'
+              : 'تحديثات عثمان ماركت',
         );
       });
+      // Tapped while the app was in the background: the handler is already
+      // registered, so it is called at once.
+      FirebaseMessaging.onMessageOpenedApp
+          .listen((message) => deliver(message.data));
+      // Tapped while the app was closed: this is what launched it, and nothing
+      // may be registered yet, so deliver() keeps it until takePendingOpen().
+      final initial = await messaging.getInitialMessage();
+      if (initial != null) deliver(initial.data);
     } catch (e) {
       debugPrint('PushService init skipped: $e');
     }
@@ -86,6 +137,22 @@ class PushService {
     final phone = _sessionPhone();
     if (phone == null) return;
     await sync(phone);
+  }
+
+  /// The market's order-confirmed and substitution channel, so a card arriving
+  /// sounds like the event it is rather than like a general update.
+  static const String kOrderChimeChannel = 'osman_customer_chime_v2';
+
+  static String _channelFor(RemoteMessage message) {
+    final named = message.data['channel_id']?.toString() ?? '';
+    if (named.isNotEmpty) return named;
+    final type = message.data['type']?.toString().toLowerCase() ?? '';
+    if (type == 'substitution' ||
+        type == 'substitute_offer' ||
+        type == 'order_confirmed') {
+      return kOrderChimeChannel;
+    }
+    return 'osman_updates';
   }
 
   /// Call after a successful login so the token is tied to the account phone.
@@ -132,8 +199,9 @@ class PushService {
         'phone': phone,
         'token': token,
         'app': _appVariant,
-        'platform':
-            defaultTargetPlatform == TargetPlatform.android ? 'android' : 'other',
+        'platform': defaultTargetPlatform == TargetPlatform.android
+            ? 'android'
+            : 'other',
         'updated_at': DateTime.now().toIso8601String(),
       }, onConflict: 'token');
     } catch (e) {

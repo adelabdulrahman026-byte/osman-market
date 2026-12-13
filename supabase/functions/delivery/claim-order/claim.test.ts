@@ -3,7 +3,7 @@
 //
 //   deno test -A supabase/functions/delivery/claim-order/claim.test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { CLAIMABLE, claimOrder } from "./claim.ts";
+import { CLAIMABLE, claimOrder } from "./index.ts";
 
 type Call = {
   table: string;

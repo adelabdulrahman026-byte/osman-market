@@ -1,12 +1,10 @@
 // Shoots the signed-out tabs at phone width so the pixels can be checked, not
 // just the widget tree.
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/core/theme.dart';
 import 'package:osman_market/models.dart';
@@ -17,20 +15,7 @@ import 'package:osman_market/state/app_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'pump_helper.dart';
-
-Future<void> _fonts() async {
-  Future<ByteData> f(String p) async =>
-      ByteData.view(Uint8List.fromList(await File(p).readAsBytes()).buffer);
-  final l = FontLoader('Tajawal');
-  for (final w in ['Regular', 'Medium', 'Bold', 'ExtraBold', 'Black']) {
-    l.addFont(f('assets/fonts/Tajawal-$w.ttf'));
-  }
-  await l.load();
-  final m = FontLoader('MaterialIcons')
-    ..addFont(f(
-        '/home/sandbox/work/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'));
-  await m.load();
-}
+import 'shot_fonts.dart';
 
 Future<void> _snap(WidgetTester tester, String name) async {
   await tester.runAsync(() async {
@@ -53,7 +38,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.runAsync(_fonts);
+    await tester.runAsync(loadShotFonts);
 
     final state = AppState();
     state.phase = AppPhase.ready;

@@ -254,7 +254,7 @@ class DeliveryState extends ChangeNotifier {
   Future<void> boot() async {
     await StorageService.init();
     await SupabaseService.instance.init();
-    await NotificationService.instance.init();
+    await NotificationService.instance.init(appVariant: 'delivery');
     unawaited(PushService.init(appVariant: 'delivery'));
     if (!AppConfig.isDemo && await _hasRole('driver')) {
       authReady = true;

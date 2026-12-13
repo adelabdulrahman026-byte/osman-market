@@ -7,6 +7,7 @@ import '../models.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../services/order_chat_badges.dart';
+import '../services/push_service.dart';
 import '../widgets/motion.dart';
 import '../widgets/ui.dart';
 import '../chat/chat_page.dart';
@@ -22,6 +23,10 @@ class OrdersPage extends StatefulWidget {
 }
 
 class _OrdersPageState extends State<OrdersPage> {
+  /// Held so the hook can be removed without guessing at a tear-off's identity.
+  late final void Function(Map<String, dynamic> data) _pushHandler =
+      _openFromPush;
+
   @override
   void initState() {
     super.initState();
@@ -30,6 +35,43 @@ class _OrdersPageState extends State<OrdersPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) AppScope.of(context, listen: false).startOrderChatWatch();
     });
+    // This page owns the order chat, so it owns the door a tapped push comes
+    // through. A substitution offer lands in that order's chat; a tap that
+    // arrived before this page existed is taken here, once.
+    PushService.onOpen = _pushHandler;
+    final pending = PushService.takePendingOpen();
+    if (pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openFromPush(pending);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(PushService.onOpen, _pushHandler)) PushService.onOpen = null;
+    super.dispose();
+  }
+
+  /// A substitution offer means the customer has a decision waiting in the
+  /// chat. Any other type is not ours to open and is ignored.
+  void _openFromPush(Map<String, dynamic> data) {
+    final type = (data['type'] ?? '').toString().toLowerCase();
+    final orderId = (data['order_id'] ?? '').toString().trim();
+    if (orderId.isEmpty) return;
+    if (type != 'substitution' && type != 'substitute_offer') return;
+    final state = AppScope.of(context, listen: false);
+    final order = state.orders.where((o) => o.id == orderId).firstOrNull;
+    final title = order == null ? 'محادثة الطلب' : 'محادثة طلب ${order.code}';
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderChatPage(
+          orderId: orderId,
+          title: title,
+          myRole: 'customer',
+        ),
+      ),
+    );
   }
 
   bool _showPast = false;
@@ -98,9 +140,7 @@ class _OrdersPageState extends State<OrdersPage> {
                   padding: const EdgeInsets.only(top: 26),
                   child: EmptyState(
                     emoji: _showPast ? '🧾' : '🛍️',
-                    title: _showPast
-                        ? 'مفيش طلبات سابقة'
-                        : 'مفيش طلبات جارية',
+                    title: _showPast ? 'مفيش طلبات سابقة' : 'مفيش طلبات جارية',
                     body: _showPast
                         ? 'أول ما تخلص أول طلب، هتلاقيه هنا مع كل التفاصيل.'
                         : 'اختار اللي نفسك فيه من الأقسام، وطلبك هيظهر هنا لحظة بلحظة.',
@@ -118,23 +158,24 @@ class _OrdersPageState extends State<OrdersPage> {
                   itemBuilder: (context, index) {
                     final order = items[index];
                     return FadeSlideIn(
-                        delay: Duration(milliseconds: 70 * (index < 8 ? index : 8)),
+                        delay: Duration(
+                            milliseconds: 70 * (index < 8 ? index : 8)),
                         child: _OrderCard(
-                      order: order,
-                      onTap: () => _open(order),
-                      onTrack: () => _open(order),
-                      onReorder: order.status == OrderStatus.delivered
-                          ? () {
-                              state.reorder(order);
-                              state.selectTab(2);
-                            }
-                          : null,
-                      onComplain: () =>
-                          showComplaintSheet(context, orderCode: order.code),
-                      onChat: () => _openChat(order),
-                      unreadChat:
-                          OrderChatBadges.instance.unreadFor(order.id),
-                    ));
+                          order: order,
+                          onTap: () => _open(order),
+                          onTrack: () => _open(order),
+                          onReorder: order.status == OrderStatus.delivered
+                              ? () {
+                                  state.reorder(order);
+                                  state.selectTab(2);
+                                }
+                              : null,
+                          onComplain: () => showComplaintSheet(context,
+                              orderCode: order.code),
+                          onChat: () => _openChat(order),
+                          unreadChat:
+                              OrderChatBadges.instance.unreadFor(order.id),
+                        ));
                   },
                 ),
               ),
@@ -189,7 +230,8 @@ class _OrdersPageState extends State<OrdersPage> {
                 TextButton(
                   onPressed: state.syncOrdersToServer,
                   child: const Text('إرسال',
-                      style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                      style: TextStyle(
+                          fontSize: 11.5, fontWeight: FontWeight.w800)),
                 ),
               ],
             ),
@@ -431,13 +473,13 @@ class _OrderCard extends StatelessWidget {
   final int unreadChat;
 
   Color get _statusColor => switch (order.status) {
-    OrderStatus.awaitingMerchant => kAmber,
-    OrderStatus.confirmed => kBlue,
-    OrderStatus.preparing => kViolet,
-    OrderStatus.onTheWay => kSky,
-    OrderStatus.delivered => kMint,
-    OrderStatus.cancelled => kRose,
-  };
+        OrderStatus.awaitingMerchant => kAmber,
+        OrderStatus.confirmed => kBlue,
+        OrderStatus.preparing => kViolet,
+        OrderStatus.onTheWay => kSky,
+        OrderStatus.delivered => kMint,
+        OrderStatus.cancelled => kRose,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -451,9 +493,7 @@ class _OrderCard extends StatelessWidget {
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: active
-                ? _statusColor.withValues(alpha: .18)
-                : kLine,
+            color: active ? _statusColor.withValues(alpha: .18) : kLine,
           ),
           boxShadow: kShadowSoft,
         ),
@@ -522,14 +562,14 @@ class _OrderCard extends StatelessWidget {
             Row(
               children: [
                 ...order.lines.take(3).map(
-                  (line) => Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text(
-                      line.product.emoji,
-                      style: const TextStyle(fontSize: 18),
+                      (line) => Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(
+                          line.product.emoji,
+                          style: const TextStyle(fontSize: 18),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
                 if (order.lines.length > 3)
                   Text(
                     '+${order.lines.length - 3}',
@@ -714,12 +754,12 @@ class _MiniTracker extends StatelessWidget {
     final step = order.status == OrderStatus.awaitingMerchant
         ? 0
         : order.status == OrderStatus.confirmed
-        ? 1
-        : order.status == OrderStatus.preparing
-        ? 1
-        : order.status == OrderStatus.onTheWay
-        ? 2
-        : 3;
+            ? 1
+            : order.status == OrderStatus.preparing
+                ? 1
+                : order.status == OrderStatus.onTheWay
+                    ? 2
+                    : 3;
     return Row(
       children: List.generate(labels.length, (index) {
         final done = index < step;
@@ -756,23 +796,24 @@ class _MiniTracker extends StatelessWidget {
                             size: 9,
                           )
                         : current
-                        ? Center(
-                            child: Container(
-                              width: 5,
-                              height: 5,
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          )
-                        : null,
+                            ? Center(
+                                child: Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              )
+                            : null,
                   ),
                   if (index < labels.length - 1)
                     Expanded(
                       child: Container(
                         height: 3,
-                        color: index < step ? kBlue.withValues(alpha: .55) : kLine,
+                        color:
+                            index < step ? kBlue.withValues(alpha: .55) : kLine,
                       ),
                     ),
                 ],
