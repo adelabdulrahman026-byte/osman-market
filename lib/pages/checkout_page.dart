@@ -219,17 +219,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  ..._visibleMethods
-                      .map(
-                        (method) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _PaymentTile(
-                            method: method,
-                            selected: _method == method,
-                            onTap: () => setState(() => _method = method),
-                          ),
-                        ),
+                  ..._visibleMethods.map(
+                    (method) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _PaymentTile(
+                        method: method,
+                        selected: _method == method,
+                        onTap: () => setState(() => _method = method),
                       ),
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   _protectionCard(state),
                   const SizedBox(height: 18),
@@ -331,9 +330,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   /// seed the app boots with.
   bool _hasRealAddress(AppState state) {
     final a = state.address;
-    return a.hasPin ||
-        a.id.isNotEmpty ||
-        state.savedAddresses.isNotEmpty;
+    return a.hasPin || a.id.isNotEmpty || state.savedAddresses.isNotEmpty;
   }
 
   /// A phone number can end up in the receiver field. It must never be printed
@@ -362,9 +359,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
             : 'حدد موقعك';
     // The zone line belongs to the address itself, not to whatever zone the
     // last lookup left on the state.
-    final zone = state.zones
-        .where((z) => z.name == a.zoneName)
-        .firstOrNull;
+    final zone = state.zones.where((z) => z.name == a.zoneName).firstOrNull;
     return AppCard(
       padding: EdgeInsets.zero,
       child: InkWell(
@@ -430,7 +425,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
               const SizedBox(height: 2),
               Text(
                 sub,
-                style: const TextStyle(fontSize: 10.5, color: kMuted, height: 1.5),
+                style:
+                    const TextStyle(fontSize: 10.5, color: kMuted, height: 1.5),
               ),
               if (has && (zone != null || a.zoneName.isNotEmpty)) ...[
                 const SizedBox(height: 8),
@@ -798,7 +794,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
               child: Text(
                 'كود ${state.promoCode} بيتحسب على السيرفر وقت تأكيد الطلب، '
                 'والإجمالي النهائي بيظهر في الطلب.',
-                style: const TextStyle(fontSize: 9.5, color: kMuted, height: 1.6),
+                style:
+                    const TextStyle(fontSize: 9.5, color: kMuted, height: 1.6),
               ),
             ),
         ],
@@ -820,7 +817,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
     }
     if (choice.startsWith('edit:')) {
       final id = choice.substring(5);
-      final existing = state.savedAddresses.where((a) => a.id == id).firstOrNull;
+      final existing =
+          state.savedAddresses.where((a) => a.id == id).firstOrNull;
       await _openAddressForm(state, existing);
       return;
     }
@@ -845,7 +843,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     zoneName: '',
                     receiver: state.address.receiver,
                     phone: state.address.phone),
-            zones: state.zones));
+            zones: state.zones,
+            defaultReceiver: state.profile?.name ?? '',
+            defaultPhone: state.profile?.phone ?? ''));
     if (result != null && mounted) state.updateAddress(result);
   }
 }
@@ -906,11 +906,13 @@ class _AddressPickerSheet extends StatelessWidget {
               borderRadius: BorderRadius.circular(16),
               onTap: () => Navigator.pop(context, 'new'),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(16),
                   color: kBlue.withValues(alpha: .06),
-                  border: Border.all(color: kBlue.withValues(alpha: .35), width: 1.2),
+                  border: Border.all(
+                      color: kBlue.withValues(alpha: .35), width: 1.2),
                 ),
                 child: const Row(
                   children: [
@@ -1030,10 +1032,20 @@ class _AddressOption extends StatelessWidget {
 // ─────────────────────────  Address form  ─────────────────────────
 
 class _AddressSheet extends StatefulWidget {
-  const _AddressSheet({required this.address, required this.zones});
+  const _AddressSheet({
+    required this.address,
+    required this.zones,
+    this.defaultReceiver = '',
+    this.defaultPhone = '',
+  });
   final List<Zone> zones;
 
   final Address address;
+
+  /// The signed-in customer's own name and phone, for an address that has
+  /// neither: the order must carry the person who ordered, not a placeholder.
+  final String defaultReceiver;
+  final String defaultPhone;
 
   @override
   State<_AddressSheet> createState() => _AddressSheetState();
@@ -1052,8 +1064,14 @@ class _AddressSheetState extends State<_AddressSheet> {
     super.initState();
     if (widget.address.hasPin)
       _pin = GeoPoint(widget.address.lat, widget.address.lng);
-    _receiver = TextEditingController(text: widget.address.receiver);
-    _phone = TextEditingController(text: widget.address.phone);
+    _receiver = TextEditingController(
+        text: widget.address.receiver.trim().isEmpty
+            ? widget.defaultReceiver
+            : widget.address.receiver);
+    _phone = TextEditingController(
+        text: isUsablePhone(widget.address.phone)
+            ? widget.address.phone
+            : widget.defaultPhone);
     _details = TextEditingController(text: widget.address.details);
     _label = TextEditingController(text: widget.address.label);
     _building = TextEditingController(text: widget.address.building);
@@ -1176,13 +1194,20 @@ class _AddressSheetState extends State<_AddressSheet> {
               label: 'حفظ العنوان',
               icon: Icons.check_rounded,
               onTap: () {
-                if (_pin == null ||
-                    _receiver.text.trim().isEmpty ||
-                    _phone.text.trim().length < 11 ||
-                    _details.text.trim().isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      content: Text(
-                          'حدد نقطة على الخريطة واكتب المستلم والموبايل والشارع')));
+                // The phone goes through the same check the rest of the app
+                // uses, so an eleven-digit string that is not a mobile number
+                // cannot reach an order.
+                final problem = _pin == null
+                    ? 'حدد نقطة على الخريطة'
+                    : _details.text.trim().isEmpty
+                        ? 'اكتب تفاصيل العنوان'
+                        : validateReceiverPhone(
+                            receiver: _receiver.text,
+                            phone: _phone.text,
+                          );
+                if (problem != null) {
+                  ScaffoldMessenger.of(context)
+                      .showSnackBar(SnackBar(content: Text(problem)));
                   return;
                 }
                 Navigator.pop(
@@ -1728,7 +1753,6 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-
                 ],
               ),
             ),
@@ -1964,12 +1988,12 @@ class OrderSuccessSheet extends StatelessWidget {
                     builder: (_, v, child) =>
                         Transform.scale(scale: v, child: child),
                     child: const LottieArt(
-                  'assets/lottie/order_success.json',
-                  size: 148,
-                  repeat: false,
-                  fallback: Icon(Icons.check_circle_rounded,
-                      color: kMint, size: 84),
-                ),
+                      'assets/lottie/order_success.json',
+                      size: 148,
+                      repeat: false,
+                      fallback: Icon(Icons.check_circle_rounded,
+                          color: kMint, size: 84),
+                    ),
                   ),
                 ],
               ),

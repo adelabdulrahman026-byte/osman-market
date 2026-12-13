@@ -35,8 +35,7 @@ String clockTime(DateTime time) {
   return '$hour:$minute $suffix';
 }
 
-String shortDate(DateTime time) =>
-    '${time.day}/${time.month}/${time.year}';
+String shortDate(DateTime time) => '${time.day}/${time.month}/${time.year}';
 
 String normalizeDigits(String input) {
   const arabic = '٠١٢٣٤٥٦٧٨٩';
@@ -87,8 +86,7 @@ double distanceKm(double lat1, double lng1, double lat2, double lng2) {
   const earthRadius = 6371.0;
   final dLat = _radians(lat2 - lat1);
   final dLng = _radians(lng2 - lng1);
-  final a =
-      math.sin(dLat / 2) * math.sin(dLat / 2) +
+  final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
       math.cos(_radians(lat1)) *
           math.cos(_radians(lat2)) *
           math.sin(dLng / 2) *
@@ -98,8 +96,7 @@ double distanceKm(double lat1, double lng1, double lat2, double lng2) {
 
 double _radians(double degrees) => degrees * math.pi / 180;
 
-String newOrderCode(int sequence) =>
-    'OSM-${(1000 + sequence).toString()}';
+String newOrderCode(int sequence) => 'OSM-${(1000 + sequence).toString()}';
 
 String newId() {
   final stamp = DateTime.now().microsecondsSinceEpoch;
@@ -121,5 +118,27 @@ String newUuid() {
 }
 
 bool isUuid(String value) => RegExp(
-  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-).hasMatch(value);
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(value);
+
+/// Numbers that exist only as placeholders in this app's history. They pass the
+/// shape check, so they have to be named and refused by name.
+const placeholderPhones = {'01000000000', '201000000000'};
+
+/// A phone that is both well formed and not one of the placeholders.
+bool isUsablePhone(String input) =>
+    isValidEgyptianPhone(input) &&
+    !placeholderPhones.contains(normalizePhone(input));
+
+/// What is wrong with an address's receiver and phone, or null when both are
+/// usable. The order carries these to the market and the driver, so an empty
+/// name or a number that fails the app's own phone check stops the save here
+/// instead of becoming a wrong order later.
+String? validateReceiverPhone(
+    {required String receiver, required String phone}) {
+  if (receiver.trim().isEmpty) return 'اكتب اسم المستلم';
+  if (receiver.trim().length < 3) return 'اسم المستلم قصير جدًا';
+  if (phone.trim().isEmpty) return 'اكتب رقم الموبايل';
+  if (!isUsablePhone(phone)) return 'رقم الموبايل مش صحيح';
+  return null;
+}

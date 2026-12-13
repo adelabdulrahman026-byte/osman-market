@@ -36,7 +36,7 @@ class AccountPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final profile = state.profile;
-    final firstName = profile?.firstName ?? 'عثمان';
+    final firstName = profile?.firstName ?? '';
 
     return Scaffold(
       backgroundColor: kBg,
@@ -293,7 +293,7 @@ class AccountPage extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              profile?.name ?? 'عثمان محمد',
+                              profile?.name ?? '',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -883,7 +883,13 @@ Future<void> _pickProfilePhoto(BuildContext context, AppState state) async {
 Future<void> _editAddress(BuildContext context, AppState state) async {
   final result = await showAppSheet<Address>(
     context,
-    (ctx) => _AddressSheet(address: state.address, zoneName: state.zoneName),
+    (ctx) => _AddressSheet(
+      address: state.address,
+      zoneName: state.zoneName,
+      // Real values from the customer's own account, never a constant.
+      defaultReceiver: state.profile?.name ?? '',
+      defaultPhone: state.profile?.phone ?? '',
+    ),
   );
   if (result != null) {
     state.updateAddress(result);
@@ -1216,10 +1222,20 @@ class _PinField extends StatelessWidget {
 }
 
 class _AddressSheet extends StatefulWidget {
-  const _AddressSheet({required this.address, required this.zoneName});
+  const _AddressSheet({
+    required this.address,
+    required this.zoneName,
+    this.defaultReceiver = '',
+    this.defaultPhone = '',
+  });
 
   final Address address;
   final String zoneName;
+
+  /// The signed-in customer's own name and phone, used to fill an address that
+  /// has none instead of leaving a placeholder in the order.
+  final String defaultReceiver;
+  final String defaultPhone;
 
   @override
   State<_AddressSheet> createState() => _AddressSheetState();
@@ -1231,11 +1247,22 @@ class _AddressSheetState extends State<_AddressSheet> {
   late final TextEditingController _label;
   late final TextEditingController _details;
 
+  /// What stopped the save, shown where the customer is looking.
+  String? _error;
+
   @override
   void initState() {
     super.initState();
-    _receiver = TextEditingController(text: widget.address.receiver);
-    _phone = TextEditingController(text: widget.address.phone);
+    // An address with no receiver (or the old placeholder) opens filled from
+    // the customer's own profile, so the correction needs no retyping.
+    _receiver = TextEditingController(
+        text: widget.address.receiver.trim().isEmpty
+            ? widget.defaultReceiver
+            : widget.address.receiver);
+    _phone = TextEditingController(
+        text: isUsablePhone(widget.address.phone)
+            ? widget.address.phone
+            : widget.defaultPhone);
     _label = TextEditingController(text: widget.address.label);
     _details = TextEditingController(text: widget.address.details);
   }
@@ -1305,11 +1332,39 @@ class _AddressSheetState extends State<_AddressSheet> {
                 prefixIcon: Icon(Icons.location_on_outlined, size: 19),
               ),
             ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Icon(Icons.error_outline_rounded,
+                      size: 16, color: kRose),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _error!,
+                      style: const TextStyle(
+                        color: kRose,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 18),
             PrimaryButton(
               label: 'حفظ العنوان',
               icon: Icons.check_rounded,
               onTap: () {
+                final problem = validateReceiverPhone(
+                  receiver: _receiver.text,
+                  phone: _phone.text,
+                );
+                if (problem != null) {
+                  setState(() => _error = problem);
+                  return;
+                }
                 Navigator.pop(
                   context,
                   Address(

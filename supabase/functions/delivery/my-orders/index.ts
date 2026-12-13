@@ -187,8 +187,13 @@ Deno.serve(async (req) => {
       driver_id: o.driver_id,
       pickup_photo_url: o.pickup_photo_url,
       dispatched_at: o.dispatched_at,
-      customer_name: o.address?.receiver || customer?.name || "",
-      customer_phone: o.address?.phone || customer?.phone || "",
+      // The profile wins; the address snapshot is only the fallback. The
+      // snapshot's receiver/phone were being written with a placeholder in the
+      // customer app, so trusting it first put the wrong name and a dead number
+      // on every order. The street fields, the pin, the floor and the notes
+      // below still come from the snapshot: that part is the customer's own.
+      customer_name: customer?.name || o.address?.receiver || "",
+      customer_phone: customer?.phone || o.address?.phone || "",
       lines: (lines ?? [])
         .filter((l: any) => l.order_id === o.id && l.status !== "removed")
         .map((l: any) => ({

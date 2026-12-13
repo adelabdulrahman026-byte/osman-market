@@ -665,7 +665,7 @@ class _SplitTile extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              order.address.receiver,
+              order.customerDisplayName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11, color: kInkSoft),
@@ -723,7 +723,7 @@ class _SplitTile extends StatelessWidget {
                     constraints: const BoxConstraints(),
                     icon:
                         const Icon(Icons.call_rounded, size: 17, color: kRose),
-                    onPressed: () => dialPhone(order.address.phone),
+                    onPressed: () => dialPhone(order.customerDisplayPhone),
                   ),
                 ),
               ),
@@ -998,7 +998,7 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    order.address.receiver,
+                    order.customerDisplayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1007,7 +1007,7 @@ class _OrderCard extends StatelessWidget {
                         color: kInk),
                   ),
                 ),
-                Text(order.address.phone,
+                Text(order.customerDisplayPhone,
                     style: const TextStyle(fontSize: 11.5, color: kInkSoft)),
               ],
             ),
@@ -1064,7 +1064,7 @@ class _OrderCard extends StatelessWidget {
                 icon: Icons.call_rounded,
                 color: kRose,
                 height: 38,
-                onTap: () => dialPhone(order.address.phone),
+                onTap: () => dialPhone(order.customerDisplayPhone),
               ),
             ],
           ],
@@ -1287,7 +1287,7 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                     label: 'اتصل بالعميل — البديل مستني',
                     icon: Icons.call_rounded,
                     color: kRose,
-                    onTap: () => _call(order.address.phone),
+                    onTap: () => _call(order.customerDisplayPhone),
                   ),
                 if (isNew)
                   SoftButton(
@@ -1334,15 +1334,15 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(order.address.receiver,
+                    Text(order.customerDisplayName,
                         style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
                             color: kInk)),
                     TextButton.icon(
-                      onPressed: () => _call(order.address.phone),
+                      onPressed: () => _call(order.customerDisplayPhone),
                       icon: const Icon(Icons.call_rounded, size: 15),
-                      label: Text(order.address.phone,
+                      label: Text(order.customerDisplayPhone,
                           style: const TextStyle(fontSize: 11.5)),
                       style: TextButton.styleFrom(
                         padding: EdgeInsets.zero,

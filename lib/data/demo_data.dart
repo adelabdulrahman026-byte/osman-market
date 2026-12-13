@@ -526,8 +526,10 @@ final demoAddress = Address(
   label: 'البيت',
   details: '١٢ شارع ٩، المعادي، الدور الرابع',
   zoneName: 'المعادي',
-  receiver: 'عثمان محمد',
-  phone: '01000000000',
+  // The preview address carries no person's name and no fake number: the app
+  // fills the receiver and phone from the signed-in profile.
+  receiver: '',
+  phone: '',
   lat: 29.9602,
   lng: 31.2569,
 );

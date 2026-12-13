@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/clock.dart';
 import '../core/format.dart';
 import 'notification_service.dart';
 
@@ -240,7 +241,7 @@ class PushService {
         'platform': defaultTargetPlatform == TargetPlatform.android
             ? 'android'
             : 'other',
-        'updated_at': DateTime.now().toIso8601String(),
+        'updated_at': serverIso(DateTime.now()),
       }, onConflict: 'token');
       lastError = null;
     } catch (e) {

@@ -352,7 +352,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
             ],
           ),
           const SizedBox(height: 8),
-          Text('العميل: ${order.address.receiver}', style: style),
+          Text('العميل: ${order.customerDisplayName}', style: style),
           if (order.driverName.isNotEmpty)
             Text(
                 'الكابتن: ${order.driverName} • ${order.driverPhone} • لوحة ${order.driverPlateNumber}',
@@ -361,7 +361,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
               'العنوان: ${order.address.fullDetails} • ${order.address.zoneName}',
               style: style),
           Text(
-              '${clockTime(order.createdAt)} • ${egp(order.total)} • ${order.address.phone}',
+              '${clockTime(order.createdAt)} • ${egp(order.total)} • ${order.customerDisplayPhone}',
               style: style),
           if (order.note.isNotEmpty) ...[
             const SizedBox(height: 6),

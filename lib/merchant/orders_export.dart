@@ -110,8 +110,16 @@ List<int> buildOrdersWorkbook(OrdersExportData data) {
   for (final order in data.orders) {
     final address = order['address'];
     final addressMap = address is Map ? address : const <String, dynamic>{};
-    final customerName = '${addressMap['receiver'] ?? ''}'.trim();
-    final customerPhone = '${addressMap['phone'] ?? ''}'.trim();
+    // The account that placed the order wins; the address snapshot is only
+    // the fallback, because that snapshot can carry the app's placeholder.
+    final accountName = '${order['customer_name'] ?? ''}'.trim();
+    final accountPhone = '${order['customer_phone'] ?? ''}'.trim();
+    final customerName = accountName.isNotEmpty
+        ? accountName
+        : '${addressMap['receiver'] ?? ''}'.trim();
+    final customerPhone = accountPhone.isNotEmpty
+        ? accountPhone
+        : '${addressMap['phone'] ?? ''}'.trim();
     final createdAt =
         DateTime.tryParse('${order['created_at'] ?? ''}')?.toLocal();
     final orderLines = data.lines[order['id']] ?? const [];

@@ -215,7 +215,8 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             opacity: a,
             child: SlideTransition(
                 position: Tween(begin: const Offset(0, .06), end: Offset.zero)
-                    .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+                    .animate(
+                        CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
                 child: Directionality(
                     textDirection: TextDirection.rtl,
                     child: CustomerAccountDialog(reset: reset))))));
@@ -518,7 +519,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             color: kInk,
           ),
           decoration: const InputDecoration(
-            hintText: 'مثال: عثمان محمد',
+            hintText: 'مثال: محمد أحمد',
             prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
           ),
         ),

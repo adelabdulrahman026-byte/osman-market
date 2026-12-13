@@ -23,6 +23,7 @@ import '../services/payment_service.dart';
 import '../services/storage_service.dart';
 import '../services/secure_session_storage.dart';
 import '../services/supabase_service.dart';
+import 'order_payload.dart';
 import '../services/order_chat_badges.dart';
 
 enum AppPhase { booting, auth, ready }
@@ -281,6 +282,9 @@ class AppState extends ChangeNotifier {
       profile = profile!.copyWith(points: 0);
       await refreshServerProfile();
     }
+    // A saved address from before the placeholder was removed gets the
+    // customer's own name and number the moment we know who he is.
+    healAddressContacts();
     // Guest browsing: the catalog opens without an account; sign-in is
     // requested only when the customer places an order.
     if (AppConfig.isDemo) {
@@ -1255,6 +1259,9 @@ class AppState extends ChangeNotifier {
           whatsappVerified: row['whatsapp_verified'] == true,
           avatarUrl: avatar.isEmpty ? null : avatar);
       _persistProfile();
+      // A name or number corrected in the account reaches the saved addresses
+      // and the address in use.
+      healAddressContacts();
       notifyListeners();
     } catch (_) {
       /* Retain last server-confirmed balance, never award locally. */
@@ -2131,6 +2138,43 @@ class AppState extends ChangeNotifier {
 
   // ─────────────────────────────  Address  ─────────────────────────────
 
+  /// An address saved before the placeholder was removed still carries the
+  /// shop owner's name and a fake number. The app corrects it from the
+  /// customer's own profile, so nobody has to retype an address he already has.
+  void healAddressContacts() {
+    final me = profile;
+    if (me == null) return;
+    bool bad(String receiver, String phone) =>
+        receiver.trim().isEmpty ||
+        receiver.trim() == 'عثمان محمد' ||
+        !isUsablePhone(phone);
+    String fixedName(String receiver) =>
+        receiver.trim().isEmpty || receiver.trim() == 'عثمان محمد'
+            ? me.name
+            : receiver;
+    var changed = false;
+    for (var i = 0; i < savedAddresses.length; i++) {
+      final entry = savedAddresses[i];
+      if (!bad(entry.receiver, entry.phone)) continue;
+      savedAddresses[i] = entry.copyWith(
+        receiver: fixedName(entry.receiver),
+        phone: isUsablePhone(entry.phone) ? entry.phone : me.phone,
+      );
+      changed = true;
+    }
+    if (bad(address.receiver, address.phone)) {
+      address = address.copyWith(
+        receiver: fixedName(address.receiver),
+        phone: isUsablePhone(address.phone) ? address.phone : me.phone,
+      );
+      changed = true;
+    }
+    if (!changed) return;
+    _persistAddressBook();
+    unawaited(_pushAddressBook());
+    notifyListeners();
+  }
+
   void updateAddress(Address value) {
     final resolved = LocationService.instance
         .resolveZone(zones, GeoPoint(value.lat, value.lng));
@@ -2234,6 +2278,26 @@ class AppState extends ChangeNotifier {
       return null;
     }
 
+    // The order carries the customer's own name and number. An address saved
+    // before this was fixed, or a fresh form left blank, gets them from the
+    // signed-in profile here rather than sending a blank or a placeholder to
+    // the market and the driver.
+    var orderAddress = address;
+    final me = profile;
+    if (me != null) {
+      final receiver = orderAddress.receiver.trim();
+      final phoneOk = isUsablePhone(orderAddress.phone);
+      if (receiver.isEmpty || !phoneOk) {
+        orderAddress = orderAddress.copyWith(
+          receiver: receiver.isEmpty ? me.name : orderAddress.receiver,
+          phone: phoneOk ? orderAddress.phone : me.phone,
+        );
+        address = orderAddress;
+        _persistAddressBook();
+        unawaited(_pushAddressBook());
+      }
+    }
+
     var order = Order(
       id: orderId,
       code: code,
@@ -2248,7 +2312,7 @@ class AppState extends ChangeNotifier {
       paymentState: PaymentState.none,
       status: OrderStatus.awaitingMerchant,
       createdAt: DateTime.now(),
-      address: address,
+      address: orderAddress,
       zoneName: zone?.name ?? address.zoneName,
       etaMinutes: etaMinutes,
       promoCode: _promoCode,
@@ -2721,40 +2785,18 @@ class AppState extends ChangeNotifier {
     );
     final serverManaged = existing.isNotEmpty;
 
-    final payload = <String, dynamic>{
-      'code': order.code,
-      'payment_method': order.paymentMethod.name,
-      'zone_name': order.zoneName,
-      'eta_minutes': order.etaMinutes,
-      'address': order.address.toJson(),
-      'payment_reference': order.paymentReference,
-      'fawry_code': order.fawryCode,
-      'note': order.note,
-      'created_at': order.createdAt.toIso8601String(),
-    };
-    // The promo code is written once, with the row. After that the row owns
-    // the code and the discount the trigger computed for it, so a later
-    // customer-field patch must not send the code again.
-    if (!serverManaged) payload['promo_code'] = order.promoCode;
+    // No created_at here: the column defaults to now() on the server. A device
+    // clock sent to the server is read as UTC, which put every order two hours
+    // into the future in Cairo.
+    final payload = customerOrderPayload(order, includePromo: !serverManaged);
 
     var ok = false;
     if (!serverManaged) {
       // First write: the whole row at once, money columns included, so every
       // NOT NULL column is satisfied.
-      payload.addAll({
-        'id': order.id,
-        'user_id': supabase.userId,
-        'status': order.status.name,
-        'payment_state': order.paymentState.name,
-        'subtotal': order.subtotal,
-        'vat_amount': order.vatAmount,
-        'vat_added': order.vatAdded,
-        'delivery_fee': order.deliveryFee,
-        'discount': order.discount,
-        'total': order.total,
-        'merchant_confirmed': order.merchantConfirmed,
-        'captured_at': order.capturedAt?.toIso8601String(),
-      });
+      payload.addAll(
+        customerOrderInsertFields(order, supabase.userId ?? ''),
+      );
       ok = await supabase.upsert('orders', payload);
     } else {
       if (order.status == OrderStatus.cancelled &&
@@ -3015,7 +3057,6 @@ class AppState extends ChangeNotifier {
           'kind': kind.name,
           'order_id': orderId,
           'read': false,
-          'created_at': notification.createdAt.toIso8601String(),
         }),
       );
     }

@@ -329,7 +329,8 @@ class SubstituteOption {
   final double price;
   final String imageUrl;
 
-  factory SubstituteOption.fromJson(Map<String, dynamic> raw) => SubstituteOption(
+  factory SubstituteOption.fromJson(Map<String, dynamic> raw) =>
+      SubstituteOption(
         productId: raw['product_id'] as String? ?? '',
         name: raw['name'] as String? ?? '',
         price: (raw['price'] as num?)?.toDouble() ?? 0,
@@ -437,8 +438,10 @@ class Address {
     required this.label,
     required this.details,
     required this.zoneName,
-    this.receiver = 'عثمان محمد',
-    this.phone = '01000000000',
+    // Never a person's name and never a placeholder number: an address with no
+    // receiver is empty, and the app fills it from the signed-in profile.
+    this.receiver = '',
+    this.phone = '',
     this.hasPin = false,
     this.lat = 30.0444,
     this.lng = 31.2357,
@@ -686,10 +689,26 @@ class Order {
     this.pickupPhotoUrl = '',
     this.dispatchedAt,
     this.deliveredAt,
+    this.customerName = '',
+    this.customerPhone = '',
   });
 
   final String id;
   final String code;
+
+  /// Who placed the order, from their account (profiles.name / profiles.phone).
+  /// The address snapshot carries a receiver and a phone too, but those are
+  /// what the customer typed into the address form, and every order placed
+  /// before that form was filled in carries the app's placeholder instead.
+  /// So the account wins, and the snapshot is only the fallback.
+  final String customerName;
+  final String customerPhone;
+
+  String get customerDisplayName =>
+      customerName.trim().isNotEmpty ? customerName.trim() : address.receiver;
+
+  String get customerDisplayPhone =>
+      customerPhone.trim().isNotEmpty ? customerPhone.trim() : address.phone;
   final List<CartLine> lines;
   final double subtotal;
   final double vatAmount;
@@ -899,7 +918,8 @@ class Order {
           substituteOfferedAt:
               DateTime.tryParse(raw['substitute_offered_at']?.toString() ?? ''),
           substituteOptions: [
-            for (final option in (raw['substitute_options'] as List? ?? const []))
+            for (final option
+                in (raw['substitute_options'] as List? ?? const []))
               if (option is Map)
                 SubstituteOption.fromJson(Map<String, dynamic>.from(option)),
           ],
@@ -948,6 +968,8 @@ class Order {
       driverPlateNumber: json['driver_plate_number']?.toString() ?? '',
       driverPhone: json['driver_phone'] as String? ?? '',
       driverPhotoUrl: json['driver_photo_url'] as String? ?? '',
+      customerName: json['customer_name'] as String? ?? '',
+      customerPhone: json['customer_phone'] as String? ?? '',
       pickupPhotoUrl: json['pickup_photo_url'] as String? ?? '',
       dispatchedAt: json['dispatched_at'] != null
           ? DateTime.tryParse(json['dispatched_at'].toString())
