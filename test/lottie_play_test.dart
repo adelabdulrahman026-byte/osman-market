@@ -74,6 +74,7 @@ void main() {
           final size = tester.binding.renderViews.first.size;
           final img = await layer.toImage(Offset.zero & size, pixelRatio: 1.0);
           final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+          Directory('/tmp/preview').createSync(recursive: true);
           await File('/tmp/preview/lottie_${name}_$ms.png')
               .writeAsBytes(bytes!.buffer.asUint8List());
         });

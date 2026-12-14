@@ -34,6 +34,10 @@ Future<void> snap(WidgetTester tester, String name) async {
     final size = tester.binding.renderViews.first.size;
     final img = await layer.toImage(Offset.zero & size, pixelRatio: 2.0);
     final bytes = await img.toByteData(format: ui.ImageByteFormat.png);
+    // This file is the only writer of these stills, so it creates the folder
+    // itself: running it alone on a clean machine must not depend on another
+    // test having made the directory first.
+    Directory('/tmp/preview').createSync(recursive: true);
     await File('/tmp/preview/$name.png')
         .writeAsBytes(bytes!.buffer.asUint8List());
   });
