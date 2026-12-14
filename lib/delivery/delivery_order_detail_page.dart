@@ -329,21 +329,27 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
                         Text(_trackingError!,
                             style: const TextStyle(color: kRose, fontSize: 11)),
                       const Divider(height: 18),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const Icon(Icons.battery_saver_outlined,
-                            color: kBlue),
-                        title: const Text(
-                            'خلي المشاركة تكمل وانت بره التطبيق',
-                            style: TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 13)),
-                        subtitle: const Text(
-                            'لو الموبايل قفل التطبيق، العميل مش هيشوفك بتتحرك',
-                            style: TextStyle(fontSize: 11)),
-                        trailing: const Icon(Icons.chevron_left, size: 18),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                              builder: (_) => const PowerSettingsPage()),
+                      // Its own Material: the card paints a white DecoratedBox,
+                      // which would hide the tile's ink splash, and Flutter
+                      // asserts on that in a debug build.
+                      Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.battery_saver_outlined,
+                              color: kBlue),
+                          title: const Text(
+                              'خلي المشاركة تكمل وانت بره التطبيق',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 13)),
+                          subtitle: const Text(
+                              'لو الموبايل قفل التطبيق، العميل مش هيشوفك بتتحرك',
+                              style: TextStyle(fontSize: 11)),
+                          trailing: const Icon(Icons.chevron_left, size: 18),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                                builder: (_) => const PowerSettingsPage()),
+                          ),
                         ),
                       ),
                     ])),
