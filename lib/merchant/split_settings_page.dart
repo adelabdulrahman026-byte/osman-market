@@ -337,45 +337,63 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
                     )
                   else
                     for (final category in categories)
-                      InkWell(
-                        onTap: () => _editCategory(category),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 7),
-                          child: Row(
-                            children: [
-                              Text(
-                                category.emoji,
-                                style: const TextStyle(fontSize: 15),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  splitArabicCategoryName(category.name),
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    color: kInk,
+                      Builder(builder: (_) {
+                        // Catch-all categories are not real categories to tune:
+                        // they are greyed out with a word saying so, instead of
+                        // being presented as something the merchant got wrong.
+                        final isCatchAll =
+                            state.categoryFallbackIds.contains(category.id);
+                        final grams = state.categoryWeights[category.id];
+                        return InkWell(
+                          onTap: () => _editCategory(category),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            child: Row(
+                              children: [
+                                Opacity(
+                                  opacity: isCatchAll ? .5 : 1,
+                                  child: Text(
+                                    category.emoji,
+                                    style: const TextStyle(fontSize: 15),
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
-                              ),
-                              TagChip(
-                                label: state.categoryWeights[category.id] == null
-                                    ? 'افتراضي'
-                                    : '${state.categoryWeights[category.id]} جم',
-                                bg: state.categoryWeights[category.id] == null
-                                    ? const Color(0xFFF1F3F9)
-                                    : const Color(0xFFEAF1FF),
-                                fg: state.categoryWeights[category.id] == null
-                                    ? kInk
-                                    : kBlue,
-                              ),
-                              const Icon(Icons.edit_rounded,
-                                  size: 15, color: kInk),
-                            ],
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    splitArabicCategoryName(category.name),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: isCatchAll ? kMuted : kInk,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                                TagChip(
+                                  label: isCatchAll
+                                      ? 'مش قسم حقيقي${grams == null ? '' : ' • $grams جم'}'
+                                      : grams == null
+                                          ? 'افتراضي'
+                                          : '$grams جم',
+                                  bg: isCatchAll
+                                      ? const Color(0xFFF1F3F9)
+                                      : grams == null
+                                          ? const Color(0xFFF1F3F9)
+                                          : const Color(0xFFEAF1FF),
+                                  fg: isCatchAll
+                                      ? kMuted
+                                      : grams == null
+                                          ? kInk
+                                          : kBlue,
+                                ),
+                                Icon(Icons.edit_rounded,
+                                    size: 15,
+                                    color: isCatchAll ? kMuted : kInk),
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
+                        );
+                      }),
                 ],
               ),
             ),

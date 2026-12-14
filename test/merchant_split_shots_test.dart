@@ -139,7 +139,13 @@ void main() {
           name: 'المجمدات Frozen products',
           emoji: '🧊',
           colors: [Color(0xFFE9F1FF), Color(0xFF7CA8FF)]),
+      Category(
+          id: 'osm-dep-unclassified',
+          name: 'غير مصنف Unclassified',
+          emoji: '📦',
+          colors: [Color(0xFFF1F3F9), Color(0xFFB9C3D6)]),
     ];
+    state.categoryFallbackIds = {'osm-dep-unclassified'};
     state.splitDrivers = [
       {
         'id': 'd1',

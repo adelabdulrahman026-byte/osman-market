@@ -6,7 +6,14 @@ import 'package:osman_market/merchant/split_plan.dart';
 /// 1000 (beverages category), 1000, 800 (a category with no weight row, so the
 /// fallback) and 1600 (fallback × quantity 2).
 void main() {
-  SplitLine line(String id, int grams, {String? driverId, int? slot}) =>
+  SplitLine line(
+    String id,
+    int grams, {
+    String? driverId,
+    int? slot,
+    int unitGrams = 0,
+    String source = '',
+  }) =>
       SplitLine(
         id: id,
         name: 'صنف $id',
@@ -14,6 +21,8 @@ void main() {
         grams: grams,
         driverId: driverId,
         slot: slot,
+        unitGrams: unitGrams,
+        weightSource: source,
       );
 
   group('line weight', () {
@@ -326,6 +335,76 @@ void main() {
     test('falls back to the stored name when there is no Arabic', () {
       expect(splitArabicCategoryName('Snacks'), 'Snacks');
       expect(splitArabicCategoryName(''), '');
+    });
+  });
+
+
+  group('the server says which weights are guesses', () {
+    Map<String, dynamic> planPayload({List<String>? uncertain}) => {
+          'enabled': true,
+          'vehicle': 'motorcycle',
+          'total_grams': 6000,
+          'capacity_grams': 30000,
+          'drivers_needed': 1,
+          'slots': [
+            {
+              'slot': 1,
+              'grams': 6000,
+              'line_ids': ['a', 'b'],
+            }
+          ],
+          if (uncertain != null) 'uncertain_line_ids': uncertain,
+          if (uncertain != null) 'uncertain_grams': 2000,
+        };
+
+    test('reads the two keys when the server sends them', () {
+      final plan = splitFromPlan(
+        planPayload(uncertain: ['b']),
+        {
+          'a': line('a', 4000),
+          'b': line('b', 2000),
+        },
+      );
+      expect(plan!.hasUncertaintyField, isTrue);
+      expect(plan.uncertainLineIds, {'b'});
+      expect(plan.uncertainGrams, 2000);
+    });
+
+    test('an older deployment sends no keys and says so', () {
+      final plan = splitFromPlan(
+        planPayload(),
+        {'a': line('a', 4000), 'b': line('b', 2000)},
+      );
+      expect(plan!.hasUncertaintyField, isFalse);
+      expect(plan.uncertainLineIds, isEmpty);
+      expect(plan.uncertainGrams, 0);
+    });
+
+    test('the server verdict overrides the local calculation', () {
+      final lines = [
+        // The local rule would call this one certain (product weight).
+        line('a', 4000, unitGrams: 1000, source: splitWeightFromProduct),
+        // The local rule would call this one an estimate.
+        line('b', 2000, unitGrams: 1000, source: splitWeightFromCategory),
+      ];
+      final plan = splitFromPlan(
+        planPayload(uncertain: ['a']),
+        {for (final l in lines) l.id: l},
+      );
+      final judged = applyServerUncertainty(lines, plan);
+      expect(judged.firstWhere((l) => l.id == 'a').weightIsEstimate, isTrue);
+      expect(judged.firstWhere((l) => l.id == 'b').weightIsEstimate, isFalse);
+    });
+
+    test('without the keys the local calculation stays in charge', () {
+      final lines = [
+        line('a', 4000, unitGrams: 1000, source: splitWeightFromProduct),
+        line('b', 2000, unitGrams: 1000, source: splitWeightFromCategory),
+      ];
+      final plan = splitFromPlan(planPayload(), {for (final l in lines) l.id: l});
+      final judged = applyServerUncertainty(lines, plan);
+      expect(judged.firstWhere((l) => l.id == 'a').weightIsEstimate, isFalse);
+      expect(judged.firstWhere((l) => l.id == 'b').weightIsEstimate, isTrue);
     });
   });
 

@@ -85,7 +85,13 @@ Product _renamed(Product p, String name) => Product(
 
 /// The same demo order, but placed [age] ago, so the prep clock can be
 /// photographed in each of its three states.
-Order _aged(MerchantState state, int id, OrderStatus status, Duration age) {
+Order _aged(
+  MerchantState state,
+  int id,
+  OrderStatus status,
+  Duration age, {
+  String customerPhone = '',
+}) {
   final d = state.demoOrder(id, status);
   return Order(
     id: d.id,
@@ -102,6 +108,10 @@ Order _aged(MerchantState state, int id, OrderStatus status, Duration age) {
     address: d.address,
     zoneName: d.zoneName,
     etaMinutes: d.etaMinutes,
+    // Pinned here rather than left to the Address default: whether the call
+    // button appears must be decided by this number, not by whatever default
+    // a given tree happens to carry.
+    customerPhone: customerPhone,
   );
 }
 
@@ -206,7 +216,8 @@ void main() {
     // A substitute offer nobody answered: the call button appears only once
     // the offer is older than five minutes.
     final stale = _aged(
-        state, 4, OrderStatus.awaitingMerchant, const Duration(minutes: 12));
+        state, 4, OrderStatus.awaitingMerchant, const Duration(minutes: 12),
+        customerPhone: '01000000042');
     stale.lines[0].lineStatus = 'substitute_offered';
     stale.lines[0].substituteName = 'دريم جيلي فراولة ٧٠ جم';
     stale.lines[0].substituteOfferedAt =
@@ -225,6 +236,28 @@ void main() {
     await _snap(tester, 'm_orders_offer_call');
     expect(find.byIcon(Icons.call_rounded), findsWidgets,
         reason: 'the offer older than five minutes offers a call');
+
+    // The same stale offer on an order whose number is masked (a staff account
+    // without view_phone): the number is still shown, but there is no call
+    // button, because dialling it cannot connect. Pinned so nobody deletes the
+    // guard later because a test asked for the icon.
+    final masked = _aged(
+        state, 6, OrderStatus.awaitingMerchant, const Duration(minutes: 12),
+        customerPhone: '012****0595');
+    masked.lines[0].lineStatus = 'substitute_offered';
+    masked.lines[0].substituteName = 'دريم جيلي فراولة ٧٠ جم';
+    masked.lines[0].substituteOfferedAt =
+        DateTime.now().subtract(const Duration(minutes: 6));
+    state.orders
+      ..clear()
+      ..addAll([masked]);
+    state.notifyForTest();
+    await tester.pumpWidget(app(const MerchantOrdersPage()));
+    await tester.settleFor(600);
+    expect(find.byIcon(Icons.call_rounded), findsNothing,
+        reason: 'a masked phone must not offer a call button');
+    expect(find.textContaining('012****0595'), findsWidgets,
+        reason: 'the masked number is still shown to the merchant');
 
     // The prep-time setting.
     state.orders

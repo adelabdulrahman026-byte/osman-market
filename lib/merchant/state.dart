@@ -1292,6 +1292,11 @@ class MerchantState extends ChangeNotifier {
   /// Category id to grams, from category_weight_grams.
   Map<String, int> categoryWeights = {};
 
+  /// Categories the delivery side marked as catch-alls (غير مصنف and the
+  /// like). They are not real categories to tune, so the screen greys them
+  /// instead of presenting them as something to get right.
+  Set<String> categoryFallbackIds = {};
+
   /// The drivers the merchant can hand a load to.
   List<Map<String, dynamic>> splitDrivers = [];
 
@@ -1319,13 +1324,18 @@ class MerchantState extends ChangeNotifier {
     }
     final cats = await supabase.select(
       'category_weight_grams',
-      columns: 'category_id,grams',
+      columns: 'category_id,grams,is_fallback',
       limit: 300,
     );
     categoryWeights = {
       for (final row in cats)
         if (row['category_id'] != null)
           row['category_id'].toString(): (row['grams'] as num?)?.round() ?? 0,
+    };
+    categoryFallbackIds = {
+      for (final row in cats)
+        if (row['category_id'] != null && row['is_fallback'] == true)
+          row['category_id'].toString(),
     };
     await refreshSplitDrivers();
     notifyListeners();

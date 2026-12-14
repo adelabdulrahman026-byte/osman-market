@@ -126,6 +126,7 @@ class SplitLine {
     this.categoryId = '',
     this.unitGrams = 0,
     this.weightSource = '',
+    this.serverSaysUncertain,
   });
 
   final String id;
@@ -151,11 +152,24 @@ class SplitLine {
   /// line was built without weights (tests, or a plan that carried no lines).
   final String weightSource;
 
-  bool get weightIsEstimate =>
-      weightSource == splitWeightFromCategory ||
-      weightSource == splitWeightFromFallback;
+  /// What the server said about this line's weight, when it said anything.
+  /// plan_order_split reports the lines whose weight came from no real source,
+  /// and the server wins over the local calculation whenever it speaks.
+  final bool? serverSaysUncertain;
 
-  SplitLine copyWith({String? driverId, int? slot}) => SplitLine(
+  /// True when the weight is a guess: the server says so, or (when the server
+  /// said nothing) the number came from a category or the general fallback.
+  bool get weightIsEstimate =>
+      serverSaysUncertain ??
+      (weightSource == splitWeightFromCategory ||
+          weightSource == splitWeightFromFallback);
+
+  SplitLine copyWith({
+    String? driverId,
+    int? slot,
+    bool? serverSaysUncertain,
+  }) =>
+      SplitLine(
         id: id,
         name: name,
         quantity: quantity,
@@ -167,7 +181,13 @@ class SplitLine {
         categoryId: categoryId,
         unitGrams: unitGrams,
         weightSource: weightSource,
+        serverSaysUncertain: serverSaysUncertain ?? this.serverSaysUncertain,
       );
+
+  /// The same line, with the server's verdict on whether its weight is a
+  /// guess.
+  SplitLine withUncertainty(bool uncertain) =>
+      copyWith(serverSaysUncertain: uncertain);
 }
 
 /// One load: the items one driver carries.
@@ -206,6 +226,9 @@ class OrderSplit {
     required this.enabled,
     required this.vehicle,
     this.error = '',
+    this.uncertainLineIds = const {},
+    this.uncertainGrams = 0,
+    this.hasUncertaintyField = false,
   });
 
   final List<SplitLoad> loads;
@@ -217,6 +240,16 @@ class OrderSplit {
 
   /// Set when the server refused the vehicle ("no capacity for vehicle").
   final String error;
+
+  /// Lines whose weight came from no real source, as the server reports them.
+  final Set<String> uncertainLineIds;
+
+  /// The grams those lines contributed.
+  final int uncertainGrams;
+
+  /// Whether the server sent the uncertainty keys at all. Older deployments do
+  /// not, and then the app keeps its own calculation.
+  final bool hasUncertaintyField;
 
   bool get ok => error.isEmpty;
 }
@@ -333,6 +366,7 @@ OrderSplit? splitFromPlan(
     final driverId = lines.first.driverId;
     loads.add(SplitLoad(slot: slot, driverId: driverId, lines: lines));
   }
+  final rawUncertain = map['uncertain_line_ids'];
   return OrderSplit(
     loads: normaliseLoads(loads),
     totalGrams: _asInt(map['total_grams']) ?? 0,
@@ -340,7 +374,26 @@ OrderSplit? splitFromPlan(
     driversNeeded: _asInt(map['drivers_needed']) ?? loads.length,
     enabled: map['enabled'] != false,
     vehicle: map['vehicle']?.toString() ?? '',
+    uncertainLineIds: rawUncertain is List
+        ? {
+            for (final id in rawUncertain)
+              if (id != null) id.toString(),
+          }
+        : const {},
+    uncertainGrams: _asInt(map['uncertain_grams']) ?? 0,
+    hasUncertaintyField: map.containsKey('uncertain_line_ids'),
   );
+}
+
+/// Stamps the server's verdict onto the order's lines. When the plan carries
+/// no uncertainty field (an older deployment) the lines are returned untouched
+/// and the local calculation stays in charge.
+List<SplitLine> applyServerUncertainty(List<SplitLine> lines, OrderSplit? plan) {
+  if (plan == null || !plan.hasUncertaintyField) return lines;
+  return [
+    for (final line in lines)
+      line.withUncertainty(plan.uncertainLineIds.contains(line.id)),
+  ];
 }
 
 /// The split as it stands on the order rows: one load per split_slot.

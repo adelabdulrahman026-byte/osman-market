@@ -228,6 +228,7 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
   List<SplitLine> _unassigned = [];
   String _vehicle = '';
   int _chargedLoads = 0;
+  int _uncertainGrams = 0;
 
   @override
   void initState() {
@@ -251,6 +252,14 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
         _unassigned = const [];
         _chargedLoads = widget.debugChargedLoads ?? seeded.length;
         _vehicle = MerchantState.instance.splitSettings.defaultVehicle;
+        _uncertainGrams = seeded.fold<int>(
+          0,
+          (sum, load) =>
+              sum +
+              load.lines
+                  .where((line) => line.weightIsEstimate)
+                  .fold<int>(0, (inner, line) => inner + line.grams),
+        );
         _loading = false;
       });
       return;
@@ -265,8 +274,38 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
     final raw = await state.planOrderSplit(widget.orderId, vehicle: vehicle);
     final plan = splitFromPlan(raw, byId);
     if (!mounted) return;
-    final persisted = loadsFromRows(lines);
-    final loads = persisted.isNotEmpty ? persisted : (plan?.loads ?? const <SplitLoad>[]);
+    // The server decides which weights are guesses; the local calculation is
+    // only the fallback for a deployment that does not send that field yet.
+    final judged = applyServerUncertainty(lines, plan);
+    final judgedById = {for (final line in judged) line.id: line};
+    final judgedPlan = plan == null
+        ? null
+        : OrderSplit(
+            loads: [
+              for (final load in plan.loads)
+                SplitLoad(
+                  slot: load.slot,
+                  driverId: load.driverId,
+                  lines: [
+                    for (final line in load.lines)
+                      judgedById[line.id] ?? line,
+                  ],
+                ),
+            ],
+            totalGrams: plan.totalGrams,
+            capacityGrams: plan.capacityGrams,
+            driversNeeded: plan.driversNeeded,
+            enabled: plan.enabled,
+            vehicle: plan.vehicle,
+            error: plan.error,
+            uncertainLineIds: plan.uncertainLineIds,
+            uncertainGrams: plan.uncertainGrams,
+            hasUncertaintyField: plan.hasUncertaintyField,
+          );
+    final persisted = loadsFromRows(judged);
+    final loads = persisted.isNotEmpty
+        ? persisted
+        : (judgedPlan?.loads ?? const <SplitLoad>[]);
     final inLoads = <String>{
       for (final load in loads)
         for (final line in load.lines) line.id,
@@ -279,6 +318,18 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
       ];
       _vehicle = vehicle;
       _chargedLoads = loads.isEmpty ? 1 : loads.length;
+      // The server's number when it sends one; otherwise the local
+      // calculation, which is what an older deployment leaves us with.
+      _uncertainGrams = plan != null && plan.hasUncertaintyField
+          ? plan.uncertainGrams
+          : loads.fold<int>(
+              0,
+              (sum, load) =>
+                  sum +
+                  load.lines
+                      .where((line) => line.weightIsEstimate)
+                      .fold<int>(0, (inner, line) => inner + line.grams),
+            );
       _loading = false;
     });
   }
@@ -666,6 +717,19 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                           value: egp(widget.deliveryFee),
                           icon: Icons.payments_rounded,
                         ),
+                        if (_uncertainGrams > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              'من الوزن ده ${_kg(_uncertainGrams)} أوزان تقديرية '
+                              '(من القسم أو الافتراضي)، دوس على الصنف تصحّحه',
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: Color(0xFFB26A00),
+                                height: 1.5,
+                              ),
+                            ),
+                          ),
                         if (refund > 0)
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
