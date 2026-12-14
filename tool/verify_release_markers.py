@@ -39,7 +39,12 @@ MARKERS = {
         'push diagnostics session stage': 'no_session',
         'push diagnostics init failure': 'firebase_init_failed',
     },
-    'delivery': {},
+    'delivery': {
+        'new-order channel id': 'osman_delivery_orders_v2',
+        'nudge channel id': 'osman_nudge_v2',
+        'nudge speeding title': 'سرعتك كانت عالية',
+        'nudge braking title': 'فرملت فجأة',
+    },
 }
 
 # Strings that must be in the packaged Android code rather than the Flutter

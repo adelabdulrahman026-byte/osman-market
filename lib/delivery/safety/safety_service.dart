@@ -13,6 +13,7 @@ import '../../models.dart';
 import '../../services/supabase_service.dart';
 import 'safety_checkin_sheet.dart';
 import 'safety_monitor.dart';
+import 'speed_nudge.dart';
 import 'safety_status.dart';
 
 /// What the server actually did with one safety record. Three separate facts,
@@ -240,6 +241,9 @@ class DriverSafetyService extends ChangeNotifier {
     final context = _navigatorKey?.currentState?.context;
     if (context == null || _checkInOpen) return;
     _checkInOpen = true;
+    // While this sheet is open the driver is answering one question; a speed
+    // or brake card must not land on top of it.
+    SpeedNudge.instance.setSuppressed(true);
     await showModalBottomSheet<void>(
       context: context,
       isDismissible: false,
@@ -259,6 +263,7 @@ class DriverSafetyService extends ChangeNotifier {
       ),
     );
     _checkInOpen = false;
+    SpeedNudge.instance.setSuppressed(false);
   }
 
   /// One of the three answers. The sheet closes; the delivery never blocks.

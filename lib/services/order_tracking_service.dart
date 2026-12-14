@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'supabase_service.dart';
+import '../delivery/safety/speed_nudge.dart';
 
 class DriverLocation {
   const DriverLocation(
@@ -124,7 +125,7 @@ class OrderTrackingService {
                     accuracy: LocationAccuracy.high,
                     distanceFilter: 0,
                     maxUpdateAge: const Duration(seconds: 15),
-                    intervalDuration: const Duration(seconds: 10),
+                    intervalDuration: const Duration(seconds: 5),
                     foregroundNotificationConfig:
                         const ForegroundNotificationConfig(
                             notificationTitle: 'عثمان ماركت: توصيل نشط',
@@ -135,6 +136,9 @@ class OrderTrackingService {
                 : const LocationSettings(
                     accuracy: LocationAccuracy.high, distanceFilter: 20))
         .listen((p) async {
+      // Every fix reaches the speed nudge, not only the ones that get uploaded:
+      // the upload throttle below is about the server, the nudge is local.
+      SpeedNudge.instance.onPosition(p);
       if (_orderId != orderId ||
           _sending ||
           (_lastSend != null &&

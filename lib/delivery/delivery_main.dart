@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import 'delivery_auth_page.dart';
 import 'delivery_dashboard_page.dart';
 import 'safety/safety_service.dart';
+import 'safety/speed_nudge.dart';
 import 'state.dart';
 
 /// Root navigator. The safety check-in has to be able to cover whatever screen
@@ -52,6 +53,7 @@ class _DeliveryHomeState extends State<DeliveryHome> {
   void initState() {
     super.initState();
     DriverSafetyService.instance.attachNavigator(deliveryNavigatorKey);
+    SpeedNudge.instance.attachNavigator(deliveryNavigatorKey);
     unawaited(DriverSafetyService.instance.init());
     DeliveryState.instance.boot();
   }

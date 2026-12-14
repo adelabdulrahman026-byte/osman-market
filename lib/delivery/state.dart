@@ -14,6 +14,7 @@ import '../services/order_tracking_service.dart';
 import '../services/storage_service.dart';
 import '../services/supabase_service.dart';
 import 'safety/safety_service.dart';
+import 'safety/speed_nudge.dart';
 
 /// Auth helpers for the delivery app.
 class DeliveryAuth {
@@ -246,6 +247,7 @@ class DeliveryState extends ChangeNotifier {
   Future<void> logout() async {
     _stopPolling();
     DriverSafetyService.instance.syncActive(orderId: null);
+    SpeedNudge.instance.stop();
     await SupabaseService.instance.client?.auth.signOut();
     authReady = false;
     notifyListeners();
@@ -358,6 +360,18 @@ class DeliveryState extends ChangeNotifier {
     }
     DriverSafetyService.instance
         .syncActive(orderId: active?.id, destination: destination);
+
+    // The speeding and braking nudge rides the same window: it only listens
+    // while an order is picked up and not yet delivered.
+    if (active == null) {
+      SpeedNudge.instance.stop();
+    } else {
+      SpeedNudge.instance.start(
+        orderId: active.id,
+        destinationLat: destination?.lat,
+        destinationLng: destination?.lng,
+      );
+    }
   }
 
   void _seedDemoJobs() {

@@ -5,6 +5,22 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
+/// The speed and brake nudge's own sound, one line to swap.
+///
+/// The name must match a file in android/app/src/main/res/raw/ with no
+/// extension. A missing file falls back to the system default sound, so the
+/// placeholder is safe until he picks one.
+///
+/// Android keeps a channel's first sound forever, so a new file also needs a
+/// new [kNudgeChannelId]: change both together.
+const String kNudgeSound = 'delivery_nudge_12_triple_tick';
+
+/// The new-order sound for the delivery app, same rule: one line to swap, and
+/// a new channel id with it, because Android keeps a channel's first sound.
+const String kOrderSound = 'delivery_alert_8_soft_triple_beep';
+const String kOrderChannelId = 'osman_delivery_orders_v2';
+const String kNudgeChannelId = 'osman_nudge_v2';
+
 /// System notifications (shown outside the app UI) + the hook for remote push.
 ///
 /// * In-app notifications are stored by `AppState` and rendered in the
@@ -98,7 +114,7 @@ class NotificationService {
   /// Ids are settled with the merchant side:
   ///   customer: osman_updates, osman_customer_chime_v2
   ///   merchant: osman_alerts_v4, osman_safety_v1
-  ///   delivery: osman_delivery_orders
+  ///   delivery: osman_delivery_orders_v2, osman_nudge_v2
   /// Android keeps the first sound a channel id is created with, so a new sound
   /// needs a new id, never an edit.
   Future<void> _createChannels() async {
@@ -137,11 +153,21 @@ class NotificationService {
       case 'delivery':
         return const [
           AndroidNotificationChannel(
-            'osman_delivery_orders',
+            kOrderChannelId,
             'طلبات التوصيل',
             description: 'طلب جديد جاهز للاستلام',
             importance: Importance.max,
-            sound: RawResourceAndroidNotificationSound('alert_loop'),
+            sound: RawResourceAndroidNotificationSound(kOrderSound),
+          ),
+          // The nudge has its own channel so its sound can be swapped without
+          // touching the order sound. Default importance plays the sound
+          // without a heads-up, because the in-app card is the visual.
+          AndroidNotificationChannel(
+            kNudgeChannelId,
+            'تنبيهات السلامة',
+            description: 'تنبيه سرعة أو فرملة أثناء التوصيل',
+            importance: Importance.defaultImportance,
+            sound: RawResourceAndroidNotificationSound(kNudgeSound),
           ),
         ];
       default:
@@ -166,7 +192,7 @@ class NotificationService {
   /// The channel this variant uses for ordinary updates.
   String get _updatesChannel => switch (_variant) {
         'merchant' => 'osman_alerts_v4',
-        'delivery' => 'osman_delivery_orders',
+        'delivery' => kOrderChannelId,
         _ => 'osman_updates',
       };
 
@@ -178,7 +204,7 @@ class NotificationService {
   /// never plays the siren.
   String get _alertChannel => switch (_variant) {
         'merchant' => 'osman_alerts_v4',
-        'delivery' => 'osman_delivery_orders',
+        'delivery' => kOrderChannelId,
         _ => 'osman_updates',
       };
 
@@ -417,6 +443,45 @@ class NotificationService {
   /// await Supabase.instance.client.from('profiles')
   ///     .update({'push_token': token}).eq('id', userId);
   /// ```
+  int _nudgeId = 7001;
+
+  /// The sound half of the speed and brake nudge.
+  ///
+  /// The card on screen is the visual; this exists so the nudge can be heard,
+  /// on its own channel, without a second heads-up banner competing with it.
+  /// It clears itself after [seconds] so nothing is left in the shade.
+  Future<void> showNudge({
+    required String title,
+    required String body,
+    int seconds = 6,
+  }) async {
+    if (!_initialized) return;
+    try {
+      await _plugin.show(
+        _nudgeId,
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            kNudgeChannelId,
+            'تنبيهات السلامة',
+            channelDescription: 'تنبيه سرعة أو فرملة أثناء التوصيل',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            playSound: true,
+            sound: const RawResourceAndroidNotificationSound(kNudgeSound),
+            timeoutAfter: seconds * 1000,
+            autoCancel: true,
+            ongoing: false,
+          ),
+        ),
+      );
+      _nudgeId = _nudgeId >= 7009 ? 7001 : _nudgeId + 1;
+    } catch (error) {
+      debugPrint('Nudge sound failed: $error');
+    }
+  }
+
   Future<void> cancelAlert(int id) async {
     if (!_initialized) return;
     try {
