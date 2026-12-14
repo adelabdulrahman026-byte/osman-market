@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -9,7 +11,7 @@ import 'state.dart';
 /// the photo was accepted by the server and the order was closed, so the green
 /// check, the saved time and the closed code all describe something that
 /// already happened.
-class DeliveryDonePage extends StatelessWidget {
+class DeliveryDonePage extends StatefulWidget {
   const DeliveryDonePage({
     super.key,
     required this.job,
@@ -36,7 +38,39 @@ class DeliveryDonePage extends StatelessWidget {
   final VoidCallback? onDone;
 
   @override
+  State<DeliveryDonePage> createState() => _DoneState();
+}
+
+class _DoneState extends State<DeliveryDonePage> {
+  Timer? _timer;
+  int? _left;
+
+  @override
+  void initState() {
+    super.initState();
+    _left = widget.secondsLeft;
+    if (_left != null && widget.onDone != null) {
+      _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted) return;
+        final next = (_left ?? 0) - 1;
+        setState(() => _left = next < 0 ? 0 : next);
+        if (next <= 0) {
+          t.cancel();
+          widget.onDone!();
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final job = widget.job;
     final cash = job.cashToCollect;
     return Scaffold(
       backgroundColor: kBg,
@@ -76,9 +110,9 @@ class DeliveryDonePage extends StatelessWidget {
             ]),
             const SizedBox(height: 22),
             _card(cash),
-            if (secondsLeft != null) ...[
+            if (_left != null) ...[
               const SizedBox(height: 22),
-              Text(_autoBack(secondsLeft!),
+              Text(_autoBack(_left!),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                       color: kMuted,
@@ -90,7 +124,7 @@ class DeliveryDonePage extends StatelessWidget {
               width: double.infinity,
               height: 54,
               child: ElevatedButton(
-                onPressed: onDone,
+                onPressed: widget.onDone,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: kBlue,
                   foregroundColor: Colors.white,
@@ -127,7 +161,7 @@ class DeliveryDonePage extends StatelessWidget {
             child: AspectRatio(
               aspectRatio: 1.62,
               child: Stack(fit: StackFit.expand, children: [
-                photo ??
+                widget.photo ??
                     const ColoredBox(
                       color: Color(0xFFEDF0F5),
                       child: Center(
@@ -135,7 +169,7 @@ class DeliveryDonePage extends StatelessWidget {
                             color: Color(0xFFAEB7C6), size: 34),
                       ),
                     ),
-                if (savedLabel.isNotEmpty)
+                if (widget.savedLabel.isNotEmpty)
                   Positioned(
                     left: 10,
                     bottom: 10,
@@ -149,7 +183,7 @@ class DeliveryDonePage extends StatelessWidget {
                         const Icon(Icons.check_circle_rounded,
                             color: kMint, size: 15),
                         const SizedBox(width: 6),
-                        Text('اتحفظت $savedLabel',
+                        Text('اتحفظت ${widget.savedLabel}',
                             style: const TextStyle(
                                 color: kInk,
                                 fontSize: 12,
@@ -172,7 +206,7 @@ class DeliveryDonePage extends StatelessWidget {
                         fontSize: 12,
                         fontWeight: FontWeight.w600)),
                 const SizedBox(height: 3),
-                Text(job.code,
+                Text(widget.job.code,
                     style: const TextStyle(
                         color: kInk,
                         fontSize: 15,

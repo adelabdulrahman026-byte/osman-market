@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/theme.dart';
+import 'delivery_done_page.dart';
 import 'state.dart';
 
 /// Panel 5 on the approved board: one photo at the customer's door, and the
@@ -72,13 +73,68 @@ class _ProofState extends State<DeliveryProofPage> {
         _shot = bytes;
         _opening = false;
       });
-      widget.onPhoto?.call(bytes);
+      final handler = widget.onPhoto;
+      if (handler != null) {
+        handler(bytes);
+      } else {
+        await _deliver(bytes);
+      }
     } catch (_) {
       if (mounted) setState(() => _opening = false);
     }
   }
 
-  bool get busy => widget.busy || _opening;
+  bool get busy => widget.busy || _opening || _sending;
+  bool _sending = false;
+  String _error = '';
+
+  /// The real path: the photo goes to private storage, then the order closes.
+  /// The done screen only opens when the server answered both times, so its
+  /// green check always describes something that already happened.
+  Future<void> _deliver(Uint8List bytes) async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _error = '';
+    });
+    final state = DeliveryState.instance;
+    final path =
+        await state.uploadPrivateProof(bytes, 'jpg', widget.job.id, 'delivery');
+    if (!mounted) return;
+    if (path == null) {
+      setState(() {
+        _sending = false;
+        final why = state.lastError ?? '';
+        _error = why.isEmpty ? 'رفع الصورة فشل' : why;
+      });
+      return;
+    }
+    final error = await state.completeOrder(widget.job.id, path);
+    if (!mounted) return;
+    if (error != null) {
+      setState(() {
+        _sending = false;
+        _error = error;
+      });
+      return;
+    }
+    setState(() => _sending = false);
+    final now = DateTime.now();
+    await Navigator.of(context).pushReplacement(MaterialPageRoute(
+      builder: (_) => DeliveryDonePage(
+        job: widget.job,
+        savedLabel: _clock(now),
+        secondsLeft: 2,
+        onDone: () => Navigator.of(context)
+            .popUntil((route) => route.isFirst),
+      ),
+    ));
+  }
+
+  static String _clock(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    return '$h:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'ص' : 'م'}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -240,9 +296,10 @@ class _ProofState extends State<DeliveryProofPage> {
                   color: Color(0xFF9AA4B6),
                   fontSize: 13,
                   fontWeight: FontWeight.w500)),
-          if (widget.message.isNotEmpty) ...[
+          if ((widget.message.isNotEmpty ? widget.message : _error)
+              .isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(widget.message,
+            Text(widget.message.isNotEmpty ? widget.message : _error,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     color: Color(0xFFFFB4A6),

@@ -129,7 +129,7 @@ class DeliveryEarningsPage extends StatelessWidget {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
-              Text('${_money(last7Total)} ج.م',
+              Text(bars.isEmpty ? '—' : '${_money(last7Total)} ج.م',
                   style: const TextStyle(
                       color: kInk, fontSize: 22, fontWeight: FontWeight.w800)),
             ]),
@@ -147,7 +147,18 @@ class DeliveryEarningsPage extends StatelessWidget {
             ]),
           ]),
           const SizedBox(height: 12),
-          _bars(),
+          if (bars.isEmpty)
+            Container(
+              height: 76,
+              alignment: Alignment.center,
+              child: const Text('لسه مفيش بيانات لأسبوع كامل',
+                  style: TextStyle(
+                      color: kMuted,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600)),
+            )
+          else
+            _bars(),
         ]),
       );
 

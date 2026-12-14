@@ -521,8 +521,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
               driverName: DeliveryState.instance.driverName,
               branchName: '',
               todayTotal: s.todayEarnings,
-              last7Total: 0,
-              bars: const [],
+              last7Total: s.earningsWeekTotal,
+              bars: s.earningsWeek,
               cashState: state,
               cashTotal: cash,
               cashDeliveries: s.mine

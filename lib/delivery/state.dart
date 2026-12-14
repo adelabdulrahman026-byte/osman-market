@@ -326,6 +326,12 @@ class DeliveryState extends ChangeNotifier {
   double earningsConfirmed = 0;
   String? earningsDay;
 
+  /// The last seven Cairo days, oldest first, as the server computed them. Empty
+  /// until a refresh answers, so a chart can tell "no data yet" from "a flat
+  /// week" instead of drawing zeros as if they were earnings.
+  List<double> earningsWeek = const [];
+  double earningsWeekTotal = 0;
+
   /// Whether he is taking work right now. Local to the phone until the server
   /// has a flag of its own: offline stops the poll and stops refreshing, so the
   /// switch does something real rather than only changing colour.
@@ -463,6 +469,11 @@ class DeliveryState extends ChangeNotifier {
       earningsWaitingBranch = amount(earn['waiting_branch']);
       earningsConfirmed = amount(earn['confirmed']);
       earningsDay = earn['day']?.toString();
+      earningsWeek = [
+        for (final d in (earn['week'] as List? ?? const []))
+          if (d is Map) (d['total'] is num) ? (d['total'] as num).toDouble() : 0
+      ];
+      earningsWeekTotal = amount(earn['week_total']);
     }
     offer = await _loadOffer();
     _syncSafetyMonitor();
