@@ -539,12 +539,25 @@ class _CartPageState extends State<CartPage> {
               valueColor: kMint,
             ),
           InfoRow(
-            label: 'التوصيل',
-            value: state.deliveryFee == 0
-                ? 'مجاني'
-                : egp(state.deliveryFee),
+            label: state.splitDrivers > 1
+                ? 'التوصيل (${state.splitDrivers} مندوبين)'
+                : 'التوصيل',
+            value: state.deliveryFee == 0 ? 'مجاني' : egp(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
           ),
+          if (state.splitNote != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                state.splitNote!,
+                style: const TextStyle(
+                  fontSize: 10,
+                  color: kInkSoft,
+                  height: 1.6,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SoftDivider(),

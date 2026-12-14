@@ -34,6 +34,7 @@ MARKERS = {
     },
     'merchant': {
         'drivers hub tab': 'الكباتن',
+        'split settings tab': 'التقسيم',
         'drivers hub scores tab': 'الدرجات',
         'aggregate new-order alert': 'طلبات جديدة',
         'orders export action': 'تصدير الطلبات لإكسيل',

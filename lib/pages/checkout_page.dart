@@ -50,6 +50,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final state = AppScope.of(context, listen: false);
     _eta = state.zone?.etaMinutes ?? 25;
     _promo.text = state.promoCode ?? '';
+    // The split settings decide the fee for a big order, so they are read
+    // before the customer sees a total.
+    unawaited(state.loadSplit());
     if (state.promoCode != null) {
       // After the frame: the preview notifies listeners, and a state change
       // during the first build would trip the framework.
@@ -772,10 +775,34 @@ class _CheckoutPageState extends State<CheckoutPage> {
               valueColor: kMint,
             ),
           InfoRow(
-            label: 'التوصيل',
+            label: state.splitDrivers > 1
+                ? 'التوصيل (${state.splitDrivers} مندوبين)'
+                : 'التوصيل',
             value: state.deliveryFee == 0 ? 'مجاني' : egp(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
           ),
+          if (state.splitNote != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.local_shipping_outlined,
+                      size: 15, color: kBlue),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      state.splitNote!,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        color: kInkSoft,
+                        height: 1.6,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SoftDivider(),

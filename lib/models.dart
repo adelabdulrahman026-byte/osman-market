@@ -92,6 +92,7 @@ class Product {
     this.vatPercent = 0,
     this.vatIncluded = true,
     this.priceLocked = false,
+    this.weightGrams,
   });
 
   final String id;
@@ -133,6 +134,10 @@ class Product {
   /// contains `price`). A locked price is the price everywhere; the market site
   /// does not get to overwrite it.
   final bool priceLocked;
+
+  /// The product's weight in grams, when the market's own system has it. Null
+  /// means the split falls back to the category weight.
+  final int? weightGrams;
   double vatFor(double gross) => vatPercent <= 0
       ? 0
       : vatIncluded
@@ -173,6 +178,7 @@ class Product {
         vatPercent: vatPercent,
         vatIncluded: vatIncluded,
         priceLocked: priceLocked,
+        weightGrams: weightGrams,
       );
 }
 
@@ -709,6 +715,14 @@ class Order {
 
   String get customerDisplayPhone =>
       customerPhone.trim().isNotEmpty ? customerPhone.trim() : address.phone;
+
+  /// Whether there is a real number to dial. A staff account without the
+  /// view_phone permission gets the number masked («012****0595»), and dialling
+  /// that cannot connect, so the call buttons are not shown at all.
+  bool get customerPhoneDialable {
+    final phone = customerDisplayPhone.trim();
+    return phone.isNotEmpty && !phone.contains('*');
+  }
   final List<CartLine> lines;
   final double subtotal;
   final double vatAmount;

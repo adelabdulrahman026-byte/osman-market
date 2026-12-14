@@ -22,6 +22,7 @@ import '../services/notification_service.dart';
 import '../services/push_service.dart';
 import '../services/payment_service.dart';
 import '../services/supabase_service.dart';
+import 'split_plan.dart';
 
 Product productFromServer(Map<dynamic, dynamic> m) => Product(
       id: (m['id'] as String?)?.isNotEmpty == true
@@ -1276,6 +1277,324 @@ class MerchantState extends ChangeNotifier {
       SupabaseService.instance.lastError = 'رفع الصورة فشل: $error';
       return null;
     }
+  }
+
+  // ── Order split ─────────────────────────────────────────────────────────
+  // The owner's rule: a big order is shared between drivers by weight. The
+  // arithmetic and the plan live on the server (plan_order_split); the app
+  // reads the plan, lets the merchant move items between drivers, and writes
+  // order_lines.driver_id / split_slot. Nothing here changes the tables or
+  // the functions the delivery side owns.
+
+  /// Merchant-editable split settings, mirrored from delivery_settings 'split'.
+  SplitSettings splitSettings = SplitSettings.defaults;
+
+  /// Category id to grams, from category_weight_grams.
+  Map<String, int> categoryWeights = {};
+
+  /// The drivers the merchant can hand a load to.
+  List<Map<String, dynamic>> splitDrivers = [];
+
+  /// Refunds for a split reduction are wired but off until the owner says the
+  /// card path is proved. `--dart-define=SPLIT_REFUNDS=true` turns them on
+  /// without a code change, and the split screen says so while they are off.
+  static const bool splitRefundsEnabled =
+      bool.fromEnvironment('SPLIT_REFUNDS', defaultValue: false);
+
+  /// Loads the split settings, the category weights and the driver list.
+  Future<void> refreshSplitSettings() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    final rows = await supabase.select(
+      'delivery_settings',
+      columns: 'key,value',
+      eqColumn: 'key',
+      eqValue: 'split',
+      limit: 1,
+    );
+    if (rows.isNotEmpty) {
+      final value = rows.first['value'];
+      splitSettings = SplitSettings.fromJson(
+          value is Map ? Map<String, dynamic>.from(value) : null);
+    }
+    final cats = await supabase.select(
+      'category_weight_grams',
+      columns: 'category_id,grams',
+      limit: 300,
+    );
+    categoryWeights = {
+      for (final row in cats)
+        if (row['category_id'] != null)
+          row['category_id'].toString(): (row['grams'] as num?)?.round() ?? 0,
+    };
+    await refreshSplitDrivers();
+    notifyListeners();
+  }
+
+  /// Driver id to name. The merchant scoreboard is the one read path that
+  /// gives a merchant driver names; a plain profiles select only exposes the
+  /// signed-in account, so a merchant sees no names that way.
+  Future<Map<String, String>> driverNamesById() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return const {};
+    final reply = await supabase.rpc('merchant_driver_scoreboard');
+    final drivers = reply?['drivers'];
+    final rows = drivers is List ? drivers : const [];
+    return {
+      for (final raw in rows)
+        if (raw is Map && raw['driver_id'] != null)
+          raw['driver_id'].toString(): (raw['name'] ?? '').toString(),
+    };
+  }
+
+  /// The drivers the merchant can hand a load to: names from the scoreboard,
+  /// vehicle type from driver_vehicles.
+  Future<void> refreshSplitDrivers() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    final vehicles = await supabase.select(
+      'driver_vehicles',
+      columns: 'driver_id,vehicle_type,driver_active',
+      limit: 200,
+    );
+    final byId = <String, Map<String, dynamic>>{
+      for (final row in vehicles)
+        if (row['driver_id'] != null) row['driver_id'].toString(): row,
+    };
+    final reply = await supabase.rpc('merchant_driver_scoreboard');
+    final drivers = reply?['drivers'];
+    final rows = drivers is List ? drivers : const [];
+    splitDrivers = [
+      for (final raw in rows)
+        if (raw is Map && raw['driver_id'] != null)
+          {
+            'id': raw['driver_id'].toString(),
+            'name': (raw['name'] ?? '').toString(),
+            'phone': (raw['phone'] ?? '').toString(),
+            'vehicle_type':
+                (byId[raw['driver_id'].toString()]?['vehicle_type'] ?? '')
+                    .toString(),
+            'active': raw['active'] == true,
+            'blocked': raw['blocked'] == true,
+          },
+    ];
+    notifyListeners();
+  }
+
+  /// Writes the whole settings object back to the one jsonb row the server
+  /// reads. Returns an error message or null.
+  Future<String?> saveSplitSettings(SplitSettings next) async {
+    final supabase = SupabaseService.instance;
+    final previous = splitSettings;
+    splitSettings = next;
+    notifyListeners();
+    if (!supabase.isReady) return null;
+    final ok = await supabase.upsert(
+      'delivery_settings',
+      {
+        'key': 'split',
+        'value': next.toJson(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'key',
+    );
+    if (!ok) {
+      splitSettings = previous;
+      notifyListeners();
+      return 'مقدرناش نحفظ إعدادات التقسيم: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    return null;
+  }
+
+  /// Sets the weight one item of a category falls back to. Null removes the
+  /// row so the item uses the general fallback again.
+  Future<String?> saveCategoryWeight(String categoryId, int? grams) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'السيرفر مش متصل';
+    if (grams == null || grams <= 0) {
+      final ok = await supabase.deleteRows(
+        'category_weight_grams',
+        eqColumn: 'category_id',
+        eqValue: categoryId,
+      );
+      if (!ok) {
+        return 'مقدرناش نمسح وزن القسم: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+      }
+      categoryWeights.remove(categoryId);
+      notifyListeners();
+      return null;
+    }
+    final ok = await supabase.upsert(
+      'category_weight_grams',
+      {
+        'category_id': categoryId,
+        'grams': grams,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'category_id',
+    );
+    if (!ok) {
+      return 'مقدرناش نحفظ وزن القسم: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    categoryWeights[categoryId] = grams;
+    notifyListeners();
+    return null;
+  }
+
+  /// The product's own weight, or null when it falls back to its category.
+  Future<int?> loadProductWeight(String productId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return null;
+    final rows = await supabase.select(
+      'products',
+      columns: 'id,weight_grams',
+      eqColumn: 'id',
+      eqValue: productId,
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return (rows.first['weight_grams'] as num?)?.round();
+  }
+
+  /// Sets one product's own weight. Null puts it back on the category weight.
+  Future<String?> saveProductWeight(String productId, int? grams) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'السيرفر مش متصل';
+    final ok = await supabase.update(
+      'products',
+      {'weight_grams': grams},
+      eqColumn: 'id',
+      eqValue: productId,
+    );
+    if (!ok) {
+      return 'مقدرناش نحفظ وزن المنتج: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    return null;
+  }
+
+  /// The server's plan for one order: slots, grams, loads needed. The caller
+  /// turns it into loads with [splitFromPlan].
+  Future<Object?> planOrderSplit(String orderId, {String? vehicle}) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return null;
+    return await supabase.rpc('plan_order_split', {
+      'p_order_id': orderId,
+      if (vehicle != null && vehicle.isNotEmpty) 'p_vehicle': vehicle,
+    });
+  }
+
+  /// The order's lines with their weight and current driver, ready for the
+  /// split screen. Weights use the same rule as the server: the product's own
+  /// weight, then its category's, then the fallback.
+  Future<List<SplitLine>> loadSplitLines(String orderId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return const [];
+    final rows = await supabase.select(
+      'order_lines',
+      columns:
+          'id,product_id,product_name,quantity,status,driver_id,split_slot',
+      eqColumn: 'order_id',
+      eqValue: orderId,
+      orderBy: 'created_at',
+      ascending: true,
+      limit: 200,
+    );
+    final productIds = <String>{
+      for (final row in rows)
+        if (row['product_id'] != null) row['product_id'].toString(),
+    }.toList();
+    final products = productIds.isEmpty
+        ? const <Map<String, dynamic>>[]
+        : await supabase.selectIn(
+            'products',
+            columns: 'id,category_id,weight_grams',
+            column: 'id',
+            values: productIds,
+            limit: 200,
+          );
+    final byProduct = <String, Map<String, dynamic>>{
+      for (final row in products) row['id'].toString(): row,
+    };
+    return [
+      for (final row in rows)
+        SplitLine(
+          id: row['id'].toString(),
+          name: (row['product_name'] ?? '').toString(),
+          quantity: (row['quantity'] as num?)?.round() ?? 1,
+          grams: splitLineGrams(
+            productWeightGrams: (byProduct[row['product_id']?.toString()]
+                    ?['weight_grams'] as num?)
+                ?.round(),
+            categoryWeightGrams: categoryWeights[(byProduct[
+                        row['product_id']?.toString()]
+                    ?['category_id'] ?? '')
+                .toString()],
+            fallbackItemGrams: splitSettings.fallbackItemGrams,
+            quantity: (row['quantity'] as num?)?.round() ?? 1,
+          ),
+          driverId: row['driver_id']?.toString(),
+          slot: (row['split_slot'] as num?)?.round(),
+          status: (row['status'] ?? '').toString(),
+        ),
+    ];
+  }
+
+  /// Writes the merchant's split onto the order lines. Every line gets a
+  /// driver and a slot number. Returns an error message or null; a partial
+  /// save says how many lines landed.
+  Future<String?> saveOrderSplit(String orderId, List<SplitLoad> loads) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'السيرفر مش متصل';
+    final assignments = splitAssignments(loads);
+    if (assignments.isEmpty) return 'مفيش أصناف في التقسيم';
+    var failed = 0;
+    for (final entry in assignments.entries) {
+      final ok = await supabase.update(
+        'order_lines',
+        {
+          'driver_id': entry.value.driverId,
+          'split_slot': entry.value.slot,
+        },
+        eqColumn: 'id',
+        eqValue: entry.key,
+      );
+      if (!ok) failed++;
+    }
+    if (failed > 0) {
+      return 'اتحفظ ${assignments.length - failed} صنف من ${assignments.length}، '
+          'والباقي فشل: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    await refreshOrders();
+    return null;
+  }
+
+  /// Gives the customer back the fee of the loads an edit removed. Wired but
+  /// disabled: [splitRefundsEnabled] stays false until the owner proves the
+  /// card refund path. Returns an error message or null.
+  Future<String?> refundSplitReduction({
+    required String orderId,
+    required double amount,
+    required int loadsBefore,
+    required int loadsAfter,
+  }) async {
+    if (!splitRefundsEnabled) {
+      return 'رد الفرق مش مفعّل لسه — التقسيم اتحفظ من غير رد مبلغ';
+    }
+    if (amount <= 0) return null;
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'السيرفر مش متصل';
+    final reply = await supabase.invoke('refund-order-difference', {
+      'order_id': orderId,
+      'amount': double.parse(amount.toStringAsFixed(2)),
+      'loads_before': loadsBefore,
+      'loads_after': loadsAfter,
+      'reason': 'split_driver_reduction',
+    });
+    if (reply == null || reply['ok'] != true) {
+      return 'التقسيم اتحفظ بس رد الفرق فشل: '
+          '${reply?['error'] ?? supabase.lastError ?? 'مفيش رد من السيرفر'}';
+    }
+    return null;
   }
 
   /// Parse a products file — real .xlsx (Excel) or legacy CSV — into

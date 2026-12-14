@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/config.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
+import 'state.dart';
 import '../widgets/ui.dart';
 
 class DriverRatingsPage extends StatefulWidget {
@@ -40,16 +41,16 @@ class _RatingsState extends State<DriverRatingsPage> {
           .select()
           .order('created_at', ascending: false)
           .limit(200);
-      final ids = rows.map((r) => r['driver_id'].toString()).toSet().toList();
-      final profiles = ids.isEmpty
-          ? <Map<String, dynamic>>[]
-          : await client.from('profiles').select('id,name').inFilter('id', ids);
+      // Driver names come from the merchant scoreboard: a plain profiles read
+      // only returns the signed-in account for a merchant, which left every
+      // rating card showing a bare «كابتن».
+      final names = await MerchantState.instance.driverNamesById();
       if (mounted)
         setState(() {
           _rows = rows;
           _names = {
-            for (final p in profiles)
-              p['id'].toString(): p['name']?.toString() ?? 'كابتن'
+            for (final entry in names.entries)
+              entry.key: entry.value.isEmpty ? 'كابتن' : entry.value,
           };
         });
     } catch (_) {

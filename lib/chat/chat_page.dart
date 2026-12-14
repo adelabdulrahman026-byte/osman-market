@@ -92,6 +92,10 @@ class OrderChatBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (message.isSubstituteOffer) return _offerCard(context);
+    // A split check is the app talking to the shop about how the delivery was
+    // priced. The customer cannot act on it, so he never sees it; the market's
+    // own app shows it as a normal message.
+    if (message.kind == 'split_check') return const SizedBox.shrink();
     return _textBubble(context);
   }
 

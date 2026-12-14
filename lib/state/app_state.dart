@@ -22,6 +22,7 @@ import '../services/push_service.dart';
 import '../services/payment_service.dart';
 import '../services/storage_service.dart';
 import '../services/secure_session_storage.dart';
+import '../services/split_service.dart';
 import '../services/supabase_service.dart';
 import 'order_payload.dart';
 import '../services/order_chat_badges.dart';
@@ -305,6 +306,9 @@ class AppState extends ChangeNotifier {
     if (profile != null) {
       unawaited(detectZone(silent: true));
     }
+    // The market's split settings, read once. A failed read leaves the app on
+    // one driver and says so rather than guessing a capacity.
+    unawaited(loadSplit());
     if (SupabaseService.instance.isReady) {
       unawaited(loadServerCatalog());
       startCatalogPolling();
@@ -1361,9 +1365,66 @@ class AppState extends ChangeNotifier {
       subtotal >= AppConfig.freeDeliveryAt ||
       (AppConfig.isDemo && _promoCode == 'FREEDEL');
 
+  /// The market's split settings and the category weights behind the estimate.
+  /// Both are read once; nothing here decides a capacity of its own.
+  SplitSettings? _splitSettings;
+  Map<String, int> _categoryWeights = const {};
+
+  /// True when the split settings could not be read, so the app is behaving as
+  /// it did before the split existed and the customer sees one driver.
+  bool splitUnavailable = false;
+
+  /// Grams in the cart, from the products' own weights and the category
+  /// fallback for the ones that have none.
+  int get cartGrams => SplitService.gramsFor(cart, _categoryWeights);
+
+  /// How many drivers the cart needs at the market's capacity. One is the
+  /// floor, and one is the answer whenever the split is off or unreadable.
+  int get splitDrivers {
+    final settings = _splitSettings;
+    if (settings == null || !settings.enabled) return 1;
+    return SplitService.driversNeeded(cartGrams, settings.capacityForDefault);
+  }
+
+  /// The one short line the customer reads at checkout when the order is big.
+  String? get splitNote {
+    final drivers = splitDrivers;
+    if (drivers <= 1) return null;
+    return 'الطلب كبير — بيتقسم على $drivers مندوبين عشان يوصل كامل، '
+        'والتوصيل محسوب عليهم.';
+  }
+
+  /// Reads the market's split settings and the category weights once. A failed
+  /// read leaves the app on one driver and says so, never a guessed capacity.
+  Future<void> loadSplit() async {
+    final settings = await SplitService.loadSettings();
+    if (settings == null) {
+      _splitSettings = null;
+      splitUnavailable = true;
+      notifyListeners();
+      return;
+    }
+    _splitSettings = settings;
+    splitUnavailable = false;
+    if (settings.enabled && _categoryWeights.isEmpty) {
+      _categoryWeights = await SplitService.categoryWeights();
+    }
+    notifyListeners();
+  }
+
+  /// Test seam: the market's settings and weights, without a server.
+  void setSplitForTest(SplitSettings? settings, Map<String, int> weights) {
+    _splitSettings = settings;
+    _categoryWeights = weights;
+    splitUnavailable = settings == null;
+    notifyListeners();
+  }
+
   double get deliveryFee {
     if (cart.isEmpty) return 0;
-    return freeDelivery ? 0 : (zone?.deliveryFee ?? AppConfig.deliveryFee);
+    if (freeDelivery) return 0;
+    final base = zone?.deliveryFee ?? AppConfig.deliveryFee;
+    return base * splitDrivers;
   }
 
   double get vatAmount => cart.fold<double>(
@@ -2400,6 +2461,7 @@ class AppState extends ChangeNotifier {
     // The demo build has no server, so there the order is accepted locally.
     final accepted =
         AppConfig.isDemo ? true : await _syncOrder(order, rejectable: true);
+    if (!AppConfig.isDemo) unawaited(_verifySplitPlan(order));
     if (!accepted) {
       final detail = SupabaseService.instance.lastServerMessage ??
           SupabaseService.instance.lastError;
@@ -2739,6 +2801,52 @@ class AppState extends ChangeNotifier {
                 order.status == OrderStatus.cancelled),
       )
       .toList();
+
+  /// The market's own plan for an order that now exists. The customer already
+  /// paid the estimated total, so a disagreement is never applied silently: it
+  /// is recorded and reported, because the number he agreed to is the number.
+  String? splitPlanMismatch;
+
+  Future<void> _verifySplitPlan(Order order) async {
+    final settings = _splitSettings;
+    if (settings == null || !settings.enabled) return;
+    final plan = await SplitService.plan(order.id, settings.defaultVehicle);
+    if (plan == null) {
+      splitPlanMismatch =
+          'plan_order_split failed: ${SplitService.lastProblem}';
+      notifyListeners();
+      return;
+    }
+    final estimated = SplitService.driversNeeded(
+        SplitService.gramsFor(order.lines, _categoryWeights),
+        settings.capacityForDefault);
+    if (plan.driversNeeded != estimated) {
+      splitPlanMismatch = 'order ${order.code}: the market plans '
+          '${plan.driversNeeded} drivers, the app charged $estimated '
+          '(${plan.totalGrams}g at ${plan.capacityGrams}g)';
+      // The merchant reads the order chat, so the difference is written there
+      // rather than left in this app's own log for the shop to absorb.
+      final supabase = SupabaseService.instance;
+      if (supabase.isReady && supabase.userId != null) {
+        unawaited(supabase.insert('order_messages', {
+          'order_id': order.id,
+          'sender_id': supabase.userId,
+          'sender_role': 'customer',
+          // A note for the shop, not for the customer: the customer's chat
+          // hides this kind, so a difference he cannot act on never becomes
+          // his problem.
+          'kind': 'split_check',
+          'body': SplitService.describeMismatch(
+            estimatedDrivers: estimated,
+            plan: plan,
+          ),
+        }));
+      }
+      notifyListeners();
+      return;
+    }
+    splitPlanMismatch = null;
+  }
 
   double get totalSaved => orders.fold(0, (sum, order) => sum + order.discount);
 

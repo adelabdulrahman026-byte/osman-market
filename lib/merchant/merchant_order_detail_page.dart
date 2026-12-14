@@ -10,6 +10,7 @@ import '../models.dart';
 import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
 import 'scan_page.dart';
+import 'order_split_page.dart';
 import 'state.dart';
 
 class MerchantOrderDetailPage extends StatefulWidget {
@@ -304,6 +305,19 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                       style: const TextStyle(
                           color: Colors.white, fontWeight: FontWeight.w800))),
               SliverToBoxAdapter(child: _metaCard(order)),
+              // The split across drivers: shown on every order so the merchant
+              // sees the loads as they stand, and can edit them before
+              // dispatch.
+              SliverToBoxAdapter(
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: OrderSplitCard(
+                        orderId: order.id,
+                        code: order.code,
+                        deliveryFee: order.deliveryFee,
+                        status: order.status.name,
+                      ))),
+              const SliverToBoxAdapter(child: SizedBox(height: 12)),
               // Safety rows recorded on this order by the delivery side.
               // Reads order_safety_events; renders nothing when there are none.
               SliverToBoxAdapter(

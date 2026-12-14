@@ -118,9 +118,9 @@ class SupabaseService {
   /// one map or null, and [lastServerMessage] carries the sentence the database
   /// wrote when it refused.
   Future<Map<String, dynamic>?> rpc(
-    String function,
-    Map<String, dynamic> params,
-  ) async {
+    String function, [
+    Map<String, dynamic> params = const {},
+  ]) async {
     final supabase = client;
     if (supabase == null) return null;
     try {
@@ -360,6 +360,39 @@ class SupabaseService {
       lastError = 'Count on $table failed: $error';
       debugPrint(lastError);
       return 0;
+    }
+  }
+
+  /// Same as [select] but keeps only rows whose [column] is one of [values].
+  /// The split screen needs the weights of exactly the products in an order,
+  /// not the whole catalog.
+  Future<List<Map<String, dynamic>>> selectIn(
+    String table, {
+    String columns = '*',
+    required String column,
+    required List<Object> values,
+    int limit = 200,
+    int timeoutSeconds = 15,
+  }) async {
+    final supabase = client;
+    if (supabase == null) return const [];
+    if (values.isEmpty) return const [];
+    try {
+      final rows = await supabase
+          .from(table)
+          .select(columns)
+          .inFilter(column, values)
+          .limit(limit)
+          .timeout(Duration(seconds: timeoutSeconds));
+      return (rows as List)
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    } catch (error) {
+      failures++;
+      lastError = 'Select from $table failed: $error';
+      debugPrint(lastError);
+      return const [];
     }
   }
 

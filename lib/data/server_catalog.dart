@@ -39,6 +39,7 @@ Product productFromRow(Map<String, dynamic> row) {
     isPopular: row['is_popular'] as bool? ?? false,
     brandId: row['brand_id'] as String? ?? '',
     priceLocked: lockPinsPrice(row['merchant_locked']),
+    weightGrams: (row['weight_grams'] as num?)?.toInt(),
   );
 }
 

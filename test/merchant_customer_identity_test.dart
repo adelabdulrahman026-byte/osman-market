@@ -295,4 +295,51 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
   });
+
+  test('a masked number is not dialable, a full one is', () {
+    final full = _order(_orderJson(
+        id: 'o-1009', code: 'OSM-1009', subtotal: 50, total: 65,
+        status: 'awaitingMerchant', minutesAgo: 2));
+    expect(full.customerPhoneDialable, isTrue);
+
+    final masked = _order({
+      ..._orderJson(
+          id: 'o-1009', code: 'OSM-1009', subtotal: 50, total: 65,
+          status: 'awaitingMerchant', minutesAgo: 2),
+      'customer_phone': '012****0595',
+    });
+    expect(masked.customerDisplayPhone, '012****0595');
+    expect(masked.customerPhoneDialable, isFalse);
+  });
+
+  testWidgets('masked staff see the number but no dial button', (tester) async {
+    await tester.runAsync(fonts);
+    tester.view.physicalSize = const Size(1170, 2532);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    MerchantState.instance.orders = [
+      _order({
+        ..._orderJson(
+            id: 'o-1009', code: 'OSM-1009', subtotal: 50, total: 65,
+            status: 'awaitingMerchant', minutesAgo: 2),
+        'customer_phone': '012****0595',
+        'address': {..._placeholderAddress, 'phone': '010****0000'},
+      }),
+    ];
+    MerchantState.instance.notifyForTest();
+    addTearDown(MerchantState.instance.stopLiveOrders);
+    addTearDown(() => MerchantState.instance.orders = []);
+
+    await tester.pumpWidget(_page());
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('012****0595'), findsWidgets);
+    expect(find.byIcon(Icons.call_rounded), findsNothing);
+    await snap(tester, 'merchant_customer_masked');
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+  });
 }

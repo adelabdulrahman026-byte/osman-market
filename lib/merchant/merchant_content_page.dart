@@ -11,6 +11,7 @@ import 'driver_ratings_page.dart';
 import 'create_driver_page.dart';
 import 'merchant_categories_page.dart';
 import 'merchant_promo_codes_page.dart';
+import 'split_settings_page.dart';
 
 /// Market control center: popup offers, home banners and delivery zones,
 /// all managed from the merchant app and reflected in the customer app.
@@ -24,7 +25,7 @@ class MerchantContentPage extends StatelessWidget {
       builder: (context, _) {
         final state = MerchantState.instance;
         return DefaultTabController(
-          length: 4,
+          length: 5,
           child: Scaffold(
             backgroundColor: kBg,
             appBar: AppBar(
@@ -61,6 +62,7 @@ class MerchantContentPage extends StatelessWidget {
                   Tab(text: 'البانرات'),
                   Tab(text: 'الزونات'),
                   Tab(text: 'الكتالوج'),
+                  Tab(text: 'التقسيم'),
                 ],
               ),
             ),
@@ -136,6 +138,7 @@ class MerchantContentPage extends StatelessWidget {
                   ))
                 ]),
                 _CatalogTab(),
+                const SplitSettingsView(),
               ],
             ),
           ),

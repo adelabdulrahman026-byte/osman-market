@@ -711,7 +711,8 @@ class _SplitTile extends StatelessWidget {
                     order: order,
                     prepMinutes: MerchantState.instance.prepMinutes),
               ),
-            if (order.offerNeedsCall(DateTime.now()))
+            if (order.offerNeedsCall(DateTime.now()) &&
+                order.customerPhoneDialable)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: SizedBox(
@@ -1057,7 +1058,8 @@ class _OrderCard extends StatelessWidget {
                 ],
               ),
             ],
-            if (order.offerNeedsCall(DateTime.now())) ...[
+            if (order.offerNeedsCall(DateTime.now()) &&
+                order.customerPhoneDialable) ...[
               const SizedBox(height: 8),
               SoftButton(
                 label: 'البديل مستني رد — اتصل بالعميل',
@@ -1282,7 +1284,8 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                   color: kInkSoft,
                   onTap: () => _openFull(order),
                 ),
-                if (order.offerNeedsCall(DateTime.now()))
+                if (order.offerNeedsCall(DateTime.now()) &&
+                    order.customerPhoneDialable)
                   SoftButton(
                     label: 'اتصل بالعميل — البديل مستني',
                     icon: Icons.call_rounded,
@@ -1339,17 +1342,24 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
                             color: kInk)),
-                    TextButton.icon(
-                      onPressed: () => _call(order.customerDisplayPhone),
-                      icon: const Icon(Icons.call_rounded, size: 15),
-                      label: Text(order.customerDisplayPhone,
-                          style: const TextStyle(fontSize: 11.5)),
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        minimumSize: const Size(0, 26),
-                        alignment: AlignmentDirectional.centerStart,
-                      ),
-                    ),
+                    // Masked number (staff without view_phone): show it, but
+                    // no dial button, because dialling it cannot connect.
+                    if (order.customerPhoneDialable)
+                      TextButton.icon(
+                        onPressed: () => _call(order.customerDisplayPhone),
+                        icon: const Icon(Icons.call_rounded, size: 15),
+                        label: Text(order.customerDisplayPhone,
+                            style: const TextStyle(fontSize: 11.5)),
+                        style: TextButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          minimumSize: const Size(0, 26),
+                          alignment: AlignmentDirectional.centerStart,
+                        ),
+                      )
+                    else
+                      Text(order.customerDisplayPhone,
+                          style: const TextStyle(
+                              fontSize: 11.5, color: kMuted)),
                   ],
                 ),
               ),
