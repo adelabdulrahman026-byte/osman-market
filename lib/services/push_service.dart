@@ -61,6 +61,10 @@ class PushService {
   /// Test seam: forget any stored tap.
   static void clearPendingOpenForTest() => _pendingOpen = null;
   static String? _phone;
+  /// The last token FCM gave us. Kept so a refresh that arrives before boot
+  /// has told us who is signed in is uploaded a moment later instead of being
+  /// dropped - a dropped token is a customer who never hears about an order.
+  static String? _lastToken;
   static String _appVariant = 'customer';
 
   /// Last failure seen while registering, for diagnostics. Registration used
@@ -116,6 +120,11 @@ class PushService {
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
       await messaging.setAutoInitEnabled(true);
+      // The token that exists at boot belongs to whoever is signed in, even
+      // while the saved session is still restoring. _upload keeps it until the
+      // phone is known, and sync() sends it the moment it is.
+      final bootToken = await messaging.getToken();
+      if (bootToken != null) await _upload(bootToken);
       FirebaseMessaging.instance.onTokenRefresh.listen(
         _upload,
         onError: (Object e) => debugPrint('PushService token refresh: $e'),
@@ -279,7 +288,7 @@ class PushService {
     if (kIsWeb) return;
     await _diagnose('sync_start');
     try {
-      final token = await FirebaseMessaging.instance.getToken();
+      final token = await FirebaseMessaging.instance.getToken() ?? _lastToken;
       if (token == null) {
         lastError = 'فايربيز مرجّعش توكن للجهاز ده';
         await _diagnose('sync_no_token');
@@ -317,14 +326,25 @@ class PushService {
     }
   }
 
+  /// What the token uploader can do at the moment a token arrives.
+  static TokenUpload decideUpload({String? phone, String? token}) {
+    if (token == null || token.isEmpty) return TokenUpload.nothing;
+    if (phone == null || phone.isEmpty) return TokenUpload.buffer;
+    return TokenUpload.upload;
+  }
+
   static Future<void> _upload(String token) async {
-    final phone = _phone ?? await _resolvePhone();
-    if (phone == null) {
-      lastError = 'مفيش رقم على الحساب ده، فالتوكن مش هيتسجل';
-      await _diagnose('upload_no_phone');
+    _lastToken = token;
+    final phone = _phone;
+    final decision = decideUpload(phone: phone, token: token);
+    if (decision == TokenUpload.nothing) return;
+    if (decision == TokenUpload.buffer) {
+      // Nothing to send it to yet: sync() flushes it once boot knows who is
+      // signed in. Dropping it here is a customer who never hears about an
+      // order.
+      lastStage = 'waiting_for_phone';
       return;
     }
-    _phone = phone;
     final row = <String, dynamic>{
       'phone': phone,
       'token': token,
@@ -339,31 +359,16 @@ class PushService {
       lastError = null;
       lastStage = 'upsert';
       await _diagnose('registered');
-      return;
     } catch (e) {
+      // One attempt, one write, one diagnostic. A second write here used to
+      // turn one real refusal into two confusing errors.
       lastError = '$e';
       lastStage = 'upload_failed';
       await _diagnose('upload_failed', e);
-      debugPrint('PushService token upsert failed: $e');
-    }
-    // The upsert needs an UPDATE policy on this table, and when that policy is
-    // missing every refresh is refused (RLS 42501) while a fresh insert still
-    // works. So a rotated token is written as a new row: a stale row is
-    // harmless - the sender drops a token FCM rejects - while a token that
-    // never lands means the customer hears nothing about his order.
-    try {
-      await client.from('device_tokens').insert(row);
-      lastStage = 'insert_fallback';
-      await _diagnose('registered');
-      debugPrint('PushService token stored as a new row');
-    } catch (e) {
-      // A duplicate token (23505) means the row is already there and correct:
-      // the only thing that failed was refreshing its timestamp.
-      final text = '$e';
-      lastStage = text.contains('23505') ? 'already_stored' : 'insert_failed';
-      lastError = '$e';
-      await _diagnose('upload_failed', e);
-      debugPrint('PushService token insert fallback: $e');
+      debugPrint('PushService token upload failed: $e');
     }
   }
 }
+
+/// What the token uploader can do at the moment a token arrives.
+enum TokenUpload { upload, buffer, nothing }

@@ -119,6 +119,13 @@ jobs:
           # The same key as every build before. A different one means phones
           # would have to uninstall, so it fails here rather than in his hand.
           grep -Fi 'certificate SHA-256 digest: 2fec995eadb47d40368d2be2a147bdfc3e382b3e62d2f96da7a0acc11159b2cd' "signature-$APP.txt"
+          # A token that uploads but cannot show a notification looks exactly
+          # like a broken push, so prove the packaged manifest carries the
+          # permission and the messaging service the plugin contributes.
+          "$AAPT" dump xmltree "$APK" --file AndroidManifest.xml > "manifest-$APP.txt"
+          grep -F 'android.permission.POST_NOTIFICATIONS' "manifest-$APP.txt"
+          grep -F 'FlutterFirebaseMessagingService' "manifest-$APP.txt"
+          grep -F 'com.google.firebase.MESSAGING_EVENT' "manifest-$APP.txt"
           {
             echo "app: $APP"
             grep -m1 '^package:' "badging-$APP.txt" || true
@@ -155,3 +162,4 @@ jobs:
             signature-${{ matrix.app }}.txt
             apk-info-${{ matrix.app }}.txt
             release-markers-${{ matrix.app }}.txt
+            manifest-${{ matrix.app }}.txt

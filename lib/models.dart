@@ -976,7 +976,7 @@ class Order {
       merchantConfirmed: json['merchant_confirmed'] as bool? ?? false,
       capturedAt: DateTime.tryParse(json['captured_at'] as String? ?? ''),
       paymentPageUrl: json['payment_page_url'] as String?,
-      driverName: json['driver_name'] as String? ?? '',
+      driverName: _cleanDriverName(json['driver_name']),
       driverVehicleType: json['driver_vehicle_type']?.toString() ?? '',
       driverVehicleModel: json['driver_vehicle_model']?.toString() ?? '',
       driverPlateNumber: json['driver_plate_number']?.toString() ?? '',
@@ -1168,4 +1168,24 @@ class UserProfile {
         photoBase64: json['photo_base64'] as String?,
         avatarUrl: json['avatar_url'] as String?,
       );
+}
+
+/// Drops the placeholder names a server or a fallback can hand us, so no screen
+/// can print «unknown» as if it were the captain.
+String _cleanDriverName(Object? raw) {
+  final text = (raw ?? '').toString().trim();
+  if (text.isEmpty) return '';
+  final lower = text.toLowerCase();
+  const placeholders = {
+    'unknown',
+    'null',
+    'undefined',
+    'n/a',
+    '-',
+    'غير معروف'
+  };
+  if (placeholders.contains(lower)) return '';
+  final words = lower.split(RegExp(r'\s+'));
+  if (words.length > 1 && words.toSet().length == 1) return '';
+  return text;
 }
