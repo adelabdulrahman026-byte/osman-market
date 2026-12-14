@@ -11,6 +11,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../merchant/scan_page.dart';
 import '../widgets/ui.dart';
+import 'power_settings_page.dart';
 import '../services/order_tracking_service.dart';
 import 'state.dart';
 import 'delivery_trip_page.dart';
@@ -327,6 +328,24 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
                       if (_trackingError != null)
                         Text(_trackingError!,
                             style: const TextStyle(color: kRose, fontSize: 11)),
+                      const Divider(height: 18),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.battery_saver_outlined,
+                            color: kBlue),
+                        title: const Text(
+                            'خلي المشاركة تكمل وانت بره التطبيق',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13)),
+                        subtitle: const Text(
+                            'لو الموبايل قفل التطبيق، العميل مش هيشوفك بتتحرك',
+                            style: TextStyle(fontSize: 11)),
+                        trailing: const Icon(Icons.chevron_left, size: 18),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => const PowerSettingsPage()),
+                        ),
+                      ),
                     ])),
               ],
               const SizedBox(height: 12),
