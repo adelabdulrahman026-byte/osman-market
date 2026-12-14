@@ -20,9 +20,7 @@ class DeliveryDashboard extends StatelessWidget {
       animation: DeliveryState.instance,
       builder: (context, _) {
         final state = DeliveryState.instance;
-        return DefaultTabController(
-          length: 2,
-          child: Scaffold(
+        return Scaffold(
             backgroundColor: kBg,
             appBar: AppBar(
               leading: const Padding(
@@ -48,52 +46,39 @@ class DeliveryDashboard extends StatelessWidget {
                   onPressed: state.refresh,
                 ),
               ],
-              bottom: const TabBar(
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white54,
-                indicatorColor: kMint,
-                tabs: [
-                  Tab(text: 'متاحة'),
-                  Tab(text: 'توصيلاتي'),
-                ],
-              ),
             ),
+            // One list. An order reaches a driver as an offer he accepts or
+            // rejects; there is no list of orders to pick from, because the
+            // server refuses a claim for an order that was not offered to him.
             body: Column(
               children: [
                 const _DutyStrip(),
+                // The card is only for an order he does not already have. An
+                // order that appears twice, once as an offer and once as a trip,
+                // reads to a driver as two jobs.
+                if (state.offer != null &&
+                    !state.mine.any((j) => j.id == state.offer!.orderId))
+                  DriverOfferCard(offer: state.offer!),
                 Expanded(
-                  child: TabBarView(
-                    children: [
-                      // An offer sits above the list while it is live: the card
-                      // is the only place the driver can answer it.
-                      Column(
-                        children: [
-                          if (state.offer != null)
-                            DriverOfferCard(offer: state.offer!),
-                          Expanded(
-                            child: _jobList(state.available,
-                                empty: 'مفيش طلبات جاهزة دلوقتي'),
-                          ),
-                        ],
-                      ),
-                      _jobList(state.mine, empty: 'لسه ما استلمتش طلبات'),
-                    ],
-                  ),
+                  child: _jobList(state.mine,
+                      empty: 'مفيش عرض دلوقتي',
+                      emptyBody:
+                          'أول ما يجيلك طلب هيظهر هنا بمؤقت، وتقبله أو ترفضه.'),
                 ),
               ],
             ),
-          ),
-        );
+          );
       },
     );
   }
 
-  Widget _jobList(List<DeliveryJob> jobs, {required String empty}) {
+  Widget _jobList(List<DeliveryJob> jobs,
+      {required String empty, String? emptyBody}) {
     if (jobs.isEmpty) {
       return EmptyState(
         emoji: '🛵',
         title: empty,
-        body: 'اسحب لتحديث القائمة أو استنى طلب جديد.',
+        body: emptyBody ?? 'اسحب لتحديث القائمة أو استنى طلب جديد.',
       );
     }
     return RefreshIndicator(

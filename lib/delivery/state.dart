@@ -419,10 +419,11 @@ class DeliveryState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    available = [
-      for (final row in (result['available'] as List? ?? const []))
-        if (row is Map) DeliveryJob.fromRow(Map<String, dynamic>.from(row)),
-    ];
+    // The server no longer offers a list of orders: a driver is offered one
+    // order at a time, and a claim for an order that was not offered is refused.
+    // The list is kept empty so nothing on any screen can show him an order he
+    // cannot take, including on a cold start or after a reconnect.
+    available = const [];
     // Ring the looping alert once per newly-available order.
     for (final job in available) {
       if (_knownAvailableIds.add(job.id)) {
@@ -523,7 +524,7 @@ class DeliveryState extends ChangeNotifier {
     notifyListeners();
     await refresh();
     if (accepted) return null;
-    return result?['error']?.toString() ?? 'مقدرناش نقبل الطلب، جرّب تاني';
+    return claimRefusal(result?['error']?.toString());
   }
 
   Future<void> rejectOffer() async {
@@ -702,6 +703,23 @@ class DeliveryState extends ChangeNotifier {
       }),
     ];
     notifyListeners();
+  }
+
+  /// The server refuses a claim for an order that was not offered to this
+  /// driver. That refusal has to arrive as a sentence he understands, not as an
+  /// English error string, because the only reason he can hit it is a stale
+  /// screen or an old build.
+  static String claimRefusal(String? raw) {
+    final text = (raw ?? '').toLowerCase();
+    if (text.contains('offer') || text.contains('معروض')) {
+      return 'الطلب ده مش معروض عليك. الطلبات بتيجي لك كعرض في الكارت، وتقبله أو ترفضه.';
+    }
+    if (text.contains('driver') ||
+        text.contains('already') ||
+        text.contains('claimed')) {
+      return 'الطلب اتاخد من كابتن تاني قبل كده. حدّث القايمة.';
+    }
+    return 'مقدرناش نستلم الطلب. حدّث القايمة وجرّب تاني.';
   }
 
   /// Returns an error message or null on success.
