@@ -325,7 +325,10 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
         backgroundColor: kBlueDeep,
         foregroundColor: Colors.white,
         title: const Text('كوبونات الخصم',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: Colors.white)),
         actions: [
           IconButton(
             tooltip: 'كوبون جديد',

@@ -68,6 +68,7 @@ class DeliveryJob {
     this.driverId,
     this.pickupPhotoUrl = '',
     this.dispatchedAt,
+    this.deliveredAt,
     this.driverAssignedAt,
     this.storeName = '',
     this.storeLat,
@@ -95,6 +96,9 @@ class DeliveryJob {
         pickupPhotoUrl: row['pickup_photo_url']?.toString() ?? '',
         dispatchedAt: row['dispatched_at'] != null
             ? DateTime.tryParse(row['dispatched_at'].toString())
+            : null,
+        deliveredAt: row['delivered_at'] != null
+            ? DateTime.tryParse(row['delivered_at'].toString())
             : null,
         driverAssignedAt: row['driver_assigned_at'] != null
             ? DateTime.tryParse(row['driver_assigned_at'].toString())
@@ -143,6 +147,7 @@ class DeliveryJob {
   final String? driverId;
   final String pickupPhotoUrl;
   final DateTime? dispatchedAt;
+  final DateTime? deliveredAt;
 
   /// When this driver actually got the order. Null on orders that predate the
   /// column: the counter then counts from createdAt and its label says so,
@@ -440,13 +445,13 @@ class DeliveryState extends ChangeNotifier {
     final active =
         mine.where((j) => j.dispatched && j.status == 'onTheWay').toList();
     if (active.isEmpty) {
-      await OrderTrackingService.instance.stop();
+      await OrderTrackingService.instance.stop(reason: 'no_active_order');
     } else {
       try {
         await OrderTrackingService.instance.start(active.first.id, (error) {
           lastError = error;
           notifyListeners();
-        });
+        }, reason: 'list_refresh');
       } catch (e) {
         lastError = e.toString();
       }

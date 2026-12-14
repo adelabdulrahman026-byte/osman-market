@@ -20,7 +20,9 @@ class OrderTrackingMap extends StatefulWidget {
       this.expandable = true,
       this.expanded = false,
       this.initialCamera,
-      this.driverPhone = ''});
+      this.driverPhone = '',
+      this.claimed = false,
+      this.followDriver = true});
 
   final String orderId;
   final Address address;
@@ -36,6 +38,15 @@ class OrderTrackingMap extends StatefulWidget {
   /// The captain's number, so a missing location can offer a call instead of
   /// leaving the customer with a map and no way to ask where he is.
   final String driverPhone;
+
+  /// Claimed by a captain, not yet handed over by the shop. Nothing is moving,
+  /// so the map must not pretend to follow anyone.
+  final bool claimed;
+
+  /// False until the shop dispatches the order: the location stream is ignored
+  /// so a position written at claim time cannot draw a moving captain who is
+  /// still at the counter.
+  final bool followDriver;
 
   /// Where the full-screen copy starts: the camera the panel was showing, so
   /// the map opens exactly where the customer or merchant was looking.
@@ -417,21 +428,29 @@ class _TrackingMapState extends State<OrderTrackingMap> {
   Widget build(BuildContext context) => StreamBuilder<List<Map<String, dynamic>>>(
       stream: _stream,
       builder: (context, snapshot) {
-        final location = widget.preview ??
-            ((snapshot.data?.isNotEmpty ?? false)
-                ? DriverLocation.fromRow(snapshot.data!.first)
-                : null);
+        final location = !widget.followDriver
+            ? null
+            : widget.preview ??
+                ((snapshot.data?.isNotEmpty ?? false)
+                    ? DriverLocation.fromRow(snapshot.data!.first)
+                    : null);
         final stale = location?.isStale(DateTime.now()) ?? true;
         if (location == null && !widget.address.hasPin)
           return Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                   color: Colors.white, borderRadius: BorderRadius.circular(16)),
-              child: Text(
-                  snapshot.hasError
-                      ? 'التتبع مش متاح دلوقتي. جرّب تفتح الطلب تاني'
-                      : 'في انتظار الكابتن يبدأ مشاركة موقعه أثناء التوصيل',
-                  style: const TextStyle(fontSize: 12, color: kMuted)));
+              child: snapshot.hasError
+                  ? const Text('التتبع مش متاح دلوقتي. جرّب تفتح الطلب تاني',
+                      style: TextStyle(fontSize: 12, color: kMuted))
+                  // Same words as the card's header: one place decides what the
+                  // customer is told about the captain's whereabouts.
+                  : TrackingHeader(
+                      hasLocation: false,
+                      stale: true,
+                      claimed: widget.claimed,
+                      driverPhone: widget.driverPhone,
+                    ));
         if (location != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && (_last == null || _last != location)) _draw(location);
@@ -449,6 +468,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
               TrackingHeader(
                   hasLocation: location != null,
                   stale: stale,
+                  claimed: widget.claimed,
                   driverPhone: widget.driverPhone),
               SizedBox(
                   height: 260,
@@ -499,15 +519,24 @@ class TrackingHeader extends StatelessWidget {
     super.key,
     required this.hasLocation,
     required this.stale,
+    this.claimed = false,
     this.driverPhone = '',
   });
 
   final bool hasLocation;
   final bool stale;
+
+  /// Claimed, not yet dispatched: the captain is at the counter, so the map has
+  /// nothing to show yet and says so instead of claiming there is no signal.
+  final bool claimed;
   final String driverPhone;
 
   /// What the line says, in the three cases the map can be in.
-  static String textFor({required bool hasLocation, required bool stale}) {
+  static String textFor(
+      {required bool hasLocation, required bool stale, bool claimed = false}) {
+    if (!hasLocation && claimed) {
+      return 'الكابتن في المتجر لسه — هيظهر موقعه هنا أول ما يخرج بالطلب';
+    }
     if (!hasLocation) {
       return 'موقع الكابتن مش متاح دلوقتي — كلمه لو محتاج تعرف هو فين';
     }
@@ -523,7 +552,7 @@ class TrackingHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              textFor(hasLocation: hasLocation, stale: stale),
+              textFor(hasLocation: hasLocation, stale: stale, claimed: claimed),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,

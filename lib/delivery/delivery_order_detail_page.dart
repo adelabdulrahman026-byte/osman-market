@@ -57,7 +57,7 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
 
   Future<void> _toggleTracking(bool enabled) async {
     if (!enabled) {
-      await _tracking.stop();
+      await _tracking.stop(reason: 'driver_stopped_sharing');
       if (mounted) setState(() => _sharing = false);
       return;
     }
@@ -69,7 +69,7 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
             _sharing = false;
             _trackingError = error;
           });
-      });
+      }, reason: 'detail_opened');
       if (mounted) setState(() => _sharing = true);
     } catch (error) {
       if (mounted)
@@ -209,7 +209,7 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
 
   Future<void> _complete() async {
     if (_deliveryPath == null) return;
-    await _tracking.stop();
+    await _tracking.stop(reason: 'delivered');
     if (!mounted) return;
     setState(() {
       _sharing = false;
@@ -275,7 +275,7 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
           });
         }
         if (delivered && _sharing) {
-          unawaited(_tracking.stop());
+          unawaited(_tracking.stop(reason: 'delivered'));
           _sharing = false;
         }
 

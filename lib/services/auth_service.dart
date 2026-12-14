@@ -177,7 +177,7 @@ class AuthService {
   }
 
   Future<void> signOut() async {
-    await OrderTrackingService.instance.stop();
+    await OrderTrackingService.instance.stop(reason: 'signed_out');
     _challenge = null;
     final client = SupabaseService.instance.client;
     if (client != null) {

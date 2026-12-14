@@ -11,7 +11,9 @@ import 'driver_ratings_page.dart';
 import 'create_driver_page.dart';
 import 'merchant_categories_page.dart';
 import 'merchant_promo_codes_page.dart';
+import 'driver_pay_page.dart';
 import 'split_settings_page.dart';
+import 'store_point_row.dart';
 
 /// Market control center: popup offers, home banners and delivery zones,
 /// all managed from the merchant app and reflected in the customer app.
@@ -25,7 +27,7 @@ class MerchantContentPage extends StatelessWidget {
       builder: (context, _) {
         final state = MerchantState.instance;
         return DefaultTabController(
-          length: 5,
+          length: 6,
           child: Scaffold(
             backgroundColor: kBg,
             appBar: AppBar(
@@ -35,7 +37,10 @@ class MerchantContentPage extends StatelessWidget {
               foregroundColor: Colors.white,
               title: const Text(
                 'محتوى التطبيق',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white),
               ),
               actions: [
                 IconButton(
@@ -63,82 +68,97 @@ class MerchantContentPage extends StatelessWidget {
                   Tab(text: 'الزونات'),
                   Tab(text: 'الكتالوج'),
                   Tab(text: 'التقسيم'),
+                  Tab(text: 'الأجور'),
                 ],
               ),
             ),
-            body: TabBarView(
+            body: Column(
               children: [
-                _ContentList(
-                  rows: state.offers,
-                  table: 'offers',
-                  imageKey: 'image_url',
-                  titleOf: (r) => r['title']?.toString() ?? '',
-                  subtitleOf: (r) =>
-                      '${r['emoji'] ?? '🎁'} ${r['promo_code'] ?? ''}'.trim(),
-                  emptyLabel: 'مفيش عروض — أضف أول عرض بوب-أب للعملاء',
-                  fields: const [
-                    ('title', 'عنوان العرض', true),
-                    ('body', 'نص العرض', false),
-                    ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
-                    ('emoji', 'إيموجي', false),
-                    ('promo_code', 'كود الخصم (اختياري)', false),
-                    ('cta', 'نص الزر', false),
-                    ('gradient_from', 'لون البداية (#RRGGBB)', false),
-                    ('gradient_to', 'لون النهاية (#RRGGBB)', false),
-                  ],
-                ),
-                _ContentList(
-                  rows: state.banners,
-                  table: 'banners',
-                  imageKey: 'image_url',
-                  titleOf: (r) => r['title']?.toString() ?? '',
-                  subtitleOf: (r) => r['subtitle']?.toString() ?? '',
-                  emptyLabel: 'مفيش بانرات — أضف بانر للصفحة الرئيسية',
-                  fields: const [
-                    ('title', 'عنوان البانر', true),
-                    ('subtitle', 'النص الفرعي', false),
-                    ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
-                    ('code', 'كود الخصم اللي يتطبق بالدوس', false),
-                    ('emoji', 'إيموجي', false),
-                    ('cta', 'نص الزر', false),
-                    ('slot', 'المكان (top/middle/bottom)', false),
-                    ('sort', 'الترتيب (رقم)', false),
-                    ('gradient_from', 'لون البداية (#RRGGBB)', false),
-                    ('gradient_to', 'لون النهاية (#RRGGBB)', false),
-                  ],
-                ),
-                Column(children: [
-                  Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: SoftButton(
-                          label: 'ارسم زون على الخريطة',
-                          icon: Icons.map_outlined,
-                          color: kBlue,
-                          expand: true,
-                          onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const ZoneMapPage())))),
-                  Expanded(
-                      child: _ContentList(
-                    rows: state.managedZones,
-                    table: 'zones',
-                    titleOf: (r) => r['name']?.toString() ?? '',
-                    subtitleOf: (r) =>
-                        'ETA ${r['eta_minutes'] ?? 30} دقيقة • نطاق ${r['radius_km'] ?? 3} كم',
-                    emptyLabel: 'مفيش زونات — أضف منطقة توصيل',
-                    fields: const [
-                      ('name', 'اسم الزون', true),
-                      ('lat', 'خط العرض (رقم)', true),
-                      ('lng', 'خط الطول (رقم)', true),
-                      ('radius_km', 'نطاق التغطية بالكم (رقم)', false),
-                      ('eta_minutes', 'وقت التوصيل بالدقائق (رقم)', false),
-                      ('delivery_fee', 'سعر التوصيل بالجنيه', false),
+                const StorePointRow(),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      _ContentList(
+                        rows: state.offers,
+                        table: 'offers',
+                        imageKey: 'image_url',
+                        titleOf: (r) => r['title']?.toString() ?? '',
+                        subtitleOf: (r) =>
+                            '${r['emoji'] ?? '🎁'} ${r['promo_code'] ?? ''}'
+                                .trim(),
+                        emptyLabel: 'مفيش عروض — أضف أول عرض بوب-أب للعملاء',
+                        fields: const [
+                          ('title', 'عنوان العرض', true),
+                          ('body', 'نص العرض', false),
+                          ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
+                          ('emoji', 'إيموجي', false),
+                          ('promo_code', 'كود الخصم (اختياري)', false),
+                          ('cta', 'نص الزر', false),
+                          ('gradient_from', 'لون البداية (#RRGGBB)', false),
+                          ('gradient_to', 'لون النهاية (#RRGGBB)', false),
+                        ],
+                      ),
+                      _ContentList(
+                        rows: state.banners,
+                        table: 'banners',
+                        imageKey: 'image_url',
+                        titleOf: (r) => r['title']?.toString() ?? '',
+                        subtitleOf: (r) => r['subtitle']?.toString() ?? '',
+                        emptyLabel: 'مفيش بانرات — أضف بانر للصفحة الرئيسية',
+                        fields: const [
+                          ('title', 'عنوان البانر', true),
+                          ('subtitle', 'النص الفرعي', false),
+                          ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
+                          ('code', 'كود الخصم اللي يتطبق بالدوس', false),
+                          ('emoji', 'إيموجي', false),
+                          ('cta', 'نص الزر', false),
+                          ('slot', 'المكان (top/middle/bottom)', false),
+                          ('sort', 'الترتيب (رقم)', false),
+                          ('gradient_from', 'لون البداية (#RRGGBB)', false),
+                          ('gradient_to', 'لون النهاية (#RRGGBB)', false),
+                        ],
+                      ),
+                      Column(children: [
+                        Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: SoftButton(
+                                label: 'ارسم زون على الخريطة',
+                                icon: Icons.map_outlined,
+                                color: kBlue,
+                                expand: true,
+                                onTap: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (_) => const ZoneMapPage())))),
+                        Expanded(
+                            child: _ContentList(
+                          rows: state.managedZones,
+                          table: 'zones',
+                          titleOf: (r) => r['name']?.toString() ?? '',
+                          subtitleOf: (r) =>
+                              'ETA ${r['eta_minutes'] ?? 30} دقيقة • نطاق ${r['radius_km'] ?? 3} كم',
+                          emptyLabel: 'مفيش زونات — أضف منطقة توصيل',
+                          fields: const [
+                            ('name', 'اسم الزون', true),
+                            ('lat', 'خط العرض (رقم)', true),
+                            ('lng', 'خط الطول (رقم)', true),
+                            ('radius_km', 'نطاق التغطية بالكم (رقم)', false),
+                            (
+                              'eta_minutes',
+                              'وقت التوصيل بالدقائق (رقم)',
+                              false
+                            ),
+                            ('delivery_fee', 'سعر التوصيل بالجنيه', false),
+                          ],
+                        ))
+                      ]),
+                      _CatalogTab(),
+                      const SplitSettingsView(),
+                      const DriverPayView(),
                     ],
-                  ))
-                ]),
-                _CatalogTab(),
-                const SplitSettingsView(),
+                  ),
+                ),
               ],
             ),
           ),
@@ -578,8 +598,7 @@ class _CatalogTab extends StatelessWidget {
           expand: true,
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(
-                builder: (_) => const MerchantCategoriesPage()),
+            MaterialPageRoute(builder: (_) => const MerchantCategoriesPage()),
           ),
         ),
         const SizedBox(height: 10),
@@ -635,7 +654,10 @@ class MerchantBrandsPage extends StatelessWidget {
             foregroundColor: Colors.white,
             title: const Text(
               'الماركات',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white),
             ),
           ),
           body: _ContentList(

@@ -845,6 +845,48 @@ class Order {
         deliveredAt: deliveredAt ?? this.deliveredAt,
       );
 
+  /// Claimed by a captain that the shop has not handed the order to yet.
+  bool get claimedNotDispatched =>
+      status == OrderStatus.onTheWay && dispatchedAt == null;
+
+  /// What the customer's headline says. Three honest states: no captain yet,
+  /// a captain at the counter, and actually on the way.
+  String get statusHeadline {
+    if (status == OrderStatus.onTheWay) {
+      return dispatchedAt == null
+          ? 'الكابتن في المتجر بيستلم طلبك'
+          : 'في الطريق إليك';
+    }
+    return status.label;
+  }
+
+  /// The line under the headline, kept consistent with it.
+  String get statusSubline {
+    if (status == OrderStatus.onTheWay) {
+      return dispatchedAt == null
+          // He is picking it up, not on the road. The headline says the same
+          // thing; a subline that says he left puts the lie straight back.
+          ? 'الكابتن بيستلم الطلب من المتجر دلوقتي — هيمشي عليك أول ما يخلص.'
+          : 'الكابتن في الطريق ليك.';
+    }
+    return status.hint;
+  }
+
+  /// Which step of the tracker is current. A claimed order that the shop has
+  /// not handed over is still being prepared, not on the road, so the tracker
+  /// must not light up «في الطريق» while the headline says he is at the store.
+  int get timelineStep {
+    if (claimedNotDispatched) return 2;
+    return switch (status) {
+      OrderStatus.awaitingMerchant => 0,
+      OrderStatus.confirmed => 1,
+      OrderStatus.preparing => 2,
+      OrderStatus.onTheWay => 3,
+      OrderStatus.delivered => 4,
+      OrderStatus.cancelled => 0,
+    };
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'code': code,

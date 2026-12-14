@@ -22,7 +22,9 @@ import '../services/notification_service.dart';
 import '../services/push_service.dart';
 import '../services/payment_service.dart';
 import '../services/supabase_service.dart';
+import 'driver_pay.dart';
 import 'split_plan.dart';
+import 'store_point.dart';
 
 Product productFromServer(Map<dynamic, dynamic> m) => Product(
       id: (m['id'] as String?)?.isNotEmpty == true
@@ -1300,6 +1302,12 @@ class MerchantState extends ChangeNotifier {
   /// The drivers the merchant can hand a load to.
   List<Map<String, dynamic>> splitDrivers = [];
 
+  /// What a driver earns per order, by order value. Separate from the delivery
+  /// fee the customer pays: this is the merchant's pay rule, stored in
+  /// delivery_settings key `driver_pay` and read by whoever writes
+  /// driver_earnings.
+  DriverPayRule driverPay = DriverPayRule.defaults;
+
   /// Refunds for a split reduction are wired but off until the owner says the
   /// card path is proved. `--dart-define=SPLIT_REFUNDS=true` turns them on
   /// without a code change, and the split screen says so while they are off.
@@ -1321,6 +1329,16 @@ class MerchantState extends ChangeNotifier {
       final value = rows.first['value'];
       splitSettings = SplitSettings.fromJson(
           value is Map ? Map<String, dynamic>.from(value) : null);
+    }
+    final payRows = await supabase.select(
+      'delivery_settings',
+      columns: 'key,value',
+      eqColumn: 'key',
+      eqValue: 'driver_pay',
+      limit: 1,
+    );
+    if (payRows.isNotEmpty) {
+      driverPay = DriverPayRule.fromJson(payRows.first['value']);
     }
     final cats = await supabase.select(
       'category_weight_grams',
@@ -1347,6 +1365,9 @@ class MerchantState extends ChangeNotifier {
   Future<Map<String, String>> driverNamesById() async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return const {};
+    // The tree's rpc returns Map<String, dynamic>?, and a failed call is null.
+    // A null reply must read as "no names" rather than throw, because the
+    // scoreboard is only a display path.
     final reply = await supabase.rpc('merchant_driver_scoreboard');
     final drivers = reply?['drivers'];
     final rows = drivers is List ? drivers : const [];
@@ -1371,6 +1392,8 @@ class MerchantState extends ChangeNotifier {
       for (final row in vehicles)
         if (row['driver_id'] != null) row['driver_id'].toString(): row,
     };
+    // Null reply means the scoreboard call failed; the picker then shows the
+    // drivers without names rather than nothing at all.
     final reply = await supabase.rpc('merchant_driver_scoreboard');
     final drivers = reply?['drivers'];
     final rows = drivers is List ? drivers : const [];
@@ -1482,6 +1505,94 @@ class MerchantState extends ChangeNotifier {
     return null;
   }
 
+  /// The shop's row in `stores`, carrying the point every delivery starts
+  /// from. Null until it is loaded; `hasPin` is the only safe check for
+  /// whether a real point exists.
+  StorePoint? store;
+
+  Future<void> refreshStore() async {
+    final supabase = SupabaseService.instance;
+    final rows = await supabase.select(
+      'stores',
+      columns: 'id,name,lat,lng,address',
+      eqColumn: 'active',
+      eqValue: true,
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+    store = StorePoint.fromRow(rows.first);
+    notifyListeners();
+  }
+
+  /// Loads the zones on their own, for screens that need the neighbourhood
+  /// before the full content refresh has run.
+  Future<void> refreshZones() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    final rows = await supabase.select(
+      'zones',
+      orderBy: 'name',
+      ascending: true,
+      limit: 200,
+    );
+    if (rows.isEmpty) return;
+    managedZones = [for (final row in rows) Map<String, dynamic>.from(row)];
+    notifyListeners();
+  }
+
+  /// Saves the shop's point and the street line he typed beside it. Returns an
+  /// error message or null.
+  Future<String?> saveStorePoint({
+    required double lat,
+    required double lng,
+    String address = '',
+  }) async {
+    final current = store;
+    if (current == null) return 'مفيش محل مسجل على الحساب ده';
+    final supabase = SupabaseService.instance;
+    final previous = store;
+    store = current.copyWith(lat: lat, lng: lng, address: address);
+    notifyListeners();
+    if (!supabase.isReady) return null;
+    final ok = await supabase.update(
+      'stores',
+      {'lat': lat, 'lng': lng, 'address': address},
+      eqColumn: 'id',
+      eqValue: current.id,
+    );
+    if (!ok) {
+      store = previous;
+      notifyListeners();
+      return 'مقدرناش نحفظ مكان المحل: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    return null;
+  }
+
+  /// Writes the driver pay ladder to the one settings row the pay rule lives
+  /// in. Returns an error message or null.
+  Future<String?> saveDriverPay(DriverPayRule next) async {
+    final supabase = SupabaseService.instance;
+    final previous = driverPay;
+    driverPay = next;
+    notifyListeners();
+    if (!supabase.isReady) return null;
+    final ok = await supabase.upsert(
+      'delivery_settings',
+      {
+        'key': 'driver_pay',
+        'value': next.toJson(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'key',
+    );
+    if (!ok) {
+      driverPay = previous;
+      notifyListeners();
+      return 'مقدرناش نحفظ أجر الكابتن: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    return null;
+  }
+
   /// The server's plan for one order: slots, grams, loads needed. The caller
   /// turns it into loads with [splitFromPlan].
   Future<Object?> planOrderSplit(String orderId, {String? vehicle}) async {
@@ -1542,6 +1653,7 @@ class MerchantState extends ChangeNotifier {
         name: (row['product_name'] ?? '').toString(),
         quantity: quantity,
         grams: weight.grams,
+        price: (row['price'] as num?)?.toDouble() ?? 0,
         driverId: row['driver_id']?.toString(),
         slot: (row['split_slot'] as num?)?.round(),
         status: (row['status'] ?? '').toString(),

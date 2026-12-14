@@ -127,6 +127,7 @@ class SplitLine {
     this.unitGrams = 0,
     this.weightSource = '',
     this.serverSaysUncertain,
+    this.price = 0,
   });
 
   final String id;
@@ -151,6 +152,10 @@ class SplitLine {
   /// [splitWeightFromCategory] or [splitWeightFromFallback]. Empty when the
   /// line was built without weights (tests, or a plan that carried no lines).
   final String weightSource;
+
+  /// The unit price of the line, so a load's value can be worked out and the
+  /// driver's pay for that load read from the rate card.
+  final double price;
 
   /// What the server said about this line's weight, when it said anything.
   /// plan_order_split reports the lines whose weight came from no real source,
@@ -182,6 +187,7 @@ class SplitLine {
         unitGrams: unitGrams,
         weightSource: weightSource,
         serverSaysUncertain: serverSaysUncertain ?? this.serverSaysUncertain,
+        price: price,
       );
 
   /// The same line, with the server's verdict on whether its weight is a
@@ -201,6 +207,11 @@ class SplitLoad {
   int get grams => lines.fold(0, (sum, line) => sum + line.grams);
 
   int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
+
+  /// What the goods in this load are worth, so the driver's pay for it can be
+  /// read from the rate card.
+  double get valueEgp =>
+      lines.fold(0.0, (sum, line) => sum + line.price * line.quantity);
 
   SplitLoad copyWith({int? slot, String? driverId, List<SplitLine>? lines}) =>
       SplitLoad(

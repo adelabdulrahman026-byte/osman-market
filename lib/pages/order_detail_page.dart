@@ -80,7 +80,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     child: OrderTrackingMap(
                         orderId: order.id,
                         address: order.address,
-                        driverPhone: order.driverPhone))),
+                        driverPhone: order.driverPhone,
+                        claimed: order.claimedNotDispatched,
+                        followDriver: order.dispatchedAt != null))),
           if (order.driverName.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(
@@ -392,8 +394,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                         ),
                       ),
                       child: Text(
-                        order.status.label,
-                        key: ValueKey(order.status),
+                        order.statusHeadline,
+                        key: ValueKey(
+                            '${order.status}-${order.dispatchedAt != null}'),
                         maxLines: 2,
                         style: const TextStyle(
                           color: Colors.white,
@@ -405,7 +408,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      order.status.hint,
+                      order.statusSubline,
                       maxLines: 2,
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: .72),
@@ -851,9 +854,11 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       style: const TextStyle(fontSize: 11, color: kInk)),
                 const SizedBox(height: 2),
                 Text(
+                  // No emoji here: on a device without a colour emoji font it
+                  // renders as a bare box after the sentence.
                   order.dispatchedAt != null
-                      ? 'استلم طلبك من المتجر وجاي لك 🛵'
-                      : 'استلم طلبك وبيجهزه من المتجر',
+                      ? 'استلم طلبك من المتجر وجاي لك'
+                      : 'بيستلم طلبك من المتجر دلوقتي',
                   style: const TextStyle(fontSize: 9.5, color: kMuted),
                 ),
               ],
@@ -1096,14 +1101,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _trackerCard(Order order) {
     final cancelled = order.status == OrderStatus.cancelled;
-    final current = switch (order.status) {
-      OrderStatus.awaitingMerchant => 0,
-      OrderStatus.confirmed => 1,
-      OrderStatus.preparing => 2,
-      OrderStatus.onTheWay => 3,
-      OrderStatus.delivered => 4,
-      OrderStatus.cancelled => 0,
-    };
+    final current = order.timelineStep;
     const steps = <(String, String, IconData)>[
       ('استلام الطلب', 'طلبك وصل للمتجر', Icons.receipt_long_rounded),
       ('تأكيد المتجر', 'بعد التأكيد بيتم خصم المبلغ', Icons.storefront_rounded),

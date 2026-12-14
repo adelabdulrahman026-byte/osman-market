@@ -307,7 +307,10 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
         backgroundColor: kBlueDeep,
         foregroundColor: Colors.white,
         title: const Text('الموظفين',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: Colors.white)),
         actions: [
           if (owner)
             IconButton(

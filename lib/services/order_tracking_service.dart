@@ -86,9 +86,11 @@ class OrderTrackingService {
       throw StateError('التوصيل محتاج إذن الموقع. فعّله من إعدادات الموبايل');
   }
 
-  Future<void> start(String orderId, void Function(String) onError) =>
-      _serialize(() => _start(orderId, onError));
-  Future<void> _start(String orderId, void Function(String) onError) async {
+  Future<void> start(String orderId, void Function(String) onError,
+          {String reason = 'refresh'}) =>
+      _serialize(() => _start(orderId, onError, reason));
+  Future<void> _start(String orderId, void Function(String) onError,
+      [String reason = 'refresh']) async {
     if (_orderId == orderId && _positions != null) return;
     await _stop();
     final client = SupabaseService.instance.client;
@@ -111,12 +113,16 @@ class OrderTrackingService {
       // GPS off, permission denied, no connection: the share never starts and
       // no stream exists, so nothing else would ever record it. Without this
       // row those states and "never opened the app" look identical from outside.
-      unawaited(_logFailure(
+      unawaited(_log(
           orderId, e.toString().replaceFirst('Bad state: ', ''), 0,
           stage: 'start_failed'));
       rethrow;
     }
     _orderId = orderId;
+    // A share that begins and a share that never begins looked identical in the
+    // diagnostics, which is exactly how tonight's ten minutes of silence went
+    // unexplained. Record the start and what asked for it.
+    unawaited(_log(orderId, reason, 0, stage: 'share_started'));
     _lastSend = null;
     _retryAfter = null;
     _failures = 0;
@@ -192,7 +198,7 @@ class OrderTrackingService {
           _retryAfter = DateTime.now().add(const Duration(seconds: 10));
           if (!_loggedNotYet) {
             _loggedNotYet = true;
-            unawaited(_logFailure(orderId, reason, p.accuracy,
+            unawaited(_log(orderId, reason, p.accuracy,
                 stage: 'share_not_yet'));
           }
           return;
@@ -203,7 +209,7 @@ class OrderTrackingService {
         _failures += 1;
         _firstFailureAt ??= DateTime.now();
         _retryAfter = DateTime.now().add(retryDelay(_failures));
-        unawaited(_logFailure(orderId, reason, p.accuracy));
+        unawaited(_log(orderId, reason, p.accuracy));
         if (_failures == 1) {
           onError('مقدرناش نحدّث موقعك دلوقتي. بنحاول تاني.');
         }
@@ -248,10 +254,10 @@ class OrderTrackingService {
     return Duration(seconds: schedule[i]);
   }
 
-  /// A failure the server never saw (network, timeout) has to leave a record
-  /// too, or the next person looking at this has the same blind spot the
-  /// server-side refusals used to leave.
-  Future<void> _logFailure(
+  /// Every state change the app makes about sharing lands here: a start, a
+  /// refusal, a failure the server never saw, a stop and why. A share that
+  /// begins and a share that never begins must not look identical.
+  Future<void> _log(
       String orderId, String message, double accuracy,
       {String stage = 'upload_failed'}) async {
     try {
@@ -283,7 +289,7 @@ class OrderTrackingService {
     if (id != null) {
       // A trip that stops sharing has to leave a record of its own, so
       // "stopped" and "never started" stop looking the same from the outside.
-      unawaited(_logFailure(id, reason, 0, stage: 'share_stopped_client'));
+      unawaited(_log(id, reason, 0, stage: 'share_stopped_client'));
       try {
         await SupabaseService.instance.client?.rpc('share_order_location',
             params: {

@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/core/format.dart';
+import 'package:osman_market/data/demo_data.dart';
 import 'package:osman_market/models.dart';
 
 void main() {
@@ -53,6 +54,40 @@ void main() {
       expect(etaLine(value), 'مفيش تقدير دقيق للوصول دلوقتي',
           reason: 'for $value');
     }
+  });
+
+  test('the three states agree with each other, line by line', () {
+    Order make(OrderStatus status, {DateTime? dispatched}) => Order(
+          id: 'o', code: 'OSM-1014', lines: const [], subtotal: 100,
+          deliveryFee: 18, discount: 0, total: 118,
+          paymentState: PaymentState.captured, paymentMethod: PaymentMethod.cash,
+          status: status, createdAt: DateTime(2026, 12, 14, 17, 10),
+          address: demoAddress, zoneName: 'سموحة', etaMinutes: 25,
+          driverName: 'أحمد سامي', dispatchedAt: dispatched,
+        );
+
+    // 1. no captain yet: the status speaks for itself.
+    final none = make(OrderStatus.preparing);
+    expect(none.statusHeadline, 'جاري التجهيز');
+    expect(none.claimedNotDispatched, isFalse);
+    expect(none.timelineStep, 2);
+
+    // 2. claimed, not handed over: at the store, and the tracker says so too.
+    final claimed = make(OrderStatus.onTheWay);
+    expect(claimed.claimedNotDispatched, isTrue);
+    expect(claimed.statusHeadline, 'الكابتن في المتجر بيستلم طلبك');
+    expect(claimed.statusSubline, contains('بيستلم الطلب من المتجر'));
+    // The subline must not claim he has left.
+    expect(claimed.statusSubline.contains('في الطريق'), isFalse);
+    expect(claimed.timelineStep, 2, reason: 'still being prepared, not moving');
+
+    // 3. dispatched: on the way, in every line.
+    final moving =
+        make(OrderStatus.onTheWay, dispatched: DateTime(2026, 12, 14, 17, 30));
+    expect(moving.claimedNotDispatched, isFalse);
+    expect(moving.statusHeadline, 'في الطريق إليك');
+    expect(moving.statusSubline, 'الكابتن في الطريق ليك.');
+    expect(moving.timelineStep, 3);
   });
 
   test('digits convert both ways', () {

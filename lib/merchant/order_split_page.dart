@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
+import 'driver_pay.dart';
 import 'split_plan.dart';
 import 'split_settings_page.dart';
 import 'state.dart';
@@ -181,6 +182,28 @@ class _OrderSplitCardState extends State<OrderSplitCard> {
       ),
     );
   }
+}
+
+/// What this load pays its driver, straight from the merchant's rate card, so
+/// the split is priced before it is handed out. Null when the rate card is off
+/// or the load has no priced items.
+String? _payLine(SplitLoad load) {
+  final rule = MerchantState.instance.driverPay;
+  if (!rule.enabled) return null;
+  final value = load.valueEgp;
+  if (value <= 0) return null;
+  final pay = rule.amountFor(value);
+  final amount = '${_egpValue(pay)} ج.م (قيمة اللود ${_egpValue(value)} ج.م)';
+  // No driver on the load yet: this is what it pays whoever takes it, not a
+  // promise to a named captain.
+  return load.driverId == null
+      ? 'لو خدها كابتن: $amount'
+      : 'أجر الكابتن $amount';
+}
+
+String _egpValue(num value) {
+  final rounded = value.roundToDouble();
+  return value == rounded ? rounded.toStringAsFixed(0) : value.toStringAsFixed(2);
 }
 
 String _kg(int grams) {
@@ -863,12 +886,30 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  child: Text(
-                                    '${_kg(load.grams)} • ${load.itemCount} صنف',
-                                    style: const TextStyle(
-                                      fontSize: 11.5,
-                                      color: kInk,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${_kg(load.grams)} • ${load.itemCount} صنف',
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: kInk,
+                                        ),
+                                      ),
+                                      if (_payLine(load) != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 2),
+                                          child: Text(
+                                            _payLine(load)!,
+                                            style: const TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w700,
+                                              color: kMint,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
                                 IconButton(

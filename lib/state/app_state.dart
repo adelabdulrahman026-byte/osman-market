@@ -309,6 +309,13 @@ class AppState extends ChangeNotifier {
     // The market's split settings, read once. A failed read leaves the app on
     // one driver and says so rather than guessing a capacity.
     unawaited(loadSplit());
+    // A remembered session still has to register its push token: without this
+    // a phone that never signs in again keeps an expired token, and a missing
+    // push looks exactly like a quiet day.
+    final me = profile;
+    if (!AppConfig.isDemo && me != null) {
+      unawaited(PushService.sync(me.phone));
+    }
     if (SupabaseService.instance.isReady) {
       unawaited(loadServerCatalog());
       startCatalogPolling();

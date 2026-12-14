@@ -547,7 +547,7 @@ class _OrderCard extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerEnd,
                     child: StatusChip(
-                      label: order.status.label,
+                      label: order.statusHeadline,
                       color: _statusColor,
                     ),
                   ),

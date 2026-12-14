@@ -11,7 +11,8 @@ const Map<String, dynamic> _offerRow = {
   "order_id": "e0e7c1a2-0bc4-47b2-bb40-07e88a654c5a",
   "sender_id": "6b677caa-21b8-4cc3-9bad-85482b90276c",
   "sender_role": "merchant",
-  "body": "المنتج «شاي العروسة 250 جم» مش متوفر — المتجر بيقترح 2 بدائل: «هيرمان مايونيز 236 مل»، «دريم جيلى اناناس 70 جم». اختار واحد منهم أو ارفضهم من التطبيق.",
+  "body":
+      "المنتج «شاي العروسة 250 جم» مش متوفر — المتجر بيقترح 2 بدائل: «هيرمان مايونيز 236 مل»، «دريم جيلى اناناس 70 جم». اختار واحد منهم أو ارفضهم من التطبيق.",
   "created_at": "2026-12-13T12:12:17.523135+00:00",
   "kind": "substitute_offer",
   "payload": {
@@ -20,14 +21,16 @@ const Map<String, dynamic> _offerRow = {
         "name": "هيرمان مايونيز 236 مل",
         "index": 0,
         "price": 52,
-        "image_url": "https://www.osmanmarket.com/us/136/pidwebp600l/0/appp134290195783991699-1.webp",
+        "image_url":
+            "https://www.osmanmarket.com/us/136/pidwebp600l/0/appp134290195783991699-1.webp",
         "product_id": "osm-451"
       },
       {
         "name": "دريم جيلى اناناس 70 جم",
         "index": 1,
         "price": 15,
-        "image_url": "https://www.osmanmarket.com/us/136/pidwebp600l/0/appp134290195783991699-1.webp",
+        "image_url":
+            "https://www.osmanmarket.com/us/136/pidwebp600l/0/appp134290195783991699-1.webp",
         "product_id": "osm-635"
       }
     ],
@@ -57,7 +60,8 @@ Widget _wrap(Widget child) => MaterialApp(
       theme: buildAppTheme(),
       builder: (c, child) =>
           Directionality(textDirection: TextDirection.rtl, child: child!),
-      home: Scaffold(backgroundColor: kBg, body: SingleChildScrollView(child: child)),
+      home: Scaffold(
+          backgroundColor: kBg, body: SingleChildScrollView(child: child)),
     );
 
 void main() {
@@ -83,7 +87,10 @@ void main() {
     expect(answer.body, contains('وافقت على البديل'));
   });
 
-  testWidgets('the customer sees the sold-out item, both options and both answers',
+  _splitCheckTests();
+
+  testWidgets(
+      'the customer sees the sold-out item, both options and both answers',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -142,5 +149,23 @@ void main() {
     expect(find.text('تم الرد'), findsOneWidget);
     expect(find.textContaining('دريم جيلى اناناس 70 جم'), findsOneWidget);
     expect(find.text('موافق'), findsNothing);
+  });
+}
+
+void _splitCheckTests() {
+  testWidgets('a split check note is the shop\'s business, not the customer\'s',
+      (tester) async {
+    final message = ChatMessage(
+      id: 'm-split',
+      senderId: 'x',
+      senderRole: 'customer',
+      body: 'تطبيق العميل: التوصيل اتحسب على 2 مندوبين، ونظام المتجر بيقول 3',
+      createdAt: DateTime(2026, 12, 14, 14, 0),
+      kind: 'split_check',
+    );
+    await tester
+        .pumpWidget(_wrap(OrderChatBubble(message: message, mine: true)));
+    await tester.pump();
+    expect(find.textContaining('نظام المتجر'), findsNothing);
   });
 }
