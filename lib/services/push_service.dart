@@ -91,6 +91,13 @@ class PushService {
     }
   }
 
+  /// A place for the app that owns this variant to react to a push's data.
+  ///
+  /// The delivery app uses it so an offer shows its card at once instead of
+  /// waiting for the next poll: a 25 second poll inside a 60 second offer
+  /// window can waste more than half of the driver's time to answer.
+  static void Function(Map<String, dynamic> data)? onData;
+
   /// Call once after Supabase is ready. Never throws.
   static Future<void> init({required String appVariant}) async {
     if (kIsWeb || _started) return;
@@ -113,6 +120,7 @@ class PushService {
       // open, so mirror it into a local system notification ourselves, on the
       // channel the server named so the sound matches the server-side send.
       FirebaseMessaging.onMessage.listen((message) {
+        onData?.call(message.data);
         final n = message.notification;
         if (n == null) return;
         NotificationService.instance.showPush(
@@ -135,8 +143,10 @@ class PushService {
       unawaited(_registerWhenReady());
       // Tapped while the app was in the background: the handler is already
       // registered, so it is called at once.
-      FirebaseMessaging.onMessageOpenedApp
-          .listen((message) => deliver(message.data));
+      FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        onData?.call(message.data);
+        deliver(message.data);
+      });
       // Tapped while the app was closed: this is what launched it, and nothing
       // may be registered yet, so deliver() keeps it until takePendingOpen().
       final initial = await messaging.getInitialMessage();

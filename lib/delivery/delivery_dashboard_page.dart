@@ -6,6 +6,7 @@ import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'delivery_order_detail_page.dart';
 import 'driver_score_page.dart';
+import 'offer_card.dart';
 import 'state.dart';
 import '../services/supabase_service.dart';
 
@@ -60,7 +61,18 @@ class DeliveryDashboard extends StatelessWidget {
                 Expanded(
                   child: TabBarView(
                     children: [
-                      _jobList(state.available, empty: 'مفيش طلبات جاهزة دلوقتي'),
+                      // An offer sits above the list while it is live: the card
+                      // is the only place the driver can answer it.
+                      Column(
+                        children: [
+                          if (state.offer != null)
+                            DriverOfferCard(offer: state.offer!),
+                          Expanded(
+                            child: _jobList(state.available,
+                                empty: 'مفيش طلبات جاهزة دلوقتي'),
+                          ),
+                        ],
+                      ),
                       _jobList(state.mine, empty: 'لسه ما استلمتش طلبات'),
                     ],
                   ),

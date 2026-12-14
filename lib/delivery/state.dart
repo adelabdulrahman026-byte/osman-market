@@ -179,6 +179,29 @@ class DeliveryLine {
   final String imageUrl;
 }
 
+/// An order that came to this driver, and the moment it stops being his.
+class DriverOffer {
+  const DriverOffer({
+    required this.id,
+    required this.orderId,
+    required this.expiresAt,
+    this.job,
+  });
+
+  final String id;
+  final String orderId;
+  final DateTime expiresAt;
+  final DeliveryJob? job;
+
+  /// Seconds left, never negative. Zero means the server has moved on.
+  int get seconds {
+    final left = expiresAt.difference(DateTime.now()).inSeconds;
+    return left < 0 ? 0 : left;
+  }
+
+  Duration get remaining => Duration(seconds: seconds);
+}
+
 class DeliveryState extends ChangeNotifier {
   DeliveryState._();
 
@@ -204,6 +227,9 @@ class DeliveryState extends ChangeNotifier {
 
   List<DeliveryJob> available = [];
   List<DeliveryJob> mine = [];
+
+  /// The offer waiting for an answer, if any. One at a time.
+  DriverOffer? offer;
   bool authReady = false;
   bool loading = false;
   String? lastError;
@@ -257,6 +283,13 @@ class DeliveryState extends ChangeNotifier {
     await StorageService.init();
     await SupabaseService.instance.init();
     await NotificationService.instance.init(appVariant: 'delivery');
+    // An offer push refreshes at once: the card is worth nothing if it turns
+    // up with a third of its minute already gone.
+    PushService.onData = (data) {
+      if (data['type'] == 'order_offer') {
+        unawaited(refresh());
+      }
+    };
     unawaited(PushService.init(appVariant: 'delivery'));
     if (!AppConfig.isDemo && await _hasRole('driver')) {
       authReady = true;
@@ -321,6 +354,7 @@ class DeliveryState extends ChangeNotifier {
       for (final row in (result['mine'] as List? ?? const []))
         if (row is Map) DeliveryJob.fromRow(Map<String, dynamic>.from(row)),
     ];
+    offer = await _loadOffer();
     _syncSafetyMonitor();
     final active =
         mine.where((j) => j.dispatched && j.status == 'onTheWay').toList();
@@ -337,6 +371,79 @@ class DeliveryState extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// The open offer for this driver, if the server has one.
+  Future<DriverOffer?> _loadOffer() async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return null;
+    try {
+      final row = await client
+          .from('order_offers')
+          .select('id, order_id, expires_at')
+          .filter('answered_at', 'is', null)
+          .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+          .order('offered_at', ascending: false)
+          .limit(1)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 12));
+      if (row == null) return null;
+      final orderId = row['order_id'] as String;
+      DeliveryJob? job;
+      for (final candidate in [...available, ...mine]) {
+        if (candidate.id == orderId) {
+          job = candidate;
+          break;
+        }
+      }
+      return DriverOffer(
+        id: row['id'] as String,
+        orderId: orderId,
+        expiresAt:
+            DateTime.parse(row['expires_at'] as String).toLocal(),
+        job: job,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The card timed out. The server expires the offer on its own; this only
+  /// stops the app from showing a dead one.
+  void clearOffer() {
+    if (offer == null) return;
+    offer = null;
+    notifyListeners();
+  }
+
+  /// Accepting goes through the same claim call as before, so the atomic guard
+  /// that stops two drivers taking one order is untouched. The offer is only
+  /// recorded afterwards, and a refused claim closes it instead of retrying.
+  Future<String?> acceptOffer() async {
+    final current = offer;
+    if (current == null) return null;
+    final result = await SupabaseService.instance
+        .invoke('delivery/claim-order', {'order_id': current.orderId});
+    final accepted = result?['ok'] == true;
+    await SupabaseService.instance.rpc('settle_offer', {
+      'p_offer_id': current.id,
+      'p_answer': accepted ? 'accepted' : 'superseded',
+    });
+    offer = null;
+    notifyListeners();
+    await refresh();
+    if (accepted) return null;
+    return result?['error']?.toString() ?? 'مقدرناش نقبل الطلب، جرّب تاني';
+  }
+
+  Future<void> rejectOffer() async {
+    final current = offer;
+    if (current == null) return;
+    offer = null;
+    notifyListeners();
+    await SupabaseService.instance
+        .rpc('decline_offer', {'p_offer_id': current.id});
+    await refresh();
   }
 
   /// Driver safety monitoring runs only while an order is picked up and not

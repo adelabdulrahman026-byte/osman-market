@@ -47,6 +47,8 @@ MARKERS = {
         'nudge speeding title': 'سرعتك كانت عالية',
         'nudge braking title': 'فرملت فجأة',
         'driver score entry': 'درجتي وحسابي',
+        'offer card waiting line': 'مستني ردك',
+        'offer card accept action': 'قبول الطلب',
     },
 }
 
