@@ -68,6 +68,10 @@ class PushService {
   /// "just broken" with no signal anywhere.
   static String? lastError;
 
+  /// Which step the last token write ended on: upsert, insert_fallback,
+  /// already_stored, insert_failed, upload_failed. Diagnostic only.
+  static String? lastStage;
+
   /// One row per registration attempt, written from the phone so the failing
   /// stage is readable from the server instead of only from the device. Best
   /// effort by construction: it never throws, and it carries no phone number
@@ -321,22 +325,45 @@ class PushService {
       return;
     }
     _phone = phone;
+    final row = <String, dynamic>{
+      'phone': phone,
+      'token': token,
+      'app': _appVariant,
+      'platform':
+          defaultTargetPlatform == TargetPlatform.android ? 'android' : 'other',
+      'updated_at': serverIso(DateTime.now()),
+    };
+    final client = Supabase.instance.client;
     try {
-      await Supabase.instance.client.from('device_tokens').upsert({
-        'phone': phone,
-        'token': token,
-        'app': _appVariant,
-        'platform': defaultTargetPlatform == TargetPlatform.android
-            ? 'android'
-            : 'other',
-        'updated_at': serverIso(DateTime.now()),
-      }, onConflict: 'token');
+      await client.from('device_tokens').upsert(row, onConflict: 'token');
       lastError = null;
+      lastStage = 'upsert';
       await _diagnose('registered');
+      return;
     } catch (e) {
       lastError = '$e';
+      lastStage = 'upload_failed';
       await _diagnose('upload_failed', e);
-      debugPrint('PushService token upload failed: $e');
+      debugPrint('PushService token upsert failed: $e');
+    }
+    // The upsert needs an UPDATE policy on this table, and when that policy is
+    // missing every refresh is refused (RLS 42501) while a fresh insert still
+    // works. So a rotated token is written as a new row: a stale row is
+    // harmless - the sender drops a token FCM rejects - while a token that
+    // never lands means the customer hears nothing about his order.
+    try {
+      await client.from('device_tokens').insert(row);
+      lastStage = 'insert_fallback';
+      await _diagnose('registered');
+      debugPrint('PushService token stored as a new row');
+    } catch (e) {
+      // A duplicate token (23505) means the row is already there and correct:
+      // the only thing that failed was refreshing its timestamp.
+      final text = '$e';
+      lastStage = text.contains('23505') ? 'already_stored' : 'insert_failed';
+      lastError = '$e';
+      await _diagnose('upload_failed', e);
+      debugPrint('PushService token insert fallback: $e');
     }
   }
 }
