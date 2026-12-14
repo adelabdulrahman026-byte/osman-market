@@ -14,12 +14,22 @@ class LocationResult {
     this.error,
     this.permissionDenied = false,
     this.serviceDisabled = false,
+    this.accuracyM,
+    this.fixTime,
   });
 
   final GeoPoint? point;
   final String? error;
   final bool permissionDenied;
   final bool serviceDisabled;
+
+  /// How wide the fix was, in metres, straight from the phone. Null when the
+  /// device does not report it; the address page treats that as "cannot say".
+  final double? accuracyM;
+
+  /// When the fix was taken. The address page refuses to treat an old fix as
+  /// where the customer is standing.
+  final DateTime? fixTime;
 
   bool get success => point != null;
 }
@@ -117,7 +127,9 @@ class LocationService {
         ),
       );
       return LocationResult(
-          point: GeoPoint(position.latitude, position.longitude));
+          point: GeoPoint(position.latitude, position.longitude),
+          accuracyM: position.accuracy,
+          fixTime: position.timestamp);
     } catch (error) {
       debugPrint('Location failed: $error');
       return const LocationResult(

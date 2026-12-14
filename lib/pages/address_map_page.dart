@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme.dart';
 import '../models.dart';
+import '../services/address_point.dart';
 import '../services/location_service.dart';
 import '../services/route_service.dart';
 import '../widgets/address_search.dart';
@@ -26,6 +27,9 @@ class _AddressMapState extends State<AddressMapPage> {
   String? _error;
   bool _zonesDrawn = false;
 
+  /// What the phone's fix is worth right now, in the customer's own words.
+  AddressPointDecision? _decision;
+
   @override
   void initState() {
     super.initState();
@@ -34,6 +38,13 @@ class _AddressMapState extends State<AddressMapPage> {
     loadMapStyle().then((s) {
       if (mounted) setState(() => _style = s);
     });
+    // GPS is the way in, not an alternative: a new address asks for the fix
+    // straight away. An existing pin is never moved by this.
+    if (!widget.address.hasPin) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _gps();
+      });
+    }
   }
 
   Zone? get _zone => _point == null
@@ -70,6 +81,8 @@ class _AddressMapState extends State<AddressMapPage> {
     }
     final p = _point;
     if (p == null) return;
+    // The pin is the coordinate, to the metre. The address text never places
+    // it; only a tap, the GPS fix, or a search result does.
     _pin = await c.addSymbol(SymbolOptions(
         geometry: LatLng(p.lat, p.lng),
         iconImage: 'pin',
@@ -77,8 +90,8 @@ class _AddressMapState extends State<AddressMapPage> {
         iconAnchor: 'bottom'));
   }
 
-  /// The search sheet is a third way to place the same pin: tap and the GPS
-  /// button keep working exactly as they did.
+  /// The search sheet is the correction: it stays available in every state,
+  /// including when the fix is refused or too coarse.
   Future<void> _openSearch() async {
     final picked = await showModalBottomSheet<GeoPoint>(
       context: context,
@@ -92,7 +105,9 @@ class _AddressMapState extends State<AddressMapPage> {
       _point = picked;
       _error = null;
     });
-    _drawPin();
+    await _map?.animateCamera(
+        CameraUpdate.newLatLngZoom(LatLng(picked.lat, picked.lng), 17));
+    await _drawPin();
   }
 
   Future<void> _gps() async {
@@ -102,9 +117,19 @@ class _AddressMapState extends State<AddressMapPage> {
     });
     final result = await LocationService.instance.getCurrentPosition();
     if (!mounted) return;
+    final decision = decideAddressPoint(
+      hasFix: result.point != null,
+      accuracyM: result.accuracyM,
+      fixAge: result.fixTime == null
+          ? null
+          : DateTime.now().difference(result.fixTime!),
+      serviceEnabled: !result.serviceDisabled,
+      permissionDenied: result.permissionDenied,
+    );
     setState(() {
       _locating = false;
-      _error = result.error;
+      _decision = decision;
+      _error = result.point == null ? result.error : null;
       if (result.point != null) _point = result.point;
     });
     final p = _point;
@@ -123,31 +148,39 @@ class _AddressMapState extends State<AddressMapPage> {
             ? GeoPoint(zones.first.lat, zones.first.lng)
             : const GeoPoint(30.0444, 31.2357));
     final zone = _zone;
+    final decision = _decision;
     return Scaffold(
       appBar: AppBar(title: const Text('حدد عنوانك على الخريطة')),
       body: Column(children: [
         Padding(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
             child: Row(children: [
               const Expanded(
-                  child: Text('اضغط على مكان استلام الطلب',
+                  child: Text('موقعك من الـ GPS، أو اضغط على الخريطة',
                       style: TextStyle(fontSize: 12))),
               TextButton.icon(
                   onPressed: _openSearch,
                   icon: const Icon(Icons.search),
                   label: const Text('ابحث بالاسم')),
-              TextButton.icon(
-                  onPressed: _locating ? null : _gps,
-                  icon: const Icon(Icons.my_location),
-                  label: Text(_locating ? 'بنحدد موقعك' : 'موقعي الحالي')),
             ])),
+        Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _locating ? null : _gps,
+                icon: const Icon(Icons.my_location),
+                label: Text(_locating ? 'بنحدد موقعك' : 'حدد مكاني الحالي'),
+              ),
+            )),
         Expanded(
             child: _style == null
                 ? const Center(child: CircularProgressIndicator())
                 : MapLibreMap(
                     styleString: _style!,
                     initialCameraPosition: CameraPosition(
-                        target: LatLng(center.lat, center.lng), zoom: 15),
+                        target: LatLng(center.lat, center.lng),
+                        zoom: _point != null ? 17 : 15),
                     minMaxZoomPreference: const MinMaxZoomPreference(4, 19),
                     compassEnabled: false,
                     rotateGesturesEnabled: false,
@@ -169,6 +202,26 @@ class _AddressMapState extends State<AddressMapPage> {
             child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                 child: Column(children: [
+                  if (decision != null)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                            decision.message,
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: decision.status == AddressPointStatus.good
+                                    ? kInk
+                                    : decision.status == AddressPointStatus.weak
+                                        ? kAmber
+                                        : kRose),
+                            textAlign: TextAlign.center)),
+                  if (_point != null)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                            'النقطة بالظبط: ${exactPointLabel(_point!.lat, _point!.lng)}',
+                            style: const TextStyle(fontSize: 11, color: kMuted),
+                            textAlign: TextAlign.center)),
                   Text(
                       _error ??
                           (_point == null

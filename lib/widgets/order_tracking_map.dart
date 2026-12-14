@@ -30,10 +30,11 @@ class OrderTrackingMap extends StatefulWidget {
   final bool expandable;
 
   /// Set only by the full-screen copy this widget opens itself.
+  final bool expanded;
+
   /// The captain's number, so a missing location can offer a call instead of
   /// leaving the customer with a map and no way to ask where he is.
   final String driverPhone;
-  final bool expanded;
 
   /// Where the full-screen copy starts: the camera the panel was showing, so
   /// the map opens exactly where the customer or merchant was looking.
@@ -50,9 +51,16 @@ class _TrackingMapState extends State<OrderTrackingMap> {
   String? _style;
   bool _ready = false, _follow = true, _drawn = false;
   Circle? _driver;
-  Symbol? _home;
+  Symbol? _home, _bike;
   Line? _trail, _toHome;
   DriverLocation? _last;
+
+  // bike: the driver is a scooter marker that rotates with his bearing and
+  // glides between fixes, instead of a dot that jumps every 5 seconds.
+  bool _bikeImages = false;
+  LatLng? _shown;
+  double _bearing = 0;
+  Timer? _glide;
 
   @override
   void initState() {
@@ -74,6 +82,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
   @override
   void dispose() {
     _clock?.cancel();
+    _glide?.cancel();
     super.dispose();
   }
 
@@ -82,6 +91,17 @@ class _TrackingMapState extends State<OrderTrackingMap> {
     if (c == null) return;
     final pin = await rootBundle.load('assets/map/pin.png');
     await c.addImage('pin', pin.buffer.asUint8List());
+    // bike: if the two images are not in assets/map the map still works, it
+    // just falls back to the old blue dot.
+    try {
+      final moto = await rootBundle.load('assets/map/moto.png');
+      await c.addImage('moto', moto.buffer.asUint8List());
+      final motoStale = await rootBundle.load('assets/map/moto_stale.png');
+      await c.addImage('moto_stale', motoStale.buffer.asUint8List());
+      _bikeImages = true;
+    } catch (_) {
+      _bikeImages = false;
+    }
     _ready = true;
     _drawn = false;
     await _draw(_last);
@@ -123,13 +143,75 @@ class _TrackingMapState extends State<OrderTrackingMap> {
           lineWidth: 2));
     }
     final stale = location.isStale(DateTime.now());
-    _driver = await c.addCircle(CircleOptions(
-        geometry: here,
-        circleRadius: 11,
-        circleColor: stale ? '#7B89A6' : '#1F5EFF',
-        circleStrokeColor: '#FFFFFF',
-        circleStrokeWidth: 3));
+    if (_bikeImages) {
+      // Turn only when he actually moved; a jittery fix must not spin the bike.
+      final moved = _shown == null ? 0.0 : _meters(_shown!, here);
+      final nextBearing = moved > 2.0 ? _bearingBetween(_shown!, here) : _bearing;
+      _startGlide(here, nextBearing, stale);
+    } else {
+      _driver = await c.addCircle(CircleOptions(
+          geometry: here,
+          circleRadius: 11,
+          circleColor: stale ? '#7B89A6' : '#1F5EFF',
+          circleStrokeColor: '#FFFFFF',
+          circleStrokeWidth: 3));
+    }
     _fit(here, trail);
+  }
+
+  // bike: move the marker from where it is drawn now to the new fix over about
+  // a second, so on a 5 s fix interval it glides instead of stuttering.
+  void _startGlide(LatLng to, double toBearing, bool stale) {
+    _glide?.cancel();
+    final from = _shown ?? to;
+    final fromBearing = _bearing;
+    final started = DateTime.now();
+    const span = Duration(milliseconds: 900);
+    void step() {
+      final ms = DateTime.now().difference(started).inMilliseconds;
+      final k = ms >= span.inMilliseconds ? 1.0 : ms / span.inMilliseconds;
+      final pos = LatLng(
+          from.latitude + (to.latitude - from.latitude) * k,
+          from.longitude + (to.longitude - from.longitude) * k);
+      _shown = pos;
+      _bearing = _lerpBearing(fromBearing, toBearing, k);
+      _paintBike(pos, stale);
+    }
+
+    step();
+    if (from == to) return;
+    _glide = Timer.periodic(const Duration(milliseconds: 60), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      step();
+      if (t.tick * 60 >= span.inMilliseconds) t.cancel();
+    });
+  }
+
+  Future<void> _paintBike(LatLng pos, bool stale) async {
+    final c = _map;
+    if (c == null) return;
+    final options = SymbolOptions(
+      geometry: pos,
+      iconImage: stale ? 'moto_stale' : 'moto',
+      iconSize: 0.9,
+      // The image is drawn pointing east, so north (bearing 0) is -90.
+      iconRotate: (_bearing - 90) % 360,
+      iconAnchor: 'center',
+    );
+    if (_bike == null) {
+      _bike = await c.addSymbol(options);
+      return;
+    }
+    try {
+      await c.updateSymbol(_bike!, options);
+    } catch (_) {
+      // Older maplibre builds without updateSymbol: replace it instead.
+      await c.removeSymbol(_bike!);
+      _bike = await c.addSymbol(options);
+    }
   }
 
   void _fit(LatLng here, List<LatLng> trail) {
@@ -190,6 +272,12 @@ class _TrackingMapState extends State<OrderTrackingMap> {
         compassEnabled: false,
         rotateGesturesEnabled: false,
         tiltGesturesEnabled: false,
+        // The library's own puck and its heading cone are off for good: the
+        // scooter is the driver, and a cone under it would read as a
+        // searchlight. Explicit, so a wrapper above cannot switch it back on.
+        myLocationEnabled: false,
+        myLocationRenderMode: MyLocationRenderMode.normal,
+        myLocationTrackingMode: MyLocationTrackingMode.none,
         onMapCreated: (c) => _map = c,
         onStyleLoadedCallback: _onStyleLoaded,
         // expand: the map's own tap callback, so panning and zooming are
@@ -345,7 +433,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
                 const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     child: Text(
-                        'الأزرق: آخر مواقع فعلية أثناء التوصيلة. المنقّط: اتجاه تقريبي للبيت',
+                        'الموتوسيكل: آخر موقع للكابتن. الخط الأزرق: المسار اللي مشيه. الخط الأخضر: اتجاه البيت',
                         style: TextStyle(fontSize: 10, color: kMuted))),
               if (location != null)
                 Padding(
@@ -411,6 +499,22 @@ class TrackingHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+double _bearingBetween(LatLng a, LatLng b) {
+  final lat1 = a.latitude * math.pi / 180;
+  final lat2 = b.latitude * math.pi / 180;
+  final dLng = (b.longitude - a.longitude) * math.pi / 180;
+  final y = math.sin(dLng) * math.cos(lat2);
+  final x = math.cos(lat1) * math.sin(lat2) -
+      math.sin(lat1) * math.cos(lat2) * math.cos(dLng);
+  return (math.atan2(y, x) * 180 / math.pi + 360) % 360;
+}
+
+double _lerpBearing(double from, double to, double k) {
+  var delta = (to - from) % 360;
+  if (delta > 180) delta -= 360;
+  return (from + delta * k + 360) % 360;
 }
 
 double _meters(LatLng a, LatLng b) {

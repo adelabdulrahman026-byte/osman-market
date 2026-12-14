@@ -142,3 +142,56 @@ String? validateReceiverPhone(
   if (!isUsablePhone(phone)) return 'رقم الموبايل مش صحيح';
   return null;
 }
+
+/// The same text with Western digits turned into Arabic-Indic ones, which is
+/// what an Arabic sentence should carry: «٢٥ دقيقة», not «25 دقيقة».
+String toArabicDigits(String input) {
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  final buffer = StringBuffer();
+  for (final rune in input.runes) {
+    final char = String.fromCharCode(rune);
+    final digit = '0123456789'.indexOf(char);
+    buffer.write(digit >= 0 ? arabic[digit] : char);
+  }
+  return buffer.toString();
+}
+
+/// Names a server or a fallback may hand us that are not a name.
+bool _isPlaceholderName(String value) {
+  final text = value.trim().toLowerCase();
+  if (text.isEmpty) return true;
+  const placeholders = {
+    'unknown',
+    'unknown unknown',
+    'null',
+    'null null',
+    'undefined',
+    'n/a',
+    '-',
+    'غير معروف',
+  };
+  if (placeholders.contains(text)) return true;
+  // A repeated word is the same placeholder twice: «unknown unknown».
+  final words = text.split(RegExp(r'\s+'));
+  return words.length > 1 && words.toSet().length == 1;
+}
+
+/// What to call the captain on screen. A real name is used as it is; a missing
+/// or placeholder one is not printed at all, because «الكابتن unknown unknown»
+/// tells the customer nothing and makes the app look broken.
+String captainLabel(String rawName) {
+  final name = rawName.trim();
+  if (_isPlaceholderName(name)) return 'الكابتن';
+  return 'الكابتن $name';
+}
+
+/// The honest arrival line. Minutes are minutes, in Arabic numerals, and an
+/// estimate that is missing or not credible says so instead of inventing one.
+/// Anything past three hours is not an estimate a shop can stand behind.
+String etaLine(int? minutes, {bool withPrefix = true}) {
+  if (minutes == null || minutes <= 0 || minutes > 180) {
+    return 'مفيش تقدير دقيق للوصول دلوقتي';
+  }
+  final text = '${toArabicDigits('$minutes')} دقيقة';
+  return withPrefix ? 'الوصول بعد $text' : text;
+}

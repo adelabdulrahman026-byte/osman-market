@@ -27,12 +27,21 @@ class DeliveryTripPage extends StatefulWidget {
     required this.addressText,
     this.customerPhone = '',
     this.onArrived,
+    this.orderCreatedAt,
+    this.driverAssignedAt,
   });
 
   final GeoPoint destination;
   final String addressText;
   final String customerPhone;
   final VoidCallback? onArrived;
+
+  /// orders.created_at, as the driver's order row already carries it.
+  final DateTime? orderCreatedAt;
+
+  /// orders.driver_assigned_at: stamped by the trigger on every assignment and
+  /// reassignment, and null on an order that was never recorded as assigned.
+  final DateTime? driverAssignedAt;
 
   @override
   State<DeliveryTripPage> createState() => _TripState();
@@ -53,6 +62,8 @@ class _TripState extends State<DeliveryTripPage> {
   Line? _routeLine;
   Line? _doneLine;
   Circle? _me;
+  Symbol? _bike;
+  bool _bikeImages = false;
   Line? _heading;
   Symbol? _destination;
 
@@ -163,7 +174,6 @@ class _TripState extends State<DeliveryTripPage> {
       geometry: [for (final p in plan.geometry) LatLng(p.lat, p.lng)],
       lineColor: '#1F5EFF',
       lineWidth: 8,
-      lineJoin: 'round',
     ));
     await _ensureDestinationPin();
   }
@@ -193,6 +203,17 @@ class _TripState extends State<DeliveryTripPage> {
     } catch (error) {
       debugPrint('pin asset missing: $error');
     }
+    // The scooter, the same two images the order tracking map uses. Missing
+    // images leave the blue dot in place instead of failing the trip screen.
+    try {
+      final moto = await rootBundle.load('assets/map/moto.png');
+      await c.addImage('moto', moto.buffer.asUint8List());
+      final motoStale = await rootBundle.load('assets/map/moto_stale.png');
+      await c.addImage('moto_stale', motoStale.buffer.asUint8List());
+      _bikeImages = true;
+    } catch (error) {
+      debugPrint('moto asset missing: $error');
+    }
     _destination = await c.addSymbol(SymbolOptions(
       geometry: LatLng(widget.destination.lat, widget.destination.lng),
       iconImage: 'pin',
@@ -204,17 +225,40 @@ class _TripState extends State<DeliveryTripPage> {
   Future<void> _drawDriver(GeoPoint here) async {
     final c = _map;
     if (c == null || !_ready) return;
-    if (_me != null) await c.removeCircle(_me!);
     if (_heading != null) await c.removeLine(_heading!);
     final centre = LatLng(here.lat, here.lng);
     final ahead = _ahead(here, _bearing, 16);
-    _me = await c.addCircle(CircleOptions(
-      geometry: centre,
-      circleRadius: 9,
-      circleColor: '#1F5EFF',
-      circleStrokeColor: '#FFFFFF',
-      circleStrokeWidth: 3,
-    ));
+    if (_bikeImages) {
+      final options = SymbolOptions(
+        geometry: centre,
+        iconImage: 'moto',
+        iconSize: 0.9,
+        // The image points east, so north (bearing 0) is -90.
+        iconRotate: (_bearing - 90) % 360,
+        iconAnchor: 'center',
+      );
+      if (_bike == null) {
+        _bike = await c.addSymbol(options);
+      } else {
+        try {
+          await c.updateSymbol(_bike!, options);
+        } catch (_) {
+          await c.removeSymbol(_bike!);
+          _bike = await c.addSymbol(options);
+        }
+      }
+    } else {
+      if (_me != null) await c.removeCircle(_me!);
+      _me = await c.addCircle(CircleOptions(
+        geometry: centre,
+        circleRadius: 9,
+        circleColor: '#1F5EFF',
+        circleStrokeColor: '#FFFFFF',
+        circleStrokeWidth: 3,
+      ));
+    }
+    // The heading line stays: it is what tells the driver which way he faces
+    // at a glance, even with the scooter there.
     _heading = await c.addLine(LineOptions(
       geometry: [centre, LatLng(ahead.lat, ahead.lng)],
       lineColor: '#1F5EFF',
@@ -351,13 +395,22 @@ class _TripState extends State<DeliveryTripPage> {
                 rotateGesturesEnabled: false,
                 tiltGesturesEnabled: false,
                 trackCameraPosition: false,
+                // Off entirely: the scooter is the driver. No puck, no heading
+                // cone from the library under it.
                 myLocationEnabled: false,
+                myLocationRenderMode: MyLocationRenderMode.normal,
+                myLocationTrackingMode: MyLocationTrackingMode.none,
                 onMapCreated: (c) => _map = c,
                 onStyleLoadedCallback: _onStyleLoaded,
               ),
         SafeArea(
           child: Column(children: [
             _card(),
+            // The clock sits in its own widget: only its own text rebuilds on
+            // the tick, so the map and the card are never touched by it.
+            _TripClock(
+                createdAt: widget.orderCreatedAt,
+                assignedAt: widget.driverAssignedAt),
             const Spacer(),
             if (_plan == null) _errorBanner(),
             _sheet(),
@@ -573,5 +626,87 @@ class _TripState extends State<DeliveryTripPage> {
     if (metres < 20) return 'الآن';
     if (metres < 1000) return '${(metres / 10).round() * 10} م';
     return '${(metres / 1000).toStringAsFixed(1)} كم';
+  }
+}
+
+/// How long the order has been in play, and how long it has been with this
+/// driver, ticking every second in its own widget.
+///
+/// It reads the phone's own clock against two timestamps the order row already
+/// carries, so it never calls the network and never drifts: each tick is a
+/// fresh difference, not an incremented counter.
+class _TripClock extends StatefulWidget {
+  const _TripClock({this.createdAt, this.assignedAt});
+
+  final DateTime? createdAt;
+  final DateTime? assignedAt;
+
+  @override
+  State<_TripClock> createState() => _TripClockState();
+}
+
+class _TripClockState extends State<_TripClock> {
+  Timer? _tick;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  static String _hhmm(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  static String _elapsed(Duration d) {
+    final h = d.inHours.toString().padLeft(2, '0');
+    final m = (d.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (d.inSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final created = widget.createdAt?.toLocal();
+    final assigned = widget.assignedAt?.toLocal();
+    final from = assigned ?? created;
+    // Nothing recorded, nothing claimed: no strip rather than a made-up clock.
+    if (from == null) return const SizedBox.shrink();
+
+    final raw = _now.difference(from);
+    final elapsed = raw.isNegative ? Duration.zero : raw;
+    final warn = elapsed >= const Duration(minutes: 30);
+    final parts = <String>[
+      if (created != null) 'اتعملت الساعة ${_hhmm(created)}',
+      if (assigned != null)
+        'معاك من ${_hhmm(assigned)} • ${_elapsed(elapsed)}'
+      else
+        'مدة الطلب من الساعة ${_hhmm(from)} • ${_elapsed(elapsed)}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+            color: const Color(0xF2FFFFFF),
+            borderRadius: BorderRadius.circular(14)),
+        child: Text(
+          parts.join('   ·   '),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: warn ? kAmber : kInk),
+        ),
+      ),
+    );
   }
 }

@@ -246,7 +246,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
-                                  '${order.etaMinutes} دقيقة',
+                                  etaLine(order.etaMinutes, withPrefix: false),
                                   style: const TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
@@ -438,7 +438,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
-                    'الوصول المتوقع ${order.etaMinutes} دقيقة',
+                    etaLine(order.etaMinutes),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -602,7 +602,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             const SizedBox(height: 10),
             for (var index = 0; index < options.length; index++)
               Padding(
-                padding: EdgeInsets.only(bottom: index == options.length - 1 ? 0 : 8),
+                padding: EdgeInsets.only(
+                    bottom: index == options.length - 1 ? 0 : 8),
                 child: _substituteOptionRow(
                   context,
                   state,
@@ -831,7 +832,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'الكابتن ${order.driverName}',
+                  captainLabel(order.driverName),
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
@@ -1150,7 +1151,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                                 color: color,
                                 border: Border.all(color: color, width: 2),
                               ),
-                              child: Icon(step.$3, size: 13, color: Colors.white),
+                              child:
+                                  Icon(step.$3, size: 13, color: Colors.white),
                             ),
                           )
                         else
