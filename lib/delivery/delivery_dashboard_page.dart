@@ -5,7 +5,9 @@ import '../core/theme.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'delivery_order_detail_page.dart';
+import 'driver_score_page.dart';
 import 'state.dart';
+import '../services/supabase_service.dart';
 
 /// Driver dashboard: orders ready to claim + the driver's active deliveries.
 class DeliveryDashboard extends StatelessWidget {
@@ -32,6 +34,12 @@ class DeliveryDashboard extends StatelessWidget {
               ),
               actions: [
                 IconButton(
+                  icon: const Icon(Icons.person_rounded),
+                  tooltip: 'درجتي وحسابي',
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const DriverScorePage())),
+                ),
+                IconButton(
                   icon: const Icon(Icons.refresh_rounded),
                   onPressed: state.refresh,
                 ),
@@ -46,10 +54,17 @@ class DeliveryDashboard extends StatelessWidget {
                 ],
               ),
             ),
-            body: TabBarView(
+            body: Column(
               children: [
-                _jobList(state.available, empty: 'مفيش طلبات جاهزة دلوقتي'),
-                _jobList(state.mine, empty: 'لسه ما استلمتش طلبات'),
+                const _DutyStrip(),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      _jobList(state.available, empty: 'مفيش طلبات جاهزة دلوقتي'),
+                      _jobList(state.mine, empty: 'لسه ما استلمتش طلبات'),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -162,6 +177,98 @@ class DeliveryDashboard extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => DeliveryOrderDetailPage(jobId: job.id),
       ),
+    );
+  }
+}
+
+/// A thin strip above the lists: the driver's availability switch. Turning it
+/// on opens a shift, turning it off closes it, which is what attendance and
+/// the worked hours in his score are built from.
+class _DutyStrip extends StatefulWidget {
+  const _DutyStrip();
+  @override
+  State<_DutyStrip> createState() => _DutyStripState();
+}
+
+class _DutyStripState extends State<_DutyStrip> {
+  bool _onShift = false;
+  bool _busy = false;
+  bool _ready = false;
+  DateTime? _since;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return;
+    try {
+      final raw = await client.rpc('driver_shift_status');
+      if (!mounted) return;
+      final map = raw is Map ? Map<String, dynamic>.from(raw) : null;
+      final shift = map?['shift'];
+      final started = shift is Map ? shift['started_at'] : null;
+      setState(() {
+        _onShift = map?['on_shift'] == true;
+        _since = started == null
+            ? null
+            : DateTime.tryParse(started.toString())?.toLocal();
+        _ready = true;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _ready = false);
+    }
+  }
+
+  Future<void> _toggle(bool on) async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      await client.rpc(on ? 'driver_shift_start' : 'driver_shift_end');
+      await _load();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('مقدرناش نغيّر حالتك. جرب تاني')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return const SizedBox.shrink();
+    return Container(
+      color: _onShift ? kMint.withValues(alpha: .12) : Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      child: Row(children: [
+        Icon(_onShift ? Icons.wifi_tethering_rounded : Icons.wifi_tethering_off_rounded,
+            size: 18, color: _onShift ? kMint : kMuted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            _onShift
+                ? 'متاح — شيفتك بدأ ${_since == null ? '' : clockTime(_since!)}'
+                : 'غير متاح — فعّل الاستلام عشان الطلبات تيجي عليك',
+            style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: _onShift ? kInk : kMuted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        Switch.adaptive(
+          value: _onShift,
+          activeTrackColor: kMint,
+          onChanged: _busy ? null : _toggle,
+        ),
+      ]),
     );
   }
 }

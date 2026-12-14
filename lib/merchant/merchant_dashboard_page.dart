@@ -9,6 +9,7 @@ import '../services/notification_service.dart';
 import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'batches/drivers_hub_page.dart';
 import 'merchant_content_page.dart';
 import 'merchant_orders_page.dart';
 import 'merchant_products_page.dart';
@@ -145,6 +146,14 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         'التقييمات',
         'customers',
         const MerchantReviewsPage()
+      ),
+      // The batches, the bonus, the shifts and the money: all of it is his.
+      (
+        Icons.groups_rounded,
+        Icons.groups_outlined,
+        'الكباتن',
+        'drivers',
+        const DriversHubPage()
       ),
       // Staff accounts are the owner's alone.
       if (state.isOwner)

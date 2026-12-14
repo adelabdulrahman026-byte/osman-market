@@ -33,6 +33,8 @@ MARKERS = {
         'checkout ceiling': 'اتأخر عن الرد',
     },
     'merchant': {
+        'drivers hub tab': 'الكباتن',
+        'drivers hub scores tab': 'الدرجات',
         'aggregate new-order alert': 'طلبات جديدة',
         'orders export action': 'تصدير الطلبات لإكسيل',
         'orders export empty period': 'مفيش طلبات في المدة دي',
@@ -44,6 +46,7 @@ MARKERS = {
         'nudge channel id': 'osman_nudge_v2',
         'nudge speeding title': 'سرعتك كانت عالية',
         'nudge braking title': 'فرملت فجأة',
+        'driver score entry': 'درجتي وحسابي',
     },
 }
 
