@@ -4,6 +4,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme.dart';
 import '../widgets/map_canvas.dart';
 import 'delivery_order_detail_page.dart';
+import 'delivery_pickup_page.dart';
 import 'offer_card.dart';
 import 'state.dart';
 
@@ -302,9 +303,11 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                         borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) =>
-                          DeliveryOrderDetailPage(jobId: current.id))),
-                  child: const Text('افتح التوصيلة',
+                      builder: (_) => current.dispatched
+                          ? DeliveryOrderDetailPage(jobId: current.id)
+                          : DeliveryPickupPage(jobId: current.id))),
+                  child: Text(
+                      current.dispatched ? 'افتح التوصيلة' : 'استلم من الفرع',
                       style: TextStyle(
                           fontFamily: 'Tajawal',
                           fontSize: 15,
@@ -387,8 +390,9 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   const Spacer(),
                   TextButton(
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) =>
-                            DeliveryOrderDetailPage(jobId: current.id))),
+                        builder: (_) => current.dispatched
+                            ? DeliveryOrderDetailPage(jobId: current.id)
+                            : DeliveryPickupPage(jobId: current.id))),
                     style: TextButton.styleFrom(
                         foregroundColor: kBlue,
                         minimumSize: const Size(0, 30),
