@@ -326,6 +326,23 @@ class DeliveryState extends ChangeNotifier {
   double earningsConfirmed = 0;
   String? earningsDay;
 
+  /// Whether he is taking work right now. Local to the phone until the server
+  /// has a flag of its own: offline stops the poll and stops refreshing, so the
+  /// switch does something real rather than only changing colour.
+  bool isOnline = true;
+
+  void setOnline(bool value) {
+    if (isOnline == value) return;
+    isOnline = value;
+    if (value) {
+      _startPolling();
+      unawaited(refresh());
+    } else {
+      _stopPolling();
+    }
+    notifyListeners();
+  }
+
   bool authReady = false;
   bool loading = false;
   String? lastError;

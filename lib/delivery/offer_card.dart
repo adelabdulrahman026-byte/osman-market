@@ -15,7 +15,16 @@ import 'state.dart';
 /// the card closes itself and sends nothing: the server has already expired
 /// that offer and a decline would be a lie.
 class DriverOfferCard extends StatefulWidget {
-  const DriverOfferCard({super.key, required this.offer, this.driverPoint});
+  const DriverOfferCard({
+    super.key,
+    required this.offer,
+    this.driverPoint,
+    this.bottomRadius = 0,
+  });
+
+  /// Rounded at the bottom when the card floats over the screen instead of
+  /// sitting on the bottom edge.
+  final double bottomRadius;
 
   final DriverOffer offer;
 
@@ -157,10 +166,13 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
 
     return Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
+        borderRadius: BorderRadius.vertical(
+          top: const Radius.circular(28),
+          bottom: Radius.circular(widget.bottomRadius),
+        ),
+        boxShadow: const [
           BoxShadow(color: Color(0x1F0A1433), blurRadius: 24, offset: Offset(0, -6)),
         ],
       ),

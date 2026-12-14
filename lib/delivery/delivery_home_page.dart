@@ -1,0 +1,446 @@
+import 'package:flutter/material.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
+
+import '../core/theme.dart';
+import '../widgets/map_canvas.dart';
+import 'delivery_order_detail_page.dart';
+import 'offer_card.dart';
+import 'state.dart';
+
+/// The main screen: the map, the switch that decides whether work comes in,
+/// the day's money, and the trip he is on right now.
+///
+/// It is the whole app in one look: where he is, what he is carrying, and what
+/// comes after it. The offer, when there is one, sits above the sheet in its
+/// own slot, because that is a sixty-second decision and must not look like
+/// part of the list underneath it.
+class DeliveryHomePage extends StatefulWidget {
+  const DeliveryHomePage({super.key, this.showMap = true});
+
+  /// The map is a platform view and cannot paint in a widget test, so a render
+  /// harness turns it off and looks at the chrome around an empty map area.
+  final bool showMap;
+
+  @override
+  State<DeliveryHomePage> createState() => _DeliveryHomePageState();
+}
+
+class _DeliveryHomePageState extends State<DeliveryHomePage> {
+  String? _style;
+  MapLibreMapController? _map;
+  String? _pinnedJobId;
+
+  @override
+  void initState() {
+    super.initState();
+    loadMapStyle().then((s) {
+      if (mounted) setState(() => _style = s);
+    });
+  }
+
+  DeliveryJob? _current(DeliveryState s) {
+    for (final j in s.mine) {
+      if (j.status == 'onTheWay') return j;
+    }
+    return s.mine.isEmpty ? null : s.mine.first;
+  }
+
+  DeliveryJob? _next(DeliveryState s, DeliveryJob? current) {
+    for (final j in s.mine) {
+      if (current == null || j.id != current.id) return j;
+    }
+    return null;
+  }
+
+  double? _lat(DeliveryJob? j) {
+    final v = j?.address['lat'];
+    return v is num ? v.toDouble() : null;
+  }
+
+  double? _lng(DeliveryJob? j) {
+    final v = j?.address['lng'];
+    return v is num ? v.toDouble() : null;
+  }
+
+  Future<void> _onStyleLoaded() async {
+    final c = _map;
+    if (c == null) return;
+    final current = _current(DeliveryState.instance);
+    final lat = _lat(current), lng = _lng(current);
+    if (lat == null || lng == null) return;
+    await c.addSymbol(SymbolOptions(
+      geometry: LatLng(lat, lng),
+      iconImage: 'marker-15',
+      iconSize: 1.6,
+      iconColor: kInk.toString(),
+    ));
+    _pinnedJobId = current?.id;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: DeliveryState.instance,
+      builder: (context, _) {
+        final s = DeliveryState.instance;
+        final current = _current(s);
+        final next = _next(s, current);
+        final lat = _lat(current) ?? 31.2001;
+        final lng = _lng(current) ?? 29.9187;
+        if (_pinnedJobId != current?.id && _style != null) {
+          // A different trip: move the camera to it.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(lat, lng), 15));
+            _onStyleLoaded();
+          });
+        }
+        return Scaffold(
+          backgroundColor: kBg,
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: !widget.showMap
+                    ? const ColoredBox(color: Color(0xFFE8EDF5))
+                    : _style == null
+                    ? const ColoredBox(color: Color(0xFFE8EDF5))
+                    : MapLibreMap(
+                        styleString: _style!,
+                        initialCameraPosition:
+                            CameraPosition(target: LatLng(lat, lng), zoom: 15),
+                        minMaxZoomPreference: const MinMaxZoomPreference(4, 19),
+                        compassEnabled: false,
+                        rotateGesturesEnabled: false,
+                        tiltGesturesEnabled: false,
+                        onMapCreated: (c) => _map = c,
+                        onStyleLoadedCallback: _onStyleLoaded,
+                      ),
+              ),
+              SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: 1,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _earningsPill(s),
+                        const Spacer(),
+                        _onlinePill(s),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (s.offer != null) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                        child: DriverOfferCard(
+                            offer: s.offer!, bottomRadius: 28),
+                      ),
+                      // While he is deciding on an offer the trip he is already
+                      // on gets one slim line, not a second full card: two full
+                      // cards at once is two things to read in sixty seconds.
+                      _slimBar(current),
+                    ] else
+                      _sheet(current: current, next: next),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _onlinePill(DeliveryState s) => Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 14, 6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: const [
+            BoxShadow(color: Color(0x1A0A1433), blurRadius: 14, offset: Offset(0, 5))
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Switch(
+              value: s.isOnline,
+              onChanged: s.setOnline,
+              activeThumbColor: Colors.white,
+              activeTrackColor: kMint,
+              inactiveThumbColor: Colors.white,
+              inactiveTrackColor: const Color(0xFFD6DEEB),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            const SizedBox(width: 2),
+            Text(s.isOnline ? 'متصل' : 'مشغول',
+                style: const TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: kInk)),
+          ],
+        ),
+      );
+
+  Widget _earningsPill(DeliveryState s) => Container(
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [
+            BoxShadow(color: Color(0x1A0A1433), blurRadius: 14, offset: Offset(0, 5))
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            const Text('أرباح اليوم',
+                style: TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: kMuted)),
+            Text('${s.todayEarnings.toStringAsFixed(0)} ج.م',
+                style: const TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: kInk)),
+          ],
+        ),
+      );
+
+  Widget _sheet({DeliveryJob? current, DeliveryJob? next}) => Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          boxShadow: [
+            BoxShadow(color: Color(0x140A1433), blurRadius: 24, offset: Offset(0, -6))
+          ],
+        ),
+        padding: EdgeInsets.fromLTRB(
+            18, 10, 18, 18 + MediaQuery.viewPaddingOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F3),
+                    borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (current == null)
+              _emptySheet()
+            else ...[
+              Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                        color: const Color(0xFFE4F8F0),
+                        borderRadius: BorderRadius.circular(20)),
+                    child: const Text('جاري التوصيل',
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF08795A))),
+                  ),
+                  const Spacer(),
+                  const Text('التوصيلة الحالية',
+                      style: TextStyle(
+                          fontFamily: 'Tajawal',
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: kMuted)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text('${current.zone} — ${current.addressText}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
+                  style: const TextStyle(
+                      fontFamily: 'Tajawal',
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: kInk)),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _metric(Icons.payments_rounded,
+                      'تحصيل ${current.cashToCollect.toStringAsFixed(0)} ج.م'),
+                  const SizedBox(width: 14),
+                  _metric(Icons.receipt_long_rounded, current.code),
+                ],
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 48,
+                child: FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: kBlue,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) =>
+                          DeliveryOrderDetailPage(jobId: current.id))),
+                  child: const Text('افتح التوصيلة',
+                      style: TextStyle(
+                          fontFamily: 'Tajawal',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white)),
+                ),
+              ),
+              if (next != null) ...[
+                const SizedBox(height: 12),
+                const Divider(height: 1, color: kLine),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    const Text('بعدها',
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: kMuted)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text('${next.zone} — ${next.code}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontFamily: 'Tajawal',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: kInkSoft)),
+                    ),
+                    Text('${next.total.toStringAsFixed(0)} ج.م',
+                        style: const TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: kInkSoft)),
+                  ],
+                ),
+              ],
+            ],
+          ],
+        ),
+      );
+
+  Widget _slimBar(DeliveryJob? current) => Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          boxShadow: [
+            BoxShadow(color: Color(0x140A1433), blurRadius: 18, offset: Offset(0, -4))
+          ],
+        ),
+        padding: EdgeInsets.fromLTRB(
+            16, 10, 16, 12 + MediaQuery.viewPaddingOf(context).bottom),
+        child: current == null
+            ? const Text('مفيش توصيلة شغالة',
+                style: TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: kMuted))
+            : Row(
+                children: [
+                  Text(current.code,
+                      style: const TextStyle(
+                          fontFamily: 'Tajawal',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: kInk)),
+                  const SizedBox(width: 10),
+                  Icon(Icons.payments_rounded, size: 14, color: kAmber),
+                  const SizedBox(width: 4),
+                  Text('تحصيل ${current.cashToCollect.toStringAsFixed(0)} ج.م',
+                      style: const TextStyle(
+                          fontFamily: 'Tajawal',
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: kInkSoft)),
+                  const Spacer(),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) =>
+                            DeliveryOrderDetailPage(jobId: current.id))),
+                    style: TextButton.styleFrom(
+                        foregroundColor: kBlue,
+                        minimumSize: const Size(0, 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                    child: const Text('افتح التوصيلة',
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: kBlue)),
+                  ),
+                ],
+              ),
+      );
+
+  Widget _metric(IconData icon, String label) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: kMuted),
+          const SizedBox(width: 4),
+          Text(label,
+              style: const TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: kInkSoft)),
+        ],
+      );
+
+  Widget _emptySheet() => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Column(
+          children: const [
+            Icon(Icons.local_shipping_outlined, size: 34, color: kMuted),
+            SizedBox(height: 8),
+            Text('مفيش توصيلة شغالة دلوقتي',
+                style: TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: kInk)),
+            SizedBox(height: 4),
+            Text('أول ما يجيلك عرض هيظهر هنا فوق، وتقبله بسحبة واحدة.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 12,
+                    height: 1.5,
+                    fontWeight: FontWeight.w500,
+                    color: kMuted)),
+          ],
+        ),
+      );
+}
