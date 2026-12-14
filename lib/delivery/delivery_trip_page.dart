@@ -29,6 +29,7 @@ class DeliveryTripPage extends StatefulWidget {
     this.onArrived,
     this.orderCreatedAt,
     this.driverAssignedAt,
+    this.market,
   });
 
   final GeoPoint destination;
@@ -42,6 +43,12 @@ class DeliveryTripPage extends StatefulWidget {
   /// orders.driver_assigned_at: stamped by the trigger on every assignment and
   /// reassignment, and null on an order that was never recorded as assigned.
   final DateTime? driverAssignedAt;
+
+  /// The shop the order is picked up from, from the payload's storeLat/storeLng
+  /// when hasStorePoint is true. Null means the merchant has not dropped the
+  /// pin yet, and the first leg then starts from the driver's own fix, which
+  /// the card says out loud rather than hiding.
+  final GeoPoint? market;
 
   @override
   State<DeliveryTripPage> createState() => _TripState();
@@ -64,12 +71,20 @@ class _TripState extends State<DeliveryTripPage> {
   Circle? _me;
   Symbol? _bike;
   bool _bikeImages = false;
+  bool _flipImages = false;
+  // Side view, mirrored rather than rotated: never upside down on a southbound
+  // road, and the heading line still shows the true bearing.
+  bool _flip = false;
   Line? _heading;
   Symbol? _destination;
 
   String _cardTitle = 'بنحسب المسار';
   String _cardDistance = '';
   String _sheetMeta = '';
+
+  bool _firstRouteStarted = false;
+  int _firstAttempts = 0;
+  String _originNote = '';
 
   StreamSubscription<Position>? _fixes;
   Timer? _clock;
@@ -84,6 +99,15 @@ class _TripState extends State<DeliveryTripPage> {
       if (mounted) setState(() => _style = s);
     });
     _startFixes();
+    final market = widget.market;
+    if (market != null) {
+      // The first leg starts at the shop, not at the phone, so it does not wait
+      // for a fix at all. The map draws it as soon as the style is ready.
+      _firstRouteStarted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadRoute(market, first: true);
+      });
+    }
     _clock = Timer.periodic(const Duration(seconds: 20), (_) {
       if (mounted) setState(() {});
     });
@@ -126,7 +150,11 @@ class _TripState extends State<DeliveryTripPage> {
 
   Future<void> _onFix(GeoPoint point) async {
     if (_plan == null) {
-      await _loadRoute(point, first: true);
+      // Still no route. Start it from the shop when we have one, from his fix
+      // otherwise, and give up after two tries rather than one per fix.
+      if (_firstRouteStarted || _firstAttempts >= 2) return;
+      _firstRouteStarted = true;
+      await _loadRoute(widget.market ?? point, first: true);
       return;
     }
     _updateProgress(point);
@@ -142,6 +170,7 @@ class _TripState extends State<DeliveryTripPage> {
   }
 
   Future<void> _loadRoute(GeoPoint origin, {required bool first}) async {
+    if (first) _firstAttempts++;
     final plan =
         await RouteService.instance.plan(origin, widget.destination, force: !first);
     if (!mounted) return;
@@ -151,15 +180,27 @@ class _TripState extends State<DeliveryTripPage> {
         _cardDistance = '';
         _sheetMeta = '';
       });
-      await _drawStraightFallback();
+      // Let a later fix try again, up to the attempt limit above.
+      _firstRouteStarted = false;
+      await _drawStraightFallback(origin);
       return;
     }
     setState(() {
       _plan = plan;
       _cum = plan.cumulative;
+      // Say where the line starts when it cannot start at the shop.
+      _originNote = widget.market == null
+          ? 'نقطة المحل مش متحددة — المسار بيبدأ من مكانك'
+          : '';
     });
     await _drawRoute();
-    _updateProgress(origin);
+    final here = _here;
+    if (here != null) {
+      _updateProgress(here);
+    } else {
+      // No fix yet: fill the card from the plan, draw nothing at the shop.
+      _updateProgress(origin, draw: false);
+    }
   }
 
   Future<void> _drawRoute() async {
@@ -178,14 +219,13 @@ class _TripState extends State<DeliveryTripPage> {
     await _ensureDestinationPin();
   }
 
-  Future<void> _drawStraightFallback() async {
+  Future<void> _drawStraightFallback(GeoPoint from) async {
     final c = _map;
-    final here = _here;
-    if (c == null || !_ready || here == null) return;
+    if (c == null || !_ready) return;
     if (_routeLine != null) await c.removeLine(_routeLine!);
     _routeLine = await c.addLine(LineOptions(
       geometry: [
-        LatLng(here.lat, here.lng),
+        LatLng(from.lat, from.lng),
         LatLng(widget.destination.lat, widget.destination.lng),
       ],
       lineColor: '#7B89A6',
@@ -214,6 +254,15 @@ class _TripState extends State<DeliveryTripPage> {
     } catch (error) {
       debugPrint('moto asset missing: $error');
     }
+    try {
+      final flip = await rootBundle.load('assets/map/moto_flip.png');
+      await c.addImage('moto_flip', flip.buffer.asUint8List());
+      final flipStale = await rootBundle.load('assets/map/moto_stale_flip.png');
+      await c.addImage('moto_stale_flip', flipStale.buffer.asUint8List());
+      _flipImages = true;
+    } catch (error) {
+      debugPrint('moto flip asset missing: $error');
+    }
     _destination = await c.addSymbol(SymbolOptions(
       geometry: LatLng(widget.destination.lat, widget.destination.lng),
       iconImage: 'pin',
@@ -229,12 +278,11 @@ class _TripState extends State<DeliveryTripPage> {
     final centre = LatLng(here.lat, here.lng);
     final ahead = _ahead(here, _bearing, 16);
     if (_bikeImages) {
+      _updateFlip(_bearing);
       final options = SymbolOptions(
         geometry: centre,
-        iconImage: 'moto',
-        iconSize: 0.9,
-        // The image points east, so north (bearing 0) is -90.
-        iconRotate: (_bearing - 90) % 360,
+        iconImage: _flip && _flipImages ? 'moto_flip' : 'moto',
+        iconSize: 0.94,
         iconAnchor: 'center',
       );
       if (_bike == null) {
@@ -266,6 +314,18 @@ class _TripState extends State<DeliveryTripPage> {
     ));
   }
 
+  /// Mirror, do not rotate. Flips only once the heading is more than 20 degrees
+  /// past due east or west, and back only within 70 degrees of east, so a
+  /// northbound or southbound road keeps one side instead of flickering.
+  void _updateFlip(double bearing) {
+    final eastness = math.cos(bearing * math.pi / 180);
+    if (!_flip && eastness < -0.34) {
+      _flip = true;
+    } else if (_flip && eastness > 0.34) {
+      _flip = false;
+    }
+  }
+
   Future<void> _drawTravelled(GeoPoint here) async {
     final c = _map;
     final plan = _plan;
@@ -286,7 +346,10 @@ class _TripState extends State<DeliveryTripPage> {
     ));
   }
 
-  void _updateProgress(GeoPoint here) {
+  /// [draw] is false when the only position we have is the shop the trip starts
+  /// from: the card is filled in from the plan, but nothing is drawn at the
+  /// shop as if the driver were there.
+  void _updateProgress(GeoPoint here, {bool draw = true}) {
     final plan = _plan;
     if (plan == null) return;
 
@@ -299,12 +362,14 @@ class _TripState extends State<DeliveryTripPage> {
         nearestDistance = _cum[i];
       }
     }
-    if (nearest > 50) {
-      _offRouteFixes++;
-    } else {
-      _offRouteFixes = 0;
+    if (draw) {
+      if (nearest > 50) {
+        _offRouteFixes++;
+      } else {
+        _offRouteFixes = 0;
+      }
+      if (nearest < 80) _travelled = nearestDistance;
     }
-    if (nearest < 80) _travelled = nearestDistance;
 
     final index = _stepIndex();
     final current = plan.steps[index];
@@ -321,6 +386,7 @@ class _TripState extends State<DeliveryTripPage> {
           '(${(remainingM / 1000).toStringAsFixed(1)} كم)';
     });
 
+    if (!draw) return;
     _drawDriver(here);
     _drawTravelled(here);
     _followCamera(here);
@@ -367,7 +433,8 @@ class _TripState extends State<DeliveryTripPage> {
     if (_plan != null) {
       await _drawRoute();
     } else {
-      await _drawStraightFallback();
+      final from = widget.market ?? _here;
+      if (from != null) await _drawStraightFallback(from);
     }
     final here = _here;
     if (here != null) {
@@ -457,6 +524,17 @@ class _TripState extends State<DeliveryTripPage> {
                       style: const TextStyle(
                           color: Color(0xFFAAB4C6),
                           fontSize: 15,
+                          fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                if (_originNote.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      _originNote,
+                      style: const TextStyle(
+                          color: Color(0xFFFFC46B),
+                          fontSize: 12,
                           fontWeight: FontWeight.w600),
                     ),
                   ),

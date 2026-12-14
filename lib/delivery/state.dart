@@ -68,6 +68,10 @@ class DeliveryJob {
     this.driverId,
     this.pickupPhotoUrl = '',
     this.dispatchedAt,
+    this.driverAssignedAt,
+    this.storeName = '',
+    this.storeLat,
+    this.storeLng,
     this.split,
   });
 
@@ -91,6 +95,18 @@ class DeliveryJob {
         pickupPhotoUrl: row['pickup_photo_url']?.toString() ?? '',
         dispatchedAt: row['dispatched_at'] != null
             ? DateTime.tryParse(row['dispatched_at'].toString())
+            : null,
+        driverAssignedAt: row['driver_assigned_at'] != null
+            ? DateTime.tryParse(row['driver_assigned_at'].toString())
+            : null,
+        storeName: row['store'] is Map
+            ? (row['store'] as Map)['name']?.toString() ?? ''
+            : '',
+        storeLat: row['store'] is Map
+            ? ((row['store'] as Map)['lat'] as num?)?.toDouble()
+            : null,
+        storeLng: row['store'] is Map
+            ? ((row['store'] as Map)['lng'] as num?)?.toDouble()
             : null,
         split: row['split'] is Map
             ? OrderSplit.fromJson(
@@ -127,6 +143,18 @@ class DeliveryJob {
   final String? driverId;
   final String pickupPhotoUrl;
   final DateTime? dispatchedAt;
+
+  /// When this driver actually got the order. Null on orders that predate the
+  /// column: the counter then counts from createdAt and its label says so,
+  /// because «معاك 0 دقيقة» on an order he has had for twenty is worse than none.
+  final DateTime? driverAssignedAt;
+
+  /// The shop's own point from the payload. Null lat/lng means the merchant has
+  /// not dropped the pin yet, which every map must read as "no shop point yet"
+  /// and never as 0,0.
+  final String storeName;
+  final double? storeLat;
+  final double? storeLng;
   final List<DeliveryLine> lines;
 
   /// Set when this order is carried in more than one load.
@@ -134,6 +162,13 @@ class DeliveryJob {
 
   bool get claimed => driverId != null && driverId!.isNotEmpty;
   bool get dispatched => dispatchedAt != null;
+
+  bool get hasStorePoint => storeLat != null && storeLng != null;
+
+  /// Where the counter starts: the moment he got the order, or createdAt when
+  /// that is unknown, with [timerCountsFromCreatedAt] telling the screen which.
+  DateTime get timerStart => driverAssignedAt ?? createdAt;
+  bool get timerCountsFromCreatedAt => driverAssignedAt == null;
 
   /// Cash to collect on the doorstep (online payments are already captured).
   double get cashToCollect =>

@@ -465,7 +465,12 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
                                   (job.address['lat'] as num).toDouble(),
                                   (job.address['lng'] as num).toDouble()),
                               addressText: job.addressText,
-                              customerPhone: job.customerPhone)));
+                              customerPhone: job.customerPhone,
+                              orderCreatedAt: job.createdAt,
+                              driverAssignedAt: job.driverAssignedAt,
+                              market: job.hasStorePoint
+                                  ? GeoPoint(job.storeLat!, job.storeLng!)
+                                  : null)));
                 },
                 icon: const Icon(Icons.map),
                 label: const Text('خريطة مكان التسليم والملاحة'))

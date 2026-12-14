@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../models.dart';
+import '../widgets/order_offer_map.dart';
 import 'state.dart';
 
 /// The order that came to this driver, with the minute he has to answer.
@@ -173,6 +175,29 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
               ),
             ],
           ),
+          if (job != null) ...[
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: OrderOfferMap(
+                // The shop's own point from the order payload. Null until the
+                // merchant drops the pin, and the line below says so rather
+                // than leaving the driver to guess why there is no map.
+                market: job.hasStorePoint
+                    ? GeoPoint(job.storeLat!, job.storeLng!)
+                    : null,
+                customer: _customerPoint(job),
+              ),
+            ),
+            if (!job.hasStorePoint)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
+                child: Text(
+                  'نقطة المحل لسه مش متحددة — الخريطة تظهر أول ما تتحدد',
+                  style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                ),
+              ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [
@@ -226,5 +251,16 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
         ],
       ),
     );
+  }
+
+  /// The customer's pin from the order address, when it has one. No pin means
+  /// no customer point, and the map draws what it can.
+  static GeoPoint? _customerPoint(DeliveryJob job) {
+    final lat = job.address['lat'];
+    final lng = job.address['lng'];
+    if (lat is num && lng is num) {
+      return GeoPoint(lat.toDouble(), lng.toDouble());
+    }
+    return null;
   }
 }
