@@ -92,16 +92,30 @@ class OrderTrackingService {
     if (_orderId == orderId && _positions != null) return;
     await _stop();
     final client = SupabaseService.instance.client;
-    if (client == null)
-      throw StateError('التتبع محتاج اتصال بالسيرفر. مش شغال في وضع التجربة');
-    if (!await Geolocator.isLocationServiceEnabled())
-      throw StateError('افتح GPS الأول');
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied)
-      permission = await Geolocator.requestPermission();
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever)
-      throw StateError('محتاجين إذن الموقع أثناء استخدام التطبيق');
+    try {
+      if (client == null) {
+        throw StateError('التتبع محتاج اتصال بالسيرفر. مش شغال في وضع التجربة');
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw StateError('افتح GPS الأول');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw StateError('محتاجين إذن الموقع أثناء استخدام التطبيق');
+      }
+    } catch (e) {
+      // GPS off, permission denied, no connection: the share never starts and
+      // no stream exists, so nothing else would ever record it. Without this
+      // row those states and "never opened the app" look identical from outside.
+      unawaited(_logFailure(
+          orderId, e.toString().replaceFirst('Bad state: ', ''), 0,
+          stage: 'start_failed'));
+      rethrow;
+    }
     _orderId = orderId;
     _lastSend = null;
     _retryAfter = null;
