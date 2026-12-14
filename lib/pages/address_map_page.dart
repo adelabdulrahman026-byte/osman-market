@@ -4,6 +4,8 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/location_service.dart';
+import '../services/route_service.dart';
+import '../widgets/address_search.dart';
 import '../widgets/map_canvas.dart';
 import '../widgets/ui.dart';
 
@@ -75,6 +77,24 @@ class _AddressMapState extends State<AddressMapPage> {
         iconAnchor: 'bottom'));
   }
 
+  /// The search sheet is a third way to place the same pin: tap and the GPS
+  /// button keep working exactly as they did.
+  Future<void> _openSearch() async {
+    final picked = await showModalBottomSheet<GeoPoint>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => AddressSearchSheet(near: _point),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _point = picked;
+      _error = null;
+    });
+    _drawPin();
+  }
+
   Future<void> _gps() async {
     setState(() {
       _locating = true;
@@ -112,6 +132,10 @@ class _AddressMapState extends State<AddressMapPage> {
               const Expanded(
                   child: Text('اضغط على مكان استلام الطلب',
                       style: TextStyle(fontSize: 12))),
+              TextButton.icon(
+                  onPressed: _openSearch,
+                  icon: const Icon(Icons.search),
+                  label: const Text('ابحث بالاسم')),
               TextButton.icon(
                   onPressed: _locating ? null : _gps,
                   icon: const Icon(Icons.my_location),
@@ -158,9 +182,17 @@ class _AddressMapState extends State<AddressMapPage> {
                   const SizedBox(height: 10),
                   PrimaryButton(
                       label: 'تأكيد المكان',
-                      onTap: () {
-                        if (_point != null && zone != null)
-                          Navigator.pop(context, _point);
+                      onTap: () async {
+                        if (_point == null || zone == null) return;
+                        // Warn, never block: a pin the map has not caught up
+                        // with still saves after the customer confirms.
+                        final check =
+                            await RouteService.instance.checkPoint(_point!);
+                        if (!mounted) return;
+                        if (!await confirmUnmappedPin(context, check, _point!)) {
+                          return;
+                        }
+                        if (mounted) Navigator.pop(context, _point);
                       }),
                 ]))),
       ]),

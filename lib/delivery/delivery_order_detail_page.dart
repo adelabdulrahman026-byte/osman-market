@@ -13,7 +13,7 @@ import '../merchant/scan_page.dart';
 import '../widgets/ui.dart';
 import '../services/order_tracking_service.dart';
 import 'state.dart';
-import 'delivery_navigation_page.dart';
+import 'delivery_trip_page.dart';
 import 'safety/order_safety_card.dart';
 import '../models.dart';
 
@@ -460,11 +460,12 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
                   Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => DeliveryNavigationPage(
+                          builder: (_) => DeliveryTripPage(
                               destination: GeoPoint(
                                   (job.address['lat'] as num).toDouble(),
                                   (job.address['lng'] as num).toDouble()),
-                              addressText: job.addressText)));
+                              addressText: job.addressText,
+                              customerPhone: job.customerPhone)));
                 },
                 icon: const Icon(Icons.map),
                 label: const Text('خريطة مكان التسليم والملاحة'))
