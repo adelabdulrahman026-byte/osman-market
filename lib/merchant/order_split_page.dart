@@ -197,12 +197,24 @@ class OrderSplitPage extends StatefulWidget {
     required this.code,
     required this.deliveryFee,
     required this.status,
+    this.debugLoads,
+    this.debugChargedLoads,
   });
 
   final String orderId;
   final String code;
   final double deliveryFee;
   final String status;
+
+  /// Test-only: render this split instead of loading it from the server, so
+  /// the screen can be screenshotted without a live session.
+  @visibleForTesting
+  final List<SplitLoad>? debugLoads;
+
+  /// Test-only: how many loads the customer was charged for, so the refund
+  /// line can be photographed without a live order.
+  @visibleForTesting
+  final int? debugChargedLoads;
 
   @override
   State<OrderSplitPage> createState() => _OrderSplitPageState();
@@ -230,6 +242,18 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
       widget.status == 'cancelled';
 
   Future<void> _load() async {
+    final seeded = widget.debugLoads;
+    if (seeded != null) {
+      if (!mounted) return;
+      setState(() {
+        _loads = seeded;
+        _unassigned = const [];
+        _chargedLoads = widget.debugChargedLoads ?? seeded.length;
+        _vehicle = MerchantState.instance.splitSettings.defaultVehicle;
+        _loading = false;
+      });
+      return;
+    }
     final state = MerchantState.instance;
     await state.refreshSplitSettings();
     if (state.splitDrivers.isEmpty) await state.refreshSplitDrivers();
@@ -540,7 +564,11 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
         foregroundColor: Colors.white,
         title: Text(
           'تقسيم الطلب ${widget.code}',
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w900,
+            color: Colors.white,
+          ),
         ),
       ),
       body: _loading
@@ -595,7 +623,7 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                             child: Text(
                               MerchantState.splitRefundsEnabled
                                   ? 'هيترجع للعميل ${egp(refund)} بعد الحفظ، '
-                                      '${egp(widget.deliveryFee)} على ${_chargedLoads} لودز '
+                                      '${egp(widget.deliveryFee)} على $_chargedLoads لودز '
                                       'ناقص ${_chargedLoads - _loads.length}'
                                   : 'الفرق ${egp(refund)} مش هيترجع للعميل، رد الفرق لسه مش مفعّل',
                               style: const TextStyle(

@@ -45,7 +45,7 @@ class _RatingsState extends State<DriverRatingsPage> {
       // only returns the signed-in account for a merchant, which left every
       // rating card showing a bare «كابتن».
       final names = await MerchantState.instance.driverNamesById();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _rows = rows;
           _names = {
@@ -53,10 +53,12 @@ class _RatingsState extends State<DriverRatingsPage> {
               entry.key: entry.value.isEmpty ? 'كابتن' : entry.value,
           };
         });
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error =
             'مقدرناش نحمّل التقييمات. راجع الاتصال وتحديث قاعدة البيانات');
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
