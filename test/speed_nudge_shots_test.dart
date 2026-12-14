@@ -57,13 +57,26 @@ Future<void> _snap(WidgetTester tester, String name) async {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // The backdrop is stitched locally from map tiles; it is not in the repo, so
+  // a machine without it (CI included) has nothing to render the banner over.
+  // Skip with the reason printed rather than failing, and keep the test so it
+  // still runs wherever the backdrop has been built.
+  final backdrop = File('/tmp/preview/map_bg.png');
+  final hasBackdrop = backdrop.existsSync();
+  if (!hasBackdrop) {
+    // ignore: avoid_print
+    print('SKIP speed_nudge_shots_test: no map backdrop at ${backdrop.path}; '
+        'build it locally to render the nudge shots. '
+        'The behaviour tests in speed_nudge_test.dart still run.');
+  }
+
   testWidgets('speed and brake nudges over the map', (tester) async {
     await tester.runAsync(_fonts);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final map = File('/tmp/preview/map_bg.png').readAsBytesSync();
+    final map = backdrop.readAsBytesSync();
 
     Widget overMap(SpeedNudgeEvent event) => MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -101,5 +114,5 @@ void main() {
     )));
     await tester.pump(const Duration(milliseconds: 400));
     await _snap(tester, 'nudge-brake');
-  });
+  }, skip: !hasBackdrop);
 }
