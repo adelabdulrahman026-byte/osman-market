@@ -442,6 +442,10 @@ class DeliveryState extends ChangeNotifier {
     ];
     offer = await _loadOffer();
     _syncSafetyMonitor();
+    // The watch is what starts sharing on an assignment; the block below keeps
+    // it honest when the list is already known at refresh time.
+    final me = SupabaseService.instance.userId;
+    if (me != null) unawaited(OrderTrackingService.instance.watchDriver(me));
     final active =
         mine.where((j) => j.dispatched && j.status == 'onTheWay').toList();
     if (active.isEmpty) {

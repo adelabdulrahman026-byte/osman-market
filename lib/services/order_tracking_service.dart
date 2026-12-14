@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'supabase_service.dart';
@@ -69,6 +71,15 @@ class OrderTrackingService {
   int _failures = 0;
   DateTime? _firstFailureAt;
   bool _loggedNotYet = false;
+
+  // The assignment itself is the trigger, not a list refresh: a refresh that
+  // ran one second before the dispatch and never ran again left a real trip
+  // sharing nothing for ten minutes.
+  StreamSubscription<List<Map<String, dynamic>>>? _orders;
+  String? _watchedDriver;
+  List<Map<String, dynamic>> _lastRows = const [];
+  AppLifecycleListener? _lifecycle;
+  bool _deferredLogged = false;
   Future<void> _operations = Future<void>.value();
   Future<void> _serialize(Future<void> Function() operation) {
     final next = _operations.then((_) => operation());
@@ -108,6 +119,27 @@ class OrderTrackingService {
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         throw StateError('محتاجين إذن الموقع أثناء استخدام التطبيق');
+      }
+      // Android 13+ will run the foreground service with no visible
+      // notification if this is denied, which means his location is broadcast
+      // with nothing on screen to tell him and no way to stop it. Refuse
+      // instead, loudly.
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final settings = await FirebaseMessaging.instance.getNotificationSettings();
+        var status = settings.authorizationStatus;
+        if (status == AuthorizationStatus.denied ||
+            status == AuthorizationStatus.notDetermined) {
+          final asked = await FirebaseMessaging.instance.requestPermission();
+          status = asked.authorizationStatus;
+        }
+        if (status != AuthorizationStatus.authorized &&
+            status != AuthorizationStatus.provisional) {
+          unawaited(_log(orderId, 'notification permission $status', 0,
+              stage: 'share_refused_no_notification'));
+          throw StateError(
+              'عشان العميل يشوف موقعك لازم تسمح بإشعار «توصيل نشط». '
+              'فعّل الإشعارات من إعدادات الموبايل.');
+        }
       }
     } catch (e) {
       // GPS off, permission denied, no connection: the share never starts and
@@ -227,6 +259,77 @@ class OrderTrackingService {
       onError('تحديث الموقع وقف. راجع إذن الموقع وGPS');
       unawaited(stop());
     });
+  }
+
+  /// Watch this driver's own order rows and start sharing the moment one of
+  /// them becomes an active delivery, whichever screen is open.
+  ///
+  /// The system will not let a background app start a location foreground
+  /// service, so when the app is not in the foreground the start is deferred
+  /// and recorded as such; the same watch and the lifecycle listener pick it up
+  /// on the next resume.
+  Future<void> watchDriver(String driverId) async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return;
+    if (_watchedDriver == driverId && _orders != null) return;
+    await unwatchDriver();
+    _watchedDriver = driverId;
+    _lifecycle ??= AppLifecycleListener(
+      onResume: () => _considerActive(_lastRows),
+    );
+    _orders = client
+        .from('orders')
+        .stream(primaryKey: ['id'])
+        .eq('driver_id', driverId)
+        .listen(_considerActive, onError: (Object e) {
+      debugPrint('order watch stopped: $e');
+    });
+  }
+
+  Future<void> unwatchDriver() async {
+    await _orders?.cancel();
+    _orders = null;
+    _watchedDriver = null;
+    _lifecycle?.dispose();
+    _lifecycle = null;
+  }
+
+  bool get _inForeground =>
+      WidgetsBinding.instance.lifecycleState == null ||
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  /// The order this driver should be sharing right now: dispatched, on the way,
+  /// newest first. Pure so it can be tested without a session.
+  static String? activeOrderId(List<Map<String, dynamic>> rows) {
+    final active = rows
+        .where((r) => r['status'] == 'onTheWay' && r['dispatched_at'] != null)
+        .toList()
+      ..sort((a, b) => (b['created_at'] ?? '')
+          .toString()
+          .compareTo((a['created_at'] ?? '').toString()));
+    return active.isEmpty ? null : active.first['id'].toString();
+  }
+
+  void _considerActive(List<Map<String, dynamic>> rows) {
+    _lastRows = rows;
+    final id = activeOrderId(rows);
+    if (id == null) {
+      if (_orderId != null) {
+        unawaited(stop(reason: 'no_active_order'));
+      }
+      return;
+    }
+    if (_orderId == id) return;
+    if (!_inForeground) {
+      if (!_deferredLogged) {
+        _deferredLogged = true;
+        unawaited(_log(id, 'app_not_foreground', 0, stage: 'start_deferred'));
+      }
+      return;
+    }
+    _deferredLogged = false;
+    unawaited(start(id, (String error) {}, reason: 'realtime_assignment')
+        .catchError((Object _) {}));
   }
 
   /// The server's own words for a refusal, so a log line names the cause

@@ -23,4 +23,39 @@ void main() {
     expect(OrderTrackingService.serverReason('SocketException: no route to host'),
         'SocketException: no route to host');
   });
+
+  test('the assignment decides which order is shared', () {
+    Map<String, dynamic> row(
+            String id, String status, String? dispatchedAt, String createdAt) =>
+        {
+          'id': id,
+          'status': status,
+          'dispatched_at': dispatchedAt,
+          'created_at': createdAt,
+        };
+
+    // Claimed but not dispatched: nothing to share yet.
+    expect(
+        OrderTrackingService.activeOrderId([
+          row('a', 'onTheWay', null, '2026-12-14T17:00:00Z'),
+        ]),
+        isNull);
+
+    // Delivered: nothing to share.
+    expect(
+        OrderTrackingService.activeOrderId([
+          row('a', 'delivered', '2026-12-14T17:00:00Z', '2026-12-14T16:00:00Z'),
+        ]),
+        isNull);
+
+    // Two active orders: the newest wins.
+    expect(
+        OrderTrackingService.activeOrderId([
+          row('old', 'onTheWay', '2026-12-14T16:00:00Z',
+              '2026-12-14T15:00:00Z'),
+          row('new', 'onTheWay', '2026-12-14T17:15:54Z',
+              '2026-12-14T17:14:58Z'),
+        ]),
+        'new');
+  });
 }

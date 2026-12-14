@@ -31,7 +31,10 @@ class DeliveryDashboard extends StatelessWidget {
               foregroundColor: Colors.white,
               title: const Text(
                 'توصيلات عثمان ماركت',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white),
               ),
               actions: [
                 IconButton(
@@ -103,41 +106,92 @@ class DeliveryDashboard extends StatelessWidget {
     );
   }
 
+  /// A finished delivery has to read as finished at a glance: mint surface, a
+  /// filled check, «تم التسليم» in mint and the delivery time under the code.
+  /// An active row keeps a thin amber edge, so the two are told apart without
+  /// reading a word.
+  static String _clock(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    return '$h:$m ${t.hour < 12 ? 'ص' : 'م'}';
+  }
+
   Widget _jobCard(BuildContext context, DeliveryJob job) {
     final delivered = job.status == 'delivered';
+    final done = job.deliveredAt;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
         padding: const EdgeInsets.all(14),
+        color: delivered ? kMint.withValues(alpha: .07) : kCard,
+        border: delivered
+            ? Border.all(color: kMint.withValues(alpha: .28))
+            : const Border(left: BorderSide(color: kAmber, width: 3)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    'طلب ${job.code}',
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                      color: kInk,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'طلب ${job.code}',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: kInk,
+                        ),
+                      ),
+                      if (delivered && done != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            'اتسلّم ${_clock(done.toLocal())}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: kMint,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                StatusChip(
-                  label: delivered
-                      ? 'اتسلّم ✅'
-                      : job.dispatched
-                          ? 'في الطريق'
-                          : job.claimed
-                              ? 'استلمته — جهّز للخروج'
-                              : 'جاهز للاستلام',
-                  color: delivered
-                      ? kMint
-                      : job.dispatched
-                          ? kBlue
-                          : kAmber,
-                ),
+                if (delivered)
+                  Row(
+                    children: [
+                      Container(
+                        width: 18,
+                        height: 18,
+                        decoration: const BoxDecoration(
+                          color: kMint,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.check,
+                            size: 13, color: Colors.white),
+                      ),
+                      const SizedBox(width: 6),
+                      const Text(
+                        'تم التسليم',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: kMint,
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  StatusChip(
+                    label: job.dispatched
+                        ? 'في الطريق'
+                        : job.claimed
+                            ? 'استلمته — جهّز للخروج'
+                            : 'جاهز للاستلام',
+                    color: job.dispatched ? kBlue : kAmber,
+                  ),
               ],
             ),
             const SizedBox(height: 6),
