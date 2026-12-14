@@ -180,9 +180,10 @@ class _TripState extends State<DeliveryTripPage> {
         _cardDistance = '';
         _sheetMeta = '';
       });
-      // Let a later fix try again, up to the attempt limit above.
+      // Let a later fix try again, up to the attempt limit above. No line is
+      // drawn in the meantime: a straight line between two points looks like a
+      // route and is not one.
       _firstRouteStarted = false;
-      await _drawStraightFallback(origin);
       return;
     }
     setState(() {
@@ -215,21 +216,6 @@ class _TripState extends State<DeliveryTripPage> {
       geometry: [for (final p in plan.geometry) LatLng(p.lat, p.lng)],
       lineColor: '#1F5EFF',
       lineWidth: 8,
-    ));
-    await _ensureDestinationPin();
-  }
-
-  Future<void> _drawStraightFallback(GeoPoint from) async {
-    final c = _map;
-    if (c == null || !_ready) return;
-    if (_routeLine != null) await c.removeLine(_routeLine!);
-    _routeLine = await c.addLine(LineOptions(
-      geometry: [
-        LatLng(from.lat, from.lng),
-        LatLng(widget.destination.lat, widget.destination.lng),
-      ],
-      lineColor: '#7B89A6',
-      lineWidth: 5,
     ));
     await _ensureDestinationPin();
   }
@@ -430,12 +416,7 @@ class _TripState extends State<DeliveryTripPage> {
     if (_ready) return;
     _ready = true;
     await _ensureDestinationPin();
-    if (_plan != null) {
-      await _drawRoute();
-    } else {
-      final from = widget.market ?? _here;
-      if (from != null) await _drawStraightFallback(from);
-    }
+    if (_plan != null) await _drawRoute();
     final here = _here;
     if (here != null) {
       await _drawDriver(here);

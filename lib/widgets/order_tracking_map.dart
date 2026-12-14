@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/format.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/order_tracking_service.dart';
@@ -64,7 +65,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
   bool _ready = false, _follow = true, _drawn = false;
   Circle? _driver;
   Symbol? _home, _bike;
-  Line? _trail, _toHome;
+  Line? _trail;
   DriverLocation? _last;
 
   // bike: the driver is a scooter marker that rotates with his bearing and
@@ -147,11 +148,9 @@ class _TrackingMapState extends State<OrderTrackingMap> {
       if (_driver != null) await c.removeCircle(_driver!);
       if (_home != null) await c.removeSymbol(_home!);
       if (_trail != null) await c.removeLine(_trail!);
-      if (_toHome != null) await c.removeLine(_toHome!);
       _driver = null;
       _home = null;
       _trail = null;
-      _toHome = null;
     }
     _drawn = true;
     if (widget.address.hasPin) {
@@ -168,12 +167,9 @@ class _TrackingMapState extends State<OrderTrackingMap> {
       _trail = await c.addLine(LineOptions(
           geometry: trail, lineColor: '#1F5EFF', lineWidth: 4));
     }
-    if (widget.address.hasPin) {
-      _toHome = await c.addLine(LineOptions(
-          geometry: [here, LatLng(widget.address.lat, widget.address.lng)],
-          lineColor: '#0FBE86',
-          lineWidth: 2));
-    }
+    // No line is drawn between the driver and the address: on a corniche that
+    // straight line crosses the sea and reads as a route. The distance is in
+    // the card as text, and the blue trail shows the way he actually came.
     final stale = location.isStale(DateTime.now());
     if (_bikeImages) {
       // Nothing is drawn until the filter believes the fix. A rejected fix
@@ -449,6 +445,8 @@ class _TrackingMapState extends State<OrderTrackingMap> {
                       hasLocation: false,
                       stale: true,
                       claimed: widget.claimed,
+                      stopped: location?.stopped ?? false,
+                      ageMinutes: location?.ageMinutes(DateTime.now()) ?? 0,
                       driverPhone: widget.driverPhone,
                     ));
         if (location != null) {
@@ -469,7 +467,13 @@ class _TrackingMapState extends State<OrderTrackingMap> {
                   hasLocation: location != null,
                   stale: stale,
                   claimed: widget.claimed,
+                  stopped: location?.stopped ?? false,
+                  ageMinutes: location?.ageMinutes(DateTime.now()) ?? 0,
                   driverPhone: widget.driverPhone),
+              // The ETA number is the order's own estimate; once the fix is old
+              // or stopped, say what it is based on instead of implying live.
+              if (location != null && (stale || location.stopped))
+                const EtaCaveatLine(),
               SizedBox(
                   height: 260,
                   child: Stack(children: [
@@ -499,7 +503,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
                 const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                     child: Text(
-                        'الموتوسيكل: آخر موقع للكابتن. الخط الأزرق: المسار اللي مشيه. الخط الأخضر: اتجاه البيت',
+                        'الموتوسيكل: آخر موقع للكابتن. الخط الأزرق: المسار اللي مشيه',
                         style: TextStyle(fontSize: 10, color: kMuted))),
               if (location != null)
                 Padding(
@@ -514,12 +518,30 @@ class _TrackingMapState extends State<OrderTrackingMap> {
 /// A missing row means the location is absent, not that the captain has not
 /// started: the order can be on its way with his name, number and ETA on the
 /// same screen, so this line never speaks for him.
+/// The ETA number is the order's own estimate, not a live countdown from the
+/// map. Once the fix is old, or the captain stopped, this says what the number
+/// is based on instead of letting the customer read it as live.
+class EtaCaveatLine extends StatelessWidget {
+  const EtaCaveatLine({super.key});
+
+  static const String text = 'الوصول المتوقع مبني على آخر نقطة معروفة';
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(text, style: TextStyle(fontSize: 11, color: kMuted))));
+}
+
 class TrackingHeader extends StatelessWidget {
   const TrackingHeader({
     super.key,
     required this.hasLocation,
     required this.stale,
     this.claimed = false,
+    this.stopped = false,
+    this.ageMinutes = 0,
     this.driverPhone = '',
   });
 
@@ -529,19 +551,47 @@ class TrackingHeader extends StatelessWidget {
   /// Claimed, not yet dispatched: the captain is at the counter, so the map has
   /// nothing to show yet and says so instead of claiming there is no signal.
   final bool claimed;
+
+  /// He was sharing and stopped. A different sentence from never having shared.
+  final bool stopped;
+
+  /// How old the fix is, in minutes, for the stale sentence.
+  final int ageMinutes;
   final String driverPhone;
 
-  /// What the line says, in the three cases the map can be in.
-  static String textFor(
-      {required bool hasLocation, required bool stale, bool claimed = false}) {
+  /// What the line says, in the cases the map can be in.
+  static String textFor({
+    required bool hasLocation,
+    required bool stale,
+    bool claimed = false,
+    bool stopped = false,
+    int ageMinutes = 0,
+  }) {
+    if (stopped) {
+      // No age here: one clear sentence, not two competing facts.
+      return 'الكابتن وقف مشاركة موقعه';
+    }
     if (!hasLocation && claimed) {
       return 'الكابتن في المتجر لسه — هيظهر موقعه هنا أول ما يخرج بالطلب';
     }
     if (!hasLocation) {
       return 'موقع الكابتن مش متاح دلوقتي — كلمه لو محتاج تعرف هو فين';
     }
-    if (stale) return 'آخر موقع معروف للكابتن. التحديث متوقف';
+    if (stale) return staleLine(ageMinutes);
     return 'موقع الكابتن أثناء التوصيل';
+  }
+
+  /// «آخر تحديث للموقع قبل ٣ دقايق», with the age in Arabic and the right word
+  /// for it. Recomputed on every tick, so it grows while the customer watches.
+  static String staleLine(int minutes) {
+    final age = minutes <= 0 ? 1 : minutes;
+    final word = switch (age) {
+      1 => 'دقيقة',
+      2 => 'دقيقتين',
+      <= 10 => 'دقايق',
+      _ => 'دقيقة',
+    };
+    return 'آخر تحديث للموقع قبل ${toArabicDigits('$age')} $word';
   }
 
   @override
@@ -552,7 +602,12 @@ class TrackingHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              textFor(hasLocation: hasLocation, stale: stale, claimed: claimed),
+              textFor(
+                  hasLocation: hasLocation,
+                  stale: stale,
+                  claimed: claimed,
+                  stopped: stopped,
+                  ageMinutes: ageMinutes),
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.bold,
@@ -560,7 +615,9 @@ class TrackingHeader extends StatelessWidget {
               ),
             ),
           ),
-          if (!hasLocation && driverPhone.isNotEmpty)
+          // Stale keeps the button too: a customer whose captain has gone
+          // quiet is exactly the one who wants to call him.
+          if ((!hasLocation || stale || stopped) && driverPhone.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.call_rounded, color: kMint, size: 20),
               tooltip: 'اتصل بالكابتن',

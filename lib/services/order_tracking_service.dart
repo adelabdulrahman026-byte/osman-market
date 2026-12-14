@@ -13,11 +13,27 @@ class DriverLocation {
       required this.lng,
       required this.accuracy,
       required this.updatedAt,
-      this.trail = const []});
+      this.trail = const [],
+      this.stoppedAt});
   final double lat, lng, accuracy;
   final List<LatLng> trail;
   final DateTime updatedAt;
-  bool isStale(DateTime now) => now.difference(updatedAt).inSeconds > 90;
+
+  /// Set when the captain stopped sharing. A stopped row is kept rather than
+  /// deleted, so "he stopped" is never confused with "he never shared".
+  final DateTime? stoppedAt;
+
+  bool get stopped => stoppedAt != null;
+
+  /// How old the fix is, in whole minutes, for the sentence under the map.
+  int ageMinutes(DateTime now) {
+    final seconds = now.difference(updatedAt).inSeconds;
+    return seconds <= 0 ? 0 : seconds ~/ 60;
+  }
+
+  /// A fix older than two minutes is not live: the marker stays where it is
+  /// and the screen says how old it is instead of pretending to follow.
+  bool isStale(DateTime now) => now.difference(updatedAt).inSeconds > 120;
   static DriverLocation? fromRow(Map<String, dynamic> row) {
     final lat = row['lat'], lng = row['lng'], accuracy = row['accuracy_m'];
     final time = DateTime.tryParse(row['updated_at']?.toString() ?? '');
@@ -37,6 +53,7 @@ class DriverLocation {
         lng: lng.toDouble(),
         accuracy: accuracy.toDouble(),
         updatedAt: time,
+        stoppedAt: DateTime.tryParse(row['stopped_at']?.toString() ?? ''),
         trail: parseTrail(row['trail']));
   }
 

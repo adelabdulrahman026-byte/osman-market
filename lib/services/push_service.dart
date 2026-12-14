@@ -6,7 +6,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/clock.dart';
 import '../core/format.dart';
 import 'notification_service.dart';
 
@@ -345,19 +344,21 @@ class PushService {
       lastStage = 'waiting_for_phone';
       return;
     }
-    final row = <String, dynamic>{
-      'phone': phone,
-      'token': token,
-      'app': _appVariant,
-      'platform':
-          defaultTargetPlatform == TargetPlatform.android ? 'android' : 'other',
-      'updated_at': serverIso(DateTime.now()),
-    };
     final client = Supabase.instance.client;
     try {
-      await client.from('device_tokens').upsert(row, onConflict: 'token');
+      // The server decides the phone, from the caller's own profile, and takes
+      // the token as the capability. Writing the row straight from the app put
+      // the phone in the client's hands, and a token that had already been
+      // registered under another number on the same handset was refused by the
+      // update policy, so that customer silently had no push at all.
+      await client.rpc('register_device_token', params: {
+        'p_token': token,
+        'p_app': _appVariant,
+        'p_platform':
+            defaultTargetPlatform == TargetPlatform.android ? 'android' : 'other',
+      });
       lastError = null;
-      lastStage = 'upsert';
+      lastStage = 'rpc';
       await _diagnose('registered');
     } catch (e) {
       // One attempt, one write, one diagnostic. A second write here used to

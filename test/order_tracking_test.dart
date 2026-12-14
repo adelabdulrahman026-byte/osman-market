@@ -45,6 +45,38 @@ void main() {
     final location =
         DriverLocation(lat: 30, lng: 31, accuracy: 15, updatedAt: time);
     expect(location.isStale(time.add(const Duration(seconds: 30))), isFalse);
-    expect(location.isStale(time.add(const Duration(seconds: 91))), isTrue);
+    expect(location.isStale(time.add(const Duration(seconds: 91))), isFalse);
+    expect(location.isStale(time.add(const Duration(minutes: 2, seconds: 1))),
+        isTrue);
+  });
+
+  test('age is whole minutes and keeps growing with the clock', () {
+    final time = DateTime.utc(2026, 12, 14, 17, 0);
+    final location =
+        DriverLocation(lat: 30, lng: 31, accuracy: 15, updatedAt: time);
+    expect(location.ageMinutes(time), 0);
+    expect(location.ageMinutes(time.add(const Duration(seconds: 59))), 0);
+    expect(location.ageMinutes(time.add(const Duration(minutes: 3))), 3);
+    expect(location.ageMinutes(time.add(const Duration(minutes: 7))), 7);
+    expect(location.ageMinutes(time.subtract(const Duration(minutes: 5))), 0);
+  });
+
+  test('a stop is read from the row and kept apart from never sharing', () {
+    final base = {
+      'lat': 31.2,
+      'lng': 29.9,
+      'accuracy_m': 12,
+      'updated_at': '2026-12-14T17:00:00Z',
+      'trail': null,
+    };
+    final live = DriverLocation.fromRow(base)!;
+    expect(live.stopped, isFalse);
+    expect(live.stoppedAt, isNull);
+    final stopped = DriverLocation.fromRow(
+        {...base, 'stopped_at': '2026-12-14T17:01:00Z'})!;
+    expect(stopped.stopped, isTrue);
+    expect(stopped.stoppedAt, DateTime.utc(2026, 12, 14, 17, 1));
+    expect(DriverLocation.fromRow({...base, 'stopped_at': 'bad'})!.stopped,
+        isFalse);
   });
 }
