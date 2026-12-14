@@ -1515,28 +1515,33 @@ class MerchantState extends ChangeNotifier {
     final byProduct = <String, Map<String, dynamic>>{
       for (final row in products) row['id'].toString(): row,
     };
-    return [
-      for (final row in rows)
-        SplitLine(
-          id: row['id'].toString(),
-          name: (row['product_name'] ?? '').toString(),
-          quantity: (row['quantity'] as num?)?.round() ?? 1,
-          grams: splitLineGrams(
-            productWeightGrams: (byProduct[row['product_id']?.toString()]
-                    ?['weight_grams'] as num?)
-                ?.round(),
-            categoryWeightGrams: categoryWeights[(byProduct[
-                        row['product_id']?.toString()]
-                    ?['category_id'] ?? '')
-                .toString()],
-            fallbackItemGrams: splitSettings.fallbackItemGrams,
-            quantity: (row['quantity'] as num?)?.round() ?? 1,
-          ),
-          driverId: row['driver_id']?.toString(),
-          slot: (row['split_slot'] as num?)?.round(),
-          status: (row['status'] ?? '').toString(),
-        ),
-    ];
+    final lines = <SplitLine>[];
+    for (final row in rows) {
+      final productId = row['product_id']?.toString() ?? '';
+      final product = byProduct[productId];
+      final quantity = (row['quantity'] as num?)?.round() ?? 1;
+      final categoryId = (product?['category_id'] ?? '').toString();
+      final weight = splitLineWeight(
+        productWeightGrams: (product?['weight_grams'] as num?)?.round(),
+        categoryWeightGrams: categoryWeights[categoryId],
+        fallbackItemGrams: splitSettings.fallbackItemGrams,
+        quantity: quantity,
+      );
+      lines.add(SplitLine(
+        id: row['id'].toString(),
+        name: (row['product_name'] ?? '').toString(),
+        quantity: quantity,
+        grams: weight.grams,
+        driverId: row['driver_id']?.toString(),
+        slot: (row['split_slot'] as num?)?.round(),
+        status: (row['status'] ?? '').toString(),
+        productId: productId,
+        categoryId: categoryId,
+        unitGrams: weight.unitGrams,
+        weightSource: weight.source,
+      ));
+    }
+    return lines;
   }
 
   /// Writes the merchant's split onto the order lines. Every line gets a

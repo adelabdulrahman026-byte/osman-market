@@ -260,6 +260,75 @@ void main() {
     });
   });
 
+
+  group('where the weight came from', () {
+    test('the product own weight is the truth, not an estimate', () {
+      final w = splitLineWeight(
+        productWeightGrams: 200,
+        categoryWeightGrams: 1000,
+        fallbackItemGrams: 800,
+        quantity: 4,
+      );
+      expect(w.unitGrams, 200);
+      expect(w.grams, 800);
+      expect(w.source, splitWeightFromProduct);
+    });
+
+    test('a category weight is marked as an estimate', () {
+      final w = splitLineWeight(
+        categoryWeightGrams: 1000,
+        fallbackItemGrams: 800,
+        quantity: 4,
+      );
+      expect(w.unitGrams, 1000);
+      expect(w.grams, 4000);
+      expect(w.source, splitWeightFromCategory);
+      final line = SplitLine(
+        id: 'a',
+        name: 'ابو عوف بن سادة غامق 200جم',
+        quantity: 4,
+        grams: w.grams,
+        unitGrams: w.unitGrams,
+        weightSource: w.source,
+      );
+      expect(line.weightIsEstimate, isTrue);
+    });
+
+    test('the general fallback is marked too', () {
+      final w = splitLineWeight(
+        fallbackItemGrams: 800,
+        quantity: 6,
+      );
+      expect(w.unitGrams, 800);
+      expect(w.grams, 4800);
+      expect(w.source, splitWeightFromFallback);
+    });
+
+    test('a line built without weights is not called an estimate', () {
+      const line = SplitLine(id: 'a', name: 'x', quantity: 1, grams: 500);
+      expect(line.weightIsEstimate, isFalse);
+    });
+  });
+
+  group('arabic category names', () {
+    test('keeps only the Arabic run of a mixed name', () {
+      expect(splitArabicCategoryName('معلبات Canned food'), 'معلبات');
+      expect(splitArabicCategoryName('المجمدات Frozen products'), 'المجمدات');
+      expect(splitArabicCategoryName('عصائر Juices'), 'عصائر');
+      expect(splitArabicCategoryName('مشروبات Beverages'), 'مشروبات');
+    });
+
+    test('keeps a name that is already Arabic', () {
+      expect(splitArabicCategoryName('خضروات وفاكهة'), 'خضروات وفاكهة');
+      expect(splitArabicCategoryName('البان'), 'البان');
+    });
+
+    test('falls back to the stored name when there is no Arabic', () {
+      expect(splitArabicCategoryName('Snacks'), 'Snacks');
+      expect(splitArabicCategoryName(''), '');
+    });
+  });
+
   group('settings json', () {
     test('reads the live split row', () {
       final settings = SplitSettings.fromJson({

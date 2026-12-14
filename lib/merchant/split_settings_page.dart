@@ -119,7 +119,7 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
     final result = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(category.name),
+        title: Text(splitArabicCategoryName(category.name)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,65 +181,14 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
   }
 
   Future<void> _editProductWeight(Product product) async {
-    final state = MerchantState.instance;
-    final rows = await state.loadProductWeight(product.id);
-    if (!mounted) return;
-    final controller =
-        TextEditingController(text: rows == null ? '' : rows.toString());
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(product.name),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'الوزن الحالي: ${rows == null ? 'من وزن القسم' : '$rows جرام'}',
-              style: const TextStyle(fontSize: 12, color: kInk),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'وزن المنتج بالجرام',
-                isDense: true,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop('clear'),
-            child: const Text('رجّعه لوزن القسم'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop('cancel'),
-            child: const Text('رجوع'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
-            child: const Text('حفظ'),
-          ),
-        ],
-      ),
+    final saved = await showProductWeightDialog(
+      context,
+      productId: product.id,
+      productName: product.name,
     );
-    if (result == null || result == 'cancel') return;
-    if (result == 'clear') {
-      final error = await state.saveProductWeight(product.id, null);
-      if (error != null) _toast(error);
-      return;
-    }
-    final grams = int.tryParse(result.trim());
-    if (grams == null || grams <= 0) {
-      _toast('اكتب وزن صحيح بالجرام');
-      return;
-    }
-    final error = await state.saveProductWeight(product.id, grams);
-    if (error != null) _toast(error);
+    if (saved && mounted) setState(() {});
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -401,7 +350,7 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                  category.name,
+                                  splitArabicCategoryName(category.name),
                                   style: const TextStyle(
                                     fontSize: 12.5,
                                     color: kInk,
@@ -529,4 +478,90 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
       },
     );
   }
+}
+
+/// A short message on the screen the merchant is looking at.
+void showSplitToast(BuildContext context, String message) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Shows one product's own weight and saves a new one, or clears it so the
+/// product falls back to its category. Returns true when something was saved,
+/// so the caller can reload the numbers it is showing.
+Future<bool> showProductWeightDialog(
+  BuildContext context, {
+  required String productId,
+  required String productName,
+  String? categoryHint,
+}) async {
+  final state = MerchantState.instance;
+  final current = await state.loadProductWeight(productId);
+  if (!context.mounted) return false;
+  final controller =
+      TextEditingController(text: current == null ? '' : current.toString());
+  final result = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text(productName, maxLines: 2, overflow: TextOverflow.ellipsis),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            current == null
+                ? 'مفيش وزن للمنتج ده، بيتحسب بوزن القسم'
+                    '${categoryHint == null || categoryHint.isEmpty ? '' : ' ($categoryHint)'}'
+                : 'الوزن الحالي: $current جرام للقطعة',
+            style: const TextStyle(fontSize: 12, color: kInk, height: 1.5),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: controller,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'وزن القطعة بالجرام',
+              isDense: true,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop('clear'),
+          child: const Text('رجّعه لوزن القسم'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop('cancel'),
+          child: const Text('رجوع'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+          child: const Text('حفظ'),
+        ),
+      ],
+    ),
+  );
+  if (result == null || result == 'cancel') return false;
+  if (result == 'clear') {
+    final error = await state.saveProductWeight(productId, null);
+    if (error != null) {
+      if (context.mounted) showSplitToast(context, error);
+      return false;
+    }
+    return true;
+  }
+  final grams = int.tryParse(result.trim());
+  if (grams == null || grams <= 0) {
+    if (context.mounted) showSplitToast(context, 'اكتب وزن صحيح بالجرام');
+    return false;
+  }
+  final error = await state.saveProductWeight(productId, grams);
+  if (error != null) {
+    if (context.mounted) showSplitToast(context, error);
+    return false;
+  }
+  return true;
 }

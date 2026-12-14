@@ -122,15 +122,38 @@ class SplitLine {
     this.driverId,
     this.slot,
     this.status = '',
+    this.productId = '',
+    this.categoryId = '',
+    this.unitGrams = 0,
+    this.weightSource = '',
   });
 
   final String id;
   final String name;
   final int quantity;
+
+  /// The whole line: unit weight times quantity.
   final int grams;
   final String? driverId;
   final int? slot;
   final String status;
+
+  /// The product behind the line, so the merchant can set its real weight from
+  /// the line he is looking at.
+  final String productId;
+  final String categoryId;
+
+  /// The weight one piece was counted at.
+  final int unitGrams;
+
+  /// Where [unitGrams] came from: [splitWeightFromProduct],
+  /// [splitWeightFromCategory] or [splitWeightFromFallback]. Empty when the
+  /// line was built without weights (tests, or a plan that carried no lines).
+  final String weightSource;
+
+  bool get weightIsEstimate =>
+      weightSource == splitWeightFromCategory ||
+      weightSource == splitWeightFromFallback;
 
   SplitLine copyWith({String? driverId, int? slot}) => SplitLine(
         id: id,
@@ -140,6 +163,10 @@ class SplitLine {
         driverId: driverId ?? this.driverId,
         slot: slot ?? this.slot,
         status: status,
+        productId: productId,
+        categoryId: categoryId,
+        unitGrams: unitGrams,
+        weightSource: weightSource,
       );
 }
 
@@ -194,18 +221,79 @@ class OrderSplit {
   bool get ok => error.isEmpty;
 }
 
-/// Unit weight for one line, the same rule the server uses: the product's own
-/// weight first, then its category's weight, then the fallback.
-int splitLineGrams({
+const String splitWeightFromProduct = 'product';
+const String splitWeightFromCategory = 'category';
+const String splitWeightFromFallback = 'fallback';
+
+/// One line's weight and where the number came from. The rule is the same one
+/// the server uses: the product's own weight first, then its category's, then
+/// the general fallback.
+class SplitWeight {
+  const SplitWeight({
+    required this.unitGrams,
+    required this.grams,
+    required this.source,
+  });
+
+  final int unitGrams;
+  final int grams;
+  final String source;
+}
+
+SplitWeight splitLineWeight({
   int? productWeightGrams,
   int? categoryWeightGrams,
   required int fallbackItemGrams,
   required int quantity,
 }) {
-  final unit = productWeightGrams ?? categoryWeightGrams ?? fallbackItemGrams;
-  final safeUnit = unit > 0 ? unit : 0;
+  final int unit;
+  final String source;
+  if (productWeightGrams != null && productWeightGrams > 0) {
+    unit = productWeightGrams;
+    source = splitWeightFromProduct;
+  } else if (categoryWeightGrams != null && categoryWeightGrams > 0) {
+    unit = categoryWeightGrams;
+    source = splitWeightFromCategory;
+  } else {
+    unit = fallbackItemGrams > 0 ? fallbackItemGrams : 0;
+    source = splitWeightFromFallback;
+  }
   final safeQuantity = quantity > 0 ? quantity : 1;
-  return safeUnit * safeQuantity;
+  return SplitWeight(
+    unitGrams: unit,
+    grams: unit * safeQuantity,
+    source: source,
+  );
+}
+
+/// Unit weight for one line, kept for the places that only need the number.
+int splitLineGrams({
+  int? productWeightGrams,
+  int? categoryWeightGrams,
+  required int fallbackItemGrams,
+  required int quantity,
+}) =>
+    splitLineWeight(
+      productWeightGrams: productWeightGrams,
+      categoryWeightGrams: categoryWeightGrams,
+      fallbackItemGrams: fallbackItemGrams,
+      quantity: quantity,
+    ).grams;
+
+/// The Arabic part of a stored category name.
+///
+/// The catalog mixes the two languages in one field (Arabic then English), so
+/// the merchant reads the Arabic run and the stored name is only used when
+/// there is no Arabic in it at all.
+String splitArabicCategoryName(String name) {
+  final trimmed = name.trim();
+  if (trimmed.isEmpty) return trimmed;
+  final arabic = RegExp(r'[\u0600-\u06FF][\u0600-\u06FF\s\u0640]*')
+      .firstMatch(trimmed)
+      ?.group(0)
+      ?.trim();
+  if (arabic == null || arabic.isEmpty) return trimmed;
+  return arabic;
 }
 
 /// Reads the plan_order_split payload. Returns null when the reply is not a

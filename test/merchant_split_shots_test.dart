@@ -66,16 +66,27 @@ Future<void> _snap(WidgetTester tester, String name) async {
   });
 }
 
-SplitLine _line(String id, String name, int qty, int grams,
-        {String? driver, int? slot}) =>
+SplitLine _line(
+  String id,
+  String name,
+  int qty,
+  int unitGrams, {
+  String? driver,
+  int? slot,
+  String productId = 'osm-1',
+  String source = splitWeightFromCategory,
+}) =>
     SplitLine(
       id: id,
       name: name,
       quantity: qty,
-      grams: grams,
+      grams: unitGrams * qty,
       driverId: driver,
       slot: slot,
       status: 'ok',
+      productId: productId,
+      unitGrams: unitGrams,
+      weightSource: source,
     );
 
 void main() {
@@ -177,18 +188,27 @@ void main() {
         slot: 1,
         driverId: 'd1',
         lines: [
-          _line('l1', 'ابو عوف بن سادة غامق 200جم', 4, 4000,
+          _line('l1', 'ابو عوف بن سادة غامق 200جم', 4, 1000,
               driver: 'd1', slot: 1),
-          _line('l2', 'Amr تونة مفتتة بالفلفل 140 جرام', 3, 2400,
-              driver: 'd1', slot: 1),
-          _line('l3', 'دريم جيلى اناناس 70 جم', 2, 1600,
-              driver: 'd1', slot: 1),
+          _line('l2', 'Amr تونة مفتتة بالفلفل 140 جرام', 3, 140,
+              driver: 'd1',
+              slot: 1,
+              productId: 'osm-2',
+              source: splitWeightFromProduct),
+          _line('l3', 'دريم جيلى اناناس 70 جم', 2, 70,
+              driver: 'd1',
+              slot: 1,
+              productId: 'osm-3',
+              source: splitWeightFromProduct),
         ],
       ),
       SplitLoad(
         slot: 2,
         lines: [
-          _line('l4', 'هيرمان مايونيز 236 مل', 6, 6000, slot: 2),
+          _line('l4', 'هيرمان مايونيز 236 مل', 6, 800,
+              slot: 2,
+              productId: 'osm-4',
+              source: splitWeightFromFallback),
         ],
       ),
     ];
@@ -217,5 +237,12 @@ void main() {
     await tester.tap(find.byIcon(Icons.more_horiz_rounded).first);
     await tester.settleFor(800);
     await _snap(tester, 'merchant_split_load_menu');
+
+    // Tapping an item: the sheet that lets him fix that item's weight.
+    await tester.tapAt(const Offset(195, 40));
+    await tester.settleFor(600);
+    await tester.tap(find.textContaining('ابو عوف').first);
+    await tester.settleFor(800);
+    await _snap(tester, 'merchant_split_item_sheet');
   });
 }

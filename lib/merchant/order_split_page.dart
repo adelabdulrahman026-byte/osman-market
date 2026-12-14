@@ -4,6 +4,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
 import 'split_plan.dart';
+import 'split_settings_page.dart';
 import 'state.dart';
 
 /// The split of one order as it stands, with a way into the editor. Sits on
@@ -307,6 +308,32 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
     return '';
   }
 
+  /// The weight one piece was counted at, and whether it is the product's own
+  /// number or an estimate from its category. The merchant has to see that
+  /// where the doubt starts, on the line itself.
+  Widget _weightBasis(SplitLine line) {
+    final unit = line.unitGrams > 0
+        ? line.unitGrams
+        : (line.quantity > 0 ? line.grams ~/ line.quantity : line.grams);
+    String note;
+    if (line.weightSource == splitWeightFromProduct) {
+      note = '$unit جم للقطعة، وزن المنتج';
+    } else if (line.weightSource == splitWeightFromCategory) {
+      note = '$unit جم للقطعة، وزن القسم (تقديري، دوس تصحّحه)';
+    } else if (line.weightSource == splitWeightFromFallback) {
+      note = '$unit جم للقطعة، الوزن الافتراضي العام (تقديري، دوس تصحّحه)';
+    } else {
+      note = '$unit جم للقطعة';
+    }
+    return Text(
+      note,
+      style: TextStyle(
+        fontSize: 10.5,
+        color: line.weightIsEstimate ? const Color(0xFFB26A00) : kMuted,
+      ),
+    );
+  }
+
   void _toast(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -392,6 +419,16 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
+            if (line.productId.isNotEmpty)
+              SheetActionTile(
+                icon: Icons.scale_rounded,
+                title: 'حدّد وزن المنتج',
+                subtitle: line.weightIsEstimate
+                    ? 'الوزن الحالي تقديري من القسم'
+                    : 'الوزن الحالي من المنتج نفسه',
+                color: kAmber,
+                onTap: () => Navigator.of(sheetContext).pop('weight'),
+              ),
             for (final load in _loads)
               SheetActionTile(
                 icon: Icons.inventory_2_rounded,
@@ -410,7 +447,19 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
         ),
       ),
     );
-    if (choice == null) return;
+    if (choice == null || !mounted) return;
+    if (choice == 'weight') {
+      final saved = await showProductWeightDialog(
+        context,
+        productId: line.productId,
+        productName: line.name,
+      );
+      if (!saved || !mounted) return;
+      setState(() => _loading = true);
+      await _load();
+      _toast('اتحدّث وزن المنتج');
+      return;
+    }
     setState(() {
       if (choice == 'new') {
         _loads = splitLineToNewLoad(_loads, line.id);
@@ -696,25 +745,34 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                               onTap: () => _pickLineTarget(line),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(vertical: 6),
-                                child: Row(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${line.name} × ${line.quantity}',
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: kInk,
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            '${line.name} × ${line.quantity}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: kInk,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
+                                        Text(
+                                          _kg(line.grams),
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: kInk,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    Text(
-                                      _kg(line.grams),
-                                      style: const TextStyle(
-                                        fontSize: 11,
-                                        color: kInk,
-                                      ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: _weightBasis(line),
                                     ),
                                   ],
                                 ),
@@ -799,29 +857,41 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                                 child: Padding(
                                   padding:
                                       const EdgeInsets.symmetric(vertical: 6),
-                                  child: Row(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: Text(
-                                          '${line.name} × ${line.quantity}',
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            color: kInk,
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${line.name} × ${line.quantity}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: kInk,
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
+                                          Text(
+                                            _kg(line.grams),
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: kInk,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          const Icon(
+                                              Icons.swap_horiz_rounded,
+                                              size: 15,
+                                              color: kBlue),
+                                        ],
                                       ),
-                                      Text(
-                                        _kg(line.grams),
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          color: kInk,
-                                        ),
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: _weightBasis(line),
                                       ),
-                                      const SizedBox(width: 4),
-                                      const Icon(Icons.swap_horiz_rounded,
-                                          size: 15, color: kBlue),
                                     ],
                                   ),
                                 ),
