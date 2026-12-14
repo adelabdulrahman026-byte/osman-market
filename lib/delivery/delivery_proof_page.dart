@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../core/theme.dart';
 import 'state.dart';
@@ -10,7 +13,7 @@ import 'state.dart';
 /// to show behind the frame: the live camera on a phone, the photo just taken
 /// after the shutter, and nothing at all before either exists. That keeps this
 /// widget honest in a test and keeps the capture out of the layout.
-class DeliveryProofPage extends StatelessWidget {
+class DeliveryProofPage extends StatefulWidget {
   const DeliveryProofPage({
     super.key,
     required this.job,
@@ -19,6 +22,7 @@ class DeliveryProofPage extends StatelessWidget {
     this.onBack,
     this.busy = false,
     this.message = '',
+    this.onPhoto,
   });
 
   final DeliveryJob job;
@@ -33,13 +37,59 @@ class DeliveryProofPage extends StatelessWidget {
   /// A line under the shutter when something went wrong, empty otherwise.
   final String message;
 
+  /// Called with the bytes the phone camera returned, so the screen can upload
+  /// them. The photo stays on screen behind the frame either way, because the
+  /// driver has to see what he shot before the trip closes.
+  final void Function(Uint8List bytes)? onPhoto;
+
+  @override
+  State<DeliveryProofPage> createState() => _ProofState();
+}
+
+class _ProofState extends State<DeliveryProofPage> {
+  Uint8List? _shot;
+  bool _opening = false;
+
+  /// The phone's own camera, through image_picker: the driver gets the camera
+  /// app he already knows, and the app does not have to keep a preview alive.
+  Future<void> _shoot() async {
+    if (_opening || widget.busy) return;
+    setState(() => _opening = true);
+    try {
+      final file = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        maxWidth: 1600,
+        imageQuality: 70,
+      );
+      if (!mounted) return;
+      if (file == null) {
+        setState(() => _opening = false);
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _shot = bytes;
+        _opening = false;
+      });
+      widget.onPhoto?.call(bytes);
+    } catch (_) {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  bool get busy => widget.busy || _opening;
+
   @override
   Widget build(BuildContext context) {
+    final job = widget.job;
     return Scaffold(
       backgroundColor: const Color(0xFF0E1116),
       body: Stack(children: [
         Positioned.fill(
-          child: preview ??
+          child: _shot != null
+              ? Image.memory(_shot!, fit: BoxFit.cover)
+              : widget.preview ??
               Container(
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
@@ -111,7 +161,7 @@ class DeliveryProofPage extends StatelessWidget {
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
-            onTap: onBack,
+            onTap: widget.onBack ?? () => Navigator.of(context).maybePop(),
             child: const SizedBox(
                 width: 44,
                 height: 44,
@@ -130,7 +180,7 @@ class DeliveryProofPage extends StatelessWidget {
               borderRadius: BorderRadius.circular(24),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(job.code,
+              Text(widget.job.code,
                   style: const TextStyle(
                       color: Colors.white,
                       fontSize: 14.5,
@@ -143,7 +193,7 @@ class DeliveryProofPage extends StatelessWidget {
                         color: Color(0xFF9AA4B6), fontSize: 15, height: 1)),
               ),
               Flexible(
-                child: Text(job.customerName,
+                child: Text(widget.job.customerName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -190,9 +240,9 @@ class DeliveryProofPage extends StatelessWidget {
                   color: Color(0xFF9AA4B6),
                   fontSize: 13,
                   fontWeight: FontWeight.w500)),
-          if (message.isNotEmpty) ...[
+          if (widget.message.isNotEmpty) ...[
             const SizedBox(height: 10),
-            Text(message,
+            Text(widget.message,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                     color: Color(0xFFFFB4A6),
@@ -206,7 +256,7 @@ class DeliveryProofPage extends StatelessWidget {
         button: true,
         label: 'صوّر',
         child: GestureDetector(
-          onTap: busy ? null : onShutter,
+          onTap: busy ? null : _shoot,
           child: Container(
             width: 78,
             height: 78,

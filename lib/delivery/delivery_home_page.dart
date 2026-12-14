@@ -3,8 +3,10 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../core/theme.dart';
 import '../widgets/map_canvas.dart';
-import 'delivery_order_detail_page.dart';
 import 'delivery_pickup_page.dart';
+import 'delivery_account_page.dart';
+import 'delivery_earnings_page.dart';
+import 'delivery_trip_screen.dart';
 import 'offer_card.dart';
 import 'state.dart';
 
@@ -149,8 +151,10 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                       // on gets one slim line, not a second full card: two full
                       // cards at once is two things to read in sixty seconds.
                       _slimBar(current),
-                    ] else
+                    ] else ...[
                       _sheet(current: current, next: next),
+                      if (current == null && s.offer == null) _navBar(s),
+                    ],
                   ],
                 ),
               ),
@@ -304,7 +308,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   ),
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => current.dispatched
-                          ? DeliveryOrderDetailPage(jobId: current.id)
+                          ? DeliveryTripScreen(job: current)
                           : DeliveryPickupPage(jobId: current.id))),
                   child: Text(
                       current.dispatched ? 'افتح التوصيلة' : 'استلم من الفرع',
@@ -391,7 +395,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   TextButton(
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => current.dispatched
-                            ? DeliveryOrderDetailPage(jobId: current.id)
+                            ? DeliveryTripScreen(job: current)
                             : DeliveryPickupPage(jobId: current.id))),
                     style: TextButton.styleFrom(
                         foregroundColor: kBlue,
@@ -423,28 +427,132 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
         ],
       );
 
-  Widget _emptySheet() => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 18),
-        child: Column(
-          children: const [
-            Icon(Icons.local_shipping_outlined, size: 34, color: kMuted),
-            SizedBox(height: 8),
-            Text('مفيش توصيلة شغالة دلوقتي',
-                style: TextStyle(
-                    fontFamily: 'Tajawal',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: kInk)),
-            SizedBox(height: 4),
-            Text('أول ما يجيلك عرض هيظهر هنا فوق، وتقبله بسحبة واحدة.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontFamily: 'Tajawal',
-                    fontSize: 12,
-                    height: 1.5,
-                    fontWeight: FontWeight.w500,
-                    color: kMuted)),
-          ],
+  Widget _emptySheet() {
+    final s = DeliveryState.instance;
+    final done = [
+      for (final j in s.mine)
+        if (j.status == 'delivered' || j.deliveredAt != null) j
+    ]..sort((a, b) => (b.deliveredAt ?? b.createdAt)
+        .compareTo(a.deliveredAt ?? a.createdAt));
+    final last = done.isEmpty ? null : done.first;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
+      child: Column(children: [
+        Container(
+          width: 74,
+          height: 74,
+          decoration: const BoxDecoration(
+              color: Color(0xFFEAF1FF), shape: BoxShape.circle),
+          child: const Icon(Icons.inventory_2_outlined,
+              color: kBlue, size: 32),
+        ),
+        const SizedBox(height: 14),
+        const Text('مفيش طلبات دلوقتي',
+            style: TextStyle(
+                fontFamily: 'Tajawal',
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: kInk)),
+        const SizedBox(height: 6),
+        Text(
+            s.isOnline
+                ? 'إنت متصل - أول ما يجيلك طلب هيوصلك إشعار'
+                : 'إنت مش متصل - شغّل الزرار فوق عشان يوصلك طلب',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontFamily: 'Tajawal',
+                fontSize: 13,
+                height: 1.5,
+                fontWeight: FontWeight.w500,
+                color: kMuted)),
+        const SizedBox(height: 18),
+        Container(height: 1, color: kLine),
+        const SizedBox(height: 12),
+        if (last != null)
+          Text(
+              'آخر طلب خلص ${_clock(last.deliveredAt ?? last.createdAt)} • ${last.total == last.total.roundToDouble() ? last.total.toStringAsFixed(0) : last.total.toStringAsFixed(2)} ج.م',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: kMuted)),
+      ]),
+    );
+  }
+
+  static String _clock(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    return '$h:$m ${t.hour < 12 ? 'ص' : 'م'}';
+  }
+
+  Widget _navBar(DeliveryState s) {
+    final waiting = s.earningsWaitingBranch > 0;
+    final inHand = s.earningsInHand > 0;
+    final state = waiting
+        ? 'waiting_branch'
+        : inHand
+            ? 'in_hand'
+            : 'confirmed';
+    final cash = waiting
+        ? s.earningsWaitingBranch
+        : inHand
+            ? s.earningsInHand
+            : 0.0;
+    return Container(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: kLine)),
+      ),
+      child: Row(children: [
+        _navTab('حساب', Icons.person_outline_rounded, false, () {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => DeliveryAccountPage(
+              name: DeliveryState.instance.driverName,
+              phone: '',
+            ),
+          ));
+        }),
+        _navTab('الأرباح', Icons.account_balance_wallet_outlined, false, () {
+          Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => DeliveryEarningsPage(
+              driverName: DeliveryState.instance.driverName,
+              branchName: '',
+              todayTotal: s.todayEarnings,
+              last7Total: 0,
+              bars: const [],
+              cashState: state,
+              cashTotal: cash,
+              cashDeliveries: s.mine
+                  .where((j) => j.paymentMethod == 'cash' && j.deliveredAt != null)
+                  .length,
+            ),
+          ));
+        }),
+        _navTab('التوصيلات', Icons.route_outlined, true, null),
+      ]),
+    );
+  }
+
+  Widget _navTab(String label, IconData icon, bool active, VoidCallback? onTap) =>
+      Expanded(
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 21, color: active ? kBlue : kMuted),
+              const SizedBox(height: 3),
+              Text(label,
+                  style: TextStyle(
+                      fontFamily: 'Tajawal',
+                      color: active ? kBlue : kMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700)),
+            ]),
+          ),
         ),
       );
 }

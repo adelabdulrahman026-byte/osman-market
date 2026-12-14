@@ -4,6 +4,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../widgets/map_canvas.dart';
+import 'delivery_proof_page.dart';
 import 'delivery_trip_page.dart';
 import 'delivery_trip_sheet.dart';
 import 'state.dart';
@@ -60,6 +61,14 @@ class _TripScreenState extends State<DeliveryTripScreen> {
     });
   }
 
+  /// «تم التسليم» opens the photo screen for this order. The upload and the
+  /// close happen there, so this screen does not guess at either.
+  void _openProof() {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => DeliveryProofPage(job: widget.job),
+    ));
+  }
+
   void _openNavigation() {
     final point = _point;
     if (point == null) return;
@@ -110,7 +119,7 @@ class _TripScreenState extends State<DeliveryTripScreen> {
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
-                    onTap: widget.onBack,
+                    onTap: widget.onBack ?? () => Navigator.of(context).maybePop(),
                     child: const SizedBox(
                         width: 42,
                         height: 42,
@@ -140,7 +149,7 @@ class _TripScreenState extends State<DeliveryTripScreen> {
               onChat: widget.onChat,
               onCopyNote: widget.onCopyNote,
               onProblem: widget.onProblem,
-              onDelivered: widget.onDelivered,
+              onDelivered: widget.onDelivered ?? _openProof,
             ),
           ]),
         ),

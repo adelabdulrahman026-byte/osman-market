@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+
+import '../core/theme.dart';
+import 'state.dart';
+
+/// Panel 6 on the approved board: the trip is closed.
+///
+/// Nothing on this screen is a promise the app has not kept. It is shown after
+/// the photo was accepted by the server and the order was closed, so the green
+/// check, the saved time and the closed code all describe something that
+/// already happened.
+class DeliveryDonePage extends StatelessWidget {
+  const DeliveryDonePage({
+    super.key,
+    required this.job,
+    this.photo,
+    this.savedLabel = '',
+    this.secondsLeft,
+    this.onDone,
+  });
+
+  final DeliveryJob job;
+
+  /// The proof photo the server stored. Null shows an empty frame rather than
+  /// a stock picture.
+  final Widget? photo;
+
+  /// «اتحفظت 10:26», from the time the upload finished.
+  final String savedLabel;
+
+  /// Seconds until the screen returns home by itself. Null hides the line and
+  /// leaves the return to the button, which is what a screen with no timer
+  /// behind it must do rather than print a countdown that never moves.
+  final int? secondsLeft;
+
+  final VoidCallback? onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final cash = job.cashToCollect;
+    return Scaffold(
+      backgroundColor: kBg,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+          child: Column(children: [
+            const SizedBox(height: 26),
+            Container(
+              width: 116,
+              height: 116,
+              decoration: const BoxDecoration(
+                  color: kMint, shape: BoxShape.circle),
+              child: const Icon(Icons.check_rounded,
+                  color: Colors.white, size: 62),
+            ),
+            const SizedBox(height: 18),
+            const Text('التوصيلة خلصت',
+                style: TextStyle(
+                    color: kInk,
+                    fontSize: 23,
+                    fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(job.code,
+                  style: const TextStyle(
+                      color: kMuted,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .5)),
+              const SizedBox(width: 10),
+              Text(job.customerName,
+                  style: const TextStyle(
+                      color: kMuted,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600)),
+            ]),
+            const SizedBox(height: 22),
+            _card(cash),
+            if (secondsLeft != null) ...[
+              const SizedBox(height: 22),
+              Text(_autoBack(secondsLeft!),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: kMuted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500)),
+            ],
+            const SizedBox(height: 26),
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: onDone,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kBlue,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+                child: const Text('تمام',
+                    style: TextStyle(
+                        fontSize: 17, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(double cash) => Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x14101828),
+                blurRadius: 26,
+                offset: Offset(0, 12))
+          ],
+        ),
+        padding: const EdgeInsets.all(12),
+        child: Column(children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: AspectRatio(
+              aspectRatio: 1.62,
+              child: Stack(fit: StackFit.expand, children: [
+                photo ??
+                    const ColoredBox(
+                      color: Color(0xFFEDF0F5),
+                      child: Center(
+                        child: Icon(Icons.image_outlined,
+                            color: Color(0xFFAEB7C6), size: 34),
+                      ),
+                    ),
+                if (savedLabel.isNotEmpty)
+                  Positioned(
+                    left: 10,
+                    bottom: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const Icon(Icons.check_circle_rounded,
+                            color: kMint, size: 15),
+                        const SizedBox(width: 6),
+                        Text('اتحفظت $savedLabel',
+                            style: const TextStyle(
+                                color: kInk,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700)),
+                      ]),
+                    ),
+                  ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Divider(height: 1, color: kLine),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('التوصيلة اتقفلت',
+                    style: TextStyle(
+                        color: kMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: 3),
+                Text(job.code,
+                    style: const TextStyle(
+                        color: kInk,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .5)),
+              ]),
+            ),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const Text('الكاش اللي اتحصل',
+                  style: TextStyle(
+                      color: kMuted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600)),
+              const SizedBox(height: 3),
+              Text(cash > 0 ? '${_money(cash)} ج.م' : 'مدفوع أونلاين',
+                  style: const TextStyle(
+                      color: kInk,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800)),
+            ]),
+          ]),
+          const SizedBox(height: 4),
+        ]),
+      );
+
+  static String _money(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  /// «كمان ثانيتين», «كمان 3 ثواني», «كمان ثانية». Arabic counts 1, 2 and 3-10
+  /// differently, and a wrong one here reads like a machine wrote it.
+  static String _autoBack(int seconds) {
+    if (seconds <= 0) return 'بترجع للرئيسية دلوقتي';
+    if (seconds == 1) return 'بترجع للرئيسية لوحدك كمان ثانية';
+    if (seconds == 2) return 'بترجع للرئيسية لوحدك كمان ثانيتين';
+    if (seconds <= 10) return 'بترجع للرئيسية لوحدك كمان $seconds ثواني';
+    return 'بترجع للرئيسية لوحدك كمان $seconds ثانية';
+  }
+}
