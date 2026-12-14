@@ -316,6 +316,16 @@ class DeliveryState extends ChangeNotifier {
 
   /// The offer waiting for an answer, if any. One at a time.
   DriverOffer? offer;
+  /// Today's earnings as the server reports them: the captain's own day, and
+  /// the three cash states the branch can put a collection in. Zero until the
+  /// first refresh answers, and the day the numbers belong to is kept so a
+  /// screen never shows yesterday's total under today's heading.
+  double todayEarnings = 0;
+  double earningsInHand = 0;
+  double earningsWaitingBranch = 0;
+  double earningsConfirmed = 0;
+  String? earningsDay;
+
   bool authReady = false;
   bool loading = false;
   String? lastError;
@@ -424,23 +434,19 @@ class DeliveryState extends ChangeNotifier {
     // The list is kept empty so nothing on any screen can show him an order he
     // cannot take, including on a cold start or after a reconnect.
     available = const [];
-    // Ring the looping alert once per newly-available order.
-    for (final job in available) {
-      if (_knownAvailableIds.add(job.id)) {
-        unawaited(
-          NotificationService.instance.showAlert(
-            id: job.id.hashCode & 0x7fffffff,
-            title: 'طلب جاهز للتوصيل 🛵',
-            body: 'طلب ${job.code} — ${egp(job.total)} • ${job.zone}',
-            payload: job.id,
-          ),
-        );
-      }
-    }
     mine = [
       for (final row in (result['mine'] as List? ?? const []))
         if (row is Map) DeliveryJob.fromRow(Map<String, dynamic>.from(row)),
     ];
+    final earn = result['earnings'];
+    if (earn is Map) {
+      double amount(Object? v) => (v is num) ? v.toDouble() : 0;
+      todayEarnings = amount(earn['total']);
+      earningsInHand = amount(earn['in_hand']);
+      earningsWaitingBranch = amount(earn['waiting_branch']);
+      earningsConfirmed = amount(earn['confirmed']);
+      earningsDay = earn['day']?.toString();
+    }
     offer = await _loadOffer();
     _syncSafetyMonitor();
     // The watch is what starts sharing on an assignment; the block below keeps
@@ -714,9 +720,7 @@ class DeliveryState extends ChangeNotifier {
     if (text.contains('offer') || text.contains('معروض')) {
       return 'الطلب ده مش معروض عليك. الطلبات بتيجي لك كعرض في الكارت، وتقبله أو ترفضه.';
     }
-    if (text.contains('driver') ||
-        text.contains('already') ||
-        text.contains('claimed')) {
+    if (text.contains('driver') || text.contains('already') || text.contains('claimed')) {
       return 'الطلب اتاخد من كابتن تاني قبل كده. حدّث القايمة.';
     }
     return 'مقدرناش نستلم الطلب. حدّث القايمة وجرّب تاني.';
@@ -730,8 +734,7 @@ class DeliveryState extends ChangeNotifier {
       'order_id': orderId,
     });
     if (result?['ok'] != true) {
-      return result?['error']?.toString() ??
-          'مقدرناش نستلم الطلب: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+      return claimRefusal(result?['error']?.toString() ?? supabase.lastError);
     }
     await refresh();
     return null;

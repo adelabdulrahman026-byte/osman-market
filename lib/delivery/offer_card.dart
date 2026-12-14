@@ -1,23 +1,27 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../core/format.dart';
 import '../core/theme.dart';
-import '../models.dart';
-import '../widgets/order_offer_map.dart';
 import 'state.dart';
 
-/// The order that came to this driver, with the minute he has to answer.
+/// The offer, as the driver meets it: a white sheet over the live map with the
+/// seconds he has left, what the trip is worth, and one swipe to take it.
 ///
-/// One card, two buttons, and a ring that runs out. When it reaches zero the
-/// offer is gone: the server expires it and passes the order to the next
-/// driver, so the card closes itself instead of pretending he can still take
-/// it.
+/// The count comes from the offer row's own expiry, never from a local sixty,
+/// because pg_cron expires offers on the server every thirty seconds and a
+/// local clock drifts the moment the app is backgrounded. When it reaches zero
+/// the card closes itself and sends nothing: the server has already expired
+/// that offer and a decline would be a lie.
 class DriverOfferCard extends StatefulWidget {
-  const DriverOfferCard({super.key, required this.offer});
+  const DriverOfferCard({super.key, required this.offer, this.driverPoint});
 
   final DriverOffer offer;
+
+  /// The driver's own last fix, for the distance line. Null means the line is
+  /// not drawn, which is also what happens while the store has no coordinates.
+  final ({double lat, double lng})? driverPoint;
 
   @override
   State<DriverOfferCard> createState() => _DriverOfferCardState();
@@ -26,14 +30,23 @@ class DriverOfferCard extends StatefulWidget {
 class _DriverOfferCardState extends State<DriverOfferCard> {
   Timer? _ticker;
   bool _busy = false;
+  double _drag = 0;
+  bool _settling = false;
+
+  static const double _trackWidth = 308;
+  static const double _trackHeight = 54;
+  static const double _barWidth = 318;
+  static const double _barHeight = 7.5;
+  static const Duration _window = Duration(seconds: 60);
 
   @override
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (widget.offer.remaining == Duration.zero) {
+      if (widget.offer.seconds <= 0) {
         _ticker?.cancel();
+        // Expired on the server: close, and do not decline.
         DeliveryState.instance.clearOffer();
         return;
       }
@@ -47,16 +60,34 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
     super.dispose();
   }
 
+  bool get _staleError {
+    final text = _lastError ?? '';
+    return text.contains('مش معروض') ||
+        text.contains('حد تاني') ||
+        text.contains('اتقبل') ||
+        text.contains('اتسجل');
+  }
+
+  String? _lastError;
+
   Future<void> _accept() async {
     if (_busy) return;
     setState(() => _busy = true);
     final error = await DeliveryState.instance.acceptOffer();
     if (!mounted) return;
-    setState(() => _busy = false);
-    if (error != null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
+    _lastError = error;
+    if (error == null || _staleError) {
+      // Either it landed, or the card was stale: both end with no card.
+      DeliveryState.instance.clearOffer();
+      if (error != null) unawaited(DeliveryState.instance.refresh());
+      setState(() => _busy = false);
+      return;
     }
+    setState(() {
+      _busy = false;
+      _drag = 0;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
   }
 
   Future<void> _reject() async {
@@ -64,203 +95,264 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
     setState(() => _busy = true);
     await DeliveryState.instance.rejectOffer();
     if (!mounted) return;
+    DeliveryState.instance.clearOffer();
     setState(() => _busy = false);
+  }
+
+  void _onDragUpdate(DragUpdateDetails d) {
+    if (_busy || _settling) return;
+    setState(() {
+      _drag = (_drag - d.delta.dx).clamp(0.0, _trackWidth - _trackHeight);
+    });
+  }
+
+  void _onDragEnd(DragEndDetails d) {
+    if (_busy || _settling) return;
+    final max = _trackWidth - _trackHeight;
+    if (_drag >= max * 0.8) {
+      setState(() => _settling = true);
+      _accept();
+      return;
+    }
+    setState(() => _drag = 0);
+  }
+
+  /// Which load of a split order this is, and how much of it is his. A load
+  /// with no slot yet is a big order shared between captains, and it says so
+  /// without inventing a load number for him.
+  String? get _loadLine {
+    final job = widget.offer.job;
+    final split = job?.split;
+    if (job == null || split == null) return null;
+    if (!split.hasLoad) {
+      return 'طلبية كبيرة، متقسمة على ${split.of} كباتن';
+    }
+    final mine = split.loadOf(job.lines).length;
+    return 'حملة ${split.slot} من ${split.of} — $mine صنف عليك';
+  }
+
+  double get _distanceKm {
+    final p = widget.driverPoint;
+    final job = widget.offer.job;
+    if (p == null || job == null || !job.hasStorePoint) return -1;
+    const r = 6371.0;
+    double rad(double v) => v * math.pi / 180.0;
+    final dLat = rad(job.storeLat! - p.lat);
+    final dLng = rad(job.storeLng! - p.lng);
+    final a = math.pow(math.sin(dLat / 2), 2) +
+        math.cos(rad(p.lat)) *
+            math.cos(rad(job.storeLat!)) *
+            math.pow(math.sin(dLng / 2), 2);
+    return 2 * r * math.asin(math.min(1, math.sqrt(a)));
   }
 
   @override
   Widget build(BuildContext context) {
     final offer = widget.offer;
     final job = offer.job;
-    final total = offer.seconds;
-    const window = 60;
-    final fraction = (total / window).clamp(0.0, 1.0);
+    final left = offer.seconds;
+    final fraction = (left / _window.inSeconds).clamp(0.0, 1.0);
+    final km = _distanceKm;
+    final cash = job != null && job.cashToCollect > 0;
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: kBlueDeep,
-        borderRadius: BorderRadius.circular(18),
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: [
-          BoxShadow(
-            color: kBlueDeep.withValues(alpha: .25),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
+          BoxShadow(color: Color(0x1F0A1433), blurRadius: 24, offset: Offset(0, -6)),
         ],
       ),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: kAmber.withValues(alpha: .18),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.notifications_active_rounded,
-                    color: kAmber, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      job == null ? 'طلب جديد' : 'طلب ${job.code}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      job == null
-                          ? 'مستني ردك'
-                          : '${job.zone} • ${egp(job.total)}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                    if (job?.split != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          job!.split!.hasLoad
-                              ? 'حملة ${job.split!.slot} من ${job.split!.of} — ${job.split!.lineIds.length} صنف عليك'
-                              : 'طلبية كبيرة، متقسمة على ${job.split!.of} كباتن',
-                          style: const TextStyle(
-                            color: kAmber,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 46,
-                height: 46,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox(
-                      width: 46,
-                      height: 46,
-                      child: CircularProgressIndicator(
-                        value: fraction,
-                        strokeWidth: 3,
-                        backgroundColor: Colors.white24,
-                        valueColor:
-                            const AlwaysStoppedAnimation<Color>(kAmber),
-                      ),
-                    ),
-                    Text(
-                      '$total',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (job != null) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: OrderOfferMap(
-                // The shop's own point from the order payload. Null until the
-                // merchant drops the pin, and the line below says so rather
-                // than leaving the driver to guess why there is no map.
-                market: job.hasStorePoint
-                    ? GeoPoint(job.storeLat!, job.storeLng!)
-                    : null,
-                customer: _customerPoint(job),
+          const Text('عرض توصيل جديد',
+              style: TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF8895AF))),
+          const SizedBox(height: 2),
+          Text('$left',
+              style: const TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 45,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: kInk)),
+          const Text('ثانية',
+              style: TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: kMuted)),
+          const SizedBox(height: 10),
+          // Remaining time, anchored to the right edge and draining toward it.
+          SizedBox(
+            width: _barWidth,
+            height: _barHeight,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(_barHeight),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: (fraction * 1000).round().clamp(1, 999),
+                    child: Container(color: kAmber),
+                  ),
+                  Expanded(
+                    flex: ((1 - fraction) * 1000).round().clamp(1, 999),
+                    child: Container(color: const Color(0xFFF9E2B8)),
+                  ),
+                ],
               ),
             ),
-            if (!job.hasStorePoint)
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
-                child: Text(
-                  'نقطة المحل لسه مش متحددة — الخريطة تظهر أول ما تتحدد',
-                  style: TextStyle(color: Colors.white70, fontSize: 11.5),
-                ),
-              ),
-          ],
+          ),
           const SizedBox(height: 14),
+          Text(job?.zone ?? 'منطقة غير معروفة',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  color: kInk)),
+          if (_loadLine != null) ...[
+            const SizedBox(height: 6),
+            Text(_loadLine!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF9A6200))),
+          ],
+          if (km >= 0) ...[
+            const SizedBox(height: 2),
+            Text('${km.toStringAsFixed(1)} كم منك',
+                style: const TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: kMuted)),
+          ],
+          const SizedBox(height: 6),
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Expanded(
-                flex: 3,
-                child: SizedBox(
-                  height: 46,
-                  child: FilledButton(
-                    onPressed: _busy ? null : _accept,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: kMint,
-                      foregroundColor: kBlueDeep,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                    ),
-                    child: _busy
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: kBlueDeep),
-                          )
-                        : const Text(
-                            'قبول الطلب',
-                            style: TextStyle(fontWeight: FontWeight.w900),
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                flex: 2,
-                child: SizedBox(
-                  height: 46,
-                  child: OutlinedButton(
-                    onPressed: _busy ? null : _reject,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white70,
-                      side: const BorderSide(color: Colors.white24),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
-                    ),
-                    child: const Text('رفض'),
-                  ),
-                ),
-              ),
+              Text(job == null ? '—' : job.total.toStringAsFixed(0),
+                  style: const TextStyle(
+                      fontFamily: 'Tajawal',
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      color: kInk)),
+              const SizedBox(width: 4),
+              const Text('ج.م',
+                  style: TextStyle(
+                      fontFamily: 'Tajawal',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: kInkSoft)),
             ],
+          ),
+          const SizedBox(height: 4),
+          Text(cash ? 'تحصيل كاش عند التسليم' : 'مدفوع بالفعل — مفيش كاش',
+              style: const TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFFA8B1C4))),
+          const SizedBox(height: 16),
+          _swipeTrack(),
+          const SizedBox(height: 12),
+          TextButton(
+            onPressed: _busy ? null : _reject,
+            style: TextButton.styleFrom(
+              foregroundColor: kMuted,
+              minimumSize: const Size(0, 36),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('رفض',
+                style: TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: kMuted)),
           ),
         ],
       ),
     );
   }
 
-  /// The customer's pin from the order address, when it has one. No pin means
-  /// no customer point, and the map draws what it can.
-  static GeoPoint? _customerPoint(DeliveryJob job) {
-    final lat = job.address['lat'];
-    final lng = job.address['lng'];
-    if (lat is num && lng is num) {
-      return GeoPoint(lat.toDouble(), lng.toDouble());
-    }
-    return null;
+  Widget _swipeTrack() {
+    final max = _trackWidth - _trackHeight;
+    final passed = _drag >= max * 0.4;
+    return SizedBox(
+      width: _trackWidth,
+      height: _trackHeight,
+      child: Stack(
+        children: [
+          Container(
+            width: _trackWidth,
+            height: _trackHeight,
+            decoration: BoxDecoration(
+                color: const Color(0xFFF3F6FD),
+                borderRadius: BorderRadius.circular(_trackHeight / 2)),
+          ),
+          if (_drag > 0)
+            Positioned(
+              right: 0,
+              top: 0,
+              child: Container(
+                width: _drag + _trackHeight,
+                height: _trackHeight,
+                decoration: BoxDecoration(
+                    color: const Color(0xFFCDE6DE),
+                    borderRadius: BorderRadius.circular(_trackHeight / 2)),
+              ),
+            ),
+          Positioned(
+            left: 0,
+            right: _drag + _trackHeight,
+            top: 0,
+            bottom: 0,
+            child: Center(
+              child: Text(passed ? 'كمل' : 'اسحب للقبول',
+                  style: const TextStyle(
+                      fontFamily: 'Tajawal',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: kInkSoft)),
+            ),
+          ),
+          Positioned(
+            right: _drag,
+            top: 0,
+            child: GestureDetector(
+              onHorizontalDragUpdate: _onDragUpdate,
+              onHorizontalDragEnd: _onDragEnd,
+              child: Container(
+                width: _trackHeight,
+                height: _trackHeight,
+                decoration: const BoxDecoration(
+                    color: kMint, shape: BoxShape.circle),
+                child: _busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(16),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Icon(Icons.chevron_left_rounded,
+                        color: Colors.white,
+                        size: 28,
+                        textDirection: TextDirection.ltr),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
