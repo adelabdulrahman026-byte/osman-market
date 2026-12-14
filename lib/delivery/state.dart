@@ -68,6 +68,7 @@ class DeliveryJob {
     this.driverId,
     this.pickupPhotoUrl = '',
     this.dispatchedAt,
+    this.split,
   });
 
   factory DeliveryJob.fromRow(Map<String, dynamic> row) => DeliveryJob(
@@ -90,6 +91,10 @@ class DeliveryJob {
         pickupPhotoUrl: row['pickup_photo_url']?.toString() ?? '',
         dispatchedAt: row['dispatched_at'] != null
             ? DateTime.tryParse(row['dispatched_at'].toString())
+            : null,
+        split: row['split'] is Map
+            ? OrderSplit.fromJson(
+                Map<String, dynamic>.from(row['split'] as Map))
             : null,
         lines: [
           for (final l in (row['lines'] as List? ?? const []))
@@ -124,6 +129,9 @@ class DeliveryJob {
   final DateTime? dispatchedAt;
   final List<DeliveryLine> lines;
 
+  /// Set when this order is carried in more than one load.
+  final OrderSplit? split;
+
   bool get claimed => driverId != null && driverId!.isNotEmpty;
   bool get dispatched => dispatchedAt != null;
 
@@ -155,8 +163,46 @@ class DeliveryJob {
   }
 }
 
-class DeliveryLine {
-  DeliveryLine({
+/// How one order is spread over more than one driver.
+///
+/// A big order is split into loads by weight. The server puts each driver on
+/// one load and sends the order exactly as before, plus this block, so the app
+/// can say which load is his and show only what he actually carries. When the
+/// server has not placed him on a load, [slot] is null and the app must not
+/// claim one.
+class OrderSplit {
+  const OrderSplit({required this.of, required this.lineIds, this.slot});
+
+  factory OrderSplit.fromJson(Map<String, dynamic> json) => OrderSplit(
+        of: (json['of'] as num?)?.toInt() ?? 1,
+        slot: (json['slot'] as num?)?.toInt(),
+        lineIds: [
+          for (final id in (json['line_ids'] as List? ?? const []))
+            id.toString(),
+        ],
+      );
+
+  /// How many loads the order travels in.
+  final int of;
+
+  /// This driver's load number, 1-based, or null when he is not on one yet.
+  final int? slot;
+
+  /// The order lines on this driver's load.
+  final List<String> lineIds;
+
+  bool get hasLoad => slot != null;
+
+  /// The lines he carries: his load when the server placed him on one,
+  /// otherwise the whole order, so nothing silently disappears.
+  List<DeliveryLine> loadOf(List<DeliveryLine> lines) {
+    if (!hasLoad || lineIds.isEmpty) return lines;
+    final mine = lines.where((l) => lineIds.contains(l.id)).toList();
+    return mine.isEmpty ? lines : mine;
+  }
+}
+
+class DeliveryLine {  DeliveryLine({
     this.imageUrl = '',
     required this.id,
     required this.name,

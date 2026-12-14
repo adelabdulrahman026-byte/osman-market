@@ -92,7 +92,7 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
     if (job == null) return false;
     // Lines without a barcode on the product can't be scanned; they count
     // as verified (same leniency as the merchant's manual confirm).
-    return job.lines.every(
+    return _loadLines(job).every(
       (l) => l.barcode.isEmpty || _scanned.contains(l.id),
     );
   }
@@ -297,6 +297,10 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
             children: [
               _customerCard(job),
               OrderSafetyCard(orderId: widget.jobId),
+              if (job.split != null) ...[
+                const SizedBox(height: 12),
+                _splitCard(job),
+              ],
               if (job.dispatched && !delivered) ...[
                 const SizedBox(height: 12),
                 AppCard(
@@ -340,6 +344,79 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
           ),
         );
       },
+    );
+  }
+
+  /// The lines this driver actually carries: his own load when the order is
+  /// split across drivers, otherwise the whole order.
+  List<DeliveryLine> _loadLines(DeliveryJob job) =>
+      job.split?.loadOf(job.lines) ?? job.lines;
+
+  /// One order can be carried by more than one driver. A captain has to know
+  /// which load is his, and what is on it, before he walks into the shop and
+  /// finds half an order at the counter.
+  Widget _splitCard(DeliveryJob job) {
+    final split = job.split!;
+    final load = split.loadOf(job.lines);
+    return AppCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.call_split_rounded, color: kAmber, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  split.hasLoad
+                      ? 'الطلبية متقسمة على ${split.of} كباتن — دي الحملة ${split.slot}'
+                      : 'الطلبية كبيرة ومتقسمة على ${split.of} كباتن',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                    color: kInk,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            split.hasLoad
+                ? 'اللي عليك ${load.length} صنف بس. الباقي مع كابتن تاني، متشلش حاجة مش بتاعتك.'
+                : 'اتأكد من المتجر إيه الحملة اللي عليك قبل ما تتحرك.',
+            style: const TextStyle(fontSize: 11, color: kInkSoft),
+          ),
+          const SizedBox(height: 8),
+          for (final line in load)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Text(line.emoji, style: const TextStyle(fontSize: 14)),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      line.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: kInk),
+                    ),
+                  ),
+                  Text(
+                    '×${line.quantity}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: kBlueDeep,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -442,7 +519,7 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
             style: TextStyle(fontSize: 10.5, color: kMuted),
           ),
           const SizedBox(height: 10),
-          for (final line in job.lines)
+          for (final line in _loadLines(job))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(

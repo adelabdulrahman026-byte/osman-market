@@ -126,6 +126,20 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
                         fontSize: 12.5,
                       ),
                     ),
+                    if (job?.split != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          job!.split!.hasLoad
+                              ? 'حملة ${job.split!.slot} من ${job.split!.of} — ${job.split!.lineIds.length} صنف عليك'
+                              : 'طلبية كبيرة، متقسمة على ${job.split!.of} كباتن',
+                          style: const TextStyle(
+                            color: kAmber,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),

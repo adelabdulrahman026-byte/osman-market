@@ -18,11 +18,42 @@ function env(name: string): string {
   return Deno.env.get(name) ?? "";
 }
 
+/**
+ * Test and live are separate secret sets, so switching is a config change and
+ * not a code change: PAYMOB_*_TEST for test, PAYMOB_* for live, and
+ * PAYMOB_MODE=live picks the live set. Test is the default, because a project
+ * with only test keys should never be treated as live.
+ */
+export function paymobMode(): "test" | "live" {
+  return (env("PAYMOB_MODE") || "test").toLowerCase() === "live"
+    ? "live"
+    : "test";
+}
+
+function key(name: string): string {
+  return paymobMode() === "live" ? env(name) : env(`${name}_TEST`);
+}
+
+/** True when the current mode has an API key, so a caller can refuse to fake it. */
+export function paymobConfigured(): boolean {
+  return key("PAYMOB_API_KEY").trim().length > 0;
+}
+
 async function paymobToken(): Promise<string> {
+  const apiKey = key("PAYMOB_API_KEY");
+  if (!apiKey) {
+    // Never fall through to a simulated hold: a fake authorization that looks
+    // like a payment is worse than a clear refusal.
+    throw new Error(
+      `Paymob ${paymobMode()} key missing: ${
+        paymobMode() === "test" ? "PAYMOB_API_KEY_TEST" : "PAYMOB_API_KEY"
+      }`,
+    );
+  }
   const res = await fetch(`${BASE}/api/auth/tokens`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ api_key: env("PAYMOB_API_KEY") }),
+    body: JSON.stringify({ api_key: apiKey }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.token) {
@@ -69,8 +100,8 @@ export async function paymobAuthorize(opts: {
 
   // 2) Payment key for the right integration.
   const integrationId = opts.method === "fawry"
-    ? env("PAYMOB_FAWRY_INTEGRATION_ID")
-    : env("PAYMOB_CARD_INTEGRATION_ID");
+    ? key("PAYMOB_FAWRY_INTEGRATION_ID")
+    : key("PAYMOB_CARD_INTEGRATION_ID");
   const names = opts.customerName.trim().split(/\s+/);
   const keyRes = await fetch(`${BASE}/api/acceptance/payment_keys`, {
     method: "POST",
@@ -104,7 +135,7 @@ export async function paymobAuthorize(opts: {
   }
 
   // 3) Hosted payment page.
-  const iframe = env("PAYMOB_IFRAME_ID");
+  const iframe = key("PAYMOB_IFRAME_ID");
   const paymentPageUrl =
     `${BASE}/api/acceptance/iframes/${iframe}?payment_token=${keyData.token}`;
 
@@ -165,6 +196,43 @@ export async function paymobVoid(
   };
 }
 
+/**
+ * Refund a captured transaction. A captured payment cannot be voided, so this
+ * is the only path that puts money back. Partial refunds are allowed up to the
+ * captured amount; the refund is a transaction of its own and its id is the
+ * reference to keep.
+ */
+export async function paymobRefund(
+  transactionId: string,
+  amount: number,
+): Promise<{
+  refunded: boolean;
+  refundTransactionId?: string;
+  error?: string;
+}> {
+  const token = await paymobToken();
+  const res = await fetch(`${BASE}/api/acceptance/void_refund/refund`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      auth_token: token,
+      transaction_id: transactionId,
+      amount_cents: Math.round(amount * 100),
+    }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok && data.success === true) {
+    return {
+      refunded: true,
+      refundTransactionId: data.id != null ? String(data.id) : undefined,
+    };
+  }
+  return {
+    refunded: false,
+    error: data.detail ?? data.message ?? "Paymob refund failed",
+  };
+}
+
 // Paymob HMAC verification: concatenate these fields (in this exact order)
 // from the transaction object and HMAC-SHA512 them with the secret.
 const HMAC_FIELDS = [
@@ -203,7 +271,7 @@ export async function verifyPaymobHmac(
   transaction: Record<string, any>,
   receivedHmac: string,
 ): Promise<boolean> {
-  const secret = env("PAYMOB_HMAC");
+  const secret = key("PAYMOB_HMAC");
   if (!secret) return false;
   const message = HMAC_FIELDS.map((f) => dig(transaction, f)).join("");
   const key = await crypto.subtle.importKey(

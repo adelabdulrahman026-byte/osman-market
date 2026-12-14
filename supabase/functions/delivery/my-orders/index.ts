@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
     .limit(50);
   if (e1) return json({ ok: false, error: e1.message }, 400);
 
-  const { data: mine, error: e2 } = await admin
+  const { data: mineRows, error: e2 } = await admin
     .from("orders")
     .select("*")
     .eq("driver_id", guard.user.id)
@@ -143,11 +143,35 @@ Deno.serve(async (req) => {
     .limit(50);
   if (e2) return json({ ok: false, error: e2.message }, 400);
 
+  // A big order can be carried by more than one driver, and orders.driver_id
+  // can only name one of them. A load handed to this driver through
+  // order_lines.driver_id has to be added here, or the second captain would
+  // never see the order he is actually carrying.
+  const { data: myLoadRows } = await admin
+    .from("order_lines")
+    .select("order_id")
+    .eq("driver_id", guard.user.id)
+    .not("split_slot", "is", null);
+  const alreadyMine = new Set((mineRows ?? []).map((o: any) => o.id));
+  const loadOrderIds = [
+    ...new Set((myLoadRows ?? []).map((r: any) => r.order_id as string)),
+  ].filter((id) => !alreadyMine.has(id));
+  const { data: loadRows } = loadOrderIds.length
+    ? await admin
+      .from("orders")
+      .select("*")
+      .in("id", loadOrderIds)
+      .in("status", ["onTheWay", "delivered"])
+    : { data: [] as any[] };
+  const mine = [...(mineRows ?? []), ...(loadRows ?? [])].sort((a: any, b: any) =>
+    String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))
+  );
+
   const ids = [...(available ?? []), ...(mine ?? [])].map((o) => o.id);
   const { data: lines } = ids.length
     ? await admin
         .from("order_lines")
-        .select("id, order_id, product_id, quantity, product_name, emoji, unit, price, status, barcode, image_url")
+        .select("id, order_id, product_id, quantity, product_name, emoji, unit, price, status, barcode, image_url, split_slot, driver_id")
         .in("order_id", ids)
     : { data: [] };
 
@@ -171,6 +195,42 @@ Deno.serve(async (req) => {
     : { data: [] };
   const profileById = new Map((profiles ?? []).map((p: any) => [p.id, p]));
 
+  // A split order is one order spread over more than one captain: its lines are
+  // grouped into slots (order_lines.split_slot) and each captain is given the
+  // lines of his own slot (order_lines.driver_id). The driver still receives the
+  // whole order, plus this block, so the app can say which load is his and show
+  // only what he actually carries. null means the order is not split.
+  const me = guard.user.id;
+  const splitOf = (orderId: string) => {
+    const own = (lines ?? []).filter(
+      (l: any) => l.order_id === orderId && l.status !== "removed",
+    );
+    const slots = [
+      ...new Set(
+        own.map((l: any) => l.split_slot).filter((s: any) => s != null),
+      ),
+    ] as number[];
+    if (slots.length < 2) return null;
+    const mySlots = [
+      ...new Set(
+        own
+          .filter((l: any) => l.driver_id === me)
+          .map((l: any) => l.split_slot)
+          .filter((s: any) => s != null),
+      ),
+    ] as number[];
+    // Only claim a load when the server has actually put this driver on one.
+    const slot = mySlots.length === 1 ? mySlots[0] : null;
+    const load = slot == null
+      ? own
+      : own.filter((l: any) => l.split_slot === slot);
+    return {
+      of: slots.length,
+      slot,
+      line_ids: load.map((l: any) => l.id as string),
+    };
+  };
+
   const pack = (o: Record<string, any>) => {
     const customer = profileById.get(o.user_id) as any;
     return {
@@ -187,6 +247,7 @@ Deno.serve(async (req) => {
       driver_id: o.driver_id,
       pickup_photo_url: o.pickup_photo_url,
       dispatched_at: o.dispatched_at,
+      split: splitOf(o.id),
       // The profile wins; the address snapshot is only the fallback. The
       // snapshot's receiver/phone were being written with a placeholder in the
       // customer app, so trusting it first put the wrong name and a dead number
