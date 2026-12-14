@@ -180,6 +180,36 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
     }
   }
 
+  /// A catch-all category is not a category to get right: it is where products
+  /// with no real category land. Saying that plainly, and keeping the weight
+  /// lever one tap away, is better than a pencil that leads nowhere.
+  Future<void> _explainCatchAll(Category category) async {
+    final name = splitArabicCategoryName(category.name);
+    final edit = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(name),
+        content: const Text(
+          'ده مش قسم حقيقي، ده مكان بتتجمع فيه الأصناف اللي ملهاش قسم. '
+          'الوزن اللي هنا بيتحسب لكل صنف جوّاه لحد ما تحدد وزنه بنفسه من '
+          '«وزن منتج معيّن».',
+          style: TextStyle(fontSize: 12.5, color: kInk, height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('تمام'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('حدّد الوزن'),
+          ),
+        ],
+      ),
+    );
+    if (edit == true && mounted) await _editCategory(category);
+  }
+
   Future<void> _editProductWeight(Product product) async {
     final saved = await showProductWeightDialog(
       context,
@@ -345,7 +375,9 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
                             state.categoryFallbackIds.contains(category.id);
                         final grams = state.categoryWeights[category.id];
                         return InkWell(
-                          onTap: () => _editCategory(category),
+                          onTap: () => isCatchAll
+                              ? _explainCatchAll(category)
+                              : _editCategory(category),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(vertical: 7),
                             child: Row(
@@ -386,9 +418,13 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
                                           ? kInk
                                           : kBlue,
                                 ),
-                                Icon(Icons.edit_rounded,
-                                    size: 15,
-                                    color: isCatchAll ? kMuted : kInk),
+                                Icon(
+                                  isCatchAll
+                                      ? Icons.info_outline_rounded
+                                      : Icons.edit_rounded,
+                                  size: 15,
+                                  color: isCatchAll ? kMuted : kInk,
+                                ),
                               ],
                             ),
                           ),

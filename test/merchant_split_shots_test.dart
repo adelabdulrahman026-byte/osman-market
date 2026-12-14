@@ -165,6 +165,11 @@ void main() {
     )));
     await tester.settleFor(1200);
     await _snap(tester, 'merchant_split_settings');
+
+    // The catch-all row explains itself instead of offering a pencil.
+    await tester.tap(find.textContaining('غير مصنف').first);
+    await tester.settleFor(800);
+    await _snap(tester, 'merchant_split_catchall_dialog');
   });
 
   testWidgets('order split editor', (tester) async {
