@@ -139,7 +139,7 @@ jobs:
           # compare their bytes, and keep the listing even when it passes.
           {
             echo "== $APP"
-            python3 tool/verify_map_assets.py "$APK" assets/map/moto.png assets/map/moto_stale.png
+            python3 tool/verify_map_assets.py "$APK" assets/map/moto.png assets/map/moto_stale.png assets/map/moto_flip.png assets/map/moto_stale_flip.png
           } >> map-assets.txt
           tail -n 12 map-assets.txt
 

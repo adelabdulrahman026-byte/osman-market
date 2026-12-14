@@ -65,6 +65,10 @@ class OrderTrackingService {
   Future<dynamic>? _pending;
   DateTime? _lastSend;
   Timer? _validityCheck;
+  DateTime? _retryAfter;
+  int _failures = 0;
+  DateTime? _firstFailureAt;
+  bool _loggedNotYet = false;
   Future<void> _operations = Future<void>.value();
   Future<void> _serialize(Future<void> Function() operation) {
     final next = _operations.then((_) => operation());
@@ -100,6 +104,10 @@ class OrderTrackingService {
       throw StateError('محتاجين إذن الموقع أثناء استخدام التطبيق');
     _orderId = orderId;
     _lastSend = null;
+    _retryAfter = null;
+    _failures = 0;
+    _firstFailureAt = null;
+    _loggedNotYet = false;
     _validityCheck = Timer.periodic(const Duration(seconds: 45), (_) async {
       if (_orderId != orderId) return;
       try {
@@ -142,7 +150,8 @@ class OrderTrackingService {
       if (_orderId != orderId ||
           _sending ||
           (_lastSend != null &&
-              DateTime.now().difference(_lastSend!).inSeconds < 10)) return;
+              DateTime.now().difference(_lastSend!).inSeconds < 5) ||
+          (_retryAfter != null && DateTime.now().isBefore(_retryAfter!))) return;
       _sending = true;
       try {
         _pending = client
@@ -156,10 +165,41 @@ class OrderTrackingService {
             .then((value) => value);
         await _pending;
         _lastSend = DateTime.now();
-      } catch (_) {
-        onError(
-            'مقدرناش نحدّث موقعك. اتأكد إن الطلب خرج من المتجر وإن الاتصال شغال');
-        await stop();
+        _failures = 0;
+        _firstFailureAt = null;
+        _retryAfter = null;
+      } catch (e) {
+        // The server says why it refused, and that reason is the only thing
+        // that makes this answerable later. Read it instead of discarding it.
+        final reason = serverReason(e);
+        if (reason == 'order not in transit') {
+          // The order has not left the shop yet, or it already ended. That is
+          // "not yet", not a fault: keep trying quietly.
+          _retryAfter = DateTime.now().add(const Duration(seconds: 10));
+          if (!_loggedNotYet) {
+            _loggedNotYet = true;
+            unawaited(_logFailure(orderId, reason, p.accuracy,
+                stage: 'share_not_yet'));
+          }
+          return;
+        }
+        // One refused or failed upload must not end the trip's sharing: the
+        // customer loses the captain for the rest of the delivery and nobody
+        // can tell why. Back off, keep trying, and leave a record.
+        _failures += 1;
+        _firstFailureAt ??= DateTime.now();
+        _retryAfter = DateTime.now().add(retryDelay(_failures));
+        unawaited(_logFailure(orderId, reason, p.accuracy));
+        if (_failures == 1) {
+          onError('مقدرناش نحدّث موقعك دلوقتي. بنحاول تاني.');
+        }
+        final sustained = _failures >= 6 &&
+            DateTime.now().difference(_firstFailureAt!) >=
+                const Duration(minutes: 3);
+        if (sustained) {
+          onError('تحديث الموقع وقف بعد محاولات كتير: $reason');
+          await stop(reason: 'sustained_failure: $reason');
+        }
       } finally {
         _sending = false;
       }
@@ -169,8 +209,53 @@ class OrderTrackingService {
     });
   }
 
-  Future<void> stop() => _serialize(_stop);
-  Future<void> _stop() async {
+  /// The server's own words for a refusal, so a log line names the cause
+  /// instead of saying "something failed".
+  static String serverReason(Object error) {
+    final text = error.toString();
+    for (final known in const [
+      'order not in transit',
+      'not assigned driver',
+      'invalid coordinates',
+      'not driver',
+      'unauthorized',
+    ]) {
+      if (text.contains(known)) return known;
+    }
+    final m = RegExp(r'message:\s*([^,)]+)').firstMatch(text);
+    return (m?.group(1) ?? text).replaceFirst(RegExp(r'^Exception: '), '').trim();
+  }
+
+  /// Backoff between upload attempts after a failure: 5 s, 15 s, 30 s, then a
+  /// minute. Nothing here stops the sharing on its own.
+  static Duration retryDelay(int failures) {
+    const schedule = [5, 15, 30, 60];
+    final i = (failures - 1).clamp(0, schedule.length - 1);
+    return Duration(seconds: schedule[i]);
+  }
+
+  /// A failure the server never saw (network, timeout) has to leave a record
+  /// too, or the next person looking at this has the same blind spot the
+  /// server-side refusals used to leave.
+  Future<void> _logFailure(
+      String orderId, String message, double accuracy,
+      {String stage = 'upload_failed'}) async {
+    try {
+      await SupabaseService.instance.client?.from('location_diagnostics').insert({
+        'order_id': orderId,
+        'driver_id': SupabaseService.instance.userId,
+        'stage': stage,
+        'detail': message,
+        'accuracy_m': accuracy,
+      });
+    } catch (_) {
+      /* Diagnostics must never break the trip. */
+    }
+  }
+
+  Future<void> stop({String reason = 'app_stop'}) =>
+      _serialize(() => _stop(reason));
+  Future<void> _stop([String reason = 'app_stop']) async {
     final id = _orderId;
     _orderId = null;
     _validityCheck?.cancel();
@@ -182,6 +267,9 @@ class OrderTrackingService {
     _pending = null;
     _positions = null;
     if (id != null) {
+      // A trip that stops sharing has to leave a record of its own, so
+      // "stopped" and "never started" stop looking the same from the outside.
+      unawaited(_logFailure(id, reason, 0, stage: 'share_stopped_client'));
       try {
         await SupabaseService.instance.client?.rpc('share_order_location',
             params: {

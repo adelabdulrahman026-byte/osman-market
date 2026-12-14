@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/order_tracking_service.dart';
+import '../services/fix_filter.dart';
 import '../services/supabase_service.dart';
 import 'map_canvas.dart';
 
@@ -58,9 +59,18 @@ class _TrackingMapState extends State<OrderTrackingMap> {
   // bike: the driver is a scooter marker that rotates with his bearing and
   // glides between fixes, instead of a dot that jumps every 5 seconds.
   bool _bikeImages = false;
+  bool _flipImages = false;
   LatLng? _shown;
   double _bearing = 0;
+  // The marker is a side view, so it never rotates: it faces east as drawn and
+  // is mirrored when the driver is heading west. North and south keep whichever
+  // side they came from, which is what stops a northbound scooter flickering.
+  bool _flip = false;
   Timer? _glide;
+
+  /// Turns the server's fixes into a position worth drawing. See fix_filter.dart
+  /// for the rules and the thresholds.
+  final FixFilter _filter = FixFilter();
 
   @override
   void initState() {
@@ -101,6 +111,17 @@ class _TrackingMapState extends State<OrderTrackingMap> {
       _bikeImages = true;
     } catch (_) {
       _bikeImages = false;
+    }
+    // The mirrored pair is loaded separately on purpose: if only these two are
+    // missing the marker still draws, facing east, instead of falling back.
+    try {
+      final flip = await rootBundle.load('assets/map/moto_flip.png');
+      await c.addImage('moto_flip', flip.buffer.asUint8List());
+      final flipStale = await rootBundle.load('assets/map/moto_stale_flip.png');
+      await c.addImage('moto_stale_flip', flipStale.buffer.asUint8List());
+      _flipImages = true;
+    } catch (_) {
+      _flipImages = false;
     }
     _ready = true;
     _drawn = false;
@@ -144,10 +165,21 @@ class _TrackingMapState extends State<OrderTrackingMap> {
     }
     final stale = location.isStale(DateTime.now());
     if (_bikeImages) {
-      // Turn only when he actually moved; a jittery fix must not spin the bike.
-      final moved = _shown == null ? 0.0 : _meters(_shown!, here);
-      final nextBearing = moved > 2.0 ? _bearingBetween(_shown!, here) : _bearing;
-      _startGlide(here, nextBearing, stale);
+      // Nothing is drawn until the filter believes the fix. A rejected fix
+      // leaves the marker where it is, which is the whole point.
+      final filtered = _filter.add(RawFix(
+          lat: location.lat,
+          lng: location.lng,
+          accuracyM: location.accuracy,
+          at: location.updatedAt));
+      if (filtered != null) {
+        final target = LatLng(filtered.lat, filtered.lng);
+        final moved = _shown == null ? 0.0 : _meters(_shown!, target);
+        final nextBearing =
+            moved > 2.0 ? _bearingBetween(_shown!, target) : _bearing;
+        if (moved > 2.0) _updateFlip(nextBearing);
+        _startGlide(target, nextBearing, stale);
+      }
     } else {
       _driver = await c.addCircle(CircleOptions(
           geometry: here,
@@ -156,7 +188,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
           circleStrokeColor: '#FFFFFF',
           circleStrokeWidth: 3));
     }
-    _fit(here, trail);
+    _fit(_shown ?? here, trail);
   }
 
   // bike: move the marker from where it is drawn now to the new fix over about
@@ -190,15 +222,29 @@ class _TrackingMapState extends State<OrderTrackingMap> {
     });
   }
 
+  /// Which way the drawing faces. It flips only once the heading is more than
+  /// 20 degrees past due east or west, and does not flip back until the heading
+  /// is back within 70 degrees of east: a 40 degree band of hysteresis either
+  /// side of north and south, so a scooter on a northbound road cannot flicker.
+  void _updateFlip(double bearing) {
+    final eastness = math.cos(bearing * math.pi / 180);
+    if (!_flip && eastness < -0.34) {
+      _flip = true;
+    } else if (_flip && eastness > 0.34) {
+      _flip = false;
+    }
+  }
+
   Future<void> _paintBike(LatLng pos, bool stale) async {
     final c = _map;
     if (c == null) return;
+    final west = _flip && _flipImages;
     final options = SymbolOptions(
       geometry: pos,
-      iconImage: stale ? 'moto_stale' : 'moto',
-      iconSize: 0.9,
-      // The image is drawn pointing east, so north (bearing 0) is -90.
-      iconRotate: (_bearing - 90) % 360,
+      iconImage: stale
+          ? (west ? 'moto_stale_flip' : 'moto_stale')
+          : (west ? 'moto_flip' : 'moto'),
+      iconSize: 0.94,
       iconAnchor: 'center',
     );
     if (_bike == null) {

@@ -137,7 +137,7 @@ build_apks:
         fi
         APK=build/app/outputs/flutter-apk/app-release.apk
         if [ "$rc" -eq 0 ] && [ -f "$APK" ]; then
-          cp "$APK" "dist/osman-market-$a-1.5.93-99-run${CI_PIPELINE_IID}.apk"
+          cp "$APK" "dist/osman-market-$a-1.5.94-100-run${CI_PIPELINE_IID}.apk"
           AAPT=$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort | tail -n 1)
           "$AAPT" dump badging "$APK" > "dist/badging-$a.txt"
           if [ "$a" = merchant ]; then
@@ -174,7 +174,7 @@ build_apks:
             customer) PKG=com.osmanmarket.osman_market ;;
             *) PKG="com.osmanmarket.osman_market.$a" ;;
           esac
-          grep -F "package: name='$PKG' versionCode='99' versionName='1.5.93'" "dist/badging-$a.txt"
+          grep -F "package: name='$PKG' versionCode='100' versionName='1.5.94'" "dist/badging-$a.txt"
           "$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "$APK" > "dist/signature-$a.txt"
           grep -Fi 'certificate SHA-256 digest: 2fec995eadb47d40368d2be2a147bdfc3e382b3e62d2f96da7a0acc11159b2cd' "dist/signature-$a.txt"
           {
@@ -193,7 +193,7 @@ build_apks:
       test -z "$FAILED"
       MARKER_FAILED=""
       for a in $APPS; do
-        APK=$(ls "dist/osman-market-$a-1.5.93-99-run${CI_PIPELINE_IID}.apk" 2>/dev/null || true)
+        APK=$(ls "dist/osman-market-$a-1.5.94-100-run${CI_PIPELINE_IID}.apk" 2>/dev/null || true)
         if [ -z "$APK" ]; then
           echo "no APK to check for $a"
           MARKER_FAILED="$MARKER_FAILED $a(no-apk)"
