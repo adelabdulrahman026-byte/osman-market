@@ -125,14 +125,11 @@ Deno.serve(async (req) => {
 
   const admin = adminClient();
 
-  const { data: available, error: e1 } = await admin
-    .from("orders")
-    .select("*")
-    .is("driver_id", null)
-    .in("status", ["confirmed", "preparing", "onTheWay"])
-    .order("created_at", { ascending: true })
-    .limit(50);
-  if (e1) return json({ ok: false, error: e1.message }, 400);
+  // There is no list of orders to pick from any more. A driver is offered one
+  // order at a time through order_offers and accepts or rejects it, and the
+  // claim path refuses an order that was not offered to him, so returning a
+  // browsable list would only show him orders he cannot take.
+  const available: any[] = [];
 
   const { data: mineRows, error: e2 } = await admin
     .from("orders")
@@ -231,6 +228,25 @@ Deno.serve(async (req) => {
     };
   };
 
+  // The shop's own point, once, for every order in this payload. The offer map
+  // and the trip screen draw the first leg from here; lat/lng are null until
+  // the merchant drops a pin, and null means "no store point yet", never 0,0.
+  const { data: storeRow } = await admin
+    .from("stores")
+    .select("id, name, lat, lng")
+    .eq("active", true)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  const storePoint = storeRow
+    ? {
+      id: storeRow.id,
+      name: storeRow.name,
+      lat: storeRow.lat,
+      lng: storeRow.lng,
+    }
+    : null;
+
   const pack = (o: Record<string, any>) => {
     const customer = profileById.get(o.user_id) as any;
     return {
@@ -247,6 +263,10 @@ Deno.serve(async (req) => {
       driver_id: o.driver_id,
       pickup_photo_url: o.pickup_photo_url,
       dispatched_at: o.dispatched_at,
+      delivered_at: o.delivered_at,
+      driver_assigned_at: o.driver_assigned_at,
+      store_id: o.store_id,
+      store: storePoint,
       split: splitOf(o.id),
       // The profile wins; the address snapshot is only the fallback. The
       // snapshot's receiver/phone were being written with a placeholder in the
@@ -271,8 +291,60 @@ Deno.serve(async (req) => {
     };
   };
 
+  // Today's earnings in the captain's own day: the rows the server wrote for
+  // him whose Cairo date is today, split by the cash state the branch has put
+  // them in. Cairo midnight comes from formatting each row in Africa/Cairo,
+  // not from a fixed offset, because Egypt moves between +2 and +3 and a fixed
+  // offset would move the day boundary with it.
+  const { data: earnRows } = await admin
+    .from("driver_earnings")
+    .select("amount_egp, cash_state, earned_at")
+    .eq("driver_id", guard.user.id)
+    .order("earned_at", { ascending: false })
+    .limit(500);
+  const cairoDay = (iso: string) =>
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Cairo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date(iso));
+  const todayCairo = cairoDay(new Date().toISOString());
+  const todayRows = (earnRows ?? []).filter(
+    (r: any) => r.earned_at && cairoDay(r.earned_at) === todayCairo,
+  );
+  const sumOf = (rows: any[], state: string) =>
+    rows
+      .filter((r: any) => (r.cash_state ?? "in_hand") === state)
+      .reduce((s: number, r: any) => s + Number(r.amount_egp ?? 0), 0);
+  const earnings = {
+    day: todayCairo,
+    rows: todayRows.length,
+    total: todayRows.reduce((s: number, r: any) => s + Number(r.amount_egp ?? 0), 0),
+    in_hand: sumOf(todayRows, "in_hand"),
+    waiting_branch: sumOf(todayRows, "waiting_branch"),
+    confirmed: sumOf(todayRows, "confirmed"),
+  };
+
+  // The week the earnings screen draws: seven Cairo days, oldest first, so the
+  // chart and «آخر 7 أيام» come from rows rather than from a number someone
+  // typed. Each day is formatted in Africa/Cairo for the same reason the
+  // today boundary is: Egypt moves between +2 and +3.
+  const weekDays: string[] = [];
+  for (let i = 6; i >= 0; i--) {
+    weekDays.push(cairoDay(new Date(Date.now() - i * 86400000).toISOString()));
+  }
+  const week = weekDays.map((day) => ({
+    day,
+    total: (earnRows ?? [])
+      .filter((r: any) => r.earned_at && cairoDay(r.earned_at) === day)
+      .reduce((s: number, r: any) => s + Number(r.amount_egp ?? 0), 0),
+  }));
+  const weekTotal = week.reduce((s: number, d: any) => s + d.total, 0);
+
   return json({
     ok: true,
+    earnings: { ...earnings, week, week_total: weekTotal },
     available: (available ?? []).map(pack),
     mine: (mine ?? []).map(pack),
   });
