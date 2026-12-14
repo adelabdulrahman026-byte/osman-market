@@ -78,7 +78,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
                     child: OrderTrackingMap(
-                        orderId: order.id, address: order.address))),
+                        orderId: order.id,
+                        address: order.address,
+                        driverPhone: order.driverPhone))),
           if (order.driverName.isNotEmpty)
             SliverToBoxAdapter(
               child: Padding(

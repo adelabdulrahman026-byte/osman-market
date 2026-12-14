@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:maplibre_gl/maplibre_gl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/order_tracking_service.dart';
@@ -11,10 +12,33 @@ import 'map_canvas.dart';
 
 class OrderTrackingMap extends StatefulWidget {
   const OrderTrackingMap(
-      {super.key, required this.orderId, required this.address, this.preview});
+      {super.key,
+      required this.orderId,
+      required this.address,
+      this.preview,
+      this.expandable = true,
+      this.expanded = false,
+      this.initialCamera,
+      this.driverPhone = ''});
+
   final String orderId;
   final Address address;
   final DriverLocation? preview;
+
+  /// The corner button, and a tap on the map, open the same map full screen.
+  /// This map has no tap behaviour of its own, so the tap costs nothing.
+  final bool expandable;
+
+  /// Set only by the full-screen copy this widget opens itself.
+  /// The captain's number, so a missing location can offer a call instead of
+  /// leaving the customer with a map and no way to ask where he is.
+  final String driverPhone;
+  final bool expanded;
+
+  /// Where the full-screen copy starts: the camera the panel was showing, so
+  /// the map opens exactly where the customer or merchant was looking.
+  final CameraPosition? initialCamera;
+
   @override
   State<OrderTrackingMap> createState() => _TrackingMapState();
 }
@@ -33,6 +57,9 @@ class _TrackingMapState extends State<OrderTrackingMap> {
   @override
   void initState() {
     super.initState();
+    // A full-screen copy starts on the camera the panel was showing, so it does
+    // not jump; it only follows the driver once the user asks it to.
+    _follow = widget.initialCamera == null;
     _stream = SupabaseService.instance.client
         ?.from('order_driver_locations')
         .stream(primaryKey: ['order_id']).eq('order_id', widget.orderId);
@@ -132,6 +159,126 @@ class _TrackingMapState extends State<OrderTrackingMap> {
         bottom: 40));
   }
 
+  // expand: open this same widget again, full screen, on the camera the panel
+  // is showing. The panel stays mounted underneath, so nothing behind it
+  // reloads, and the copy draws the same pin, trail and home line from the same
+  // stream.
+  Future<void> _openFullScreen(LatLng start) async {
+    final camera = _map?.cameraPosition;
+    await Navigator.of(context).push(PageRouteBuilder<void>(
+      opaque: true,
+      transitionDuration: const Duration(milliseconds: 180),
+      reverseTransitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (context, animation, secondaryAnimation) => OrderTrackingMap(
+        orderId: widget.orderId,
+        address: widget.address,
+        preview: widget.preview,
+        expandable: false,
+        expanded: true,
+        initialCamera: camera ?? CameraPosition(target: start, zoom: 16),
+      ),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ));
+  }
+
+  Widget _mapWidget(LatLng start) => MapLibreMap(
+        styleString: _style!,
+        initialCameraPosition: widget.initialCamera ??
+            CameraPosition(target: start, zoom: 16),
+        minMaxZoomPreference: const MinMaxZoomPreference(4, 19),
+        compassEnabled: false,
+        rotateGesturesEnabled: false,
+        tiltGesturesEnabled: false,
+        onMapCreated: (c) => _map = c,
+        onStyleLoadedCallback: _onStyleLoaded,
+        // expand: the map's own tap callback, so panning and zooming are
+        // untouched and nothing sits over the map stealing gestures.
+        onMapClick: widget.expandable && !widget.expanded
+            ? (point, latLng) => _openFullScreen(latLng)
+            : null,
+      );
+
+  Widget _mapOrSpinner(LatLng start) => _style == null
+      ? const Center(child: CircularProgressIndicator())
+      : _mapWidget(start);
+
+  Widget _roundButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) =>
+      Material(
+        color: const Color(0xCC1A1A1A),
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Tooltip(
+              message: tooltip,
+              child: Icon(icon, size: 20, color: Colors.white),
+            ),
+          ),
+        ),
+      );
+
+  Widget _followButton(DriverLocation location) => TextButton.icon(
+      onPressed: () {
+        setState(() => _follow = !_follow);
+        if (_follow) {
+          final here = LatLng(location.lat, location.lng);
+          _fit(here, [
+            for (final p in location.trail) LatLng(p.latitude, p.longitude)
+          ]);
+        }
+      },
+      icon: Icon(_follow ? Icons.gps_fixed : Icons.gps_not_fixed, size: 18),
+      label: Text(
+          _follow
+              ? 'متابعة الكابتن والبيت تلقائيًا'
+              : 'عرض مكان الكابتن والبيت',
+          style: const TextStyle(fontSize: 11)));
+
+  // The full-screen copy: map edge to edge, the credit line kept at the bottom
+  // and the controls inside the safe area.
+  Widget _expandedView(LatLng start, DriverLocation? location) => Scaffold(
+        backgroundColor: Colors.black,
+        body: SafeArea(
+          top: false,
+          child: Column(children: [
+            Expanded(child: Stack(children: [
+              Positioned.fill(child: _mapOrSpinner(start)),
+              Positioned(
+                top: 8,
+                left: 8,
+                child: _roundButton(
+                  icon: Icons.close,
+                  tooltip: 'إغلاق',
+                  onTap: () => Navigator.of(context).maybePop(),
+                ),
+              ),
+              if (location != null)
+                Positioned(
+                  bottom: 10,
+                  left: 8,
+                  child: Material(
+                    color: const Color(0xE6FFFFFF),
+                    borderRadius: BorderRadius.circular(18),
+                    child: _followButton(location),
+                  ),
+                ),
+            ])),
+            Container(
+              width: double.infinity,
+              color: Colors.white,
+              child: mapCreditLine(),
+            ),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => StreamBuilder<List<Map<String, dynamic>>>(
       stream: _stream,
@@ -156,67 +303,38 @@ class _TrackingMapState extends State<OrderTrackingMap> {
             if (mounted && (_last == null || _last != location)) _draw(location);
           });
         }
+        final start = location != null
+            ? LatLng(location.lat, location.lng)
+            : LatLng(widget.address.lat, widget.address.lng);
+        if (widget.expanded) return _expandedView(start, location);
         return Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
                 color: Colors.white, borderRadius: BorderRadius.circular(16)),
             child: Column(children: [
-              Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Text(
-                      location == null
-                          ? 'مكان الاستلام. في انتظار موقع الكابتن'
-                          : stale
-                              ? 'آخر موقع معروف للكابتن. التحديث متوقف'
-                              : 'موقع الكابتن أثناء التوصيل',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: location == null
-                              ? kMuted
-                              : stale
-                                  ? kAmber
-                                  : kInk))),
+              TrackingHeader(
+                  hasLocation: location != null,
+                  stale: stale,
+                  driverPhone: widget.driverPhone),
               SizedBox(
                   height: 260,
-                  child: _style == null
-                      ? const Center(child: CircularProgressIndicator())
-                      : MapLibreMap(
-                          styleString: _style!,
-                          initialCameraPosition: CameraPosition(
-                              target: location != null
-                                  ? LatLng(location.lat, location.lng)
-                                  : LatLng(widget.address.lat,
-                                      widget.address.lng),
-                              zoom: 16),
-                          minMaxZoomPreference:
-                              const MinMaxZoomPreference(4, 19),
-                          compassEnabled: false,
-                          rotateGesturesEnabled: false,
-                          tiltGesturesEnabled: false,
-                          onMapCreated: (c) => _map = c,
-                          onStyleLoadedCallback: _onStyleLoaded,
-                        )),
+                  child: Stack(children: [
+                    Positioned.fill(child: _mapOrSpinner(start)),
+                    // expand: the corner button is the explicit way in; the
+                    // map's own onMapClick above is the quick way.
+                    if (widget.expandable)
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: _roundButton(
+                          icon: Icons.fullscreen,
+                          tooltip: 'تكبير الخريطة',
+                          onTap: () => _openFullScreen(start),
+                        ),
+                      ),
+                  ])),
               mapCreditLine(),
-              if (location != null)
-                TextButton.icon(
-                    onPressed: () {
-                      setState(() => _follow = !_follow);
-                      if (_follow) {
-                        final here = LatLng(location.lat, location.lng);
-                        _fit(here, [
-                          for (final p in location.trail)
-                            LatLng(p.latitude, p.longitude)
-                        ]);
-                      }
-                    },
-                    icon: Icon(_follow ? Icons.gps_fixed : Icons.gps_not_fixed,
-                        size: 18),
-                    label: Text(
-                        _follow
-                            ? 'متابعة الكابتن والبيت تلقائيًا'
-                            : 'عرض مكان الكابتن والبيت',
-                        style: const TextStyle(fontSize: 11))),
+              if (location != null) _followButton(location),
               if (location != null && widget.address.hasPin)
                 Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -237,6 +355,62 @@ class _TrackingMapState extends State<OrderTrackingMap> {
                         style: const TextStyle(fontSize: 11, color: kMuted))),
             ]));
       });
+}
+
+/// A missing row means the location is absent, not that the captain has not
+/// started: the order can be on its way with his name, number and ETA on the
+/// same screen, so this line never speaks for him.
+class TrackingHeader extends StatelessWidget {
+  const TrackingHeader({
+    super.key,
+    required this.hasLocation,
+    required this.stale,
+    this.driverPhone = '',
+  });
+
+  final bool hasLocation;
+  final bool stale;
+  final String driverPhone;
+
+  /// What the line says, in the three cases the map can be in.
+  static String textFor({required bool hasLocation, required bool stale}) {
+    if (!hasLocation) {
+      return 'موقع الكابتن مش متاح دلوقتي — كلمه لو محتاج تعرف هو فين';
+    }
+    if (stale) return 'آخر موقع معروف للكابتن. التحديث متوقف';
+    return 'موقع الكابتن أثناء التوصيل';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              textFor(hasLocation: hasLocation, stale: stale),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: !hasLocation ? kMuted : (stale ? kAmber : kInk),
+              ),
+            ),
+          ),
+          if (!hasLocation && driverPhone.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.call_rounded, color: kMint, size: 20),
+              tooltip: 'اتصل بالكابتن',
+              visualDensity: VisualDensity.compact,
+              onPressed: () async {
+                final uri = Uri.tryParse('tel:$driverPhone');
+                if (uri != null) await launchUrl(uri);
+              },
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 double _meters(LatLng a, LatLng b) {
