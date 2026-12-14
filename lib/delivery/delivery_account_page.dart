@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'driver_papers_banner.dart';
 
 /// Panel 10 on the approved board: the captain's own page.
 ///
@@ -53,7 +54,7 @@ class DeliveryAccountPage extends StatelessWidget {
       body: Column(children: [
         Expanded(
           child: ListView(
-            padding: EdgeInsets.zero,
+            padding: const EdgeInsets.only(bottom: 18),
             children: [
               _header(context),
               Transform.translate(
@@ -63,6 +64,13 @@ class DeliveryAccountPage extends StatelessWidget {
                   child: Column(children: [
                     _vehicleCard(),
                     const SizedBox(height: 12),
+                    DriverPapersBanner(
+                      licenceExpiry: licenceExpiry,
+                      motoLicenceExpiry: motoLicenceExpiry,
+                      insuranceExpiry: insuranceExpiry,
+                      now: now,
+                      onCall: onCallSupport,
+                    ),
                     _papersCard(),
                     const SizedBox(height: 12),
                     _branchCard(),

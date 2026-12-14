@@ -7,6 +7,7 @@ import 'delivery_pickup_page.dart';
 import 'delivery_account_page.dart';
 import 'delivery_earnings_page.dart';
 import 'delivery_trip_screen.dart';
+import 'driver_papers_banner.dart';
 import 'offer_card.dart';
 import 'state.dart';
 
@@ -125,14 +126,23 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   child: Align(
                     alignment: Alignment.topCenter,
                     heightFactor: 1,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _earningsPill(s),
-                        const Spacer(),
-                        _onlinePill(s),
-                      ],
-                    ),
+                    child: Column(children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _earningsPill(s),
+                          const Spacer(),
+                          _onlinePill(s),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      DriverPapersBanner(
+                        licenceExpiry: s.licenceExpiry,
+                        motoLicenceExpiry: s.motoLicenceExpiry,
+                        insuranceExpiry: s.insuranceExpiry,
+                        onCall: null,
+                      ),
+                    ]),
                   ),
                 ),
               ),

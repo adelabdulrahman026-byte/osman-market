@@ -329,6 +329,12 @@ class DeliveryState extends ChangeNotifier {
   /// The last seven Cairo days, oldest first, as the server computed them. Empty
   /// until a refresh answers, so a chart can tell "no data yet" from "a flat
   /// week" instead of drawing zeros as if they were earnings.
+  /// The captain's papers. Null until the profile carries a date; the banner
+  /// draws nothing for a null, so an unknown paper never reads as a valid one.
+  DateTime? licenceExpiry;
+  DateTime? motoLicenceExpiry;
+  DateTime? insuranceExpiry;
+
   List<double> earningsWeek = const [];
   double earningsWeekTotal = 0;
 
