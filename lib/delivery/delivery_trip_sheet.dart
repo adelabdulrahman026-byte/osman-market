@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme.dart';
 import 'state.dart';
+import 'ar_count.dart';
 
 /// The bottom sheet of the trip screen (panel 4 on the approved board): the
 /// customer, what he ordered, the cash on the doorstep, and the three things
@@ -85,7 +86,7 @@ class DeliveryTripSheet extends StatelessWidget {
           if (rest > 0)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text('+ $rest أصناف تانية',
+              child: Text('+ ${moreItems(rest)}',
                   textAlign: TextAlign.right,
                   style: const TextStyle(
                       color: kMuted, fontSize: 13, fontWeight: FontWeight.w600)),
@@ -249,7 +250,7 @@ class DeliveryTripSheet extends StatelessWidget {
             style: TextStyle(
                 color: kInk, fontSize: 15, fontWeight: FontWeight.w800)),
         const Spacer(),
-        Text('$count أصناف',
+        Text(itemsCount(count),
             style: const TextStyle(
                 color: kMuted, fontSize: 13, fontWeight: FontWeight.w600)),
       ]);

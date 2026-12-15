@@ -296,7 +296,7 @@ class DeliveryEarningsPage extends StatelessWidget {
               decoration: BoxDecoration(
                   color: const Color(0xFF2A2110),
                   borderRadius: BorderRadius.circular(14)),
-              child: const Text('ملفوش الفرع',
+              child: const Text('مستني تسليم الفرع',
                   style: TextStyle(
                       color: Color(0xFFE2B457),
                       fontSize: 11.5,

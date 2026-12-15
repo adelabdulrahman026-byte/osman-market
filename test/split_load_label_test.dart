@@ -145,7 +145,7 @@ void main() {
     await _snap(tester, 'offer-card-split');
 
     expect(find.textContaining('حملة 2 من 3'), findsOneWidget);
-    expect(find.textContaining('2 صنف عليك'), findsOneWidget);
+    expect(find.textContaining('صنفين عليك'), findsOneWidget);
   });
 
   testWidgets('order detail shows the load and only its items', (tester) async {
@@ -181,7 +181,7 @@ void main() {
     await _snap(tester, 'order-detail-split');
 
     expect(find.textContaining('دي الحملة 2'), findsOneWidget);
-    expect(find.textContaining('اللي عليك 1 صنف'), findsOneWidget);
+    expect(find.textContaining('اللي عليك صنف واحد'), findsOneWidget);
   });
 
   testWidgets('a load with no slot yet does not invent one', (tester) async {

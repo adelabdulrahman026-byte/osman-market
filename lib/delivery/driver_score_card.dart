@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'ar_count.dart';
 
 /// One component of the score, as the server computed it: the weight it carries
 /// and the value out of 100. A null value means the server had nothing to
@@ -11,11 +12,22 @@ class DriverScorePart {
     required this.key,
     required this.value,
     required this.weight,
+    this.available,
   });
 
   final String key;
   final double? value;
   final double weight;
+
+  /// Whether this part counts towards the score, as the server sent it. Null
+  /// when the payload did not carry the flag, and then the row falls back to
+  /// the rule the engine uses: a part counts only when it has weight and a
+  /// value to measure.
+  final bool? available;
+
+  /// A part that does not count is drawn as not counting. A zero-weight part
+  /// is a rule nobody has configured, not a part he scored nothing on.
+  bool get counts => available ?? (weight > 0 && value != null);
 
   String get label => switch (key) {
         'on_time' => 'سرعة التوصيل',
@@ -92,11 +104,14 @@ class DriverScore {
         if (v is! Map) continue;
         final weight = (v['weight'] as num?)?.toDouble() ?? 0;
         final value = (v['value'] as num?)?.toDouble();
-        if (weight <= 0) continue;
+        // Every part the payload sends is drawn, including the ones the live
+        // settings weight at zero: those are rules nobody has configured yet,
+        // and hiding them made the card look like a fixed list of five.
         parts.add(DriverScorePart(
           key: entry.key.toString(),
           value: value,
           weight: weight,
+          available: v['available'] as bool?,
         ));
       }
       // Heaviest first: the thing that moves his score most is the thing he
@@ -191,10 +206,18 @@ class DriverScoreCard extends StatelessWidget {
                         color: kMuted)),
               ),
             ])
-          else
+          else ...[
+            const Text('مش متاح',
+                style: TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 26,
+                    height: 1.1,
+                    fontWeight: FontWeight.w900,
+                    color: kMuted)),
+            const SizedBox(height: 4),
             Text(
                 s.remaining > 0
-                    ? 'محتاج ${s.remaining} توصيلة كمان عشان يطلع تقييمك'
+                    ? 'محتاج ${deliveriesCount(s.remaining)} كمان عشان يطلع تقييمك'
                     : 'تقييمك هيظهر أول ما يخلص عندك طلبات كفاية',
                 style: const TextStyle(
                     fontFamily: 'Tajawal',
@@ -202,6 +225,7 @@ class DriverScoreCard extends StatelessWidget {
                     height: 1.5,
                     fontWeight: FontWeight.w600,
                     color: kInkSoft)),
+          ],
           if (s.parts.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(height: 1, color: kLine),
@@ -217,22 +241,31 @@ class DriverScoreCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: kInkSoft)),
                   const Spacer(),
-                  Text('وزن ${part.weight.toStringAsFixed(0)}',
-                      style: const TextStyle(
-                          fontFamily: 'Tajawal',
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: kMuted)),
-                  const SizedBox(width: 10),
-                  Text(
-                      part.value == null
-                          ? 'مفيش بيانات'
-                          : '${part.value!.toStringAsFixed(0)}%',
-                      style: TextStyle(
-                          fontFamily: 'Tajawal',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          color: part.value == null ? kMuted : kInk)),
+                  if (!part.counts)
+                    const Text('مش بيتحسب',
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: kMuted))
+                  else ...[
+                    Text('وزن ${part.weight.toStringAsFixed(0)}',
+                        style: const TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: kMuted)),
+                    const SizedBox(width: 10),
+                    Text(
+                        part.value == null
+                            ? 'مفيش بيانات'
+                            : '${part.value!.toStringAsFixed(0)}%',
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: part.value == null ? kMuted : kInk)),
+                  ],
                 ]),
               ),
             ],

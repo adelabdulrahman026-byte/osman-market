@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme.dart';
 import 'state.dart';
+import 'ar_count.dart';
 
 /// What he takes from the branch before he rides.
 ///
@@ -212,7 +213,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                             ? 'مفيش أصناف في التوصيلة'
                             : job.dispatched
                                 ? 'افتح التوصيلة'
-                                : 'أكّد الاستلام — ${lines.length} صنف',
+                                : 'أكّد الاستلام — ${itemsCount(lines.length)}',
                     style: TextStyle(
                         fontFamily: 'Tajawal',
                         fontSize: 16,
@@ -317,7 +318,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                         fontWeight: FontWeight.w900,
                         color: kInk)),
                 const Spacer(),
-                Text('${lines.length} صنف',
+                Text(itemsCount(lines.length),
                     style: const TextStyle(
                         fontFamily: 'Tajawal',
                         fontSize: 12,

@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../models.dart';
 import '../services/route_service.dart';
 import 'state.dart';
+import 'ar_count.dart';
 
 /// The offer, as the driver meets it: a white sheet over the live map with the
 /// seconds he has left, what the trip is worth, and one swipe to take it.
@@ -142,7 +143,7 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
       return 'طلبية كبيرة، متقسمة على ${split.of} كباتن';
     }
     final mine = split.loadOf(job.lines).length;
-    return 'حملة ${split.slot} من ${split.of} — $mine صنف عليك';
+    return 'حملة ${split.slot} من ${split.of} — ${itemsCount(mine)} عليك';
   }
 
   /// The real ride to the branch, not the crow's line: distance and minutes in

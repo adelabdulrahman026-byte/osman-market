@@ -8,6 +8,7 @@ import 'delivery_order_detail_page.dart';
 import 'delivery_home_page.dart';
 import 'offer_card.dart';
 import 'state.dart';
+import 'ar_count.dart';
 
 /// Driver dashboard: orders ready to claim + the driver's active deliveries.
 class DeliveryDashboard extends StatelessWidget {
@@ -112,7 +113,7 @@ class DeliveryJobCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${job.lines.length} صنف • ${egp(job.total)}'
+            '${itemsCount(job.lines.length)} • ${egp(job.total)}'
             '${job.cashToCollect > 0 ? ' • كاش عند الاستلام ${egp(job.cashToCollect)}' : ''}',
             style: const TextStyle(fontSize: 11, color: kMuted),
           ),

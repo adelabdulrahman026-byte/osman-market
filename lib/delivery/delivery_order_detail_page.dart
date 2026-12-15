@@ -17,6 +17,7 @@ import 'state.dart';
 import 'delivery_trip_page.dart';
 import 'safety/order_safety_card.dart';
 import '../models.dart';
+import 'ar_count.dart';
 
 /// One delivery: scan every line's barcode before leaving the market, take
 /// the proof-of-pickup photo, dispatch, chat/call the customer, deliver.
@@ -409,7 +410,7 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
           const SizedBox(height: 6),
           Text(
             split.hasLoad
-                ? 'اللي عليك ${load.length} صنف بس. الباقي مع كابتن تاني، متشلش حاجة مش بتاعتك.'
+                ? 'اللي عليك ${itemsCount(load.length)} بس. الباقي مع كابتن تاني، متشلش حاجة مش بتاعتك.'
                 : 'اتأكد من المتجر إيه الحملة اللي عليك قبل ما تتحرك.',
             style: const TextStyle(fontSize: 11, color: kInkSoft),
           ),
