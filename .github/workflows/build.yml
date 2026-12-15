@@ -21,6 +21,15 @@ on:
         default: all
   push:
     branches: [main]
+    # A database migration or a doc commit should not spend nineteen minutes
+    # building three APKs. paths-ignore skips a push only when EVERY changed
+    # path in it is ignored: one file under lib/, android/, test/, tool/ or
+    # assets/ is enough to run the build, even when the same push also touches
+    # supabase/. The app code is never ignored, so no app change can be lost
+    # here; the manual Run workflow button ignores these filters entirely.
+    paths-ignore:
+      - 'supabase/**'
+      - '**.md'
 
 permissions:
   contents: read
