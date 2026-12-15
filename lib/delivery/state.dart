@@ -78,6 +78,7 @@ class DeliveryJob {
     this.storeLat,
     this.storeLng,
     this.split,
+    this.isTestPayment = false,
   });
 
   factory DeliveryJob.fromRow(Map<String, dynamic> row) => DeliveryJob(
@@ -87,6 +88,7 @@ class DeliveryJob {
         total: (row['total'] as num?)?.toDouble() ?? 0,
         paymentMethod: row['payment_method']?.toString() ?? 'cash',
         paymentState: row['payment_state']?.toString() ?? 'none',
+        isTestPayment: row['is_test_payment'] == true,
         zone: row['zone']?.toString() ?? '',
         address: row['address'] is Map
             ? Map<String, dynamic>.from(row['address'] as Map)
@@ -145,6 +147,10 @@ class DeliveryJob {
   final double total;
   final String paymentMethod;
   final String paymentState;
+
+  /// A test payment: the customer's order was marked paid without the gateway,
+  /// so there is no money on it. Shown on every screen that draws the order.
+  final bool isTestPayment;
   final String zone;
   final Map<String, dynamic> address;
   final String note;

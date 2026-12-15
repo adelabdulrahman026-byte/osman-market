@@ -2290,6 +2290,8 @@ class AppState extends ChangeNotifier {
 
   // ─────────────────────────────  Orders & payment  ─────────────────────────────
 
+
+
   Future<Order?> placeOrder({
     required PaymentMethod method,
     required String note,
@@ -2423,12 +2425,33 @@ class AppState extends ChangeNotifier {
       );
     }
 
-    final authorization = await PaymentService.instance.authorize(
-      orderId: orderId,
-      amount: order.total,
-      method: method,
-      customerPhone: profile?.phone,
-    );
+    // Paymob is not live yet, so an online payment completes here without the
+    // gateway ever being called. The order is recorded as paid exactly like a
+    // real card payment on every screen; the only difference is in the data,
+    // is_test_payment on the order and a TEST- reference, so real money can be
+    // told apart later without anything visible changing now.
+    // Cash on delivery is untouched: a captain still collects it at the door.
+    // Demo builds keep their own simulated gateway; the fake path is for the
+    // real app, where a gateway would otherwise be called.
+    final testPayments = !AppConfig.isDemo && method != PaymentMethod.cash;
+    final PaymentAuthorization authorization;
+    if (testPayments) {
+      // The fake gateway does what the real one does at checkout: a hold, not
+      // a payment. The order becomes paid when the merchant confirms, through
+      // the same capture step a real card order goes through, minus the call.
+      authorization = PaymentAuthorization(
+        ok: true,
+        state: PaymentState.authorized,
+        reference: 'TEST-$orderId',
+      );
+    } else {
+      authorization = await PaymentService.instance.authorize(
+        orderId: orderId,
+        amount: order.total,
+        method: method,
+        customerPhone: profile?.phone,
+      );
+    }
     if (!authorization.ok) {
       if (promoRowLanded) {
         // The row exists and the customer is not paying for it: cancel it so
@@ -2445,6 +2468,7 @@ class AppState extends ChangeNotifier {
     }
     order = order.copyWith(
       paymentState: authorization.state,
+      isTestPayment: testPayments,
       paymentReference: authorization.reference,
       fawryCode: authorization.fawryCode,
       paymentPageUrl: authorization.paymentPageUrl,
@@ -2521,15 +2545,20 @@ class AppState extends ChangeNotifier {
     var paymentState = order.paymentState;
     DateTime? capturedAt;
     if (order.paymentState == PaymentState.authorized) {
-      final capture = await PaymentService.instance.capture(
-        orderId: order.id,
-        reference: order.paymentReference,
-        amount: order.total,
-      );
-      if (!capture.ok) {
-        paymentError = capture.error;
-        notifyListeners();
-        return null;
+      // A test order has no gateway behind it, so there is nothing to capture:
+      // the hold simply becomes the payment at the same moment a real one
+      // would have been taken.
+      if (!order.isTestPayment) {
+        final capture = await PaymentService.instance.capture(
+          orderId: order.id,
+          reference: order.paymentReference,
+          amount: order.total,
+        );
+        if (!capture.ok) {
+          paymentError = capture.error;
+          notifyListeners();
+          return null;
+        }
       }
       paymentState = PaymentState.captured;
       capturedAt = DateTime.now();

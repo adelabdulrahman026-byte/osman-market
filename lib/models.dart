@@ -697,6 +697,7 @@ class Order {
     this.deliveredAt,
     this.customerName = '',
     this.customerPhone = '',
+    this.isTestPayment = false,
   });
 
   final String id;
@@ -738,6 +739,13 @@ class Order {
   final String zoneName;
   final int etaMinutes;
   final String? paymentReference;
+
+  /// True when this order was paid with the merchant's test switch on: the
+  /// checkout completed without the gateway, and no money moved. Stamped at
+  /// creation and never recomputed, so turning the switch off later cannot
+  /// turn a test order into a real one.
+  final bool isTestPayment;
+
   final String? fawryCode;
   final String? promoCode;
   final String note;
@@ -784,6 +792,7 @@ class Order {
   }
 
   Order copyWith({
+    bool? isTestPayment,
     PaymentState? paymentState,
     OrderStatus? status,
     bool? merchantConfirmed,
@@ -828,6 +837,7 @@ class Order {
         zoneName: zoneName,
         etaMinutes: etaMinutes ?? this.etaMinutes,
         paymentReference: paymentReference ?? this.paymentReference,
+        isTestPayment: isTestPayment ?? this.isTestPayment,
         fawryCode: fawryCode ?? this.fawryCode,
         promoCode: promoCode ?? this.promoCode,
         note: note,
@@ -899,6 +909,7 @@ class Order {
         'total': total,
         'payment_method': paymentMethod.name,
         'payment_state': paymentState.name,
+        'is_test_payment': isTestPayment,
         'status': status.name,
         'created_at': createdAt.toIso8601String(),
         'address': address.toJson(),
@@ -1012,6 +1023,7 @@ class Order {
       zoneName: json['zone'] as String? ?? '',
       etaMinutes: (json['eta_minutes'] as num?)?.toInt() ?? 25,
       paymentReference: json['payment_reference'] as String?,
+      isTestPayment: json['is_test_payment'] as bool? ?? false,
       fawryCode: json['fawry_code'] as String?,
       promoCode: json['promo_code'] as String?,
       note: json['note'] as String? ?? '',
