@@ -90,7 +90,9 @@ class DriverScore {
       bonusEarnedEgp != null ||
       bonusPendingEgp != null;
 
-  bool get hasScore => score != null;
+  /// A zero is never drawn as a score: it reads as a real rating of a captain
+  /// who has simply not qualified yet, and the card says «مش متاح» instead.
+  bool get hasScore => (score ?? 0) > 0;
   int get remaining => needsMore ?? (minOrders - resolvedCount).clamp(0, 99);
 
   /// Reads the jsonb `driver_score_me()` returns. Missing keys are tolerated:
@@ -349,43 +351,21 @@ class BatchBonusCard extends StatelessWidget {
 
   static const _unavailable = 'مش متاح';
 
-  /// The one sentence the card shows when the payload carries no rule at all:
-  /// the reason, in the branch's words, instead of a wall of «مش متاح» that
-  /// reads like a broken card or like he has earned nothing.
-  static const _nothingConfigured = 'مفيش باتشات متظبطة للفرع لسه';
-
   @override
   Widget build(BuildContext context) {
     final s = score;
     final tier = (s?.tierLabel ?? '').trim();
-    final empty = s == null || !s.hasBatchOrBonus;
     final rows = <(String, String)>[
       // The batch is always here. When he has not scored yet the honest line is
       // how many deliveries stand between him and a batch, with what he has
       // already finished beside it, not a gap where the card should be.
-      if (s != null) ...[
-        (
-          'الباتش',
-          s.hasScore
-              ? (tier.isNotEmpty ? tier : _unavailable)
-              : (s.remaining > 0
-                  ? 'لسه محتاج ${s.remaining} ${s.remaining == 1 ? 'توصيلة' : 'توصيلات'}'
-                      '${s.resolvedCount > 0 ? ' — خلصت ${s.resolvedCount}' : ''}'
-                  : _unavailable)
-        ),
-        // Null is a rule nobody has set, never a zero: he earns nothing is a
-        // different sentence from nobody has decided yet.
-        ('الباتش بيدفع', _amount(s.tierIncentiveEgp)),
-        (
-          'بونص الفترة',
-          s.bonusEarnedEgp != null
-              ? _amount(s.bonusEarnedEgp)
-              : 'مفيش بونص متاح دلوقتي'
-        ),
-        // A pending bonus is only worth a line when there is something pending.
-        if (s.bonusPendingEgp != null && s.bonusPendingEgp! > 0)
-          ('بونص متوقع', _amount(s.bonusPendingEgp)),
-      ],
+      // The card always draws, with zeros where nothing is configured. That is
+      // what the owner asked for: he wants to see the shape of the card and the
+      // numbers he still has to set, not a sentence explaining its absence.
+      ('الباتش', tier.isNotEmpty ? tier : _unavailable),
+      ('الباتش بيدفع', _amount(s?.tierIncentiveEgp)),
+      ('بونص الفترة', _amount(s?.bonusEarnedEgp)),
+      ('بونص متوقع', _amount(s?.bonusPendingEgp)),
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -405,20 +385,7 @@ class BatchBonusCard extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: kInk)),
           ]),
-          if (empty) ...[
-            const SizedBox(height: 8),
-            const Text(
-              _nothingConfigured,
-              style: TextStyle(
-                  fontFamily: 'Tajawal',
-                  fontSize: 13.5,
-                  height: 1.5,
-                  fontWeight: FontWeight.w600,
-                  color: kInkSoft),
-            ),
-          ],
-          if (!empty)
-            for (final row in rows) ...[
+          for (final row in rows) ...[
             const SizedBox(height: 8),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Flexible(
@@ -443,9 +410,9 @@ class BatchBonusCard extends StatelessWidget {
     );
   }
 
-  /// A null is «مش متاح», never a zero.
-  static String _amount(double? value) =>
-      value == null ? _unavailable : '${_egp(value)} ج.م';
+  /// A number nobody has set is drawn as zero, so the card keeps its shape and
+  /// the owner can see what he still has to configure.
+  static String _amount(double? value) => '${_egp(value ?? 0)} ج.م';
 
   static String _egp(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
