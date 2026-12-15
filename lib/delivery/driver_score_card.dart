@@ -42,6 +42,9 @@ class DriverScore {
     required this.windowDays,
     required this.parts,
     this.needsMore,
+    this.tierIncentiveEgp,
+    this.bonusEarnedEgp,
+    this.bonusPendingEgp,
   });
 
   final double? score;
@@ -55,6 +58,25 @@ class DriverScore {
   /// needs_more_orders. Null when the payload did not carry it, and then
   /// [remaining] works it out from the two counts.
   final int? needsMore;
+
+  /// What his batch pays, from tier_incentive_egp. Null means no rule is
+  /// configured for that batch, which is printed as «مش متاح» and never as a
+  /// zero: nobody has set the number, so he does not earn nothing.
+  final double? tierIncentiveEgp;
+
+  /// His bonus for this period, from bonus_earned_egp.
+  final double? bonusEarnedEgp;
+
+  /// The part of it still to come, from bonus_pending_egp.
+  final double? bonusPendingEgp;
+
+  /// True when the payload carries anything about his batch or his bonus, so
+  /// the block can stay off the page entirely when it does not.
+  bool get hasBatchOrBonus =>
+      (tierLabel ?? '').trim().isNotEmpty ||
+      tierIncentiveEgp != null ||
+      bonusEarnedEgp != null ||
+      bonusPendingEgp != null;
 
   bool get hasScore => score != null;
   int get remaining => needsMore ?? (minOrders - resolvedCount).clamp(0, 99);
@@ -96,6 +118,11 @@ class DriverScore {
           (row['min_orders'] as num?)?.toInt() ??
           0,
       needsMore: (row['needs_more_orders'] as num?)?.toInt(),
+      // Three keys the server sends as null when a rule is not configured, so
+      // null is kept as null all the way to the screen.
+      tierIncentiveEgp: (row['tier_incentive_egp'] as num?)?.toDouble(),
+      bonusEarnedEgp: (row['bonus_earned_egp'] as num?)?.toDouble(),
+      bonusPendingEgp: (row['bonus_pending_egp'] as num?)?.toDouble(),
       windowDays: (row['window_days'] as num?)?.toInt() ?? 28,
       parts: parts,
     );
@@ -221,3 +248,95 @@ class DriverScoreCard extends StatelessWidget {
     );
   }
 }
+
+/// His batch, what that batch pays, and his bonus for the period.
+///
+/// Every number comes from the score payload and every one of them can be null,
+/// which means no rule is configured, not zero: a null prints as «مش متاح» and
+/// never as 0 ج.م. A line with nothing behind it is not drawn, and neither is
+/// the block.
+class BatchBonusCard extends StatelessWidget {
+  const BatchBonusCard({super.key, required this.score});
+
+  final DriverScore score;
+
+  static const _unavailable = 'مش متاح';
+
+  @override
+  Widget build(BuildContext context) {
+    if (!score.hasBatchOrBonus) return const SizedBox.shrink();
+    final tier = (score.tierLabel ?? '').trim();
+    final rows = <(String, String)>[
+      if (tier.isNotEmpty || score.tierIncentiveEgp != null)
+        ('الباتش بيدفع', _amount(score.tierIncentiveEgp)),
+      if (score.bonusEarnedEgp != null)
+        ('بونص الفترة', _amount(score.bonusEarnedEgp)),
+      // Nothing pending is nothing to say: a zero here is a rule that has
+      // already paid out, not a number he needs to read.
+      if (score.bonusPendingEgp != null && score.bonusPendingEgp! > 0)
+        ('بونص متوقع', _amount(score.bonusPendingEgp)),
+    ];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: kCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: kLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            const Text('الباتش والبونص',
+                style: TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: kInk)),
+            const Spacer(),
+            if (tier.isNotEmpty)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFEAF1FF),
+                    borderRadius: BorderRadius.circular(20)),
+                child: Text(tier,
+                    style: const TextStyle(
+                        fontFamily: 'Tajawal',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: kBlue)),
+              ),
+          ]),
+          for (final row in rows) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Text(row.$2,
+                  style: const TextStyle(
+                      fontFamily: 'Tajawal',
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                      color: kInk)),
+              const Spacer(),
+              Text(row.$1,
+                  style: const TextStyle(
+                      fontFamily: 'Tajawal',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: kInkSoft)),
+            ]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// A null is «مش متاح», never a zero.
+  static String _amount(double? value) =>
+      value == null ? _unavailable : '${_egp(value)} ج.م';
+
+  static String _egp(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+}
+

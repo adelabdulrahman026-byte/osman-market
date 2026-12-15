@@ -19,7 +19,12 @@ import 'state.dart';
 /// own slot, because that is a sixty-second decision and must not look like
 /// part of the list underneath it.
 class DeliveryHomePage extends StatefulWidget {
-  const DeliveryHomePage({super.key, this.showMap = true});
+  const DeliveryHomePage({super.key, this.showMap = true, this.mapBackdrop});
+
+  /// Drawn instead of the map when it is set. The platform view cannot paint in
+  /// a widget test, so a render hands in a picture of the city here. Null in the
+  /// app, where the map is the map.
+  final Widget? mapBackdrop;
 
   /// The map is a platform view and cannot paint in a widget test, so a render
   /// harness turns it off and looks at the chrome around an empty map area.
@@ -148,21 +153,23 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           body: Stack(
             children: [
               Positioned.fill(
-                child: !widget.showMap
-                    ? const ColoredBox(color: Color(0xFFE8EDF5))
-                    : _style == null
-                    ? const ColoredBox(color: Color(0xFFE8EDF5))
-                    : MapLibreMap(
-                        styleString: _style!,
-                        initialCameraPosition:
-                            CameraPosition(target: LatLng(lat, lng), zoom: 15),
-                        minMaxZoomPreference: const MinMaxZoomPreference(4, 19),
-                        compassEnabled: false,
-                        rotateGesturesEnabled: false,
-                        tiltGesturesEnabled: false,
-                        onMapCreated: (c) => _map = c,
-                        onStyleLoadedCallback: _pinCurrentTrip,
-                      ),
+                child: widget.mapBackdrop ??
+                    (!widget.showMap
+                        ? const ColoredBox(color: Color(0xFFE8EDF5))
+                        : _style == null
+                            ? const ColoredBox(color: Color(0xFFE8EDF5))
+                            : MapLibreMap(
+                                styleString: _style!,
+                                initialCameraPosition: CameraPosition(
+                                    target: LatLng(lat, lng), zoom: 15),
+                                minMaxZoomPreference:
+                                    const MinMaxZoomPreference(4, 19),
+                                compassEnabled: false,
+                                rotateGesturesEnabled: false,
+                                tiltGesturesEnabled: false,
+                                onMapCreated: (c) => _map = c,
+                                onStyleLoadedCallback: _pinCurrentTrip,
+                              )),
               ),
               SafeArea(
                 bottom: false,

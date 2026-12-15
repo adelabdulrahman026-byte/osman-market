@@ -56,6 +56,15 @@ class DeliveryAccountPage extends StatelessWidget {
   final VoidCallback? onTrips;
   final VoidCallback? onEarnings;
 
+  /// The batch and the bonus, right under the score card, and nothing at all
+  /// when the payload carries neither: an empty block is the same dead space as
+  /// a button that does nothing.
+  List<Widget> _batchAndBonus() {
+    final s = score;
+    if (s == null || !s.hasBatchOrBonus) return const [];
+    return [const SizedBox(height: 12), BatchBonusCard(score: s)];
+  }
+
   /// His own name, from his own profile row when the app has it, and from the
   /// parameter when it does not (a render with fixtures).
   String get _ownName {
@@ -66,6 +75,18 @@ class DeliveryAccountPage extends StatelessWidget {
   /// His own number, never the shop's support line: that one has its own button
   /// further down the page, and printing it here made the merchant's number
   /// look like the captain's.
+  /// The three papers, from his own profile when the page was not handed them.
+  /// An unknown date stays null, which the rows draw as «مش مسجل» rather than
+  /// as a valid paper.
+  DateTime? get _licence =>
+      licenceExpiry ?? DeliveryState.instance.licenceExpiry;
+
+  DateTime? get _motoLicence =>
+      motoLicenceExpiry ?? DeliveryState.instance.motoLicenceExpiry;
+
+  DateTime? get _insurance =>
+      insuranceExpiry ?? DeliveryState.instance.insuranceExpiry;
+
   String get _ownPhone {
     final mine = DeliveryState.instance.driverPhone.trim();
     return mine.isNotEmpty ? mine : phone.trim();
@@ -89,11 +110,12 @@ class DeliveryAccountPage extends StatelessWidget {
                     _vehicleCard(),
                     const SizedBox(height: 12),
                     DriverScoreCard(score: score),
+                    ..._batchAndBonus(),
                     if (score != null) const SizedBox(height: 12),
                     DriverPapersBanner(
-                      licenceExpiry: licenceExpiry,
-                      motoLicenceExpiry: motoLicenceExpiry,
-                      insuranceExpiry: insuranceExpiry,
+                      licenceExpiry: _licence,
+                      motoLicenceExpiry: _motoLicence,
+                      insuranceExpiry: _insurance,
                       now: now,
                       onCall: onCallSupport,
                     ),
@@ -229,11 +251,11 @@ class DeliveryAccountPage extends StatelessWidget {
       ]);
 
   Widget _papersCard() => _card([
-        _paperRow('رخصة القيادة', licenceExpiry),
+        _paperRow('رخصة القيادة', _licence),
         const Divider(height: 1, color: kLine, indent: 16, endIndent: 16),
-        _paperRow('رخصة الموتوسيكل', motoLicenceExpiry),
+        _paperRow('رخصة الموتوسيكل', _motoLicence),
         const Divider(height: 1, color: kLine, indent: 16, endIndent: 16),
-        _paperRow('التأمين', insuranceExpiry),
+        _paperRow('التأمين', _insurance),
       ]);
 
   Widget _paperRow(String label, DateTime? expiry) => Padding(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
@@ -8,7 +10,17 @@ import '../widgets/map_canvas.dart';
 import 'delivery_proof_page.dart';
 import 'delivery_trip_page.dart';
 import 'delivery_trip_sheet.dart';
+import 'safety/speed_nudge.dart';
 import 'state.dart';
+
+/// TEMPORARY. True only in a build made with --dart-define=TEMP_SPEED_TEST=true,
+/// and false when that key is absent, which is every normal build.
+///
+/// It adds one control to the trip screen that feeds the speeding warning a
+/// synthetic run, so the banner, the sound and the haptic can be proved on a
+/// handset without a ride. It goes out with the next build and comes straight
+/// back out after it.
+const bool _speedTestEnabled = bool.fromEnvironment('TEMP_SPEED_TEST');
 
 /// The trip screen: the map holds the top of the screen and the sheet holds the
 /// customer, the order and the cash.
@@ -20,12 +32,18 @@ class DeliveryTripScreen extends StatefulWidget {
   const DeliveryTripScreen({
     super.key,
     required this.job,
+    this.mapBackdrop,
     this.onBack,
     this.onProblem,
     this.onDelivered,
   });
 
   final DeliveryJob job;
+
+  /// Drawn instead of the map when it is set; a render hands in a picture of
+  /// the city, because the platform view cannot paint in a widget test. Null in
+  /// the app, where the map is the map.
+  final Widget? mapBackdrop;
   final VoidCallback? onBack;
 
   /// Passed straight to the sheet's three problem buttons. Null keeps the
@@ -43,6 +61,15 @@ class _TripScreenState extends State<DeliveryTripScreen> {
   RoutePlan? _plan;
   Symbol? _shopPin;
   Symbol? _customerPin;
+
+  /// The temporary speed-test run, all of it inert unless the flag above is on.
+  Timer? _speedTestTimer;
+  bool _speedTestRunning = false;
+  bool _speedTestDone = false;
+  int _speedTestLeft = 0;
+  int _speedTestStep = 0;
+  double _speedTestLat = 0;
+  double _speedTestLng = 0;
 
   /// The customer's point, when the order carries one. Null means the address
   /// never got a pin, and then «الملاحة» has nothing to navigate to and stays
@@ -108,6 +135,7 @@ class _TripScreenState extends State<DeliveryTripScreen> {
 
   @override
   void dispose() {
+    _speedTestTimer?.cancel();
     _shopPin = null;
     _customerPin = null;
     super.dispose();
@@ -138,6 +166,78 @@ class _TripScreenState extends State<DeliveryTripScreen> {
     ));
   }
 
+  /// Twelve fixes, five seconds apart, at 80 km/h on a road whose limit is 60:
+  /// the cadence of a real ride, through the same gate and the same banner.
+  ///
+  /// They start 2 km away from the customer so the 150 m "parking is not
+  /// speeding" bubble cannot swallow the run, and they carry a good accuracy
+  /// and speed error so the filters treat them like a real fix on an open road.
+  void _startSpeedTest() {
+    if (_speedTestRunning) return;
+    final anchor = _point ?? const GeoPoint(31.2156, 29.9553);
+    setState(() {
+      _speedTestRunning = true;
+      _speedTestDone = false;
+      _speedTestLeft = 12;
+      _speedTestStep = 0;
+      _speedTestLat = anchor.lat + 0.018;
+      _speedTestLng = anchor.lng;
+    });
+    _speedTestTimer?.cancel();
+    _speedTestTimer = Timer.periodic(const Duration(seconds: 5), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      // One step is 0.001 degrees of latitude, about 111 m: 80 km/h over five
+      // seconds, so the ground covered matches the speed being reported.
+      final lat = _speedTestLat - _speedTestStep * 0.001;
+      SpeedNudge.instance.onFix(SpeedFix(
+        lat: lat,
+        lng: _speedTestLng,
+        at: DateTime.now(),
+        speedKmh: 80,
+        speedErrorMps: 0.5,
+        accuracyM: 8,
+      ));
+      setState(() {
+        _speedTestStep += 1;
+        _speedTestLeft -= 1;
+        if (_speedTestLeft <= 0) {
+          _speedTestRunning = false;
+          _speedTestDone = true;
+          timer.cancel();
+        }
+      });
+    });
+  }
+
+  Widget _speedTestChip() => Material(
+        color: const Color(0xFF43201C),
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: _speedTestRunning ? null : _startSpeedTest,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.science_outlined, color: Colors.white, size: 17),
+              const SizedBox(width: 6),
+              Text(
+                  _speedTestRunning
+                      ? 'تجربة… $_speedTestLeft'
+                      : _speedTestDone
+                          ? 'التجربة خلصت'
+                          : 'جرّب تحذير السرعة',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final point = _point;
@@ -146,22 +246,23 @@ class _TripScreenState extends State<DeliveryTripScreen> {
       backgroundColor: kBg,
       body: Stack(children: [
         Positioned.fill(
-          child: _style == null
-              ? const ColoredBox(color: Color(0xFFE9EDF3))
-              : MapLibreMap(
-                  styleString: _style!,
-                  initialCameraPosition: CameraPosition(
-                    target: LatLng(target.lat, target.lng),
-                    zoom: 16,
-                  ),
-                  compassEnabled: false,
-                  rotateGesturesEnabled: false,
-                  tiltGesturesEnabled: false,
-                  trackCameraPosition: false,
-                  myLocationEnabled: false,
-                  onMapCreated: (c) => _map = c,
-                  onStyleLoadedCallback: _onStyle,
-                ),
+          child: widget.mapBackdrop ??
+              (_style == null
+                  ? const ColoredBox(color: Color(0xFFE9EDF3))
+                  : MapLibreMap(
+                      styleString: _style!,
+                      initialCameraPosition: CameraPosition(
+                        target: LatLng(target.lat, target.lng),
+                        zoom: 16,
+                      ),
+                      compassEnabled: false,
+                      rotateGesturesEnabled: false,
+                      tiltGesturesEnabled: false,
+                      trackCameraPosition: false,
+                      myLocationEnabled: false,
+                      onMapCreated: (c) => _map = c,
+                      onStyleLoadedCallback: _onStyle,
+                    )),
         ),
         SafeArea(
           child: Column(children: [
@@ -192,13 +293,14 @@ class _TripScreenState extends State<DeliveryTripScreen> {
             ),
             const Spacer(),
             Padding(
-              padding: const EdgeInsets.only(left: 14, bottom: 12),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: TripNavChip(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Row(children: [
+                if (_speedTestEnabled) _speedTestChip(),
+                const Spacer(),
+                TripNavChip(
                   onTap: point == null ? null : _openNavigation,
                 ),
-              ),
+              ]),
             ),
             DeliveryTripSheet(
               job: widget.job,

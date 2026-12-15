@@ -559,7 +559,8 @@ class DeliveryState extends ChangeNotifier {
       try {
         final own = await ownClient
             .from('profiles')
-            .select('name, phone')
+            .select('name, phone, licence_expiry, moto_licence_expiry, '
+                'insurance_expiry')
             .eq('id', ownId)
             .maybeSingle();
         if (own != null) {
@@ -567,6 +568,18 @@ class DeliveryState extends ChangeNotifier {
           if (ownName.isNotEmpty) driverName = ownName;
           final ownPhone = (own['phone'] ?? '').toString().trim();
           if (ownPhone.isNotEmpty) driverPhone = ownPhone;
+          // The three papers, from his own row. Until this read existed these
+          // three fields were declared and never set, so every paper read as
+          // «مش مسجل» however current it was.
+          DateTime? paper(Object? value) {
+            final raw = (value ?? '').toString().trim();
+            if (raw.isEmpty) return null;
+            return DateTime.tryParse(raw);
+          }
+
+          licenceExpiry = paper(own['licence_expiry']);
+          motoLicenceExpiry = paper(own['moto_licence_expiry']);
+          insuranceExpiry = paper(own['insurance_expiry']);
         }
       } catch (_) {
         // A profile that cannot be read must not take the refresh down.

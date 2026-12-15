@@ -454,12 +454,17 @@ class SpeedNudge with WidgetsBindingObserver {
   }
 
   /// Called for every position while a delivery is active.
-  void onPosition(Position position) {
+  void onPosition(Position position) => onFix(SpeedFix.fromPosition(position));
+
+  /// The one gate every fix goes through, whether it came off the GPS or off
+  /// the temporary speed-test control on the trip screen. There is no second
+  /// path, so what that control proves is what a real ride gets.
+  void onFix(SpeedFix fix) {
     // A call in progress, the dialer, the emergency sheet: nothing is shown,
     // and nothing is fed to the detector, so no stale nudge pops up later.
     if (_orderId == null || quiet) return;
     final event = core.addFix(
-      SpeedFix.fromPosition(position),
+      fix,
       destinationLat: _destinationLat,
       destinationLng: _destinationLng,
     );
