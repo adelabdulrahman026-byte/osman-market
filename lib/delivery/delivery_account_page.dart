@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import 'delivery_bottom_bar.dart';
 import 'state.dart';
+import 'delivery_documents_page.dart';
 import 'driver_papers_banner.dart';
 import 'driver_score_card.dart';
 
@@ -120,6 +121,8 @@ class DeliveryAccountPage extends StatelessWidget {
                       onCall: onCallSupport,
                     ),
                     _papersCard(),
+                    const SizedBox(height: 12),
+                    _documentsCard(context),
                     const SizedBox(height: 12),
                     _branchCard(),
                     const SizedBox(height: 12),
@@ -380,6 +383,37 @@ class DeliveryAccountPage extends StatelessWidget {
           ),
         ],
       ]);
+
+  /// The way in to the papers themselves. Always drawn: even with nothing
+  /// uploaded, that screen is where he uploads, so it always has something to
+  /// do rather than being a row that opens an empty page.
+  Widget _documentsCard(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const DeliveryDocumentsPage())),
+        child: _card([
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            child: Row(children: [
+              const Icon(Icons.folder_open_rounded, color: kBlue, size: 20),
+              const Spacer(),
+              const Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('مستنداتي',
+                    style: TextStyle(
+                        color: kInk,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800)),
+                SizedBox(height: 2),
+                Text('صورتك ورخصك والتأمين',
+                    style: TextStyle(
+                        color: kMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500)),
+              ]),
+            ]),
+          ),
+        ]),
+      );
 
   Widget _logoutCard(BuildContext context) => InkWell(
         borderRadius: BorderRadius.circular(20),
