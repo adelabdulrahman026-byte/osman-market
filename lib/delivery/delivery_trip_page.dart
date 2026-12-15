@@ -89,6 +89,12 @@ class _TripState extends State<DeliveryTripPage> {
   StreamSubscription<Position>? _fixes;
   Timer? _clock;
   DateTime? _lastReroute;
+  /// The last time the route line, the driver dot and the camera were moved,
+  /// and where he was when they were. A fix every few metres must not become a
+  /// map write every few metres: at motorbike speed that is several a second
+  /// for the length of a shift.
+  DateTime? _lastDraw;
+  GeoPoint? _lastDrawnAt;
   int _offRouteFixes = 0;
 
   @override
@@ -125,7 +131,7 @@ class _TripState extends State<DeliveryTripPage> {
     _fixes = Geolocator.getPositionStream(
       locationSettings: const LocationSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 5,
+        distanceFilter: 15,
       ),
     ).listen((p) {
       final point = GeoPoint(p.latitude, p.longitude);
@@ -180,10 +186,9 @@ class _TripState extends State<DeliveryTripPage> {
         _cardDistance = '';
         _sheetMeta = '';
       });
-      // Let a later fix try again, up to the attempt limit above. No line is
-      // drawn in the meantime: a straight line between two points looks like a
-      // route and is not one.
+      // Let a later fix try again, up to the attempt limit above.
       _firstRouteStarted = false;
+      await _drawStraightFallback(origin);
       return;
     }
     setState(() {
@@ -216,6 +221,21 @@ class _TripState extends State<DeliveryTripPage> {
       geometry: [for (final p in plan.geometry) LatLng(p.lat, p.lng)],
       lineColor: '#1F5EFF',
       lineWidth: 8,
+    ));
+    await _ensureDestinationPin();
+  }
+
+  Future<void> _drawStraightFallback(GeoPoint from) async {
+    final c = _map;
+    if (c == null || !_ready) return;
+    if (_routeLine != null) await c.removeLine(_routeLine!);
+    _routeLine = await c.addLine(LineOptions(
+      geometry: [
+        LatLng(from.lat, from.lng),
+        LatLng(widget.destination.lat, widget.destination.lng),
+      ],
+      lineColor: '#7B89A6',
+      lineWidth: 5,
     ));
     await _ensureDestinationPin();
   }
@@ -365,14 +385,32 @@ class _TripState extends State<DeliveryTripPage> {
     final remainingM = math.max(0.0, plan.distanceM - _travelled);
     final remainingS = _remainingSeconds(plan, index, toNext);
 
-    setState(() {
-      _cardTitle = next.isArrival ? 'وصلت للنقطة' : next.arabicInstruction;
-      _cardDistance = _formatDistance(toNext);
-      _sheetMeta = '${math.max(1, (remainingS / 60).round())} دقيقة '
-          '(${(remainingM / 1000).toStringAsFixed(1)} كم)';
-    });
+    final title = next.isArrival ? 'وصلت للنقطة' : next.arabicInstruction;
+    final distance = _formatDistance(toNext);
+    final meta = '${math.max(1, (remainingS / 60).round())} دقيقة '
+        '(${(remainingM / 1000).toStringAsFixed(1)} كم)';
+    // Rebuild only when something on the card would actually change, not once
+    // per position fix.
+    if (title != _cardTitle || distance != _cardDistance || meta != _sheetMeta) {
+      setState(() {
+        _cardTitle = title;
+        _cardDistance = distance;
+        _sheetMeta = meta;
+      });
+    }
 
     if (!draw) return;
+    final now = DateTime.now();
+    final last = _lastDraw;
+    final from = _lastDrawnAt;
+    final moved = from == null ? double.infinity : _distance(from, here);
+    if (last != null &&
+        now.difference(last) < const Duration(milliseconds: 1200) &&
+        moved < 25) {
+      return;
+    }
+    _lastDraw = now;
+    _lastDrawnAt = here;
     _drawDriver(here);
     _drawTravelled(here);
     _followCamera(here);
@@ -416,7 +454,12 @@ class _TripState extends State<DeliveryTripPage> {
     if (_ready) return;
     _ready = true;
     await _ensureDestinationPin();
-    if (_plan != null) await _drawRoute();
+    if (_plan != null) {
+      await _drawRoute();
+    } else {
+      final from = widget.market ?? _here;
+      if (from != null) await _drawStraightFallback(from);
+    }
     final here = _here;
     if (here != null) {
       await _drawDriver(here);

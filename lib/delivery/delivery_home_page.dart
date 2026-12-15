@@ -34,12 +34,30 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
   MapLibreMapController? _map;
   String? _pinnedJobId;
 
+  /// Every symbol this screen has put on the map. They are removed before the
+  /// next one is added: the old code added a pin on every rebuild and never
+  /// took one off, so the map carried a duplicate pin for every state change
+  /// and got slower the longer the app stayed open.
+  final List<Symbol> _pins = [];
+  bool _cameraBusy = false;
+
   @override
   void initState() {
     super.initState();
     loadMapStyle().then((s) {
       if (mounted) setState(() => _style = s);
+      _pinCurrentTrip();
     });
+    // The camera and the pin follow the state, not the build. Doing this from
+    // build meant every notification (the poll, a push, any action) started a
+    // camera animation and an addSymbol, which is what made every tap feel slow.
+    DeliveryState.instance.addListener(_pinCurrentTrip);
+  }
+
+  @override
+  void dispose() {
+    DeliveryState.instance.removeListener(_pinCurrentTrip);
+    super.dispose();
   }
 
   /// Only an order he is still carrying is the current one. A delivered order
@@ -73,19 +91,40 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
     return v is num ? v.toDouble() : null;
   }
 
-  Future<void> _onStyleLoaded() async {
+  /// Moves the camera to the trip he is on and leaves exactly one pin there.
+  /// Runs when the state changes or the style finishes loading, never from
+  /// build. A job with no pin is remembered as pinned so nothing retries it on
+  /// every change.
+  Future<void> _pinCurrentTrip() async {
     final c = _map;
-    if (c == null) return;
+    if (c == null || _style == null || _cameraBusy) return;
     final current = _current(DeliveryState.instance);
-    final lat = _lat(current), lng = _lng(current);
-    if (lat == null || lng == null) return;
-    await c.addSymbol(SymbolOptions(
-      geometry: LatLng(lat, lng),
-      iconImage: 'marker-15',
-      iconSize: 1.6,
-      iconColor: kInk.toString(),
-    ));
-    _pinnedJobId = current?.id;
+    if (_pinnedJobId == current?.id) return;
+    _cameraBusy = true;
+    try {
+      _pinnedJobId = current?.id;
+      final lat = _lat(current), lng = _lng(current);
+      for (final pin in List<Symbol>.from(_pins)) {
+        try {
+          await c.removeSymbol(pin);
+        } catch (_) {}
+      }
+      _pins.clear();
+      if (lat == null || lng == null) return;
+      await c.animateCamera(CameraUpdate.newLatLngZoom(LatLng(lat, lng), 15));
+      final pin = await c.addSymbol(SymbolOptions(
+        geometry: LatLng(lat, lng),
+        iconImage: 'marker-15',
+        iconSize: 1.6,
+        iconColor: kInk.toString(),
+      ));
+      _pins.add(pin);
+    } catch (_) {
+      // A map that is not ready yet: the next change or the style callback
+      // will try again.
+    } finally {
+      _cameraBusy = false;
+    }
   }
 
   @override
@@ -98,13 +137,6 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
         final next = _next(s, current);
         final lat = _lat(current) ?? 31.2001;
         final lng = _lng(current) ?? 29.9187;
-        if (_pinnedJobId != current?.id && _style != null) {
-          // A different trip: move the camera to it.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(lat, lng), 15));
-            _onStyleLoaded();
-          });
-        }
         return Scaffold(
           backgroundColor: kBg,
           body: Stack(
@@ -123,7 +155,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                         rotateGesturesEnabled: false,
                         tiltGesturesEnabled: false,
                         onMapCreated: (c) => _map = c,
-                        onStyleLoadedCallback: _onStyleLoaded,
+                        onStyleLoadedCallback: _pinCurrentTrip,
                       ),
               ),
               SafeArea(
@@ -539,6 +571,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
             builder: (_) => DeliveryAccountPage(
               name: DeliveryState.instance.driverName,
               phone: '',
+              score: DeliveryState.instance.score,
             ),
           ));
         }),

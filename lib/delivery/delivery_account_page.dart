@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import 'driver_papers_banner.dart';
+import 'driver_score_card.dart';
 
 /// Panel 10 on the approved board: the captain's own page.
 ///
@@ -19,6 +20,7 @@ class DeliveryAccountPage extends StatelessWidget {
     this.licenceExpiry,
     this.motoLicenceExpiry,
     this.insuranceExpiry,
+    this.score,
     this.branchName = '',
     this.branchAddress = '',
     this.version = '',
@@ -37,6 +39,7 @@ class DeliveryAccountPage extends StatelessWidget {
   final DateTime? licenceExpiry;
   final DateTime? motoLicenceExpiry;
   final DateTime? insuranceExpiry;
+  final DriverScore? score;
   final String branchName;
   final String branchAddress;
   final String version;
@@ -64,6 +67,8 @@ class DeliveryAccountPage extends StatelessWidget {
                   child: Column(children: [
                     _vehicleCard(),
                     const SizedBox(height: 12),
+                    DriverScoreCard(score: score),
+                    if (score != null) const SizedBox(height: 12),
                     DriverPapersBanner(
                       licenceExpiry: licenceExpiry,
                       motoLicenceExpiry: motoLicenceExpiry,

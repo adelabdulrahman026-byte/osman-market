@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+
+import 'driver_score_card.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../core/config.dart';
@@ -335,6 +337,10 @@ class DeliveryState extends ChangeNotifier {
   DateTime? motoLicenceExpiry;
   DateTime? insuranceExpiry;
 
+  /// His own score and tier, straight from driver_score_me(). Null until the
+  /// server answers, and the card draws nothing rather than a zero.
+  DriverScore? score;
+
   List<double> earningsWeek = const [];
   double earningsWeekTotal = 0;
 
@@ -441,7 +447,25 @@ class DeliveryState extends ChangeNotifier {
     return null;
   }
 
+  /// True while a refresh is in flight. The 25-second poll, a push, and every
+  /// action that finishes all call refresh(); without this, a call that takes
+  /// longer than the interval let a second one start on top of it, and each one
+  /// notifies twice, so a slow link turned into a rebuild storm on a screen
+  /// that also holds the map. One at a time: a call that arrives mid-flight is
+  /// dropped, because the answer it would fetch is the one already on its way.
+  bool _refreshing = false;
+
   Future<void> refresh() async {
+    if (_refreshing) return;
+    _refreshing = true;
+    try {
+      await _refreshOnce();
+    } finally {
+      _refreshing = false;
+    }
+  }
+
+  Future<void> _refreshOnce() async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) {
       // Demo mode: show realistic jobs so the app is explorable without a
@@ -480,6 +504,17 @@ class DeliveryState extends ChangeNotifier {
           if (d is Map) (d['total'] is num) ? (d['total'] as num).toDouble() : 0
       ];
       earningsWeekTotal = amount(earn['week_total']);
+    }
+    final scoreClient = supabase.client;
+    if (scoreClient != null) {
+      try {
+        final raw = await scoreClient.rpc('driver_score_me');
+        if (raw is Map) {
+          score = DriverScore.fromJson(Map<String, dynamic>.from(raw));
+        }
+      } catch (_) {
+        // A score that cannot be read must not take the whole refresh down.
+      }
     }
     offer = await _loadOffer();
     _syncSafetyMonitor();

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../models.dart';
+import '../services/route_service.dart';
 import 'state.dart';
 
 /// The offer, as the driver meets it: a white sheet over the live map with the
@@ -38,6 +40,8 @@ class DriverOfferCard extends StatefulWidget {
 
 class _DriverOfferCardState extends State<DriverOfferCard> {
   Timer? _ticker;
+  double? _routeKm;
+  int? _routeMinutes;
   bool _busy = false;
   double _drag = 0;
   bool _settling = false;
@@ -51,6 +55,7 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
   @override
   void initState() {
     super.initState();
+    unawaited(_planRoute());
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       if (widget.offer.seconds <= 0) {
@@ -138,6 +143,22 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
     }
     final mine = split.loadOf(job.lines).length;
     return 'حملة ${split.slot} من ${split.of} — $mine صنف عليك';
+  }
+
+  /// The real ride to the branch, not the crow's line: distance and minutes in
+  /// motorbike terms. The straight line below is what shows until this answers,
+  /// so the card never waits on the network to say something.
+  Future<void> _planRoute() async {
+    final p = widget.driverPoint;
+    final job = widget.offer.job;
+    if (p == null || job == null || !job.hasStorePoint) return;
+    final plan = await RouteService.instance
+        .plan(GeoPoint(p.lat, p.lng), GeoPoint(job.storeLat!, job.storeLng!));
+    if (!mounted || plan == null) return;
+    setState(() {
+      _routeKm = plan.distanceM / 1000;
+      _routeMinutes = (plan.timeS / 60).round();
+    });
   }
 
   double get _distanceKm {
@@ -239,9 +260,12 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF9A6200))),
           ],
-          if (km >= 0) ...[
+          if (_routeKm != null || km >= 0) ...[
             const SizedBox(height: 2),
-            Text('${km.toStringAsFixed(1)} كم منك',
+            Text(
+                _routeKm != null
+                    ? '${_routeKm!.toStringAsFixed(1)} كم · ${_routeMinutes ?? 0} دقيقة منك'
+                    : '${km.toStringAsFixed(1)} كم منك',
                 style: const TextStyle(
                     fontFamily: 'Tajawal',
                     fontSize: 14,

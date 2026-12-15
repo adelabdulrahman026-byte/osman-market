@@ -3,6 +3,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../core/theme.dart';
 import '../models.dart';
+import '../services/route_service.dart';
 import '../widgets/map_canvas.dart';
 import 'delivery_proof_page.dart';
 import 'delivery_trip_page.dart';
@@ -41,6 +42,10 @@ class DeliveryTripScreen extends StatefulWidget {
 
 class _TripScreenState extends State<DeliveryTripScreen> {
   String? _style;
+  MapLibreMapController? _map;
+  RoutePlan? _plan;
+  Symbol? _shopPin;
+  Symbol? _customerPin;
 
   /// The customer's point, when the order carries one. Null means the address
   /// never got a pin, and then «الملاحة» has nothing to navigate to and stays
@@ -59,6 +64,56 @@ class _TripScreenState extends State<DeliveryTripScreen> {
     loadMapStyle().then((s) {
       if (mounted) setState(() => _style = s);
     });
+  }
+
+  /// The shop, when the order carries one. Null means no pin was ever dropped
+  /// for the branch, and then the overview is the customer point alone rather
+  /// than a line from somewhere invented.
+  GeoPoint? get _shop {
+    final job = widget.job;
+    if (!job.hasStorePoint) return null;
+    return GeoPoint(job.storeLat!, job.storeLng!);
+  }
+
+  /// Once the style is up: put the shop and the customer on the map, and plan
+  /// the leg the pill describes. One plan per screen, cached by the service, so
+  /// a rebuild never costs another routing credit.
+  Future<void> _onStyle() async {
+    final c = _map;
+    if (c == null) return;
+    final shop = _shop;
+    final customer = _point;
+    try {
+      if (shop != null) {
+        _shopPin = await c.addSymbol(SymbolOptions(
+          geometry: LatLng(shop.lat, shop.lng),
+          iconImage: 'marker-15',
+          iconSize: 1.5,
+          iconColor: kAmber.toString(),
+        ));
+      }
+      if (customer != null) {
+        _customerPin = await c.addSymbol(SymbolOptions(
+          geometry: LatLng(customer.lat, customer.lng),
+          iconImage: 'marker-15',
+          iconSize: 1.5,
+          iconColor: kBlue.toString(),
+        ));
+      }
+    } catch (_) {
+      // A map that is not ready: the pill still fills in from the route below.
+    }
+    if (shop == null || customer == null) return;
+    final plan = await RouteService.instance.plan(shop, customer);
+    if (!mounted || plan == null) return;
+    setState(() => _plan = plan);
+  }
+
+  @override
+  void dispose() {
+    _shopPin = null;
+    _customerPin = null;
+    super.dispose();
   }
 
   /// «تم التسليم» opens the photo screen for this order. The upload and the
@@ -107,6 +162,8 @@ class _TripScreenState extends State<DeliveryTripScreen> {
                   tiltGesturesEnabled: false,
                   trackCameraPosition: false,
                   myLocationEnabled: false,
+                  onMapCreated: (c) => _map = c,
+                  onStyleLoadedCallback: _onStyle,
                 ),
         ),
         SafeArea(
@@ -128,9 +185,12 @@ class _TripScreenState extends State<DeliveryTripScreen> {
                   ),
                 ),
                 const Spacer(),
-                // No route on this screen yet, so the pill stays hidden rather
-                // than showing a zero.
-                const TripRoutePill(),
+                // Filled in from the shop-to-customer route once it answers;
+                // hidden until then rather than showing a zero.
+                TripRoutePill(
+                  minutes: _plan == null ? null : (_plan!.timeS / 60).round(),
+                  km: _plan == null ? null : _plan!.distanceM / 1000,
+                ),
               ]),
             ),
             const Spacer(),
