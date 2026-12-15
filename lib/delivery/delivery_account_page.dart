@@ -62,7 +62,7 @@ class DeliveryAccountPage extends StatelessWidget {
   /// a button that does nothing.
   List<Widget> _batchAndBonus() {
     final s = score;
-    if (s == null || !s.hasBatchOrBonus) return const [];
+    if (s == null) return const [];
     return [const SizedBox(height: 12), BatchBonusCard(score: s)];
   }
 

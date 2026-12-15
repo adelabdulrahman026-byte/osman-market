@@ -252,9 +252,12 @@ class DriverScoreCard extends StatelessWidget {
 /// His batch, what that batch pays, and his bonus for the period.
 ///
 /// Every number comes from the score payload and every one of them can be null,
-/// which means no rule is configured, not zero: a null prints as «مش متاح» and
-/// never as 0 ج.م. A line with nothing behind it is not drawn, and neither is
-/// the block.
+/// which means no rule is configured, not zero: a null prints as «مش متاح» or
+/// «مفيش بونص متاح دلوقتي» and never as 0 ج.م.
+///
+/// The block is always drawn, because a captain who is told «مفيش بونص متاح
+/// دلوقتي» learns the card exists and why it is empty, while a captain shown
+/// nothing learns nothing and asks why the batches are missing too.
 class BatchBonusCard extends StatelessWidget {
   const BatchBonusCard({super.key, required this.score});
 
@@ -264,15 +267,30 @@ class BatchBonusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!score.hasBatchOrBonus) return const SizedBox.shrink();
     final tier = (score.tierLabel ?? '').trim();
     final rows = <(String, String)>[
-      if (tier.isNotEmpty || score.tierIncentiveEgp != null)
-        ('الباتش بيدفع', _amount(score.tierIncentiveEgp)),
-      if (score.bonusEarnedEgp != null)
-        ('بونص الفترة', _amount(score.bonusEarnedEgp)),
-      // Nothing pending is nothing to say: a zero here is a rule that has
-      // already paid out, not a number he needs to read.
+      // The batch is always here. When he has not scored yet the honest line is
+      // how many deliveries stand between him and a batch, with what he has
+      // already finished beside it, not a gap where the card should be.
+      (
+        'الباتش',
+        score.hasScore
+            ? (tier.isNotEmpty ? tier : _unavailable)
+            : (score.remaining > 0
+                ? 'لسه محتاج ${score.remaining} ${score.remaining == 1 ? 'توصيلة' : 'توصيلات'}'
+                    '${score.resolvedCount > 0 ? ' — خلصت ${score.resolvedCount}' : ''}'
+                : _unavailable)
+      ),
+      // Null is a rule nobody has set, never a zero: he earns nothing is a
+      // different sentence from nobody has decided yet.
+      ('الباتش بيدفع', _amount(score.tierIncentiveEgp)),
+      (
+        'بونص الفترة',
+        score.bonusEarnedEgp != null
+            ? _amount(score.bonusEarnedEgp)
+            : 'مفيش بونص متاح دلوقتي'
+      ),
+      // A pending bonus is only worth a line when there is something pending.
       if (score.bonusPendingEgp != null && score.bonusPendingEgp! > 0)
         ('بونص متوقع', _amount(score.bonusPendingEgp)),
     ];
@@ -293,32 +311,19 @@ class BatchBonusCard extends StatelessWidget {
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: kInk)),
-            const Spacer(),
-            if (tier.isNotEmpty)
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                    color: const Color(0xFFEAF1FF),
-                    borderRadius: BorderRadius.circular(20)),
-                child: Text(tier,
-                    style: const TextStyle(
-                        fontFamily: 'Tajawal',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: kBlue)),
-              ),
           ]),
           for (final row in rows) ...[
             const SizedBox(height: 8),
-            Row(children: [
-              Text(row.$2,
-                  style: const TextStyle(
-                      fontFamily: 'Tajawal',
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                      color: kInk)),
-              const Spacer(),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Flexible(
+                child: Text(row.$2,
+                    style: const TextStyle(
+                        fontFamily: 'Tajawal',
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: kInk)),
+              ),
+              const SizedBox(width: 12),
               Text(row.$1,
                   style: const TextStyle(
                       fontFamily: 'Tajawal',
