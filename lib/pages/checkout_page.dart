@@ -1702,15 +1702,10 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   }
 
   Future<void> _place() async {
-    if (widget.method.isOnline) {
-      // No gateway is wired yet. The card and the wallet are real choices in
-      // the list, and this is where they fail: nothing is charged and no
-      // order is created.
-      setState(() => _error = widget.method == PaymentMethod.card
-          ? 'الدفع بالبطاقة مش متاح دلوقتي. اختار الدفع عند الاستلام.'
-          : 'الدفع بالمحفظة مش متاح دلوقتي. اختار الدفع عند الاستلام.');
-      return;
-    }
+    // The card and the wallet used to stop here because no gateway was wired.
+    // They no longer do: an online payment is authorised locally and becomes
+    // the payment when the merchant confirms, so the sheet goes straight from
+    // the total to the fingerprint and then to the order.
     setState(() {
       _loading = true;
       _error = null;
