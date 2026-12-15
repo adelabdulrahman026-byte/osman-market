@@ -319,7 +319,13 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => current.dispatched
                           ? DeliveryTripScreen(job: current)
-                          : DeliveryPickupPage(jobId: current.id))),
+                          : DeliveryPickupPage(
+                              jobId: current.id,
+                              onDispatched: (job) => Navigator.of(context)
+                                  .pushReplacement(MaterialPageRoute(
+                                      builder: (_) =>
+                                          DeliveryTripScreen(job: job))),
+                            ))),
                   child: Text(
                       current.dispatched ? 'افتح التوصيلة' : 'استلم من الفرع',
                       style: TextStyle(

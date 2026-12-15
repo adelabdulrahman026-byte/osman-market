@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../core/theme.dart';
 import 'state.dart';
@@ -10,9 +13,14 @@ import 'state.dart';
 /// counted it. Nothing here changes an order's status: the exit is the photos
 /// and the dispatch, and those stay where they are until that screen exists.
 class DeliveryPickupPage extends StatefulWidget {
-  const DeliveryPickupPage({super.key, required this.jobId});
+  const DeliveryPickupPage({super.key, required this.jobId, this.onDispatched});
 
   final String jobId;
+
+  /// Called with the order once the server has stamped dispatched_at. The home
+  /// screen uses it to put the trip screen in front of him instead of dropping
+  /// him back on the map.
+  final void Function(DeliveryJob job)? onDispatched;
 
   @override
   State<DeliveryPickupPage> createState() => _DeliveryPickupPageState();
@@ -20,6 +28,93 @@ class DeliveryPickupPage extends StatefulWidget {
 
 class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
   final Set<String> _checked = {};
+  bool _busy = false;
+  String _error = '';
+
+  /// Kept between attempts: if the selfie fails, the pickup photo he already
+  /// took is not taken again.
+  String? _photoUrl;
+  String? _selfiePath;
+
+  Future<Uint8List?> _shoot({required bool front}) async {
+    try {
+      final f = await ImagePicker().pickImage(
+        source: ImageSource.camera,
+        preferredCameraDevice: front ? CameraDevice.front : CameraDevice.rear,
+        maxWidth: 1600,
+        imageQuality: 80,
+      );
+      if (f == null) return null;
+      return await f.readAsBytes();
+    } catch (_) {
+      _fail('مقدرناش نفتح الكاميرا. راجع الإذن وجرب تاني');
+      return null;
+    }
+  }
+
+  void _fail(String message) {
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = message;
+    });
+  }
+
+  /// «أكّد الاستلام» really leaves the shop: the pickup photo, then the selfie,
+  /// then delivery/dispatch-order, which is the same path the order detail
+  /// screen uses. That function also captures the customer's authorised hold
+  /// before the order moves, so a failure here keeps the order and the captain
+  /// where they are.
+  Future<void> _confirm(DeliveryJob job) async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = '';
+    });
+    final state = DeliveryState.instance;
+
+    if (_photoUrl == null) {
+      final bytes = await _shoot(front: false);
+      if (bytes == null) return;
+      final url = await state.uploadOrderPhoto(bytes, 'jpg', widget.jobId);
+      if (!mounted) return;
+      if (url == null) {
+        _fail(state.lastError ?? 'رفع صورة الطلب فشل');
+        return;
+      }
+      _photoUrl = url;
+    }
+
+    if (_selfiePath == null) {
+      final bytes = await _shoot(front: true);
+      if (bytes == null) return;
+      final path =
+          await state.uploadPrivateProof(bytes, 'jpg', widget.jobId, 'selfie');
+      if (!mounted) return;
+      if (path == null) {
+        _fail(state.lastError ?? 'رفع السيلفي فشل');
+        return;
+      }
+      _selfiePath = path;
+    }
+
+    final error = await state.dispatchOrder(
+        widget.jobId, _photoUrl!, _selfiePath!);
+    if (!mounted) return;
+    if (error != null) {
+      _fail(error);
+      return;
+    }
+    setState(() => _busy = false);
+    final refreshed = state.mine.firstWhere((j) => j.id == widget.jobId,
+        orElse: () => job);
+    final next = widget.onDispatched;
+    if (next != null) {
+      next(refreshed);
+    } else {
+      Navigator.of(context).maybePop();
+    }
+  }
 
   DeliveryJob? _job(DeliveryState s) {
     for (final j in s.mine) {
@@ -84,6 +179,17 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
               ],
               const SizedBox(height: 12),
               _missingBar(),
+              if (_error.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(_error,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontFamily: 'Tajawal',
+                        fontSize: 12.5,
+                        height: 1.4,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFB3352B))),
+              ],
               const SizedBox(height: 18),
               SizedBox(
                 height: 54,
@@ -94,11 +200,15 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
                   ),
-                  onPressed: allChecked ? () => Navigator.of(context).pop() : null,
+                  onPressed: allChecked && !_busy ? () => _confirm(job) : null,
                   child: Text(
-                    lines.isEmpty
-                        ? 'مفيش أصناف في التوصيلة'
-                        : 'أكّد الاستلام — ${lines.length} صنف',
+                    _busy
+                        ? 'بنسجل خروج الطلب…'
+                        : lines.isEmpty
+                            ? 'مفيش أصناف في التوصيلة'
+                            : job.dispatched
+                                ? 'افتح التوصيلة'
+                                : 'أكّد الاستلام — ${lines.length} صنف',
                     style: TextStyle(
                         fontFamily: 'Tajawal',
                         fontSize: 16,
