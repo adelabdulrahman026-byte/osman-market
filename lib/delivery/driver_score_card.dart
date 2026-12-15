@@ -148,9 +148,14 @@ class DriverScore {
 }
 
 class DriverScoreCard extends StatelessWidget {
-  const DriverScoreCard({super.key, required this.score});
+  const DriverScoreCard({super.key, required this.score, this.unavailableReason});
 
   final DriverScore? score;
+
+  /// Set when the last read of the score failed. The card then says it could
+  /// not load the rating, because a card that vanishes reads as a missing
+  /// feature and a card that lies reads worse.
+  final String? unavailableReason;
 
   /// The card itself, so the empty state and the full card cannot drift apart.
   Widget _shell({required List<Widget> children}) => Container(
@@ -181,8 +186,10 @@ class DriverScoreCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   color: kInk)),
           const SizedBox(height: 8),
-          const Text('مفيش تقييم لسه، التقييم بيظهر بعد أول توصيلة',
-              style: TextStyle(
+          Text(unavailableReason == null
+              ? 'مفيش تقييم لسه، التقييم بيظهر بعد أول توصيلة'
+              : 'مش عارفين نقرأ تقييمك دلوقتي، جرّب تفتح الصفحة تاني',
+              style: const TextStyle(
                   fontFamily: 'Tajawal',
                   fontSize: 13.5,
                   height: 1.5,

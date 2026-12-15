@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -28,6 +30,9 @@ class DeliveryNav {
         nav.popUntil((r) => r.isFirst);
         return;
       case DeliveryTab.account:
+        // The page shows live state, so the read has to happen when he opens
+        // it; nothing else refreshes while he sits on this tab.
+        unawaited(s.refresh());
         nav.push(MaterialPageRoute(
           builder: (_) => DeliveryAccountPage(
             name: s.driverName,

@@ -355,6 +355,10 @@ class DeliveryState extends ChangeNotifier {
   /// server answers, and the card draws nothing rather than a zero.
   DriverScore? score;
 
+  /// Why the score could not be read, when it could not. Null when the last
+  /// read worked. The account page shows it instead of drawing nothing.
+  String? scoreError;
+
   /// The shop owner's number, taken from the store row in the payload. Empty
   /// until an order carries one, and the account page hides the button then.
   String supportPhone = '';
@@ -543,11 +547,25 @@ class DeliveryState extends ChangeNotifier {
     if (scoreClient != null) {
       try {
         final raw = await scoreClient.rpc('driver_score_me');
-        if (raw is Map) {
-          score = DriverScore.fromJson(Map<String, dynamic>.from(raw));
+        // A function declared RETURNS TABLE comes back from PostgREST as a JSON
+        // array with one row, not as an object, so both shapes are read. The
+        // old code accepted only a Map and therefore silently kept the score
+        // null for a payload it had actually received.
+        final row = raw is Map
+            ? raw
+            : (raw is List && raw.isNotEmpty && raw.first is Map
+                ? raw.first
+                : null);
+        if (row != null) {
+          score = DriverScore.fromJson(Map<String, dynamic>.from(row));
+          scoreError = null;
+        } else {
+          scoreError = 'unexpected payload: ${raw.runtimeType}';
         }
-      } catch (_) {
-        // A score that cannot be read must not take the whole refresh down.
+      } catch (e) {
+        // A score that cannot be read must not take the whole refresh down, but
+        // it must not vanish silently either: the card says it could not load.
+        scoreError = e.toString();
       }
     }
     // His own row, not the shop's. Everything the account page says about him

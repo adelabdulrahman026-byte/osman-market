@@ -57,11 +57,7 @@ class DeliveryAccountPage extends StatelessWidget {
   final VoidCallback? onTrips;
   final VoidCallback? onEarnings;
 
-  /// The batch and the bonus, right under the score card. Drawn even with no
-  /// payload: the card says why it is empty instead of disappearing, which is
-  /// what a captain reads as a missing feature.
-  List<Widget> _batchAndBonus() =>
-      [const SizedBox(height: 12), BatchBonusCard(score: score)];
+
 
   /// His own name, from his own profile row when the app has it, and from the
   /// parameter when it does not (a render with fixtures).
@@ -107,9 +103,24 @@ class DeliveryAccountPage extends StatelessWidget {
                   child: Column(children: [
                     _vehicleCard(),
                     const SizedBox(height: 12),
-                    DriverScoreCard(score: score),
-                    ..._batchAndBonus(),
-                    if (score != null) const SizedBox(height: 12),
+                    // Live state, not the value captured when the tab was
+                    // tapped: a score the server has since changed must show
+                    // without a restart.
+                    ListenableBuilder(
+                      listenable: DeliveryState.instance,
+                      builder: (context, _) {
+                        final live = DeliveryState.instance.score ?? score;
+                        return Column(children: [
+                          DriverScoreCard(
+                              score: live,
+                              unavailableReason:
+                                  DeliveryState.instance.scoreError),
+                          const SizedBox(height: 12),
+                          BatchBonusCard(score: live),
+                          const SizedBox(height: 12),
+                        ]);
+                      },
+                    ),
                     DriverPapersBanner(
                       licenceExpiry: _licence,
                       motoLicenceExpiry: _motoLicence,
