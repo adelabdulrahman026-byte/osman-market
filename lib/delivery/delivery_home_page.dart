@@ -546,7 +546,9 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
     return '$h:$m ${t.hour < 12 ? 'ص' : 'م'}';
   }
 
-  Widget _navBar(DeliveryState s) {
+  /// The earnings screen, from the bar and from the account page, with the same
+  /// numbers in both.
+  void _openEarnings(DeliveryState s) {
     final waiting = s.earningsWaitingBranch > 0;
     final inHand = s.earningsInHand > 0;
     final state = waiting
@@ -559,6 +561,23 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
         : inHand
             ? s.earningsInHand
             : 0.0;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => DeliveryEarningsPage(
+        driverName: s.driverName,
+        branchName: '',
+        todayTotal: s.todayEarnings,
+        last7Total: s.earningsWeekTotal,
+        bars: s.earningsWeek,
+        cashState: state,
+        cashTotal: cash,
+        cashDeliveries: s.mine
+            .where((j) => j.paymentMethod == 'cash' && j.deliveredAt != null)
+            .length,
+      ),
+    ));
+  }
+
+  Widget _navBar(DeliveryState s) {
     return Container(
       padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
       decoration: const BoxDecoration(
@@ -572,25 +591,17 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
               name: DeliveryState.instance.driverName,
               phone: '',
               score: DeliveryState.instance.score,
+              // The account page draws the same three tabs. Without these the
+              // tabs there did nothing at all: the page takes its destinations
+              // as callbacks, and this push was handing it none.
+              onEarnings: () => _openEarnings(DeliveryState.instance),
+              onTrips: () => Navigator.of(context).popUntil((r) => r.isFirst),
+              onLogout: () => DeliveryState.instance.logout(),
             ),
           ));
         }),
-        _navTab('الأرباح', Icons.account_balance_wallet_outlined, false, () {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => DeliveryEarningsPage(
-              driverName: DeliveryState.instance.driverName,
-              branchName: '',
-              todayTotal: s.todayEarnings,
-              last7Total: s.earningsWeekTotal,
-              bars: s.earningsWeek,
-              cashState: state,
-              cashTotal: cash,
-              cashDeliveries: s.mine
-                  .where((j) => j.paymentMethod == 'cash' && j.deliveredAt != null)
-                  .length,
-            ),
-          ));
-        }),
+        _navTab('الأرباح', Icons.account_balance_wallet_outlined, false,
+            () => _openEarnings(s)),
         _navTab('التوصيلات', Icons.route_outlined, true, null),
       ]),
     );
