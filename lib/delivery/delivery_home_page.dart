@@ -161,10 +161,14 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                       // on gets one slim line, not a second full card: two full
                       // cards at once is two things to read in sixty seconds.
                       _slimBar(current),
-                    ] else ...[
+                    ] else
                       _sheet(current: current, next: next),
-                      if (current == null && s.offer == null) _navBar(s),
-                    ],
+                    // The bar belongs to the screen, not to the sheet: he is on
+                    // a trip most of the day, and his money and his papers are
+                    // not things he should lose access to until the trip ends.
+                    // It is the last child, so the sheet sits on top of it and
+                    // never covers it.
+                    _navBar(s),
                   ],
                 ),
               ),
@@ -245,8 +249,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
             BoxShadow(color: Color(0x140A1433), blurRadius: 24, offset: Offset(0, -6))
           ],
         ),
-        padding: EdgeInsets.fromLTRB(
-            18, 10, 18, 18 + MediaQuery.viewPaddingOf(context).bottom),
+        // No bottom inset: the nav bar under this sheet owns the bottom edge.
+        padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -381,8 +385,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
             BoxShadow(color: Color(0x140A1433), blurRadius: 18, offset: Offset(0, -4))
           ],
         ),
-        padding: EdgeInsets.fromLTRB(
-            16, 10, 16, 12 + MediaQuery.viewPaddingOf(context).bottom),
+        // No bottom inset: the nav bar under this bar owns the bottom edge.
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
         child: current == null
             ? const Text('مفيش توصيلة شغالة',
                 style: TextStyle(
