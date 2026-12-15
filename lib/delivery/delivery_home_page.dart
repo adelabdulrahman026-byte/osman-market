@@ -127,6 +127,12 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
     }
   }
 
+  /// The three problem buttons on the trip sheet write one complaints row.
+  /// The sheet waits on this: null means the row landed, a sentence means the
+  /// branch was not told and is what he sees in red.
+  Future<String?> _reportProblem(String orderId, String problem) =>
+      DeliveryState.instance.reportProblem(orderId, problem);
+
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -361,13 +367,19 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   ),
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => current.dispatched
-                          ? DeliveryTripScreen(job: current)
+                          ? DeliveryTripScreen(
+                              job: current,
+                              onProblem: (problem) =>
+                                  _reportProblem(current.id, problem),
+                            )
                           : DeliveryPickupPage(
                               jobId: current.id,
                               onDispatched: (job) => Navigator.of(context)
                                   .pushReplacement(MaterialPageRoute(
-                                      builder: (_) =>
-                                          DeliveryTripScreen(job: job))),
+                                      builder: (_) => DeliveryTripScreen(
+                                          job: job,
+                                          onProblem: (problem) =>
+                                              _reportProblem(job.id, problem)))),
                             ))),
                   child: Text(
                       current.dispatched ? 'افتح التوصيلة' : 'استلم من الفرع',
@@ -454,7 +466,11 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   TextButton(
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => current.dispatched
-                            ? DeliveryTripScreen(job: current)
+                            ? DeliveryTripScreen(
+                                job: current,
+                                onProblem: (problem) =>
+                                    _reportProblem(current.id, problem),
+                              )
                             : DeliveryPickupPage(jobId: current.id))),
                     style: TextButton.styleFrom(
                         foregroundColor: kBlue,

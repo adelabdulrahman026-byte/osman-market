@@ -41,6 +41,7 @@ class DriverScore {
     required this.minOrders,
     required this.windowDays,
     required this.parts,
+    this.needsMore,
   });
 
   final double? score;
@@ -50,8 +51,13 @@ class DriverScore {
   final int windowDays;
   final List<DriverScorePart> parts;
 
+  /// How many more finished orders the engine says he needs, straight from
+  /// needs_more_orders. Null when the payload did not carry it, and then
+  /// [remaining] works it out from the two counts.
+  final int? needsMore;
+
   bool get hasScore => score != null;
-  int get remaining => (minOrders - resolvedCount).clamp(0, 99);
+  int get remaining => needsMore ?? (minOrders - resolvedCount).clamp(0, 99);
 
   /// Reads the jsonb `driver_score_me()` returns. Missing keys are tolerated:
   /// the card then shows the "not enough orders" state instead of a wrong one.
@@ -78,8 +84,18 @@ class DriverScore {
     return DriverScore(
       score: (row['score'] as num?)?.toDouble(),
       tierLabel: (row['batch_label'] as String?)?.trim(),
-      resolvedCount: (row['resolved_count'] as num?)?.toInt() ?? 0,
-      minOrders: (row['min_orders_for_score'] as num?)?.toInt() ?? 0,
+      // The engine counts finished deliveries as delivered_count and says how
+      // many are still missing in needs_more_orders. This used to read
+      // resolved_count, a key the engine never sends, so the card subtracted
+      // whatever else it could find and said «محتاج 4» while the server said
+      // one.
+      resolvedCount: (row['delivered_count'] as num?)?.toInt() ??
+          (row['resolved_count'] as num?)?.toInt() ??
+          0,
+      minOrders: (row['min_orders_for_score'] as num?)?.toInt() ??
+          (row['min_orders'] as num?)?.toInt() ??
+          0,
+      needsMore: (row['needs_more_orders'] as num?)?.toInt(),
       windowDays: (row['window_days'] as num?)?.toInt() ?? 28,
       parts: parts,
     );

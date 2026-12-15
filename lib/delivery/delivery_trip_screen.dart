@@ -21,19 +21,16 @@ class DeliveryTripScreen extends StatefulWidget {
     super.key,
     required this.job,
     this.onBack,
-    this.onCall,
-    this.onChat,
-    this.onCopyNote,
     this.onProblem,
     this.onDelivered,
   });
 
   final DeliveryJob job;
   final VoidCallback? onBack;
-  final VoidCallback? onCall;
-  final VoidCallback? onChat;
-  final VoidCallback? onCopyNote;
-  final void Function(String problem)? onProblem;
+
+  /// Passed straight to the sheet's three problem buttons. Null keeps the
+  /// section off the sheet rather than drawing buttons that do nothing.
+  final Future<String?> Function(String problem)? onProblem;
   final VoidCallback? onDelivered;
 
   @override
@@ -205,9 +202,6 @@ class _TripScreenState extends State<DeliveryTripScreen> {
             ),
             DeliveryTripSheet(
               job: widget.job,
-              onCall: widget.onCall,
-              onChat: widget.onChat,
-              onCopyNote: widget.onCopyNote,
               onProblem: widget.onProblem,
               onDelivered: widget.onDelivered ?? _openProof,
             ),

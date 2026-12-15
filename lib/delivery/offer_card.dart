@@ -243,13 +243,16 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
             ),
           ),
           const SizedBox(height: 14),
-          Text(job?.zone ?? 'منطقة غير معروفة',
+          // The order's own zone once it is here. Until then the card says it
+          // is fetching: «منطقة غير معروفة» was never a fact about the order,
+          // only a payload the card had not received.
+          Text(_zoneText(job),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                   fontFamily: 'Tajawal',
-                  fontSize: 32,
+                  fontSize: job == null ? 19 : 32,
                   fontWeight: FontWeight.w800,
-                  color: kInk)),
+                  color: job == null ? kMuted : kInk)),
           if (_loadLine != null) ...[
             const SizedBox(height: 6),
             Text(_loadLine!,
@@ -293,13 +296,22 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
                       color: kInkSoft)),
             ],
           ),
-          const SizedBox(height: 4),
-          Text(cash ? 'تحصيل كاش عند التسليم' : 'مدفوع بالفعل — مفيش كاش',
-              style: const TextStyle(
-                  fontFamily: 'Tajawal',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFFA8B1C4))),
+          // Cash is a claim about the order, so it is only drawn once the order
+          // is here, with the amount he will actually collect. With no order the
+          // old card said «مدفوع بالفعل» over a cash order, which is the one
+          // line a captain must never be wrong on.
+          if (job != null) ...[
+            const SizedBox(height: 4),
+            Text(
+                cash
+                    ? 'تحصيل كاش ${_money(job.cashToCollect)} ج.م عند التسليم'
+                    : 'مدفوع بالفعل — مفيش كاش',
+                style: const TextStyle(
+                    fontFamily: 'Tajawal',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFFA8B1C4))),
+          ],
           const SizedBox(height: 16),
           _swipeTrack(),
           const SizedBox(height: 12),
@@ -321,6 +333,17 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
       ),
     );
   }
+
+  /// The zone line: the order's own zone once it is here, and a plain
+  /// statement that it is still coming until then.
+  String _zoneText(DeliveryJob? job) {
+    if (job == null) return 'بنجيب تفاصيل الطلب…';
+    final zone = job.zone.trim();
+    return zone.isEmpty ? 'منطقة غير محددة' : zone;
+  }
+
+  static String _money(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   Widget _swipeTrack() {
     final max = _trackWidth - _trackHeight;

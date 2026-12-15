@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme.dart';
 import 'state.dart';
@@ -7,29 +8,32 @@ import 'state.dart';
 /// customer, what he ordered, the cash on the doorstep, and the three things
 /// that can go wrong on the way.
 ///
-/// It is a sheet and not a page so the map keeps the top of the screen. Every
-/// action here is a callback the screen owns; nothing in this file talks to the
-/// network, so a render of it is the real thing and not a mock.
+/// It is a sheet and not a page so the map keeps the top of the screen. Nothing
+/// in this file talks to the network, so a render of it is the real thing and
+/// not a mock. The two things it does do are the two the captain needs at a
+/// door: dial the number printed on the button, and report a problem. Both are
+/// absent rather than inert when the order gives them nothing to act on.
+///
+/// The problem buttons are the one part that waits on an answer. They are a
+/// write, so the section owns its own sending state: it locks itself the moment
+/// a row lands so a second tap cannot write twice, and it says in red when the
+/// branch was not told. With no onProblem the whole section is not drawn, since
+/// a button that does nothing is worse than no button.
 class DeliveryTripSheet extends StatelessWidget {
   const DeliveryTripSheet({
     super.key,
     required this.job,
-    this.onCall,
-    this.onChat,
-    this.onCopyNote,
     this.onProblem,
     this.onDelivered,
     this.statusLabel = 'في الطريق للعميل',
   });
 
   final DeliveryJob job;
-  final VoidCallback? onCall;
-  final VoidCallback? onChat;
-  final VoidCallback? onCopyNote;
 
   /// «العميل مش بيرد», «العنوان غلط», «مش لاقي المكان». The screen decides what
-  /// each one does; the sheet only reports which was tapped.
-  final void Function(String problem)? onProblem;
+  /// each one does. Null means the branch was told and the row is written; a
+  /// sentence means it was not, and that sentence is what the sheet shows.
+  final Future<String?> Function(String problem)? onProblem;
   final VoidCallback? onDelivered;
   final String statusLabel;
 
@@ -67,7 +71,7 @@ class DeliveryTripSheet extends StatelessWidget {
           const SizedBox(height: 14),
           _statusRow(),
           const SizedBox(height: 12),
-          _customerRow(),
+          _customerRow(context),
           if (job.note.trim().isNotEmpty) ...[
             const SizedBox(height: 12),
             _noteBox(),
@@ -90,13 +94,10 @@ class DeliveryTripSheet extends StatelessWidget {
             const SizedBox(height: 14),
             _cashBox(),
           ],
-          const SizedBox(height: 14),
-          Text('حاجة غلط؟',
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                  color: kMuted, fontSize: 12, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          _problemChips(),
+          if (onProblem != null) ...[
+            const SizedBox(height: 14),
+            _ProblemChips(onProblem: onProblem!),
+          ],
           const SizedBox(height: 14),
           _deliverButton(),
         ],
@@ -137,63 +138,91 @@ class DeliveryTripSheet extends StatelessWidget {
         ),
       ]);
 
-  Widget _customerRow() => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _roundButton(Icons.call_outlined, onCall),
-          const SizedBox(width: 8),
-          _roundButton(Icons.chat_bubble_outline_rounded, onChat),
+  /// The customer, and the one control that always works: the number he will
+  /// dial, on the button that dials it. With no number on the order neither the
+  /// button nor the number is drawn, because a call button with nothing behind
+  /// it is the bug this build is fixing.
+  Widget _customerRow(BuildContext context) {
+    final phone = job.customerPhone.trim();
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (phone.isNotEmpty) ...[
+          _callButton(context, phone),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(job.customerName,
-                    textAlign: TextAlign.right,
+        ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(job.customerName,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                      color: kInk,
+                      fontSize: 23,
+                      fontWeight: FontWeight.w800,
+                      height: 1.2)),
+              const SizedBox(height: 4),
+              Text(job.addressText,
+                  textAlign: TextAlign.right,
+                  style: const TextStyle(
+                      color: kMuted,
+                      fontSize: 14,
+                      height: 1.45,
+                      fontWeight: FontWeight.w500)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _callButton(BuildContext context, String phone) => Material(
+        color: const Color(0xFFF1F4FA),
+        borderRadius: BorderRadius.circular(24),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => _callCustomer(context, phone),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.call_outlined, color: kBlue, size: 20),
+              const SizedBox(width: 8),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(phone,
                     style: const TextStyle(
                         color: kInk,
-                        fontSize: 23,
-                        fontWeight: FontWeight.w800,
-                        height: 1.2)),
-                const SizedBox(height: 4),
-                Text(job.addressText,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                        color: kMuted,
-                        fontSize: 14,
-                        height: 1.45,
-                        fontWeight: FontWeight.w500)),
-                if (job.customerPhone.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(job.customerPhone,
-                        textAlign: TextAlign.right,
-                        style: const TextStyle(
-                            color: kInkSoft,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: .5)),
-                  ),
-                ],
-              ],
-            ),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .4)),
+              ),
+            ]),
           ),
-        ],
-      );
-
-  Widget _roundButton(IconData icon, VoidCallback? onTap) => Material(
-        color: const Color(0xFFF1F4FA),
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-              width: 46,
-              height: 46,
-              child: Icon(icon, color: kBlue, size: 22)),
         ),
       );
+
+  /// Dials the number printed on the button. Nothing claims the call happened
+  /// unless the dialer actually opened: when it did not, he gets the number in
+  /// a snack bar and can dial it from the phone himself.
+  Future<void> _callCustomer(BuildContext context, String phone) async {
+    final uri = Uri.tryParse('tel:$phone');
+    var opened = false;
+    if (uri != null) {
+      try {
+        // A dialer that never answers must not leave the button looking like it
+        // worked. The wait is bounded, and running out of it is the same
+        // failure as a dialer that refused to open.
+        opened = await launchUrl(uri).timeout(const Duration(seconds: 4));
+      } catch (_) {
+        opened = false;
+      }
+    }
+    if (opened || !context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('مقدرناش نفتح الاتصال. رقم العميل: $phone'),
+    ));
+  }
 
   Widget _noteBox() => Container(
         padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
@@ -268,55 +297,6 @@ class DeliveryTripSheet extends StatelessWidget {
           ]),
         ]),
       );
-
-  Widget _problemChips() {
-    const problems = <(String, IconData)>[
-      ('العميل مش بيرد', Icons.call_outlined),
-      ('العنوان غلط', Icons.place_outlined),
-      ('مش لاقي المكان', Icons.my_location_rounded),
-    ];
-    return Row(
-      children: [
-        for (var i = 0; i < problems.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: onProblem == null
-                    ? null
-                    : () => onProblem!(problems[i].$1),
-                child: Container(
-                  height: 46,
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  decoration: BoxDecoration(
-                      border: Border.all(color: kLine),
-                      borderRadius: BorderRadius.circular(14)),
-                  child: Center(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(problems[i].$2, color: kMuted, size: 15),
-                        const SizedBox(width: 5),
-                        Text(problems[i].$1,
-                            maxLines: 1,
-                            style: const TextStyle(
-                                color: kInk,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600)),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
 
   Widget _deliverButton() => SizedBox(
         height: 56,
@@ -432,4 +412,143 @@ class TripNavChip extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// The three things that can go wrong on the doorstep, and the one write in
+/// this sheet.
+///
+/// It is its own widget so the sheet stays a render: the sending state, the
+/// lock after a successful row and the red line after a failed one live here,
+/// next to the buttons that cause them.
+class _ProblemChips extends StatefulWidget {
+  const _ProblemChips({required this.onProblem});
+
+  final Future<String?> Function(String problem) onProblem;
+
+  @override
+  State<_ProblemChips> createState() => _ProblemChipsState();
+}
+
+class _ProblemChipsState extends State<_ProblemChips> {
+  /// The labels are the whole reason the merchant can read a complaint: they
+  /// go to complaints.reason exactly as he sees them here.
+  static const _problems = <(String, IconData)>[
+    ('العميل مش بيرد', Icons.call_outlined),
+    ('العنوان غلط', Icons.place_outlined),
+    ('مش لاقي المكان', Icons.my_location_rounded),
+  ];
+
+  bool _sending = false;
+  bool _sent = false;
+  String? _error;
+
+  static const _red = Color(0xFFB3352B);
+  static const _green = Color(0xFF08795A);
+
+  Future<void> _send(String problem) async {
+    // A tap that arrives while the first one is in flight, or after a row has
+    // already been written, does nothing at all.
+    if (_sending || _sent) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    String? error;
+    try {
+      error = await widget.onProblem(problem);
+    } catch (_) {
+      error = 'مقدرناش نبلّغ الفرع — البلاغ ماوصلش.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      if (error == null) {
+        _sent = true;
+      } else {
+        _error = error;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locked = _sending || _sent;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('حاجة غلط؟',
+            textAlign: TextAlign.right,
+            style: TextStyle(
+                color: kMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Row(
+          children: [
+            for (var i = 0; i < _problems.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(child: _chip(i, locked)),
+            ],
+          ],
+        ),
+        if (_sending) ...[
+          const SizedBox(height: 8),
+          const Text('بنبلّغ الفرع…',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  color: kMuted, fontSize: 12, fontWeight: FontWeight.w600)),
+        ],
+        if (_sent) ...[
+          const SizedBox(height: 8),
+          const Text('الفرع اتبلّغ.',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                  color: _green, fontSize: 12.5, fontWeight: FontWeight.w700)),
+        ],
+        if (_error != null) ...[
+          const SizedBox(height: 8),
+          Text(_error!,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                  color: _red,
+                  fontSize: 12.5,
+                  height: 1.4,
+                  fontWeight: FontWeight.w700)),
+        ],
+      ],
+    );
+  }
+
+  Widget _chip(int i, bool locked) {
+    final (label, icon) = _problems[i];
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: locked ? null : () => _send(label),
+        child: Container(
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+              border: Border.all(color: kLine),
+              borderRadius: BorderRadius.circular(14)),
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icon, color: locked ? const Color(0xFFB9C2D2) : kMuted,
+                    size: 15),
+                const SizedBox(width: 5),
+                Text(label,
+                    maxLines: 1,
+                    style: TextStyle(
+                        color: locked ? kMuted : kInk,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

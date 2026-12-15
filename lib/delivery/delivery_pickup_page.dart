@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme.dart';
 import 'state.dart';
@@ -153,6 +154,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
         }
         final lines = job.lines;
         final allChecked = lines.isNotEmpty && _checked.length == lines.length;
+        final branchBar = _branchBar(job);
         return Scaffold(
           backgroundColor: kBg,
           appBar: AppBar(
@@ -177,8 +179,10 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                 const SizedBox(height: 12),
                 _cashCard(job),
               ],
-              const SizedBox(height: 12),
-              _missingBar(),
+              if (branchBar != null) ...[
+                const SizedBox(height: 12),
+                branchBar,
+              ],
               if (_error.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Text(_error,
@@ -428,27 +432,67 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
         ),
       );
 
-  Widget _missingBar() => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-            color: const Color(0xFFEAF1FF),
-            borderRadius: BorderRadius.circular(14)),
-        child: Row(
-          children: const [
-            Text('فيه حاجة ناقصة؟',
-                style: TextStyle(
-                    fontFamily: 'Tajawal',
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                    color: kInkSoft)),
-            Spacer(),
-            Text('بلّغ الفرع قبل ما تمشي',
-                style: TextStyle(
-                    fontFamily: 'Tajawal',
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: kBlue)),
-          ],
+  /// «فيه حاجة ناقصة؟ بلّغ الفرع قبل ما تمشي»: the branch's own number, dialed.
+  ///
+  /// The number is store.phone, which every order already carries. A shop with
+  /// no number on its row draws nothing here: the line exists to make a call,
+  /// and a line that cannot make one is the dead control this replaces.
+  Widget? _branchBar(DeliveryJob job) {
+    final phone = job.storePhone.trim();
+    if (phone.isEmpty) return null;
+    return Material(
+      color: const Color(0xFFEAF1FF),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => _callBranch(phone),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.call_rounded, size: 18, color: kBlue),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('فيه حاجة ناقصة؟ بلّغ الفرع قبل ما تمشي',
+                    style: TextStyle(
+                        fontFamily: 'Tajawal',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: kInkSoft)),
+              ),
+              const SizedBox(width: 8),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(phone,
+                    style: const TextStyle(
+                        fontFamily: 'Tajawal',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: kBlue)),
+              ),
+            ],
+          ),
         ),
-      );
+      ),
+    );
+  }
+
+  /// Dials the branch. Nothing claims the call landed unless the dialer opened:
+  /// when it does not, he gets the number in the error line and can dial it
+  /// himself, which is the only honest thing to show at that point.
+  Future<void> _callBranch(String phone) async {
+    final uri = Uri.tryParse('tel:$phone');
+    var opened = false;
+    if (uri != null) {
+      try {
+        // Same rule as the call button on the trip sheet: a dialer that never
+        // answers is a failure, not a wait he has to sit through.
+        opened = await launchUrl(uri).timeout(const Duration(seconds: 4));
+      } catch (_) {
+        opened = false;
+      }
+    }
+    if (!mounted || opened) return;
+    _fail('مقدرناش نفتح الاتصال. رقم الفرع: $phone');
+  }
 }

@@ -324,6 +324,12 @@ class DeliveryState extends ChangeNotifier {
   List<DeliveryJob> available = [];
   List<DeliveryJob> mine = [];
 
+  /// The order behind the open offer, when my-orders sends it along. An offered
+  /// order is not in [mine] until he accepts it, so the card reads its zone and
+  /// its cash from here; null means the payload did not carry it, and the card
+  /// says it is still fetching instead of filling the gap with a guess.
+  DeliveryJob? offeredJob;
+
   /// The offer waiting for an answer, if any. One at a time.
   DriverOffer? offer;
   /// Today's earnings as the server reports them: the captain's own day, and
@@ -376,7 +382,13 @@ class DeliveryState extends ChangeNotifier {
   bool authReady = false;
   bool loading = false;
   String? lastError;
-  String driverName = 'كابتن عثمان';
+
+  /// His own name and his own number, from his own profile row. Both start
+  /// empty, and an empty one is drawn as nothing: the old default was
+  /// «كابتن عثمان», the shop's name with a captain's prefix, and that is
+  /// exactly what the account page used to print as if it were his.
+  String driverName = '';
+  String driverPhone = '';
 
   /// Available-order ids the app already rang about.
   final Set<String> _knownAvailableIds = {};
@@ -415,6 +427,10 @@ class DeliveryState extends ChangeNotifier {
 
   Future<void> logout() async {
     _stopPolling();
+    // His identity does not outlive his session: the next captain on this phone
+    // must not see the last one's name while the first refresh is in flight.
+    driverName = '';
+    driverPhone = '';
     DriverSafetyService.instance.syncActive(orderId: null);
     SpeedNudge.instance.stop();
     await SupabaseService.instance.client?.auth.signOut();
@@ -503,6 +519,12 @@ class DeliveryState extends ChangeNotifier {
       for (final row in (result['mine'] as List? ?? const []))
         if (row is Map) DeliveryJob.fromRow(Map<String, dynamic>.from(row)),
     ];
+    // The offered order comes next to `mine`, never inside it: it is not his
+    // until he accepts it, and a row in that list would draw it as his.
+    final offeredRow = result['offer_order'];
+    offeredJob = offeredRow is Map
+        ? DeliveryJob.fromRow(Map<String, dynamic>.from(offeredRow))
+        : null;
     final earn = result['earnings'];
     if (earn is Map) {
       double amount(Object? v) => (v is num) ? v.toDouble() : 0;
@@ -526,6 +548,28 @@ class DeliveryState extends ChangeNotifier {
         }
       } catch (_) {
         // A score that cannot be read must not take the whole refresh down.
+      }
+    }
+    // His own row, not the shop's. Everything the account page says about him
+    // comes from here: the store's name and the merchant's number were on that
+    // page because these two were never read from anywhere.
+    final ownId = supabase.userId;
+    final ownClient = supabase.client;
+    if (ownId != null && ownClient != null) {
+      try {
+        final own = await ownClient
+            .from('profiles')
+            .select('name, phone')
+            .eq('id', ownId)
+            .maybeSingle();
+        if (own != null) {
+          final ownName = (own['name'] ?? '').toString().trim();
+          if (ownName.isNotEmpty) driverName = ownName;
+          final ownPhone = (own['phone'] ?? '').toString().trim();
+          if (ownPhone.isNotEmpty) driverPhone = ownPhone;
+        }
+      } catch (_) {
+        // A profile that cannot be read must not take the refresh down.
       }
     }
     for (final job in mine) {
@@ -574,7 +618,11 @@ class DeliveryState extends ChangeNotifier {
       if (row == null) return null;
       final orderId = row['order_id'] as String;
       DeliveryJob? job;
-      for (final candidate in [...available, ...mine]) {
+      for (final candidate in [
+        if (offeredJob != null) offeredJob!,
+        ...available,
+        ...mine,
+      ]) {
         if (candidate.id == orderId) {
           job = candidate;
           break;
@@ -597,6 +645,7 @@ class DeliveryState extends ChangeNotifier {
   void clearOffer() {
     if (offer == null) return;
     offer = null;
+    offeredJob = null;
     notifyListeners();
   }
 
@@ -668,6 +717,9 @@ class DeliveryState extends ChangeNotifier {
   void _seedDemoJobs() {
     DeliveryJob job(Map<String, dynamic> row) => DeliveryJob.fromRow(row);
     final now = DateTime.now();
+    // Demo mode has no profile row to read, and an empty header reads as a bug.
+    driverName = 'كابتن تجريبي';
+    driverPhone = '01000000000';
     available = [
       job({
         'id': 'demo-job-1',
@@ -811,6 +863,45 @@ class DeliveryState extends ChangeNotifier {
       return 'الطلب اتاخد من كابتن تاني قبل كده. حدّث القايمة.';
     }
     return 'مقدرناش نستلم الطلب. حدّث القايمة وجرّب تاني.';
+  }
+
+  /// The body this app sends when a captain reports a problem on the road.
+  /// One place, so the row the server writes (phone, kind, reason, order_code)
+  /// has a single source in the app and a test can read it without a network.
+  static Map<String, dynamic> problemRequest(String orderId, String problem) =>
+      {'order_id': orderId, 'problem': problem};
+
+  /// Tells the branch something went wrong on this order: the customer is not
+  /// answering, the address is wrong, or he cannot find the place.
+  ///
+  /// Returns null when the row landed, or a sentence for the sheet when it did
+  /// not. A captain standing outside a building must never read a success that
+  /// did not happen, so every failure path here returns words, not null.
+  ///
+  /// [send] is the transport. A test passes a fake and reads the exact body;
+  /// the app leaves it null and goes through delivery/report-problem.
+  Future<String?> reportProblem(
+    String orderId,
+    String problem, {
+    Future<Map<String, dynamic>?> Function(Map<String, dynamic> body)? send,
+  }) async {
+    if (orderId.isEmpty) return 'الطلب مش معروف — البلاغ ماوصلش للفرع.';
+    try {
+      final body = problemRequest(orderId, problem);
+      final Map<String, dynamic>? result;
+      if (send != null) {
+        result = await send(body);
+      } else {
+        final supabase = SupabaseService.instance;
+        if (!supabase.isReady) return 'السيرفر مش متصل — البلاغ ماوصلش للفرع.';
+        result = await supabase.invoke('delivery/report-problem', body);
+      }
+      if (result?['ok'] == true) return null;
+      return 'مقدرناش نبلّغ الفرع — البلاغ ماوصلش. جرّب تاني.';
+    } catch (error) {
+      debugPrint('report-problem failed: $error');
+      return 'مقدرناش نبلّغ الفرع — البلاغ ماوصلش. جرّب تاني.';
+    }
   }
 
   /// Returns an error message or null on success.

@@ -14,8 +14,8 @@ import 'driver_score_card.dart';
 class DeliveryAccountPage extends StatelessWidget {
   const DeliveryAccountPage({
     super.key,
-    required this.name,
-    required this.phone,
+    this.name = '',
+    this.phone = '',
     this.photo,
     this.vehicleName = '',
     this.plate = '',
@@ -33,6 +33,10 @@ class DeliveryAccountPage extends StatelessWidget {
     this.onEarnings,
   });
 
+  /// His own name and number. Both are only the preview's fallback: the page
+  /// draws them from DeliveryState when it has them, because this is the one
+  /// screen where the shop's name and the shop's number must never appear as
+  /// if they were his.
   final String name;
   final String phone;
   final Widget? photo;
@@ -51,6 +55,21 @@ class DeliveryAccountPage extends StatelessWidget {
   final VoidCallback? onLogout;
   final VoidCallback? onTrips;
   final VoidCallback? onEarnings;
+
+  /// His own name, from his own profile row when the app has it, and from the
+  /// parameter when it does not (a render with fixtures).
+  String get _ownName {
+    final mine = DeliveryState.instance.driverName.trim();
+    return mine.isNotEmpty ? mine : name.trim();
+  }
+
+  /// His own number, never the shop's support line: that one has its own button
+  /// further down the page, and printing it here made the merchant's number
+  /// look like the captain's.
+  String get _ownPhone {
+    final mine = DeliveryState.instance.driverPhone.trim();
+    return mine.isNotEmpty ? mine : phone.trim();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -140,21 +159,23 @@ class DeliveryAccountPage extends StatelessWidget {
                           fontSize: 21,
                           fontWeight: FontWeight.w800)),
                   const Spacer(),
-                  Text(name,
+                  Text(_ownName,
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 24,
                           fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 4),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(phone,
-                        style: const TextStyle(
-                            color: Color(0xFFC7D0E0),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: .5)),
-                  ),
+                  if (_ownPhone.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(_ownPhone,
+                          style: const TextStyle(
+                              color: Color(0xFFC7D0E0),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: .5)),
+                    ),
+                  ],
                 ],
               ),
             ),
