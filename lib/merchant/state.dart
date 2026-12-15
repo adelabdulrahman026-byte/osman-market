@@ -998,11 +998,25 @@ class MerchantState extends ChangeNotifier {
       final order = orders[index].copyWith(status: OrderStatus.confirmed);
       orders[index] = order;
       if (order.paymentState == PaymentState.authorized) {
-        await PaymentService.instance.capture(
-          orderId: id,
-          reference: order.paymentReference,
-          amount: order.total,
-        );
+        if (order.isTestPayment) {
+          // No gateway behind a test order: the hold becomes the payment here,
+          // and the database syncs its own payments row from the order.
+          await SupabaseService.instance.update(
+            'orders',
+            {
+              'payment_state': 'captured',
+              'captured_at': DateTime.now().toUtc().toIso8601String(),
+            },
+            eqColumn: 'id',
+            eqValue: id,
+          );
+        } else {
+          await PaymentService.instance.capture(
+            orderId: id,
+            reference: order.paymentReference,
+            amount: order.total,
+          );
+        }
       }
     }
     await NotificationService.instance.cancelAlert(id.hashCode & 0x7fffffff);
@@ -1095,7 +1109,9 @@ class MerchantState extends ChangeNotifier {
       if (index < 0) return 'الطلب غير موجود';
       final order = orders[index].copyWith(status: OrderStatus.cancelled);
       orders[index] = order;
-      if (order.paymentState == PaymentState.authorized) {
+      // A test order holds nothing, so there is nothing to release.
+      if (order.paymentState == PaymentState.authorized &&
+          !order.isTestPayment) {
         await PaymentService.instance
             .voidHold(reference: order.paymentReference);
       }
