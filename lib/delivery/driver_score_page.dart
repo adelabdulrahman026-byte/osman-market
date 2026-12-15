@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
+import 'state.dart';
 
 /// The driver's own screen: whether he is available, his score and batch, his
 /// bonus progress and his earnings.
@@ -77,17 +78,12 @@ class _DriverScorePageState extends State<DriverScorePage> {
   Future<void> _toggleDuty(bool on) async {
     setState(() => _busy = true);
     try {
-      if (on) {
-        await _rpc('driver_shift_start');
-      } else {
-        await _rpc('driver_shift_end');
+      final error = await DeliveryState.instance.setOnline(on);
+      if (!mounted) return;
+      if (error != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
       }
       await _load();
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('مقدرناش نغيّر حالتك. جرب تاني')));
-      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -133,6 +129,7 @@ class _DriverScorePageState extends State<DriverScorePage> {
 
   Widget _dutyCard() {
     final started = _shift?['shift']?['started_at'];
+    final workMessage = DeliveryState.instance.workApprovalMessage;
     return AppCard(
       gradient: _onShift ? kMintGradient : kHeroGradient,
       padding: const EdgeInsets.all(18),
@@ -142,16 +139,16 @@ class _DriverScorePageState extends State<DriverScorePage> {
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(_onShift ? 'أنت متاح' : 'أنت غير متاح',
+                  Text(_onShift && workMessage == null ? 'أنت متاح' : 'أنت غير متاح',
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 18,
                           fontWeight: FontWeight.w900)),
                   const SizedBox(height: 4),
                   Text(
-                    _onShift
+                    workMessage ?? (_onShift
                         ? 'الشيفت بدأ ${started != null ? clockTime(DateTime.parse(started.toString()).toLocal()) : 'دلوقتي'}'
-                        : 'لما تبقى متاح، الطلبات تيجي عليك والشيفت يبدأ.',
+                        : 'لما تبقى متاح، الطلبات تيجي عليك والشيفت يبدأ.'),
                     style: const TextStyle(
                         color: Colors.white70, fontSize: 12, height: 1.5),
                   ),

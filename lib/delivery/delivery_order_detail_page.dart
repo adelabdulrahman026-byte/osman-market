@@ -17,7 +17,7 @@ import 'state.dart';
 import 'delivery_trip_page.dart';
 import 'safety/order_safety_card.dart';
 import '../models.dart';
-import 'ar_count.dart';
+import '../core/ar_count.dart';
 
 /// One delivery: scan every line's barcode before leaving the market, take
 /// the proof-of-pickup photo, dispatch, chat/call the customer, deliver.

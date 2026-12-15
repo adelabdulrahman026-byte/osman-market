@@ -3,6 +3,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 
 import '../core/theme.dart';
 import '../widgets/map_canvas.dart';
+import '../widgets/ui.dart' show AppCard;
 import 'delivery_pickup_page.dart';
 import 'delivery_bottom_bar.dart';
 import 'delivery_earnings_page.dart';
@@ -188,6 +189,15 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                         ],
                       ),
                       const SizedBox(height: 10),
+                      if (s.workApprovalMessage case final String message)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: AppCard(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(message,
+                              style: const TextStyle(color: kInk, height: 1.4)),
+                          ),
+                        ),
                       DriverPapersBanner(
                         licenceExpiry: s.licenceExpiry,
                         motoLicenceExpiry: s.motoLicenceExpiry,
@@ -245,7 +255,13 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           children: [
             Switch(
               value: s.isOnline,
-              onChanged: s.setOnline,
+              onChanged: s.changingDuty ? null : (value) async {
+                final error = await s.setOnline(value);
+                if (!mounted || error == null) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(error)),
+                );
+              },
               activeThumbColor: Colors.white,
               activeTrackColor: kMint,
               inactiveThumbColor: Colors.white,
@@ -253,7 +269,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             const SizedBox(width: 2),
-            Text(s.isOnline ? 'متصل' : 'مشغول',
+            Text(s.isOnline ? 'متصل' : s.workApprovalMessage != null ? 'غير متاح' : 'مشغول',
                 style: const TextStyle(
                     fontFamily: 'Tajawal',
                     fontSize: 13,

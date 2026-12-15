@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
-import 'ar_count.dart';
+import '../core/ar_count.dart';
 
 /// One component of the score, as the server computed it: the weight it carries
 /// and the value out of 100. A null value means the server had nothing to

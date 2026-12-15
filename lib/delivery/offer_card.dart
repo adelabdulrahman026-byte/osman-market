@@ -7,7 +7,7 @@ import '../core/theme.dart';
 import '../models.dart';
 import '../services/route_service.dart';
 import 'state.dart';
-import 'ar_count.dart';
+import '../core/ar_count.dart';
 
 /// The offer, as the driver meets it: a white sheet over the live map with the
 /// seconds he has left, what the trip is worth, and one swipe to take it.

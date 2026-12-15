@@ -6,7 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme.dart';
 import 'state.dart';
-import 'ar_count.dart';
+import '../core/ar_count.dart';
 
 /// What he takes from the branch before he rides.
 ///
