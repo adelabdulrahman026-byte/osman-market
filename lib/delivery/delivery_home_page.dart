@@ -42,15 +42,22 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
     });
   }
 
+  /// Only an order he is still carrying is the current one. A delivered order
+  /// stays in `mine` on purpose, so the empty sheet can say what he just
+  /// finished, and the old `mine.first` fallback picked that delivered row
+  /// straight back up: the home sheet then showed the order he had just closed
+  /// as «جاري التوصيل» with an «افتح التوصيلة» button until the next poll
+  /// dropped it. The status is the whole test, not the position in the list.
   DeliveryJob? _current(DeliveryState s) {
     for (final j in s.mine) {
       if (j.status == 'onTheWay') return j;
     }
-    return s.mine.isEmpty ? null : s.mine.first;
+    return null;
   }
 
   DeliveryJob? _next(DeliveryState s, DeliveryJob? current) {
     for (final j in s.mine) {
+      if (j.status != 'onTheWay') continue;
       if (current == null || j.id != current.id) return j;
     }
     return null;
