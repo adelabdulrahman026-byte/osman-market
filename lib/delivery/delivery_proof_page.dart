@@ -123,10 +123,9 @@ class _ProofState extends State<DeliveryProofPage> {
     await Navigator.of(context).pushReplacement(MaterialPageRoute(
       builder: (_) => DeliveryDonePage(
         job: widget.job,
+        photo: Image.memory(bytes, fit: BoxFit.cover),
         savedLabel: _clock(now),
         secondsLeft: 2,
-        onDone: () => Navigator.of(context)
-            .popUntil((route) => route.isFirst),
       ),
     ));
   }

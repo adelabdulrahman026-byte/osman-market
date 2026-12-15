@@ -49,17 +49,32 @@ class _DoneState extends State<DeliveryDonePage> {
   void initState() {
     super.initState();
     _left = widget.secondsLeft;
-    if (_left != null && widget.onDone != null) {
+    // The countdown starts whenever there is a number to count, and it does not
+    // depend on a caller supplying a callback: the screen can always leave on
+    // its own, so a captain is never parked here.
+    if (_left != null && _left! > 0) {
       _timer = Timer.periodic(const Duration(seconds: 1), (t) {
         if (!mounted) return;
         final next = (_left ?? 0) - 1;
         setState(() => _left = next < 0 ? 0 : next);
         if (next <= 0) {
           t.cancel();
-          widget.onDone!();
+          _finish();
         }
       });
     }
+  }
+
+  /// «تمام» and the countdown end in the same place: back to the map, past the
+  /// trip, proof and done screens this order left behind.
+  void _finish() {
+    if (!mounted) return;
+    final cb = widget.onDone;
+    if (cb != null) {
+      cb();
+      return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   @override
@@ -124,7 +139,7 @@ class _DoneState extends State<DeliveryDonePage> {
               width: double.infinity,
               height: 54,
               child: ElevatedButton(
-                onPressed: widget.onDone,
+                onPressed: _finish,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: kBlue,
                   foregroundColor: Colors.white,
