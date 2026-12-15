@@ -5,6 +5,7 @@ import 'driver_bonus_tab.dart';
 import 'driver_earnings_tab.dart';
 import 'driver_scores_tab.dart';
 import 'driver_shifts_tab.dart';
+import 'driver_reviews_tab.dart';
 
 /// One place for everything about the drivers: their score and batch, the
 /// bonus rules, their shifts and their money.
@@ -14,14 +15,16 @@ class DriversHubPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         backgroundColor: kBg,
         appBar: AppBar(
           backgroundColor: kBlueDeep,
           foregroundColor: Colors.white,
-          title: const Text('الكباتن',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+          title: const Text(
+            'الكباتن',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+          ),
           bottom: const TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white54,
@@ -32,6 +35,7 @@ class DriversHubPage extends StatelessWidget {
               Tab(text: 'البونص'),
               Tab(text: 'الشيفتات'),
               Tab(text: 'الحسابات'),
+              Tab(text: 'اعتماد الحسابات'),
             ],
           ),
         ),
@@ -41,6 +45,7 @@ class DriversHubPage extends StatelessWidget {
             DriverBonusTab(),
             DriverShiftsTab(),
             DriverEarningsTab(),
+            DriverReviewsTab(),
           ],
         ),
       ),

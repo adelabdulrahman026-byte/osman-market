@@ -3,7 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme.dart';
 import 'state.dart';
-import 'ar_count.dart';
+import '../core/ar_count.dart';
 
 /// The bottom sheet of the trip screen (panel 4 on the approved board): the
 /// customer, what he ordered, the cash on the doorstep, and the three things

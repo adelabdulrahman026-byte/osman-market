@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'driver_score_card.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
+import 'driver_approval.dart';
 import '../core/config.dart';
 import '../core/format.dart';
 import '../models.dart';
@@ -366,21 +367,67 @@ class DeliveryState extends ChangeNotifier {
   List<double> earningsWeek = const [];
   double earningsWeekTotal = 0;
 
-  /// Whether he is taking work right now. Local to the phone until the server
-  /// has a flag of its own: offline stops the poll and stops refreshing, so the
-  /// switch does something real rather than only changing colour.
-  bool isOnline = true;
+  bool isOnline = AppConfig.isDemo;
+  bool changingDuty = false;
+  bool? _serverOnShift;
+  String? workApprovalMessage;
 
-  void setOnline(bool value) {
-    if (isOnline == value) return;
-    isOnline = value;
-    if (value) {
-      _startPolling();
-      unawaited(refresh());
-    } else {
-      _stopPolling();
+  Future<void> _refreshWorkStatus() async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return;
+    try {
+      final replies = await Future.wait<dynamic>([
+        client.rpc('driver_work_status').timeout(const Duration(seconds: 8)),
+        client.rpc('driver_shift_status').timeout(const Duration(seconds: 8)),
+      ]);
+      final raw = replies[0];
+      if (raw is! Map) throw StateError('Missing work status');
+      workApprovalMessage = approvalMessageFor(raw);
+      final shift = replies[1];
+      if (shift is! Map || shift['on_shift'] is! bool) throw StateError('Missing shift status');
+      _serverOnShift = shift['on_shift'] == true;
+      isOnline = workApprovalMessage == null && _serverOnShift == true;
+    } catch (_) {
+      _serverOnShift = null;
+      isOnline = false;
+      workApprovalMessage = 'مش قادرين نتأكد من اعتماد حسابك دلوقتي.';
     }
+  }
+
+  Future<String?> setOnline(bool value) async {
+    if (AppConfig.isDemo) {
+      isOnline = value;
+      notifyListeners();
+      return null;
+    }
+    if (changingDuty) return 'استنى تحديث حالتك الأول.';
+    changingDuty = true;
     notifyListeners();
+    try {
+      if (value) {
+        final error = await driverWorkApprovalMessage();
+        if (error != null) {
+          workApprovalMessage = error;
+          isOnline = false;
+          return error;
+        }
+      }
+      final client = SupabaseService.instance.client;
+      if (client == null) return 'السيرفر مش متصل';
+      await client.rpc(value ? 'driver_shift_start' : 'driver_shift_end')
+          .timeout(const Duration(seconds: 12));
+      await _refreshWorkStatus();
+      if (_serverOnShift != value || (value && !isOnline)) {
+        return workApprovalMessage ?? 'تغيير الحالة ما اتأكدش.';
+      }
+      return null;
+    } catch (_) {
+      await _refreshWorkStatus();
+      return workApprovalMessage ?? 'مقدرناش نأكد تغيير الحالة دلوقتي.';
+    } finally {
+      changingDuty = false;
+      notifyListeners();
+    }
   }
 
   bool authReady = false;
@@ -507,6 +554,7 @@ class DeliveryState extends ChangeNotifier {
     }
     loading = true;
     notifyListeners();
+    await _refreshWorkStatus();
     final result = await supabase.invoke('delivery/my-orders', {});
     loading = false;
     if (result == null) {
@@ -525,7 +573,7 @@ class DeliveryState extends ChangeNotifier {
     ];
     // The offered order comes next to `mine`, never inside it: it is not his
     // until he accepts it, and a row in that list would draw it as his.
-    final offeredRow = result['offer_order'];
+    final offeredRow = workApprovalMessage == null ? result['offer_order'] : null;
     offeredJob = offeredRow is Map
         ? DeliveryJob.fromRow(Map<String, dynamic>.from(offeredRow))
         : null;
@@ -634,6 +682,7 @@ class DeliveryState extends ChangeNotifier {
 
   /// The open offer for this driver, if the server has one.
   Future<DriverOffer?> _loadOffer() async {
+    if (workApprovalMessage != null) return null;
     final client = SupabaseService.instance.client;
     if (client == null) return null;
     try {
@@ -686,6 +735,8 @@ class DeliveryState extends ChangeNotifier {
   Future<String?> acceptOffer() async {
     final current = offer;
     if (current == null) return null;
+    final approval = await driverWorkApprovalMessage();
+    if (approval != null) return approval;
     final result = await SupabaseService.instance
         .invoke('delivery/claim-order', {'order_id': current.orderId});
     final accepted = result?['ok'] == true;
@@ -887,6 +938,9 @@ class DeliveryState extends ChangeNotifier {
   /// screen or an old build.
   static String claimRefusal(String? raw) {
     final text = (raw ?? '').toLowerCase();
+    if (text.contains('driver_account_unapproved') || text.contains('مش معتمد')) {
+      return driverPendingApprovalMessage;
+    }
     if (text.contains('offer') || text.contains('معروض')) {
       return 'الطلب ده مش معروض عليك. الطلبات بتيجي لك كعرض في الكارت، وتقبله أو ترفضه.';
     }
@@ -939,6 +993,8 @@ class DeliveryState extends ChangeNotifier {
   Future<String?> claimOrder(String orderId) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return 'السيرفر مش متصل';
+    final approval = await driverWorkApprovalMessage();
+    if (approval != null) return approval;
     final result = await supabase.invoke('delivery/claim-order', {
       'order_id': orderId,
     });
@@ -1014,6 +1070,8 @@ class DeliveryState extends ChangeNotifier {
       String orderId, String photoUrl, String selfiePath) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return 'السيرفر مش متصل';
+    final approval = await driverWorkApprovalMessage();
+    if (approval != null) return approval;
     final result = await supabase.invoke('delivery/dispatch-order', {
       'order_id': orderId,
       'photo_url': photoUrl,

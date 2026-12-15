@@ -73,9 +73,10 @@ void main() {
     expect(find.text('30 ج.م'), findsOneWidget);
   });
 
-  testWidgets('a zero score is never drawn as a score', (tester) async {
-    await _pump(tester, _score(value: 0, delivered: 2));
-    expect(find.text('0'), findsNothing);
-    expect(find.text('مش متاح'), findsWidgets);
+  testWidgets('a zero score from the server is drawn as a score', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: DriverScoreCard(score: _score(value: 0, delivered: 2)))));
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('مش متاح'), findsNothing);
   });
 }
