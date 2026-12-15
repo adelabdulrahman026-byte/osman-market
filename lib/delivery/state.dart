@@ -73,6 +73,7 @@ class DeliveryJob {
     this.deliveredAt,
     this.driverAssignedAt,
     this.storeName = '',
+    this.storePhone = '',
     this.storeLat,
     this.storeLng,
     this.split,
@@ -107,6 +108,9 @@ class DeliveryJob {
             : null,
         storeName: row['store'] is Map
             ? (row['store'] as Map)['name']?.toString() ?? ''
+            : '',
+        storePhone: row['store'] is Map
+            ? (row['store'] as Map)['phone']?.toString() ?? ''
             : '',
         storeLat: row['store'] is Map
             ? ((row['store'] as Map)['lat'] as num?)?.toDouble()
@@ -160,6 +164,10 @@ class DeliveryJob {
   /// not dropped the pin yet, which every map must read as "no shop point yet"
   /// and never as 0,0.
   final String storeName;
+
+  /// The shop owner's number, from the store row. Empty means the app has no
+  /// number to dial, and then the support button is not drawn at all.
+  final String storePhone;
   final double? storeLat;
   final double? storeLng;
   final List<DeliveryLine> lines;
@@ -341,6 +349,10 @@ class DeliveryState extends ChangeNotifier {
   /// server answers, and the card draws nothing rather than a zero.
   DriverScore? score;
 
+  /// The shop owner's number, taken from the store row in the payload. Empty
+  /// until an order carries one, and the account page hides the button then.
+  String supportPhone = '';
+
   List<double> earningsWeek = const [];
   double earningsWeekTotal = 0;
 
@@ -514,6 +526,12 @@ class DeliveryState extends ChangeNotifier {
         }
       } catch (_) {
         // A score that cannot be read must not take the whole refresh down.
+      }
+    }
+    for (final job in mine) {
+      if (job.storePhone.isNotEmpty) {
+        supportPhone = job.storePhone;
+        break;
       }
     }
     offer = await _loadOffer();

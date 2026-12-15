@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'delivery_bottom_bar.dart';
 
 /// Panels 7, 8 and 9 on the approved board: the same earnings screen in the
 /// three cash states the `driver_earnings.cash_state` column allows.
@@ -141,9 +142,21 @@ class DeliveryEarningsPage extends StatelessWidget {
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
-              Text('${_money(todayTotal)} ج.م',
-                  style: const TextStyle(
-                      color: kInk, fontSize: 30, fontWeight: FontWeight.w800)),
+              // A captain who has finished deliveries and sees a flat zero reads
+              // it as a fault, so an empty day says what it is in words. The
+              // number still shows the moment there is one.
+              if (todayTotal == 0 && last7Total == 0)
+                const Text('مفيش أرباح متسجلة لحد دلوقتي',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                        color: kInkSoft,
+                        fontSize: 14,
+                        height: 1.5,
+                        fontWeight: FontWeight.w700))
+              else
+                Text('${_money(todayTotal)} ج.م',
+                    style: const TextStyle(
+                        color: kInk, fontSize: 30, fontWeight: FontWeight.w800)),
             ]),
           ]),
           const SizedBox(height: 12),
@@ -433,19 +446,8 @@ class DeliveryEarningsPage extends StatelessWidget {
     );
   }
 
-  Widget _bottomBar(BuildContext context) => Container(
-        padding: EdgeInsets.only(
-            bottom: 8 + MediaQuery.of(context).viewPadding.bottom),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: kLine)),
-        ),
-        child: Row(children: [
-          _tab('حساب', Icons.person_outline_rounded, false, onAccount),
-          _tab('الأرباح', Icons.account_balance_wallet_outlined, true, null),
-          _tab('التوصيلات', Icons.route_outlined, false, onTrips),
-        ]),
-      );
+  Widget _bottomBar(BuildContext context) =>
+      const DeliveryBottomBar(current: DeliveryTab.earnings);
 
   Widget _tab(String label, IconData icon, bool active, VoidCallback? onTap) =>
       Expanded(

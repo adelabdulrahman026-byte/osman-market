@@ -4,7 +4,7 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme.dart';
 import '../widgets/map_canvas.dart';
 import 'delivery_pickup_page.dart';
-import 'delivery_account_page.dart';
+import 'delivery_bottom_bar.dart';
 import 'delivery_earnings_page.dart';
 import 'delivery_trip_screen.dart';
 import 'driver_papers_banner.dart';
@@ -546,91 +546,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
     return '$h:$m ${t.hour < 12 ? 'ص' : 'م'}';
   }
 
-  /// The earnings screen, from the bar and from the account page, with the same
-  /// numbers in both.
-  void _openEarnings(DeliveryState s) {
-    final waiting = s.earningsWaitingBranch > 0;
-    final inHand = s.earningsInHand > 0;
-    final state = waiting
-        ? 'waiting_branch'
-        : inHand
-            ? 'in_hand'
-            : 'confirmed';
-    final cash = waiting
-        ? s.earningsWaitingBranch
-        : inHand
-            ? s.earningsInHand
-            : 0.0;
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => DeliveryEarningsPage(
-        driverName: s.driverName,
-        branchName: '',
-        todayTotal: s.todayEarnings,
-        last7Total: s.earningsWeekTotal,
-        bars: s.earningsWeek,
-        cashState: state,
-        cashTotal: cash,
-        cashDeliveries: s.mine
-            .where((j) => j.paymentMethod == 'cash' && j.deliveredAt != null)
-            .length,
-      ),
-    ));
-  }
-
-  Widget _navBar(DeliveryState s) {
-    return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: kLine)),
-      ),
-      child: Row(children: [
-        _navTab('حساب', Icons.person_outline_rounded, false, () {
-          Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => DeliveryAccountPage(
-              name: DeliveryState.instance.driverName,
-              phone: '',
-              score: DeliveryState.instance.score,
-              // The account page draws the same three tabs. Without these the
-              // tabs there did nothing at all: the page takes its destinations
-              // as callbacks, and this push was handing it none.
-              onEarnings: () => _openEarnings(DeliveryState.instance),
-              onTrips: () => Navigator.of(context).popUntil((r) => r.isFirst),
-              // Signing out swaps the root screen for the login page, but the
-              // account page is pushed on top of it: without this pop he signs
-              // out and keeps looking at his own account. The walk test caught
-              // exactly that.
-              onLogout: () {
-                Navigator.of(context).popUntil((r) => r.isFirst);
-                DeliveryState.instance.logout();
-              },
-            ),
-          ));
-        }),
-        _navTab('الأرباح', Icons.account_balance_wallet_outlined, false,
-            () => _openEarnings(s)),
-        _navTab('التوصيلات', Icons.route_outlined, true, null),
-      ]),
-    );
-  }
-
-  Widget _navTab(String label, IconData icon, bool active, VoidCallback? onTap) =>
-      Expanded(
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 9),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 21, color: active ? kBlue : kMuted),
-              const SizedBox(height: 3),
-              Text(label,
-                  style: TextStyle(
-                      fontFamily: 'Tajawal',
-                      color: active ? kBlue : kMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700)),
-            ]),
-          ),
-        ),
-      );
+  /// One bar, shared with the account and earnings pages. Its destinations are
+  /// decided in DeliveryNav, so no page can be built with a dead tab.
+  Widget _navBar(DeliveryState s) =>
+      const DeliveryBottomBar(current: DeliveryTab.trips);
 }

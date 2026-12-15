@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import 'delivery_bottom_bar.dart';
+import 'state.dart';
 import 'driver_papers_banner.dart';
 import 'driver_score_card.dart';
 
@@ -80,7 +82,7 @@ class DeliveryAccountPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     _branchCard(),
                     const SizedBox(height: 12),
-                    _logoutCard(),
+                    _logoutCard(context),
                     const SizedBox(height: 14),
                     if (version.isNotEmpty)
                       Text('اوثمان ماركت • نسخة $version',
@@ -298,43 +300,54 @@ class DeliveryAccountPage extends StatelessWidget {
             ]),
           ]),
         ),
-        const Divider(height: 1, color: kLine, indent: 16, endIndent: 16),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Row(children: [
-            Material(
-              color: const Color(0xFFEAF1FF),
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onCallSupport,
-                child: const SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(Icons.call_outlined, color: kBlue, size: 21)),
+        // No number, no button: a support button that dials nothing is worse
+        // than no support button at all.
+        if (onCallSupport != null) ...[
+          const Divider(height: 1, color: kLine, indent: 16, endIndent: 16),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Row(children: [
+              Material(
+                color: const Color(0xFFEAF1FF),
+                shape: const CircleBorder(),
+                child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: onCallSupport,
+                    child: const SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: Icon(Icons.call_outlined, color: kBlue, size: 21)),
+                ),
               ),
-            ),
-            const Spacer(),
-            const Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text('لو حصلت مشكلة',
-                  style: TextStyle(
-                      color: kInk,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700)),
-              SizedBox(height: 2),
-              Text('كلم الدعم، متاح 24 ساعة',
-                  style: TextStyle(
-                      color: kMuted,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600)),
+              const Spacer(),
+              const Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('لو حصلت مشكلة',
+                      style: TextStyle(
+                          color: kInk,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700)),
+                SizedBox(height: 2),
+                Text('كلم الدعم، متاح 24 ساعة',
+                      style: TextStyle(
+                          color: kMuted,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600)),
+              ]),
             ]),
-          ]),
-        ),
+          ),
+        ],
       ]);
 
-  Widget _logoutCard() => InkWell(
+  Widget _logoutCard(BuildContext context) => InkWell(
         borderRadius: BorderRadius.circular(20),
-        onTap: onLogout,
+        // Logging out is the page's own job when nobody hands it a handler: a
+        // destination that silently does nothing is the bug this build is
+        // fixing, and logout is a destination too.
+        onTap: onLogout ??
+            () {
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              DeliveryState.instance.logout();
+            },
         child: _card([
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
@@ -352,19 +365,8 @@ class DeliveryAccountPage extends StatelessWidget {
         ]),
       );
 
-  Widget _bottomBar(BuildContext context) => Container(
-        padding: EdgeInsets.only(
-            bottom: 8 + MediaQuery.of(context).viewPadding.bottom),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: kLine)),
-        ),
-        child: Row(children: [
-          _tab('حساب', Icons.person_rounded, true, null),
-          _tab('الأرباح', Icons.account_balance_wallet_outlined, false, onEarnings),
-          _tab('التوصيلات', Icons.route_outlined, false, onTrips),
-        ]),
-      );
+  Widget _bottomBar(BuildContext context) =>
+      const DeliveryBottomBar(current: DeliveryTab.account);
 
   Widget _tab(String label, IconData icon, bool active, VoidCallback? onTap) =>
       Expanded(
