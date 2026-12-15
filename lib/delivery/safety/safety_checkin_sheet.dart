@@ -8,9 +8,8 @@ import 'safety_monitor.dart';
 import 'safety_service.dart';
 import 'safety_status.dart';
 
-/// Emergency number behind the first action. 122 is the Egyptian ambulance
-/// line, which is what a driver in a crash needs first.
-const String kDriverEmergencyNumber = '122';
+const String kDriverAmbulanceNumber = '123';
+const String kDriverTrafficPoliceNumber = '128';
 
 /// One of the two calm answers: a short pill with the icon inline, so the pair
 /// reads as one either-or choice rather than two blocks.
@@ -81,6 +80,7 @@ class SafetyCheckInSheet extends StatefulWidget {
     required this.onCallSupervisor,
     required this.onRetry,
     required this.onTraffic,
+    this.onTrafficPoliceCall,
   });
 
   final DriverSafetyMonitor monitor;
@@ -88,6 +88,9 @@ class SafetyCheckInSheet extends StatefulWidget {
   final void Function(SafetyAnswer answer) onAnswer;
   final Future<void> Function() onEmergencyCall;
   final Future<void> Function() onCallSupervisor;
+
+  /// The traffic police line, offered under the ambulance band. Null hides it.
+  final Future<void> Function()? onTrafficPoliceCall;
   final VoidCallback onRetry;
   final VoidCallback onTraffic;
 
@@ -322,7 +325,7 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
                               color: Colors.white, size: 20),
                       const Spacer(),
                       Text(
-                        'اتصل بالطوارئ $kDriverEmergencyNumber',
+                        'اتصل بالإسعاف $kDriverAmbulanceNumber',
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -334,7 +337,28 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              if (widget.onTrafficPoliceCall != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _calling
+                        ? null
+                        : () async {
+                            await widget.onTrafficPoliceCall!();
+                          },
+                    icon: const Icon(Icons.local_police_outlined,
+                        size: 17, color: kInkSoft),
+                    label: const Text(
+                      'شرطة المرور $kDriverTrafficPoliceNumber',
+                      style: TextStyle(
+                        color: kInkSoft,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 4),
               // The two calm answers as one short pair, not two more slabs.
               Row(
                 children: [

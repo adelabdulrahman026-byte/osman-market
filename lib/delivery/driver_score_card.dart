@@ -25,9 +25,9 @@ class DriverScorePart {
   /// value to measure.
   final bool? available;
 
-  /// A part that does not count is drawn as not counting. A zero-weight part
-  /// is a rule nobody has configured, not a part he scored nothing on.
-  bool get counts => available ?? (weight > 0 && value != null);
+  /// Whether this part has something to show: weight behind it and a value to
+  /// measure. A zero-weight part is the branch's setting, not his score.
+  bool get counts => weight > 0 && available != false && value != null;
 
   String get label => switch (key) {
         'on_time' => 'سرعة التوصيل',
@@ -149,10 +149,45 @@ class DriverScoreCard extends StatelessWidget {
 
   final DriverScore? score;
 
+  /// The card itself, so the empty state and the full card cannot drift apart.
+  Widget _shell({required List<Widget> children}) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          color: kCard,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: kLine),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = score;
-    if (s == null) return const SizedBox.shrink();
+    if (s == null) {
+      // No payload at all: the card stays and says why it is empty, because a
+      // captain who sees the card missing asks where it went.
+      return _shell(
+        children: [
+          const Text('تقييمك',
+              style: TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: kInk)),
+          const SizedBox(height: 8),
+          const Text('مفيش تقييم لسه، التقييم بيظهر بعد أول توصيلات',
+              style: TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 13.5,
+                  height: 1.5,
+                  fontWeight: FontWeight.w600,
+                  color: kInkSoft)),
+        ],
+      );
+    }
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: BoxDecoration(
@@ -241,8 +276,19 @@ class DriverScoreCard extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                           color: kInkSoft)),
                   const Spacer(),
-                  if (!part.counts)
-                    const Text('مش بيتحسب',
+                  // Two different stories, and only one of them is his to fix:
+                  // a zero weight is a part the branch has not switched on, and
+                  // a part with weight but no value yet is one he has not
+                  // earned data for.
+                  if (part.weight <= 0)
+                    const Text('مش داخل في الدرجة',
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: kMuted))
+                  else if (!part.counts)
+                    const Text('لسه مفيش بيانات',
                         style: TextStyle(
                             fontFamily: 'Tajawal',
                             fontSize: 11.5,
@@ -288,44 +334,58 @@ class DriverScoreCard extends StatelessWidget {
 /// which means no rule is configured, not zero: a null prints as «مش متاح» or
 /// «مفيش بونص متاح دلوقتي» and never as 0 ج.م.
 ///
-/// The block is always drawn, because a captain who is told «مفيش بونص متاح
-/// دلوقتي» learns the card exists and why it is empty, while a captain shown
-/// nothing learns nothing and asks why the batches are missing too.
+/// The block is always drawn, because a captain who is told why it is empty
+/// learns the card exists and where the numbers come from, while a captain
+/// shown nothing learns nothing and asks why the batches are missing too.
+/// When no rule is configured at all it says so in one sentence, in the
+/// branch's terms, and draws no rows of «مش متاح».
 class BatchBonusCard extends StatelessWidget {
   const BatchBonusCard({super.key, required this.score});
 
-  final DriverScore score;
+  /// Null when the app has no score payload at all. The card still draws: a
+  /// captain with no rules yet must see that the card exists and why it is
+  /// empty, not an account page that silently has one card fewer.
+  final DriverScore? score;
 
   static const _unavailable = 'مش متاح';
 
+  /// The one sentence the card shows when the payload carries no rule at all:
+  /// the reason, in the branch's words, instead of a wall of «مش متاح» that
+  /// reads like a broken card or like he has earned nothing.
+  static const _nothingConfigured = 'مفيش باتشات متظبطة للفرع لسه';
+
   @override
   Widget build(BuildContext context) {
-    final tier = (score.tierLabel ?? '').trim();
+    final s = score;
+    final tier = (s?.tierLabel ?? '').trim();
+    final empty = s == null || !s.hasBatchOrBonus;
     final rows = <(String, String)>[
       // The batch is always here. When he has not scored yet the honest line is
       // how many deliveries stand between him and a batch, with what he has
       // already finished beside it, not a gap where the card should be.
-      (
-        'الباتش',
-        score.hasScore
-            ? (tier.isNotEmpty ? tier : _unavailable)
-            : (score.remaining > 0
-                ? 'لسه محتاج ${score.remaining} ${score.remaining == 1 ? 'توصيلة' : 'توصيلات'}'
-                    '${score.resolvedCount > 0 ? ' — خلصت ${score.resolvedCount}' : ''}'
-                : _unavailable)
-      ),
-      // Null is a rule nobody has set, never a zero: he earns nothing is a
-      // different sentence from nobody has decided yet.
-      ('الباتش بيدفع', _amount(score.tierIncentiveEgp)),
-      (
-        'بونص الفترة',
-        score.bonusEarnedEgp != null
-            ? _amount(score.bonusEarnedEgp)
-            : 'مفيش بونص متاح دلوقتي'
-      ),
-      // A pending bonus is only worth a line when there is something pending.
-      if (score.bonusPendingEgp != null && score.bonusPendingEgp! > 0)
-        ('بونص متوقع', _amount(score.bonusPendingEgp)),
+      if (s != null) ...[
+        (
+          'الباتش',
+          s.hasScore
+              ? (tier.isNotEmpty ? tier : _unavailable)
+              : (s.remaining > 0
+                  ? 'لسه محتاج ${s.remaining} ${s.remaining == 1 ? 'توصيلة' : 'توصيلات'}'
+                      '${s.resolvedCount > 0 ? ' — خلصت ${s.resolvedCount}' : ''}'
+                  : _unavailable)
+        ),
+        // Null is a rule nobody has set, never a zero: he earns nothing is a
+        // different sentence from nobody has decided yet.
+        ('الباتش بيدفع', _amount(s.tierIncentiveEgp)),
+        (
+          'بونص الفترة',
+          s.bonusEarnedEgp != null
+              ? _amount(s.bonusEarnedEgp)
+              : 'مفيش بونص متاح دلوقتي'
+        ),
+        // A pending bonus is only worth a line when there is something pending.
+        if (s.bonusPendingEgp != null && s.bonusPendingEgp! > 0)
+          ('بونص متوقع', _amount(s.bonusPendingEgp)),
+      ],
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -345,7 +405,20 @@ class BatchBonusCard extends StatelessWidget {
                     fontWeight: FontWeight.w800,
                     color: kInk)),
           ]),
-          for (final row in rows) ...[
+          if (empty) ...[
+            const SizedBox(height: 8),
+            const Text(
+              _nothingConfigured,
+              style: TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 13.5,
+                  height: 1.5,
+                  fontWeight: FontWeight.w600,
+                  color: kInkSoft),
+            ),
+          ],
+          if (!empty)
+            for (final row in rows) ...[
             const SizedBox(height: 8),
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Flexible(

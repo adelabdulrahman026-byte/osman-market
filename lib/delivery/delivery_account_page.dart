@@ -57,14 +57,11 @@ class DeliveryAccountPage extends StatelessWidget {
   final VoidCallback? onTrips;
   final VoidCallback? onEarnings;
 
-  /// The batch and the bonus, right under the score card, and nothing at all
-  /// when the payload carries neither: an empty block is the same dead space as
-  /// a button that does nothing.
-  List<Widget> _batchAndBonus() {
-    final s = score;
-    if (s == null) return const [];
-    return [const SizedBox(height: 12), BatchBonusCard(score: s)];
-  }
+  /// The batch and the bonus, right under the score card. Drawn even with no
+  /// payload: the card says why it is empty instead of disappearing, which is
+  /// what a captain reads as a missing feature.
+  List<Widget> _batchAndBonus() =>
+      [const SizedBox(height: 12), BatchBonusCard(score: score)];
 
   /// His own name, from his own profile row when the app has it, and from the
   /// parameter when it does not (a render with fixtures).
@@ -220,10 +217,16 @@ class DeliveryAccountPage extends StatelessWidget {
         child: Column(children: children),
       );
 
-  Widget _vehicleCard() => _card([
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-          child: Row(children: [
+  /// His bike. Every part of it can be missing, and a missing part says so
+  /// rather than drawing an empty box where the plate should be.
+  Widget _vehicleCard() {
+    final hasPlate = plate.trim().isNotEmpty;
+    final hasModel = vehicleName.trim().isNotEmpty;
+    return _card([
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        child: Row(children: [
+          if (hasPlate)
             Container(
               padding:
                   const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -237,21 +240,27 @@ class DeliveryAccountPage extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                       letterSpacing: 1)),
             ),
-            const Spacer(),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              const Text('الموتوسيكل',
-                  style: TextStyle(
-                      color: kInk, fontSize: 15, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 2),
-              Text(vehicleName,
-                  style: const TextStyle(
-                      color: kMuted,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600)),
-            ]),
+          const Spacer(),
+          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            const Text('الموتوسيكل',
+                style: TextStyle(
+                    color: kInk, fontSize: 15, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text(
+                hasModel
+                    ? vehicleName
+                    : (hasPlate
+                        ? 'مفيش موديل متسجل للوحة دي لسه'
+                        : 'مفيش موتوسيكل متسجل على حسابك لسه'),
+                style: const TextStyle(
+                    color: kMuted,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600)),
           ]),
-        ),
-      ]);
+        ]),
+      ),
+    ]);
+  }
 
   Widget _papersCard() => _card([
         _paperRow('رخصة القيادة', _licence),
@@ -332,7 +341,10 @@ class DeliveryAccountPage extends StatelessWidget {
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              Text(branchName,
+              Text(
+                  branchName.trim().isNotEmpty
+                      ? branchName
+                      : 'مفيش فرع متسجل عليك لسه',
                   style: const TextStyle(
                       color: kMuted,
                       fontSize: 12.5,

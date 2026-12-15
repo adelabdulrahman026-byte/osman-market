@@ -43,6 +43,7 @@ void main() {
 
     final answers = <SafetyAnswer>[];
     var emergencyCalls = 0;
+    var trafficPoliceCalls = 0;
     var trafficTaps = 0;
     final monitor = _firedMonitor();
     expect(monitor.stage, SafetyStage.asking);
@@ -59,6 +60,7 @@ void main() {
           trigger: SafetyTrigger.stationary,
           onAnswer: answers.add,
           onEmergencyCall: () async => emergencyCalls++,
+          onTrafficPoliceCall: () async => trafficPoliceCalls++,
           onCallSupervisor: () async {},
           onRetry: () {},
           onTraffic: () => trafficTaps++,
@@ -75,7 +77,13 @@ void main() {
     await tester.pump();
     expect(answers.last, SafetyAnswer.accidentButFine);
 
-    await tester.tap(find.text('اتصل بالطوارئ $kDriverEmergencyNumber'));
+    // Before the ambulance tap: that one leaves the sheet in its calling
+    // state, which disables the secondary line on purpose.
+    await tester.tap(find.text('شرطة المرور $kDriverTrafficPoliceNumber'));
+    await tester.pump();
+    expect(trafficPoliceCalls, 1);
+
+    await tester.tap(find.text('اتصل بالإسعاف $kDriverAmbulanceNumber'));
     await tester.pump();
     expect(emergencyCalls, 1);
     expect(answers.last, SafetyAnswer.emergencyCall);

@@ -257,6 +257,7 @@ class DriverSafetyService extends ChangeNotifier {
         trigger: trigger,
         onAnswer: answerCheckIn,
         onEmergencyCall: callEmergency,
+        onTrafficPoliceCall: callTrafficPolice,
         onCallSupervisor: callSupervisor,
         onRetry: retryEscalation,
         onTraffic: postponeForTraffic,
@@ -295,7 +296,9 @@ class DriverSafetyService extends ChangeNotifier {
     });
   }
 
-  Future<void> callEmergency() => _dial(kDriverEmergencyNumber);
+  Future<void> callEmergency() => _dial(kDriverAmbulanceNumber);
+
+  Future<void> callTrafficPolice() => _dial(kDriverTrafficPoliceNumber);
 
   Future<void> callSupervisor() async {
     final phone = supervisorPhone;
