@@ -596,7 +596,14 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
               // as callbacks, and this push was handing it none.
               onEarnings: () => _openEarnings(DeliveryState.instance),
               onTrips: () => Navigator.of(context).popUntil((r) => r.isFirst),
-              onLogout: () => DeliveryState.instance.logout(),
+              // Signing out swaps the root screen for the login page, but the
+              // account page is pushed on top of it: without this pop he signs
+              // out and keeps looking at his own account. The walk test caught
+              // exactly that.
+              onLogout: () {
+                Navigator.of(context).popUntil((r) => r.isFirst);
+                DeliveryState.instance.logout();
+              },
             ),
           ));
         }),
