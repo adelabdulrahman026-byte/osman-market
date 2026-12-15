@@ -90,9 +90,10 @@ class DriverScore {
       bonusEarnedEgp != null ||
       bonusPendingEgp != null;
 
-  /// A zero is never drawn as a score: it reads as a real rating of a captain
-  /// who has simply not qualified yet, and the card says «مش متاح» instead.
-  bool get hasScore => (score ?? 0) > 0;
+  /// A number from the server is a score, including a zero: once the rating is
+  /// computed the driver wants to see it, and with min_orders at one a zero is
+  /// a real rating rather than a captain who has not qualified yet.
+  bool get hasScore => score != null;
   int get remaining => needsMore ?? (minOrders - resolvedCount).clamp(0, 99);
 
   /// Reads the jsonb `driver_score_me()` returns. Missing keys are tolerated:
@@ -180,7 +181,7 @@ class DriverScoreCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   color: kInk)),
           const SizedBox(height: 8),
-          const Text('مفيش تقييم لسه، التقييم بيظهر بعد أول توصيلات',
+          const Text('مفيش تقييم لسه، التقييم بيظهر بعد أول توصيلة',
               style: TextStyle(
                   fontFamily: 'Tajawal',
                   fontSize: 13.5,
@@ -297,13 +298,9 @@ class DriverScoreCard extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                             color: kMuted))
                   else ...[
-                    Text('وزن ${part.weight.toStringAsFixed(0)}',
-                        style: const TextStyle(
-                            fontFamily: 'Tajawal',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: kMuted)),
-                    const SizedBox(width: 10),
+                    // No weight on the captain's card: «وزن» reads as the order
+                    // weight the merchant splits a load by, and the weight is a
+                    // setting the branch owns, not something he acts on.
                     Text(
                         part.value == null
                             ? 'مفيش بيانات'
