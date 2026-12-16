@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>عثمان ماركت | منيو اللحوم</title>
+<meta name="description" content="منيو لحوم عثمان ماركت - لحوم، مشويات، سندوتشات، حواوشي، طواجن. جميع المنتجات من مشويات وجزارة هاني">
+<style>
+@font-face{font-family:'Almarai';src:url('fonts/ar-400.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Almarai';src:url('fonts/ar-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Almarai';src:url('fonts/ar-800.woff2') format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:'Almarai';src:url('fonts/lat-400.woff2') format('woff2');font-weight:400;unicode-range:U+0000-00FF;font-display:swap}
+@font-face{font-family:'Almarai';src:url('fonts/lat-700.woff2') format('woff2');font-weight:700;unicode-range:U+0000-00FF;font-display:swap}
+@font-face{font-family:'Almarai';src:url('fonts/lat-800.woff2') format('woff2');font-weight:800;unicode-range:U+0000-00FF;font-display:swap}
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0c0906;--panel:#161009;--gold:#d4af37;--gold-soft:#c9a24b;--gold-dim:#8a713a;
+  --cream:#f5ecd7;--red:#b3261e;--line:rgba(212,175,55,.22);
+}
+html{scroll-behavior:smooth}
+body{font-family:'Almarai',Tahoma,sans-serif;background:var(--bg);color:var(--cream);line-height:1.6;overflow-x:hidden}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+/* hero */
+.hero{text-align:center;padding:56px 16px 34px;position:relative;background:radial-gradient(ellipse at 50% 0%,#221407 0%,var(--bg) 62%)}
+.hero .en{color:var(--gold);letter-spacing:8px;font-weight:700;font-size:.85rem}
+.hero .rule{display:flex;align-items:center;justify-content:center;gap:12px;margin:14px auto;max-width:280px}
+.hero .rule::before,.hero .rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold-soft))}
+.hero .rule::after{background:linear-gradient(90deg,var(--gold-soft),transparent)}
+.hero .rule i{width:9px;height:9px;background:var(--red);transform:rotate(45deg);flex:none}
+.hero h1{font-weight:800;font-size:2.5rem;line-height:1.25;background:linear-gradient(180deg,#f3d67b,#b98a1e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .tag{color:#e8dcc0;font-size:1.02rem;margin-top:10px;font-weight:400}
+/* nav chips */
+.nav{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:24px}
+.nav a{color:var(--gold);text-decoration:none;border:1px solid var(--gold-dim);border-radius:999px;padding:7px 15px;font-size:.88rem;font-weight:700;background:rgba(212,175,55,.05);transition:background .15s}
+.nav a:hover{background:rgba(212,175,55,.16)}
+/* sections */
+.section{margin-top:44px;scroll-margin-top:14px}
+.sec-head{text-align:center;margin-bottom:20px}
+.sec-head .kicker{color:var(--red);font-weight:800;font-size:.85rem}
+.sec-head h2{display:inline-block;font-weight:800;font-size:1.7rem;color:var(--gold);border:1px solid var(--gold-dim);padding:6px 30px;border-radius:6px;background:var(--panel)}
+.sec-head .sub{color:#cbbd97;font-size:.9rem;margin-top:6px}
+.sec-head .rule{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px;max-width:220px;margin-inline:auto}
+.sec-head .rule::before,.sec-head .rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold-soft))}
+.sec-head .rule::after{background:linear-gradient(90deg,var(--gold-soft),transparent)}
+.sec-head .rule i{width:7px;height:7px;background:var(--red);transform:rotate(45deg);flex:none}
+/* dotted price rows */
+.rows{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 18px}
+.row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(212,175,55,.12);flex-wrap:wrap}
+.row:last-child{border-bottom:none}
+.row .name{font-weight:700;font-size:1.02rem}
+.row .dots{flex:1;min-width:14px;border-bottom:2px dotted rgba(212,175,55,.35);height:2px}
+.row .price{color:var(--gold);font-weight:800;font-size:1.08rem;white-space:nowrap}
+.row .price small{font-size:.75rem;font-weight:700}
+.row .price.tba{color:var(--red);border:1.5px dashed var(--red);border-radius:6px;padding:1px 10px;font-size:.95rem}
+/* tables */
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{padding:11px 12px;text-align:center;border-bottom:1px solid rgba(212,175,55,.12)}
+th{color:var(--gold);font-weight:800;font-size:.92rem;border-bottom:2px solid var(--gold-dim);background:rgba(212,175,55,.06)}
+td{color:var(--gold);font-weight:800;font-size:1rem}
+td.name{color:var(--cream);font-weight:700;text-align:right}
+tr:last-child td{border-bottom:none}
+td .dash{color:var(--gold-dim);font-weight:400}
+/* chips row */
+.chips{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin-top:16px}
+.chips span{border:1px solid var(--gold-dim);border-radius:999px;padding:7px 16px;font-size:.92rem;color:var(--cream);background:var(--panel)}
+.note{text-align:center;color:#cbbd97;font-size:.92rem;margin-top:14px}
+/* highlight banner */
+.banner{margin-top:18px;background:linear-gradient(90deg,#3a1210,#1c0d09);border:1px solid var(--gold-dim);border-radius:10px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.banner .t{font-weight:800;font-size:1.08rem}
+.banner .s{color:#cbbd97;font-size:.85rem}
+.banner .p{color:var(--gold);font-weight:800;font-size:1.25rem;white-space:nowrap}
+/* sandwiches two-col */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols.single{grid-template-columns:1fr}
+@media(max-width:520px){.cols{grid-template-columns:1fr}}
+.col-head{text-align:center;color:var(--red);font-weight:800;font-size:1.1rem;margin-bottom:10px}
+/* closing */
+.closing{text-align:center;margin-top:56px;padding:46px 16px 40px;background:radial-gradient(ellipse at 50% 100%,#221407 0%,var(--bg) 65%);border-top:1px solid var(--line)}
+.closing .en{color:var(--gold);letter-spacing:8px;font-weight:700;font-size:.8rem}
+.closing h2{font-weight:800;font-size:1.7rem;line-height:1.6;margin-top:14px;background:linear-gradient(180deg,#f3d67b,#b98a1e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.closing .rule{display:flex;align-items:center;justify-content:center;gap:10px;margin:16px auto;max-width:200px}
+.closing .rule::before,.closing .rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold-soft))}
+.closing .rule::after{background:linear-gradient(90deg,var(--gold-soft),transparent)}
+.closing .rule i{width:8px;height:8px;background:var(--red);transform:rotate(45deg);flex:none}
+.closing .thanks{color:#cbbd97;font-size:1rem}
+@media(max-width:420px){.hero h1{font-size:2rem}.sec-head h2{font-size:1.4rem}}
+/* order picker */
+.stepper{display:inline-flex;align-items:center;gap:5px;vertical-align:middle;flex:none}
+.stepper button{width:24px;height:24px;border-radius:50%;border:1px solid var(--gold-dim);background:rgba(212,175,55,.08);color:var(--gold);font-weight:800;font-size:.95rem;line-height:1;cursor:pointer;font-family:inherit;padding:0}
+.stepper button:active{background:rgba(212,175,55,.3)}
+.stepper .qty{min-width:16px;text-align:center;color:var(--cream);font-weight:800;font-size:.95rem}
+.row .stepper{margin-right:auto}
+td .cellwrap{display:flex;flex-direction:column;align-items:center;gap:4px}
+td .cellprice{color:var(--gold);font-weight:800}
+.cartbar{position:fixed;bottom:14px;left:14px;right:14px;z-index:50;display:flex;align-items:center;gap:12px;background:#1c1408;border:1px solid var(--gold-dim);border-radius:999px;padding:10px 10px 10px 18px;box-shadow:0 6px 24px rgba(0,0,0,.55)}
+.cartbar .tot{flex:1;color:var(--cream);font-weight:800;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cartbar .tot small{color:var(--gold-soft);font-weight:700;display:block;font-size:.72rem}
+.cartbar .go{display:flex;align-items:center;gap:8px;background:#25d366;color:#fff;text-decoration:none;font-weight:800;font-size:1rem;padding:11px 18px;border-radius:999px;border:none;cursor:pointer;font-family:inherit;white-space:nowrap}
+.cartbar .go svg{width:20px;height:20px;flex:none;fill:#fff}
+.cartbar .go:active{background:#1eb856}
+@media(min-width:560px){.cartbar{left:auto}}
+body{padding-bottom:84px}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="en">OSSMAN MARKET</div>
+  <div class="rule"><i></i></div>
+  <h1>منيو لحوم<br>عثمان ماركت</h1>
+  <div class="rule"><i></i></div>
+  <p class="tag">لحوم · مشويات · سندوتشات · حواوشي · طواجن</p>
+  <nav class="nav">
+    <a href="#meat">اللحوم</a>
+    <a href="#chicken">فراخ وسقط</a>
+    <a href="#grill">المشويات</a>
+    <a href="#sandwich">السندوتشات</a>
+    <a href="#hawawshi">الحواوشي</a>
+    <a href="#tagen">الطواجن</a>
+    <a href="#bram">البرام والمكرونة</a>
+    <a href="#handsheet">أصناف جديدة</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<section class="section" id="meat">
+  <div class="sec-head">
+    <h2>اللحوم</h2>
+    <div class="sub">الجزء الأول</div>
+    <div class="rule"><i></i></div>
+  </div>
+  <div class="rows">
+    <div class="row"><span class="name">شمبري بالعظم</span><span class="dots"></span><span class="price">400 <small>ج</small></span></div>
+    <div class="row"><span class="name">شمبري مكعبات ملبس</span><span class="dots"></span><span class="price">520 <small>ج</small></span></div>
+    <div class="row"><span class="name">مكعبات خضار</span><span class="dots"></span><span class="price">520 <small>ج</small></span></div>
+    <div class="row"><span class="name">موزة</span><span class="dots"></span><span class="price">580 <small>ج</small></span></div>
+    <div class="row"><span class="name">كباب حلة</span><span class="dots"></span><span class="price">590 <small>ج</small></span></div>
+    <div class="row"><span class="name">بفتيك شمبري</span><span class="dots"></span><span class="price">590 <small>ج</small></span></div>
+    <div class="row"><span class="name">انتركوت</span><span class="dots"></span><span class="price">620 <small>ج</small></span></div>
+    <div class="row"><span class="name">روستو</span><span class="dots"></span><span class="price">600 <small>ج</small></span></div>
+    <div class="row"><span class="name">فلتو</span><span class="dots"></span><span class="price">680 <small>ج</small></span></div>
+    <div class="row"><span class="name">فلتو صافي</span><span class="dots"></span><span class="price">710 <small>ج</small></span></div>
+    <div class="row"><span class="name">مفروم</span><span class="dots"></span><span class="price">520 <small>ج</small></span></div>
+    <div class="row"><span class="name">مفروم أحمر</span><span class="dots"></span><span class="price">520 <small>ج</small></span></div>
+    <div class="row"><span class="name">عصعوص شمبري</span><span class="dots"></span><span class="price">400 <small>ج</small></span></div>
+    <div class="row"><span class="name">كبدة شمبري</span><span class="dots"></span><span class="price">660 <small>ج</small></span></div>
+    <div class="row"><span class="name">قلوب</span><span class="dots"></span><span class="price">450 <small>ج</small></span></div>
+    <div class="row"><span class="name">كلاوي</span><span class="dots"></span><span class="price">500 <small>ج</small></span></div>
+    <div class="row"><span class="name">مخاصي</span><span class="dots"></span><span class="price">400 <small>ج</small></span></div>
+    <div class="row"><span class="name">ضاني أوزي</span><span class="dots"></span><span class="price">650 <small>ج</small></span></div>
+    <div class="row"><span class="name">دوش ضاني</span><span class="dots"></span><span class="price">450 <small>ج</small></span></div>
+    <div class="row"><span class="name">ريش ضاني</span><span class="dots"></span><span class="price">750 <small>ج</small></span></div>
+  </div>
+
+  <div class="sec-head" style="margin-top:34px">
+    <div class="sub">الجزء الثاني</div>
+    <div class="rule"><i></i></div>
+  </div>
+  <div class="rows">
+    <div class="row"><span class="name">لية ضاني</span><span class="dots"></span><span class="price">350 <small>ج</small></span></div>
+    <div class="row"><span class="name">علاقة ضاني</span><span class="dots"></span><span class="price">800 <small>ج</small></span></div>
+    <div class="row"><span class="name">سجق فاخر</span><span class="dots"></span><span class="price">520 <small>ج</small></span></div>
+    <div class="row"><span class="name">برجر فاخر</span><span class="dots"></span><span class="price">520 <small>ج</small></span></div>
+    <div class="row"><span class="name">كفتة</span><span class="dots"></span><span class="price">570 <small>ج</small></span></div>
+    <div class="row"><span class="name">كفتة طرب</span><span class="dots"></span><span class="price">610 <small>ج</small></span></div>
+    <div class="row"><span class="name">عصبان</span><span class="dots"></span><span class="price">220 <small>ج</small></span></div>
+    <div class="row"><span class="name">كوارع عجمية</span><span class="dots"></span><span class="price">550 <small>ج</small></span></div>
+    <div class="row"><span class="name">كوارع بقري</span><span class="dots"></span><span class="price">450 <small>ج</small></span></div>
+    <div class="row"><span class="name">مخ طازج</span><span class="dots"></span><span class="price">300 <small>ج</small></span></div>
+    <div class="row"><span class="name">بتلو بالعظم</span><span class="dots"></span><span class="price">400 <small>ج</small></span></div>
+    <div class="row"><span class="name">اسكالوب بتلو</span><span class="dots"></span><span class="price">700 <small>ج</small></span></div>
+    <div class="row"><span class="name">ريش بتلو</span><span class="dots"></span><span class="price">750 <small>ج</small></span></div>
+    <div class="row"><span class="name">كباب بتلو</span><span class="dots"></span><span class="price">750 <small>ج</small></span></div>
+    <div class="row"><span class="name">كبدة بتلو</span><span class="dots"></span><span class="price">750 <small>ج</small></span></div>
+    <div class="row"><span class="name">سمبوسك</span><span class="dots"></span><span class="price">180 <small>ج</small></span></div>
+    <div class="row"><span class="name">كفتة أرز</span><span class="dots"></span><span class="price">150 <small>ج</small></span></div>
+    <div class="row"><span class="name">طبق ممبار محشي</span><span class="dots"></span><span class="price">150 <small>ج</small></span></div>
+    <div class="row"><span class="name">كبيبة</span><span class="dots"></span><span class="price">200 <small>ج</small></span></div>
+  </div>
+</section>
+
+<section class="section" id="chicken">
+  <div class="sec-head">
+    <h2>جديد: فراخ وسقط</h2>
+    <div class="rule"><i></i></div>
+  </div>
+  <table>
+    <thead><tr><th></th><th>نّي</th><th>مشوي</th></tr></thead>
+    <tbody>
+      <tr><td class="name">برجر فراخ</td><td>310</td><td>380</td></tr>
+      <tr><td class="name">سدق فراخ</td><td>310</td><td>380</td></tr>
+      <tr><td class="name">شيش فراخ</td><td>300</td><td>380</td></tr>
+      <tr><td class="name">كفتة فراخ</td><td>310</td><td>380</td></tr>
+      <tr><td class="name">بسطرمة بلدي</td><td>800</td><td><span class="dash">—</span></td></tr>
+    </tbody>
+  </table>
+  <div class="sec-head" style="margin-top:26px">
+    <div class="sub" style="font-weight:800;color:var(--gold);font-size:1.05rem">سقط</div>
+  </div>
+  <div class="chips">
+    <span>فشة</span><span>كرشة</span><span>طحال</span><span>لحمة راس</span><span>لسان</span>
+  </div>
+  <p class="note">السقط حسب الطلب</p>
+</section>
+
+<section class="section" id="grill">
+  <div class="sec-head">
+    <h2>المشويات</h2>
+    <div class="rule"><i></i></div>
+  </div>
+  <div class="rows">
+    <div class="row"><span class="name">مشويات مشكل</span><span class="dots"></span><span class="price">700 <small>ج</small></span></div>
+    <div class="row"><span class="name">كفتة سيخ</span><span class="dots"></span><span class="price">720 <small>ج</small></span></div>
+    <div class="row"><span class="name">كفتة شامي</span><span class="dots"></span><span class="price">720 <small>ج</small></span></div>
+    <div class="row"><span class="name">روزبيف</span><span class="dots"></span><span class="price">800 <small>ج</small></span></div>
+    <div class="row"><span class="name">فلتو</span><span class="dots"></span><span class="price">880 <small>ج</small></span></div>
+    <div class="row"><span class="name">كباب بتلو</span><span class="dots"></span><span class="price">1000 <small>ج</small></span></div>
+    <div class="row"><span class="name">ريش ضاني</span><span class="dots"></span><span class="price">950 <small>ج</small></span></div>
+    <div class="row"><span class="name">مكس جريل</span><span class="dots"></span><span class="price">860 <small>ج</small></span></div>
+    <div class="row"><span class="name">طرب</span><span class="dots"></span><span class="price">800 <small>ج</small></span></div>
+    <div class="row"><span class="name">سدق مشوي</span><span class="dots"></span><span class="price">660 <small>ج</small></span></div>
+    <div class="row"><span class="name">فرخة مشوية</span><span class="dots"></span><span class="price">350 <small>ج</small></span></div>
+    <div class="row"><span class="name">فرخة شيش</span><span class="dots"></span><span class="price">360 <small>ج</small></span></div>
+    <div class="row"><span class="name">وجبة ١/٤ فرخة</span><span class="dots"></span><span class="price">100 <small>ج</small></span></div>
+    <div class="row"><span class="name">وجبة صدر فرخة</span><span class="dots"></span><span class="price">110 <small>ج</small></span></div>
+    <div class="row"><span class="name">وجبة ١/٢ فرخة</span><span class="dots"></span><span class="price">190 <small>ج</small></span></div>
+  </div>
+  <div class="sec-head" style="margin-top:26px">
+    <div class="sub" style="font-weight:800;color:var(--gold);font-size:1.05rem">السلطات</div>
+  </div>
+  <div class="chips">
+    <span>طحينة</span><span>بابا غنوج</span><span>سلطة خضار</span><span>بنجر</span><span>مسقعة</span><span>مخلل</span>
+  </div>
+</section>
+
+<section class="section" id="sandwich">
+  <div class="sec-head">
+    <h2>السندوتشات</h2>
+    <div class="rule"><i></i></div>
+  </div>
+  <div class="cols single">
+    <div>
+      <div class="col-head">الكلاسيك</div>
+      <div class="rows">
+        <div class="row"><span class="name">كفتة</span><span class="dots"></span><span class="price">70 <small>ج</small></span></div>
+        <div class="row"><span class="name">شرائح روزبيف</span><span class="dots"></span><span class="price">80 <small>ج</small></span></div>
+        <div class="row"><span class="name">شرائح فلتو</span><span class="dots"></span><span class="price">85 <small>ج</small></span></div>
+        <div class="row"><span class="name">مشكل ميكس</span><span class="dots"></span><span class="price">110 <small>ج</small></span></div>
+        <div class="row"><span class="name">طرب</span><span class="dots"></span><span class="price">85 <small>ج</small></span></div>
+        <div class="row"><span class="name">سدق</span><span class="dots"></span><span class="price">50 <small>ج</small></span></div>
+        <div class="row"><span class="name">برجر لحمة</span><span class="dots"></span><span class="price">75 <small>ج</small></span></div>
+        <div class="row"><span class="name">برجر لحمة جبنة</span><span class="dots"></span><span class="price">80 <small>ج</small></span></div>
+      </div>
+    </div>
+  </div>
+  <div class="banner" style="justify-content:center">
+    <span class="t" style="color:var(--gold)">إضافة وش بيتزا بـ ٢٠ جنيه</span>
+  </div>
+</section>
+
+<section class="section" id="hawawshi">
+  <div class="sec-head">
+    <h2>الحواوشي</h2>
+    <div class="rule"><i></i></div>
+  </div>
+  <table>
+    <thead><tr><th></th><th>١/٢ رغيف</th><th>وسط</th><th>كبير</th></tr></thead>
+    <tbody>
+      <tr><td class="name">حواوشي لحمة</td><td>50</td><td>100</td><td>150</td></tr>
+      <tr><td class="name">حواوشي سدق</td><td>60</td><td>120</td><td>170</td></tr>
+      <tr><td class="name">حواوشي بسطرمة</td><td><span class="dash">—</span></td><td><span class="dash">—</span></td><td>180</td></tr>
+      <tr><td class="name">حواوشي ميكس</td><td>65</td><td>130</td><td>190</td></tr>
+      <tr><td class="name">حواوشي سكنتين</td><td><span class="dash">—</span></td><td>170</td><td>230</td></tr>
+    </tbody>
+  </table>
+  <div class="banner">
+    <div>
+      <div class="t">صاروخ حواوشي</div>
+      <div class="s">بسطرمة · لحمة · سدق · فراخ</div>
+    </div>
+    <div class="p">50 ج</div>
+  </div>
+  <p class="note">اللحوم بلدي ١٠٠٪</p>
+</section>
+
+<section class="section" id="tagen">
+  <div class="sec-head">
+    <h2>الطواجن</h2>
+    <div class="rule"><i></i></div>
+  </div>
+  <table>
+    <thead><tr><th></th><th>صغير</th><th>كبير</th></tr></thead>
+    <tbody>
+      <tr><td class="name">طاجن فراخ صدر</td><td>120</td><td><span class="dash">—</span></td></tr>
+      <tr><td class="name">طاجن فراخ ورك</td><td>110</td><td><span class="dash">—</span></td></tr>
+      <tr><td class="name">طاجن خضار مشكل سادة</td><td>60</td><td><span class="dash">—</span></td></tr>
+      <tr><td class="name">طاجن عكاوي لسان عصفور</td><td>245</td><td>490</td></tr>
+      <tr><td class="name">طاجن عكاوي</td><td>220</td><td>440</td></tr>
+      <tr><td class="name">طاجن كوارع</td><td>220</td><td>420</td></tr>
+      <tr><td class="name">طاجن لحمة شمبري</td><td>195</td><td>360</td></tr>
+      <tr><td class="name">ورقة لحمة شمبري</td><td>195</td><td>360</td></tr>
+      <tr><td class="name">طاجن بامية سادة</td><td>70</td><td>140</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="section" id="bram">
+  <div class="sec-head">
+    <h2>برام ومكرونة</h2>
+    <div class="rule"><i></i></div>
+  </div>
+  <table>
+    <thead><tr><th></th><th>صغير</th><th>كبير</th></tr></thead>
+    <tbody>
+      <tr><td class="name">برام أرز سادة</td><td>40</td><td>40</td></tr>
+      <tr><td class="name">برام تورلي</td><td>40</td><td><span class="dash">—</span></td></tr>
+      <tr><td class="name">تورلي + صدر</td><td>130</td><td>130</td></tr>
+      <tr><td class="name">تورلي + ورك</td><td>120</td><td>120</td></tr>
+      <tr><td class="name">مكرونة بشاميل</td><td>50</td><td>170</td></tr>
+      <tr><td class="name">رقاق باللحمة</td><td>50</td><td><span class="dash">—</span></td></tr>
+      <tr><td class="name">محاشي مشكل</td><td>60</td><td>150</td></tr>
+      <tr><td class="name">محاشي ورق عنب</td><td>70</td><td>180</td></tr>
+      <tr><td class="name">برام أرز باللحمة</td><td><span class="dash">—</span></td><td><span class="dash">—</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+</main>
+
+<section class="section" id="handsheet">
+  <div class="sec-head">
+    <h2>أصناف جديدة</h2>
+    <div class="rule"><i></i></div>
+  </div>
+  <div class="rows">
+    <div class="row"><span class="name">كبدة وموزة</span><span class="dots"></span><span class="price">120 <small>ج</small></span></div>
+    <div class="row"><span class="name">مزة مفرومة</span><span class="dots"></span><span class="price">400 <small>ج</small></span></div>
+    <div class="row"><span class="name">ريش بلوفوية</span><span class="dots"></span><span class="price">900 <small>ج</small></span></div>
+    <div class="row"><span class="name">مفروم مشوي</span><span class="dots"></span><span class="price">120 <small>ج</small></span></div>
+    <div class="row"><span class="name">بفتا وموزة</span><span class="dots"></span><span class="price">1000 <small>ج</small></span></div>
+    <div class="row"><span class="name">طاجن بأوية باللحمة مع الفتة</span><span class="dots"></span><span class="price">500 <small>ج</small></span></div>
+    <div class="row"><span class="name">مفروم ضاني</span><span class="dots"></span><span class="price tba">حسب الطلب</span></div>
+  </div>
+</section>
+
+<footer class="closing">
+  <div class="en">OSSMAN MARKET</div>
+  <div class="rule"><i></i></div>
+  <h2>جميع المنتجات من<br>مشويات وجزارة هاني</h2>
+  <div class="rule"><i></i></div>
+  <p class="thanks">شكرًا لاختياركم عثمان ماركت</p>
+</footer>
+
+<div class="cartbar" id="cartbar">
+  <div class="tot" id="carttot"><small>اختار منتجاتك من المنيو</small>الإجمالي: 0 ج</div>
+  <button class="go" id="waorder" type="button"><svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg"><path d="M16 2.7C8.7 2.7 2.8 8.6 2.8 15.9c0 2.6.8 5.1 2.2 7.2L2.7 29.3l6.4-2.2c2 1.1 4.4 1.7 6.9 1.7 7.3 0 13.2-5.9 13.2-13.2S23.3 2.7 16 2.7zm0 24.2c-2.3 0-4.5-.7-6.4-1.9l-.5-.3-3.8 1.3 1.3-3.7-.3-.5c-1.3-2-2-4.2-2-6.6C4.3 9.5 9.5 4.3 16 4.3s11.7 5.2 11.7 11.7S22.5 26.9 16 26.9zm6.5-8.4c-.4-.2-2.1-1-2.4-1.2-.3-.1-.6-.2-.8.2-.2.4-.9 1.2-1.1 1.4-.2.2-.4.3-.8.1-.4-.2-1.5-.6-2.9-1.8-1.1-.9-1.8-2.1-2-2.5-.2-.4 0-.6.2-.8.2-.2.4-.4.5-.7.2-.2.3-.4.4-.7.1-.3.1-.5 0-.7-.1-.2-.8-2-1.1-2.8-.3-.7-.6-.6-.8-.6h-.7c-.3 0-.7.1-1 .5-.4.4-1.4 1.3-1.4 3.3s1.4 3.8 1.6 4.1c.2.3 2.8 4.3 6.8 6 .9.4 1.7.7 2.2.8.9.3 1.8.3 2.5.2.8-.1 2.1-.9 2.4-1.7.3-.9.3-1.6.2-1.7-.1-.2-.3-.3-.7-.4z"/></svg>اطلب واتساب</button>
+</div>
+<script>
+(function(){
+var WA='https://wa.me/201126000830?text=';
+var cart={};
+try{cart=JSON.parse(localStorage.getItem('ossman_cart')||'{}')}catch(e){}
+function save(){try{localStorage.setItem('ossman_cart',JSON.stringify(cart))}catch(e){}}
+function money(n){return n.toLocaleString('en-EG')}
+function render(){
+  var count=0,total=0;
+  for(var k in cart){count+=cart[k].q;total+=cart[k].q*cart[k].p}
+  document.querySelectorAll('[data-key]').forEach(function(el){
+    var k=el.getAttribute('data-key');
+    el.querySelector('.qty').textContent=(cart[k]&&cart[k].q)||0;
+  });
+  var tot=document.getElementById('carttot');
+  if(count>0){tot.innerHTML='<small>'+count+' صنف في الطلب</small>الإجمالي: '+money(total)+' ج'}
+  else{tot.innerHTML='<small>اختار منتجاتك من المنيو</small>الإجمالي: 0 ج'}
+  save();
+}
+function bump(k,name,p,d){
+  if(!cart[k])cart[k]={n:name,p:p,q:0};
+  cart[k].q+=d;
+  if(cart[k].q<=0)delete cart[k];
+  render();
+}
+function stepper(k,name,p){
+  var s=document.createElement('span');s.className='stepper';s.setAttribute('data-key',k);
+  var m=document.createElement('button');m.type='button';m.textContent='−';m.setAttribute('aria-label','أقل');
+  var q=document.createElement('span');q.className='qty';q.textContent='0';
+  var pl=document.createElement('button');pl.type='button';pl.textContent='+';pl.setAttribute('aria-label','زود');
+  m.addEventListener('click',function(){bump(k,name,p,-1)});
+  pl.addEventListener('click',function(){bump(k,name,p,1)});
+  s.appendChild(m);s.appendChild(q);s.appendChild(pl);
+  return s;
+}
+/* dotted rows */
+var usedKeys={};
+document.querySelectorAll('.row').forEach(function(r){
+  var nm=r.querySelector('.name'),pr=r.querySelector('.price');
+  if(!nm||!pr)return;
+  var m=pr.textContent.match(/\d+/);
+  if(!m)return;
+  var name=nm.textContent.trim(),p=parseInt(m[0],10),k='r:'+name;
+  if(usedKeys[k]){usedKeys[k]++;k=k+'#'+usedKeys[k]}else{usedKeys[k]=1}
+  r.insertBefore(stepper(k,name,p),pr);
+});
+/* tables */
+document.querySelectorAll('table').forEach(function(t){
+  var heads=[];
+  t.querySelectorAll('th').forEach(function(th){heads.push(th.textContent.trim())});
+  t.querySelectorAll('tbody tr').forEach(function(tr){
+    var nm=tr.querySelector('td.name');
+    if(!nm)return;
+    var tds=tr.querySelectorAll('td');
+    for(var i=1;i<tds.length;i++){
+      (function(td,i){
+        var txt=td.textContent;
+        var m=txt.match(/\d+/);
+        if(!m)return;
+        var p=parseInt(m[0],10);
+        var variant=(heads[i]||'').trim();
+        var name=nm.textContent.trim()+(variant?' - '+variant:'');
+        var k='t:'+name;
+        td.innerHTML='';
+        var w=document.createElement('div');w.className='cellwrap';
+        var cp=document.createElement('span');cp.className='cellprice';cp.textContent=p;
+        w.appendChild(cp);w.appendChild(stepper(k,name,p));
+        td.appendChild(w);
+      })(tds[i],i);
+    }
+  });
+});
+document.getElementById('waorder').addEventListener('click',function(){
+  var lines=[],total=0;
+  for(var k in cart){
+    var it=cart[k];
+    lines.push('• '+it.n+' ×'+it.q+' = '+money(it.p*it.q)+' ج');
+    total+=it.p*it.q;
+  }
+  var msg;
+  if(lines.length){
+    msg='السلام عليكم، عايز أطلب من عثمان ماركت:\n'+lines.join('\n')+'\n\nالإجمالي التقديري: '+money(total)+' ج';
+  }else{
+    msg='السلام عليكم، عايز أطلب من عثمان ماركت';
+  }
+  window.open(WA+encodeURIComponent(msg),'_blank');
+});
+render();
+})();
+</script>
+</body>
+</html>
