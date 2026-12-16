@@ -28,6 +28,7 @@ const _metrics = <_Metric>[
   _Metric('completion', 'إتمام الطلبات', 'الطلبات اللي خلّصها من اللي اتاخدت'),
   _Metric('attendance', 'الحضور', 'أيام الشغل مقابل المستهدف'),
   _Metric('productivity', 'الإنتاجية', 'أوردرات في ساعة الشغل'),
+  _Metric('complaints', 'الشكاوى', 'بتخصم من الدرجة، مش وزن موجب'),
 ];
 
 const _headStyle =
@@ -411,8 +412,15 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
   }
 
   Widget _weightsCard() {
-    final total = _metrics.fold<double>(
-        0, (sum, m) => sum + (_parse(_weights[m.key]?.text) ?? 0));
+    final positives = _metrics.fold<double>(0, (sum, m) {
+      final v = _parse(_weights[m.key]?.text) ?? 0;
+      return sum + (v < 0 ? 0 : v);
+    });
+    final penalty = _metrics.fold<double>(0, (sum, m) {
+      final v = _parse(_weights[m.key]?.text) ?? 0;
+      return sum + (v < 0 ? v : 0);
+    });
+    final total = positives + penalty;
     return AppCard(
       padding: const EdgeInsets.all(16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -438,7 +446,7 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                    FilteringTextInputFormatter.allow(RegExp(r'[-0-9.]'))
                   ],
                   decoration: const InputDecoration(
                       isDense: true, border: OutlineInputBorder()),
@@ -450,14 +458,31 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
         const SoftDivider(height: 18),
         Row(children: [
           const Expanded(
-              child: Text('المجموع',
+              child: Text('الأوزان الموجبة',
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800))),
-          Text(_numText(total),
+          Text(_numText(positives),
               style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
-                  color: (total - 100).abs() < 0.01 ? kMint : kAmber)),
+                  color: positives > 0 ? kMint : kAmber)),
         ]),
+        const SizedBox(height: 6),
+        Row(children: [
+          const Expanded(
+              child: Text('خصم الشكاوى',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800))),
+          Text(_numText(penalty),
+              style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: penalty < 0 ? kRose : kMuted)),
+        ]),
+        const SizedBox(height: 6),
+        Text(
+            'الدرجة من 100: الأوزان الموجبة بتتقسم على مجموعها، وبعدها الشكاوى '
+            'بتخصم لحد ${_numText(-penalty)} درجة. الكابتن اللي من غير شكاوى في '
+            'المدة بياخد الدرجة كاملة.',
+            style: const TextStyle(fontSize: 10.5, color: kMuted, height: 1.5)),
         if ((total - 100).abs() >= 0.01)
           const Padding(
             padding: EdgeInsets.only(top: 6),
