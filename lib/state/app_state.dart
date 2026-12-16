@@ -2391,7 +2391,7 @@ class AppState extends ChangeNotifier {
 
     var promoRowLanded = false;
     if (promo != null) {
-      await _syncOrder(order);
+      await _syncOrder(order, allowInsert: true);
       // A refusal from the code trigger and a failure to write the lines both
       // come back as false, so ask the server which one happened: a row that
       // exists means the code was accepted and only the lines are behind.
@@ -2491,7 +2491,9 @@ class AppState extends ChangeNotifier {
     // exactly as it was, so a failed write costs him a retry and nothing else.
     // The demo build has no server, so there the order is accepted locally.
     final accepted =
-        AppConfig.isDemo ? true : await _syncOrder(order, rejectable: true);
+        AppConfig.isDemo
+            ? true
+            : await _syncOrder(order, rejectable: true, allowInsert: true);
     if (!AppConfig.isDemo) unawaited(_verifySplitPlan(order));
     if (!accepted) {
       final detail = SupabaseService.instance.lastServerMessage ??
@@ -2890,6 +2892,11 @@ class AppState extends ChangeNotifier {
   Future<void> syncOrdersToServer() async {
     if (!SupabaseService.instance.isReady) return;
     for (final order in List.of(orders)) {
+      // Only what this phone still owes the server. _unsentOrderIds is filled
+      // when a write fails and cleared when one lands, so everything else here
+      // has already been written and belongs to the server. Pushing it again
+      // is what put deleted orders back into the database.
+      if (!_unsentOrderIds.contains(order.id)) continue;
       if (order.status == OrderStatus.delivered ||
           order.status == OrderStatus.cancelled) {
         // Nothing to push, but a mark left over from before the order
@@ -2906,7 +2913,8 @@ class AppState extends ChangeNotifier {
 
   /// Syncs one order. Returns false — loudly — when the server rejects it:
   /// [syncError] is set for the UI and a system notification is shown.
-  Future<bool> _syncOrder(Order order, {bool rejectable = false}) async {
+  Future<bool> _syncOrder(Order order,
+      {bool rejectable = false, bool allowInsert = false}) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady || supabase.userId == null) return false;
     if (!isUuid(order.id)) {
@@ -2928,6 +2936,27 @@ class AppState extends ChangeNotifier {
       limit: 1,
     );
     final serverManaged = existing.isNotEmpty;
+
+    // A row this account cannot see, for an order this phone already sent, is
+    // an order the shop deleted. It is not inserted again: the tombstone would
+    // refuse it and the customer would be left retrying an order that can
+    // never come back. He is told once, and the local copy goes.
+    if (!serverManaged && !allowInsert) {
+      orders.removeWhere((local) => local.id == order.id);
+      _markSynced(order.id);
+      _persistOrders();
+      if (syncError != null) syncError = null;
+      unawaited(
+        NotificationService.instance.show(
+          id: order.id.hashCode & 0x7fffffff,
+          title: 'الطلب اتشال من المتجر',
+          body: 'طلبك ${order.code} مبقاش موجود في المتجر.',
+        ),
+      );
+      notifyListeners();
+      debugPrint('Order ${order.code} is gone from the server; dropped locally.');
+      return false;
+    }
 
     // No created_at here: the column defaults to now() on the server. A device
     // clock sent to the server is read as UTC, which put every order two hours
