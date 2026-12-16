@@ -36,6 +36,7 @@ class DriverScorePart {
         'completion' => 'إكمال التوصيلات',
         'attendance' => 'الالتزام بالورديات',
         'productivity' => 'الإنتاجية',
+        'complaints' => 'الشكاوى',
         _ => key,
       };
 }
@@ -304,7 +305,20 @@ class DriverScoreCard extends StatelessWidget {
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: kMuted))
-                  else ...[
+                  else if (part.weight < 0) ...[
+                    // A deduction, not a percentage: he loses points for
+                    // complaints up to the cap, and zero complaints reads as
+                    // nothing against him rather than as a missing row.
+                    Text(
+                        (part.value ?? 0) <= 0
+                            ? 'مفيش شكاوى'
+                            : '-${part.value!.toStringAsFixed(0)}',
+                        style: TextStyle(
+                            fontFamily: 'Tajawal',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: (part.value ?? 0) <= 0 ? kMint : kRose)),
+                  ] else ...[
                     // No weight on the captain's card: «وزن» reads as the order
                     // weight the merchant splits a load by, and the weight is a
                     // setting the branch owns, not something he acts on.
