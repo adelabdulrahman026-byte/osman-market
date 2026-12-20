@@ -16,10 +16,29 @@ class CategoriesPage extends StatefulWidget {
 
 class _CategoriesPageState extends State<CategoriesPage> {
   final TextEditingController _search = TextEditingController();
+  final ScrollController _scroll = ScrollController();
   String _query = '';
+  String? _loadedFor;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  /// Near the bottom of the grid, ask for the next page of this category.
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    if (_scroll.position.pixels < _scroll.position.maxScrollExtent - 700) {
+      return;
+    }
+    final state = AppScope.of(context, listen: false);
+    state.loadMoreCategory(state.selectedCategory);
+  }
 
   @override
   void dispose() {
+    _scroll.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -28,6 +47,15 @@ class _CategoriesPageState extends State<CategoriesPage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final selected = state.selectedCategory;
+    // Opening the tab, or picking another category, loads that category's
+    // first page. The grid is never asked to wait for the whole catalogue.
+    if (_loadedFor != selected) {
+      _loadedFor = selected;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        AppScope.of(context, listen: false).loadCategory(selected);
+      });
+    }
     var products = state.productsForCategory(selected);
     if (_query.trim().isNotEmpty) {
       final q = _query.trim().toLowerCase();
@@ -55,6 +83,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
+          controller: _scroll,
           physics: const BouncingScrollPhysics(),
           slivers: [
             SliverToBoxAdapter(
@@ -181,7 +210,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                     ),
                     const SizedBox(width: 6),
                     TagChip(
-                      label: '${products.length}',
+                      label: '${state.categoryTotal(selected) ?? products.length}',
                       bg: const Color(0xFFEAF1FF),
                       fg: kBlue,
                       fontSize: 9,
@@ -206,7 +235,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                 ),
               ),
             ),
-            if (products.isEmpty && state.catalogBusy)
+            if (products.isEmpty && state.categoryLoading(selected))
               const SliverToBoxAdapter(
                 child: ProductGridSkeleton(count: 4),
               )
@@ -246,6 +275,30 @@ class _CategoriesPageState extends State<CategoriesPage> {
                       onFavorite: () => state.toggleFavorite(product.id),
                     );
                   }, childCount: products.length),
+                ),
+              ),
+            if (products.isNotEmpty && state.categoryHasMore(selected))
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                  child: Center(
+                    child: state.categoryLoading(selected)
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: kBlue,
+                            ),
+                          )
+                        : SoftButton(
+                            label: 'حمّل المزيد',
+                            icon: Icons.expand_more_rounded,
+                            height: 38,
+                            onTap: () =>
+                                state.loadMoreCategory(state.selectedCategory),
+                          ),
+                  ),
                 ),
               ),
             const SliverToBoxAdapter(child: SizedBox(height: 28)),

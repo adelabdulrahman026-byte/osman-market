@@ -256,110 +256,93 @@ class SupabaseService {
     }
   }
 
-  Future<List<Map<String, dynamic>>> select(
-    String table, {
-    String columns = '*',
+
+  /// The shared filter set every read uses. Kept in one place so a new filter
+  /// cannot be added to one read and forgotten in another.
+  dynamic _filtered(
+    dynamic query, {
     String? eqColumn,
     Object? eqValue,
     String? notFalseColumn,
+    String? notNullColumn,
+    String? notEmptyColumn,
+    String? inColumn,
+    List<String>? inValues,
+    String? ilikeColumn,
+    String? ilikePattern,
+    String? orFilter,
     String? orderBy,
     bool ascending = false,
-    int limit = 50,
-    int offset = 0,
-    int timeoutSeconds = 15,
-  }) async {
-    final supabase = client;
-    if (supabase == null) return const [];
-    try {
-      dynamic query = supabase.from(table).select(columns);
-      if (eqColumn != null && eqValue != null) {
-        query = query.eq(eqColumn, eqValue);
-      }
-      if (notFalseColumn != null) {
-        query = query.not(notFalseColumn, 'is', false);
-      }
-      if (orderBy != null) {
-        query = query.order(orderBy, ascending: ascending);
-      }
-      // A phone on a bad connection can leave a request open forever;
-      // every read gives up instead of hanging the caller.
-      final rows = await (offset > 0
-              ? query.range(offset, offset + limit - 1)
-              : query.limit(limit))
-          .timeout(Duration(seconds: timeoutSeconds));
-      return (rows as List)
-          .whereType<Map>()
-          .map((row) => Map<String, dynamic>.from(row))
-          .toList();
-    } catch (error) {
-      failures++;
-      lastError = 'Select from $table failed: $error';
-      debugPrint(lastError);
-      return const [];
+  }) {
+    if (eqColumn != null && eqValue != null) {
+      query = query.eq(eqColumn, eqValue);
     }
+    if (inColumn != null && inValues != null && inValues.isNotEmpty) {
+      query = query.inFilter(inColumn, inValues);
+    }
+    if (notFalseColumn != null) {
+      query = query.not(notFalseColumn, 'is', false);
+    }
+    if (notNullColumn != null) {
+      query = query.not(notNullColumn, 'is', null);
+    }
+    if (notEmptyColumn != null) {
+      query = query.neq(notEmptyColumn, '');
+    }
+    if (ilikeColumn != null && ilikePattern != null) {
+      query = query.ilike(ilikeColumn, ilikePattern);
+    }
+    if (orFilter != null && orFilter.isNotEmpty) {
+      query = query.or(orFilter);
+    }
+    if (orderBy != null) {
+      query = query.order(orderBy, ascending: ascending);
+    }
+    return query;
   }
 
-  /// Same as [select], but `null` means the request failed (timeout or
-  /// error) instead of an empty table, so the catalog can tell the two apart
-  /// and show a retry.
-  Future<List<Map<String, dynamic>>?> selectOrNull(
+  /// The exact number of rows behind a filtered read, taken from the server's
+  /// own count instead of downloading rows to count them. Null when the read
+  /// failed, so a caller can tell "no rows" from "no answer".
+  Future<int?> countExact(
     String table, {
-    String columns = '*',
     String? eqColumn,
     Object? eqValue,
     String? notFalseColumn,
-    String? orderBy,
-    bool ascending = false,
-    int limit = 50,
-    int offset = 0,
+    String? notNullColumn,
+    String? notEmptyColumn,
+    String? inColumn,
+    List<String>? inValues,
+    String? ilikeColumn,
+    String? ilikePattern,
+    String? orFilter,
     int timeoutSeconds = 15,
   }) async {
     final supabase = client;
     if (supabase == null) return null;
     try {
-      dynamic query = supabase.from(table).select(columns);
-      if (eqColumn != null && eqValue != null) {
-        query = query.eq(eqColumn, eqValue);
-      }
-      if (notFalseColumn != null) {
-        query = query.not(notFalseColumn, 'is', false);
-      }
-      if (orderBy != null) {
-        query = query.order(orderBy, ascending: ascending);
-      }
-      final rows = await (offset > 0
-              ? query.range(offset, offset + limit - 1)
-              : query.limit(limit))
-          .timeout(Duration(seconds: timeoutSeconds));
-      return (rows as List)
-          .whereType<Map>()
-          .map((row) => Map<String, dynamic>.from(row))
-          .toList();
-    } catch (error) {
-      failures++;
-      lastError = 'Select from $table failed: $error';
-      debugPrint(lastError);
-      return null;
-    }
-  }
-
-  Future<int> count(String table,
-      {String? eqColumn, Object? eqValue, int timeoutSeconds = 15}) async {
-    final supabase = client;
-    if (supabase == null) return 0;
-    try {
-      var query = supabase.from(table).select('id');
-      if (eqColumn != null && eqValue != null) {
-        query = query.eq(eqColumn, eqValue);
-      }
-      final rows =
-          await query.timeout(Duration(seconds: timeoutSeconds));
-      return (rows as List).length;
+      dynamic query = supabase.from(table).select('id');
+      query = _filtered(
+        query,
+        eqColumn: eqColumn,
+        eqValue: eqValue,
+        notFalseColumn: notFalseColumn,
+        notNullColumn: notNullColumn,
+        notEmptyColumn: notEmptyColumn,
+        inColumn: inColumn,
+        inValues: inValues,
+        ilikeColumn: ilikeColumn,
+        ilikePattern: ilikePattern,
+        orFilter: orFilter,
+      );
+      final response =
+          await query.count(CountOption.exact).timeout(Duration(seconds: timeoutSeconds));
+      return (response.count as num?)?.toInt();
     } catch (error) {
       failures++;
       lastError = 'Count on $table failed: $error';
       debugPrint(lastError);
-      return 0;
+      return null;
     }
   }
 
@@ -393,6 +376,139 @@ class SupabaseService {
       lastError = 'Select from $table failed: $error';
       debugPrint(lastError);
       return const [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> select(
+    String table, {
+    String columns = '*',
+    String? eqColumn,
+    Object? eqValue,
+    String? notFalseColumn,
+    String? notNullColumn,
+    String? notEmptyColumn,
+    String? inColumn,
+    List<String>? inValues,
+    String? ilikeColumn,
+    String? ilikePattern,
+    String? orFilter,
+    String? orderBy,
+    bool ascending = false,
+    int limit = 50,
+    int offset = 0,
+    int timeoutSeconds = 15,
+  }) async {
+    final supabase = client;
+    if (supabase == null) return const [];
+    try {
+      dynamic query = supabase.from(table).select(columns);
+      query = _filtered(
+        query,
+        eqColumn: eqColumn,
+        eqValue: eqValue,
+        notFalseColumn: notFalseColumn,
+        notNullColumn: notNullColumn,
+        notEmptyColumn: notEmptyColumn,
+        inColumn: inColumn,
+        inValues: inValues,
+        ilikeColumn: ilikeColumn,
+        ilikePattern: ilikePattern,
+        orFilter: orFilter,
+        orderBy: orderBy,
+        ascending: ascending,
+      );
+      // A phone on a bad connection can leave a request open forever;
+      // every read gives up instead of hanging the caller.
+      final rows = await (offset > 0
+              ? query.range(offset, offset + limit - 1)
+              : query.limit(limit))
+          .timeout(Duration(seconds: timeoutSeconds));
+      return (rows as List)
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    } catch (error) {
+      failures++;
+      lastError = 'Select from $table failed: $error';
+      debugPrint(lastError);
+      return const [];
+    }
+  }
+
+  /// Same as [select], but `null` means the request failed (timeout or
+  /// error) instead of an empty table, so the catalog can tell the two apart
+  /// and show a retry.
+  Future<List<Map<String, dynamic>>?> selectOrNull(
+    String table, {
+    String columns = '*',
+    String? eqColumn,
+    Object? eqValue,
+    String? notFalseColumn,
+    String? notNullColumn,
+    String? notEmptyColumn,
+    String? inColumn,
+    List<String>? inValues,
+    String? ilikeColumn,
+    String? ilikePattern,
+    String? orFilter,
+    String? orderBy,
+    bool ascending = false,
+    int limit = 50,
+    int offset = 0,
+    int timeoutSeconds = 15,
+  }) async {
+    final supabase = client;
+    if (supabase == null) return null;
+    try {
+      dynamic query = supabase.from(table).select(columns);
+      query = _filtered(
+        query,
+        eqColumn: eqColumn,
+        eqValue: eqValue,
+        notFalseColumn: notFalseColumn,
+        notNullColumn: notNullColumn,
+        notEmptyColumn: notEmptyColumn,
+        inColumn: inColumn,
+        inValues: inValues,
+        ilikeColumn: ilikeColumn,
+        ilikePattern: ilikePattern,
+        orFilter: orFilter,
+        orderBy: orderBy,
+        ascending: ascending,
+      );
+      final rows = await (offset > 0
+              ? query.range(offset, offset + limit - 1)
+              : query.limit(limit))
+          .timeout(Duration(seconds: timeoutSeconds));
+      return (rows as List)
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
+    } catch (error) {
+      failures++;
+      lastError = 'Select from $table failed: $error';
+      debugPrint(lastError);
+      return null;
+    }
+  }
+
+  Future<int> count(String table,
+      {String? eqColumn, Object? eqValue, int timeoutSeconds = 15}) async {
+    final supabase = client;
+    if (supabase == null) return 0;
+    try {
+      var query = supabase.from(table).select('id');
+      if (eqColumn != null && eqValue != null) {
+        query = query.eq(eqColumn, eqValue);
+      }
+      final rows =
+          await query.timeout(Duration(seconds: timeoutSeconds));
+      return (rows as List).length;
+    } catch (error) {
+      failures++;
+      lastError = 'Count on $table failed: $error';
+      debugPrint(lastError);
+      return 0;
     }
   }
 

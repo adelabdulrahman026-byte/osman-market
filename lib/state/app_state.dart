@@ -5,14 +5,13 @@ import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' hide Category;
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart'
     show RealtimeChannel, FileOptions, UserAttributes;
 
+import '../core/order_reconcile.dart';
 import '../core/config.dart';
 import '../core/format.dart';
 import '../data/demo_data.dart';
-import '../data/price_lock.dart';
 import '../data/server_catalog.dart';
 import '../models.dart';
 import '../services/auth_service.dart';
@@ -228,17 +227,17 @@ class AppState extends ChangeNotifier {
   String? catalogError;
 
   bool _catalogLoading = false;
-  bool _pagingProducts = false;
   List<Product>? _popularCache;
   int _popularCacheKey = -1;
 
-  static const int _kProductPage = 300;
-  static const int _kMaxProductPages = 60;
+  /// One page of the catalogue. Small enough that the first screen is quick on
+  /// a phone connection and big enough to fill a grid twice over.
+  static const int _kProductPage = 60;
 
-  /// True while the catalog is being fetched (first page or the pages
-  /// behind it). The poll skips a tick while this is true so downloads
-  /// never stack up on a phone connection.
-  bool get catalogBusy => _catalogLoading || _pagingProducts;
+  /// True while the catalog is being fetched (first page or a page behind
+  /// it). The poll skips a tick while this is true so downloads never stack
+  /// up on a phone connection.
+  bool get catalogBusy => _catalogLoading || _pagingCategory.isNotEmpty;
 
   int _orderSequence = 0;
 
@@ -266,7 +265,7 @@ class AppState extends ChangeNotifier {
   Future<void> _bootWork() async {
     await StorageService.init();
     await SupabaseService.instance.init(customerAuth: true);
-    await NotificationService.instance.init(appVariant: 'customer');
+    await NotificationService.instance.init();
     unawaited(PushService.init(appVariant: 'customer'));
     _restore();
     if (!AppConfig.isDemo &&
@@ -353,16 +352,284 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  /// One page of active products. `null` means the request failed.
-  Future<List<Map<String, dynamic>>?> _productPage(
-          SupabaseService supabase, int page) =>
-      supabase.selectOrNull('products',
-          notFalseColumn: 'is_active',
-          orderBy: 'id',
-          ascending: true,
-          limit: _kProductPage,
-          offset: page * _kProductPage,
-          timeoutSeconds: 30);
+  /// One page of active products for a category. `all` pages the whole
+  /// catalogue; any other id pages that category alone. `null` means the
+  /// request failed.
+  ///
+  /// Ordered by id, which is unique, so a page boundary can never repeat or
+  /// skip a row the way ordering by name could when two products share one.
+  Future<List<Map<String, dynamic>>?> _productPageFor(
+    SupabaseService supabase,
+    String categoryId,
+    int page,
+  ) {
+    return supabase.selectOrNull(
+      'products',
+      eqColumn: categoryId == 'all' ? null : 'category_id',
+      eqValue: categoryId == 'all' ? null : categoryId,
+      notFalseColumn: 'is_active',
+      orderBy: 'id',
+      ascending: true,
+      limit: _kProductPage,
+      offset: page * _kProductPage,
+      timeoutSeconds: 20,
+    );
+  }
+
+  // ── The paged catalogue ──────────────────────────────────────────────
+  //
+  // The catalogue is thousands of rows, and nothing loads it whole any more.
+  // The first screen takes one page; every other page arrives when the
+  // customer scrolls to it. A category keeps its own rows and its own cursor,
+  // so going back to one never downloads what is already there.
+
+  final Map<String, List<Product>> _pagedRows = <String, List<Product>>{};
+  final Map<String, int> _pagedNextPage = <String, int>{};
+  final Map<String, bool> _pagedEnded = <String, bool>{};
+  final Map<String, int?> _pagedTotal = <String, int?>{};
+  final Set<String> _pagingCategory = <String>{};
+
+  /// The exact number of products behind a category, once the server has
+  /// answered. Null until then.
+  int? categoryTotal(String categoryId) => _pagedTotal[categoryId];
+
+  bool categoryLoading(String categoryId) =>
+      _pagingCategory.contains(categoryId);
+
+  /// True while the grid may still have rows to fetch. Before anything is
+  /// known about a category, only a live server makes that true; without one
+  /// the grid offers no button it cannot honour.
+  bool categoryHasMore(String categoryId) {
+    if (!_pagedRows.containsKey(categoryId)) {
+      return SupabaseService.instance.isReady;
+    }
+    return !(_pagedEnded[categoryId] ?? false);
+  }
+
+  /// The first page of a category (or of the whole catalogue for `all`). The
+  /// grid calls this when it opens and whenever the customer picks another
+  /// category; [refresh] re-reads one that is already on screen.
+  Future<void> loadCategory(String categoryId, {bool refresh = false}) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    if (_pagingCategory.contains(categoryId)) return;
+    if (!refresh && (_pagedRows[categoryId]?.isNotEmpty ?? false)) return;
+    _pagingCategory.add(categoryId);
+    if (refresh) {
+      _pagedRows.remove(categoryId);
+      _pagedNextPage.remove(categoryId);
+      _pagedEnded.remove(categoryId);
+    }
+    notifyListeners();
+    final rowsF = _productPageFor(supabase, categoryId, 0);
+    final totalF = supabase.countExact(
+      'products',
+      eqColumn: categoryId == 'all' ? null : 'category_id',
+      eqValue: categoryId == 'all' ? null : categoryId,
+      notFalseColumn: 'is_active',
+    );
+    final rows = await rowsF;
+    final total = await totalF;
+    _pagingCategory.remove(categoryId);
+    if (rows == null) {
+      // Keep whatever the grid already shows; it offers a retry of its own.
+      notifyListeners();
+      return;
+    }
+    _pagedRows[categoryId] = [for (final row in rows) productFromRow(row)];
+    _pagedNextPage[categoryId] = 1;
+    _pagedEnded[categoryId] = rows.length < _kProductPage;
+    if (total != null) _pagedTotal[categoryId] = total;
+    notifyListeners();
+  }
+
+  /// The next page of a category, appended to what is already there. Safe to
+  /// call from a scroll listener: it does nothing while a page is in flight or
+  /// once the server has run out.
+  Future<void> loadMoreCategory(String categoryId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    if (_pagingCategory.contains(categoryId)) return;
+    if (_pagedEnded[categoryId] ?? true) return;
+    if (!_pagedRows.containsKey(categoryId)) {
+      await loadCategory(categoryId);
+      return;
+    }
+    final page = _pagedNextPage[categoryId] ?? 1;
+    _pagingCategory.add(categoryId);
+    notifyListeners();
+    final rows = await _productPageFor(supabase, categoryId, page);
+    _pagingCategory.remove(categoryId);
+    if (rows == null) {
+      notifyListeners();
+      return;
+    }
+    final existing = _pagedRows[categoryId] ?? <Product>[];
+    final seen = {for (final product in existing) product.id};
+    final grown = <Product>[...existing];
+    for (final row in rows) {
+      final product = productFromRow(row);
+      if (seen.add(product.id)) grown.add(product);
+    }
+    _pagedRows[categoryId] = grown;
+    _pagedNextPage[categoryId] = page + 1;
+    _pagedEnded[categoryId] = rows.length < _kProductPage;
+    notifyListeners();
+  }
+
+  // ── Search ───────────────────────────────────────────────────────────
+  //
+  // Search used to run over the whole catalogue in memory. It cannot any more,
+  // so it asks the server, debounced, and the grid pages the rest.
+
+  String _searchText = '';
+  List<Product> _searchHits = const <Product>[];
+  int? _searchTotal;
+  bool _searchRunning = false;
+  bool _searchEnded = true;
+  int _searchNextPage = 0;
+  Timer? _searchDebounce;
+
+  List<Product> get searchHits => _searchHits;
+  int? get searchTotal => _searchTotal;
+  bool get searchRunning => _searchRunning;
+  String get searchText => _searchText;
+
+  /// Called on every keystroke. Answers instantly from what is already in
+  /// memory, then replaces that answer with the server's.
+  void searchCatalog(String text) {
+    _searchText = text;
+    _searchDebounce?.cancel();
+    final query = text.trim();
+    if (query.isEmpty) {
+      _searchHits = const <Product>[];
+      _searchTotal = null;
+      _searchRunning = false;
+      _searchEnded = true;
+      notifyListeners();
+      return;
+    }
+    _searchHits = search(query);
+    _searchRunning = true;
+    notifyListeners();
+    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
+      unawaited(_runSearch(query));
+    });
+  }
+
+  /// The PostgREST `or` expression for a search. Characters that would change
+  /// the filter's own grammar are dropped instead of escaped, so a stray
+  /// bracket in a product name cannot break the request.
+  String _searchFilter(String query) {
+    final clean = query.replaceAll(RegExp(r'[,()*%:\"]'), ' ').trim();
+    if (clean.isEmpty) return '';
+    return 'name.ilike.%$clean%,subtitle.ilike.%$clean%,barcode.ilike.%$clean%';
+  }
+
+  Future<void> _runSearch(String query) async {
+    final supabase = SupabaseService.instance;
+    final filter = _searchFilter(query);
+    if (!supabase.isReady || filter.isEmpty) {
+      _searchRunning = false;
+      notifyListeners();
+      return;
+    }
+    final rowsF = supabase.selectOrNull(
+      'products',
+      notFalseColumn: 'is_active',
+      orFilter: filter,
+      orderBy: 'id',
+      ascending: true,
+      limit: _kProductPage,
+      timeoutSeconds: 20,
+    );
+    final totalF = supabase.countExact(
+      'products',
+      notFalseColumn: 'is_active',
+      orFilter: filter,
+    );
+    final rows = await rowsF;
+    final total = await totalF;
+    if (query != _searchText.trim()) return; // a newer query won
+    _searchRunning = false;
+    if (rows == null) {
+      notifyListeners();
+      return;
+    }
+    _searchHits = [for (final row in rows) productFromRow(row)];
+    _searchNextPage = 1;
+    _searchEnded = rows.length < _kProductPage;
+    _searchTotal = total;
+    notifyListeners();
+  }
+
+  /// More results for the search grid's scroll.
+  Future<void> searchMore() async {
+    final supabase = SupabaseService.instance;
+    final query = _searchText.trim();
+    final filter = _searchFilter(query);
+    if (!supabase.isReady || filter.isEmpty) return;
+    if (_searchRunning || _searchEnded) return;
+    _searchRunning = true;
+    notifyListeners();
+    final rows = await supabase.selectOrNull(
+      'products',
+      notFalseColumn: 'is_active',
+      orFilter: filter,
+      orderBy: 'id',
+      ascending: true,
+      limit: _kProductPage,
+      offset: _searchNextPage * _kProductPage,
+      timeoutSeconds: 20,
+    );
+    if (query != _searchText.trim()) return;
+    _searchRunning = false;
+    if (rows == null) {
+      notifyListeners();
+      return;
+    }
+    final seen = {for (final product in _searchHits) product.id};
+    final grown = <Product>[..._searchHits];
+    for (final row in rows) {
+      final product = productFromRow(row);
+      if (seen.add(product.id)) grown.add(product);
+    }
+    _searchHits = grown;
+    _searchNextPage++;
+    _searchEnded = rows.length < _kProductPage;
+    notifyListeners();
+  }
+
+  void clearSearch() {
+    _searchDebounce?.cancel();
+    _searchText = '';
+    _searchHits = const <Product>[];
+    _searchTotal = null;
+    _searchRunning = false;
+    _searchEnded = true;
+    notifyListeners();
+  }
+
+  // ── The two strips that need rows the first page may not hold ─────────
+
+  List<Product> _offerRail = const <Product>[];
+  List<Product> _photoRail = const <Product>[];
+
+  /// The offers strip. Its own small read, so it never depends on which page
+  /// of the catalogue happens to be loaded.
+  List<Product> get offerProducts {
+    if (_offerRail.isNotEmpty) return _offerRail;
+    return products.where((product) => product.discountPercent > 0).toList();
+  }
+
+  /// The photo strip: the rows that actually carry a picture.
+  List<Product> get photoProducts {
+    if (_photoRail.isNotEmpty) return _photoRail;
+    return products.where((product) {
+      final url = product.imageUrl.trim();
+      return url.startsWith('asset:') || url.startsWith('data:');
+    }).toList();
+  }
 
   static const int _kLookupPage = 300;
   static const int _kMaxLookupPages = 20;
@@ -430,7 +697,24 @@ class AppState extends ChangeNotifier {
         final zonesF = _allRows(supabase, 'zones');
         final brandsF =
             _allRows(supabase, 'brands', orderBy: 'name', ascending: true);
-        final firstPageF = _productPage(supabase, 0);
+        final firstPageF = _productPageFor(supabase, 'all', 0);
+        // Two strips need rows the first page may not hold, so they are read
+        // on their own, small and cheap: the offers, and the few products that
+        // carry a real picture.
+        final offerRailF = supabase.selectOrNull('products',
+            notFalseColumn: 'is_active',
+            notNullColumn: 'old_price',
+            orderBy: 'id',
+            ascending: true,
+            limit: 40,
+            timeoutSeconds: 20);
+        final photoRailF = supabase.selectOrNull('products',
+            notFalseColumn: 'is_active',
+            notEmptyColumn: 'image_url',
+            orderBy: 'id',
+            ascending: true,
+            limit: 24,
+            timeoutSeconds: 20);
 
         // The small sections paint as they arrive; none of them waits for
         // the product pages.
@@ -456,6 +740,29 @@ class AppState extends ChangeNotifier {
           notifyListeners();
         }));
         unawaited(zonesF.then(_applyZoneRows));
+        unawaited(offerRailF.then((rows) {
+          if (rows == null) return;
+          final picked = <Product>[];
+          for (final row in rows) {
+            final product = productFromRow(row);
+            if (product.discountPercent > 0) picked.add(product);
+            if (picked.length >= 12) break;
+          }
+          _offerRail = picked;
+          notifyListeners();
+        }));
+        unawaited(photoRailF.then((rows) {
+          if (rows == null) return;
+          final picked = <Product>[];
+          for (final row in rows) {
+            final product = productFromRow(row);
+            if (product.imageUrl.trim().isEmpty) continue;
+            picked.add(product);
+            if (picked.length >= 10) break;
+          }
+          _photoRail = picked;
+          notifyListeners();
+        }));
 
         final firstPage = await firstPageF.timeout(const Duration(seconds: 6),
             onTimeout: () => null);
@@ -467,12 +774,28 @@ class AppState extends ChangeNotifier {
           notifyListeners();
         } else if (firstPage.isNotEmpty) {
           _setOffline(false);
-          _serverProducts = [for (final row in firstPage) productFromRow(row)];
+          final fresh = [for (final row in firstPage) productFromRow(row)];
+          _serverProducts = fresh;
           _popularCache = null;
           catalogError = null;
+          // The first page is the whole catalogue in memory now: the rest is
+          // fetched only when the customer scrolls to it. Streaming every page
+          // in at launch is what made a 7,879-row catalogue hang the phone.
+          final scrolled = _pagedRows['all'];
+          if (scrolled == null || scrolled.length <= fresh.length) {
+            _pagedRows['all'] = fresh;
+            _pagedNextPage['all'] = 1;
+            _pagedEnded['all'] = firstPage.length < _kProductPage;
+          } else {
+            // A refresh while the customer is deep in the grid: keep every page
+            // already loaded and update the rows the first page covers, in
+            // place, so the list never jumps back to the top.
+            final byId = {for (final product in fresh) product.id: product};
+            _pagedRows['all'] = [
+              for (final product in scrolled) byId[product.id] ?? product,
+            ];
+          }
           notifyListeners();
-          // The rest of the catalog arrives behind the first screen.
-          unawaited(_loadRemainingProducts(supabase, firstPage.length));
         }
       }
 
@@ -503,57 +826,6 @@ class AppState extends ChangeNotifier {
       }
     } finally {
       _catalogLoading = false;
-    }
-  }
-
-  /// Pages the rest of the active catalog in, one page at a time, appending
-  /// and repainting per page. A page that fails is retried once; if it still
-  /// fails the list keeps what it has and the home screen offers a retry
-  /// instead of silently stopping half way.
-  Future<void> _loadRemainingProducts(
-      SupabaseService supabase, int firstCount) async {
-    if (_pagingProducts) return;
-    _pagingProducts = true;
-    try {
-      final all = <Product>[..._serverProducts];
-      final seen = {for (final product in all) product.id};
-      var pageSize = firstCount;
-      var page = 1;
-      var retried = false;
-      while (page < _kMaxProductPages && pageSize >= _kProductPage) {
-        final batch = await _productPage(supabase, page);
-        if (batch == null) {
-          if (!retried) {
-            retried = true;
-            continue;
-          }
-          catalogError = 'الكتالوج مش كامل. اضغط لإعادة المحاولة.';
-          notifyListeners();
-          break;
-        }
-        retried = false;
-        if (batch.isEmpty) break;
-        pageSize = batch.length;
-        var added = 0;
-        for (final row in batch) {
-          final product = productFromRow(row);
-          if (seen.add(product.id)) {
-            all.add(product);
-            added++;
-          }
-        }
-        // The server ignored the offset (no new rows): stop instead of
-        // looping on the same page forever.
-        if (added == 0) break;
-        all.sort((a, b) => (a.name).compareTo(b.name));
-        _serverProducts = List<Product>.unmodifiable(all);
-        _popularCache = null;
-        notifyListeners();
-        page++;
-        if (pageSize < _kProductPage) break;
-      }
-    } finally {
-      _pagingProducts = false;
     }
   }
 
@@ -606,7 +878,7 @@ class AppState extends ChangeNotifier {
           if (item is! Map) continue;
           final id = item['product_id'] as String?;
           final qty = (item['quantity'] as num?)?.toInt() ?? 0;
-          final product = _productById(id);
+          final product = _productById(id) ?? _productFromCartRow(item);
           if (product != null && qty > 0) {
             cart.add(CartLine(product: product, quantity: qty));
           }
@@ -801,6 +1073,7 @@ class AppState extends ChangeNotifier {
     if (AppConfig.isDemo || !supabase.isReady || uid == null) return;
     if (_ordersPullInFlight) return;
     _ordersPullInFlight = true;
+    final pullStartedAt = DateTime.now();
     try {
       final rows = await supabase.client!
           .from('orders')
@@ -810,13 +1083,14 @@ class AppState extends ChangeNotifier {
           .limit(60)
           .timeout(const Duration(seconds: 20));
       final list = (rows as List).cast<Map<String, dynamic>>();
-      if (list.isEmpty) return;
       final ids = [for (final row in list) row['id'].toString()];
-      final lineRows = await supabase.client!
-          .from('order_lines')
-          .select()
-          .inFilter('order_id', ids)
-          .timeout(const Duration(seconds: 20));
+      final lineRows = ids.isEmpty
+          ? const <dynamic>[]
+          : await supabase.client!
+              .from('order_lines')
+              .select()
+              .inFilter('order_id', ids)
+              .timeout(const Duration(seconds: 20));
       final byOrder = <String, List<Map<String, dynamic>>>{};
       for (final raw in (lineRows as List)) {
         final line = (raw as Map).cast<String, dynamic>();
@@ -839,6 +1113,25 @@ class AppState extends ChangeNotifier {
           orders[index] = order;
           changed = true;
         }
+      }
+      // The read succeeded, so the server's list is the truth: a local order
+      // it does not have, that this device does not owe it, is gone.
+      DateTime? oldest;
+      for (final row in list) {
+        final t = DateTime.tryParse(row['created_at']?.toString() ?? '');
+        if (t != null && (oldest == null || t.isBefore(oldest))) oldest = t;
+      }
+      final stale = staleLocalOrders(
+        local: [for (final o in orders) LocalOrderRef(o.id, o.createdAt)],
+        serverIds: ids.toSet(),
+        unsent: _unsentOrderIds,
+        pullStartedAt: pullStartedAt,
+        oldestServerCreatedAt: oldest,
+        serverCount: list.length,
+      );
+      if (stale.isNotEmpty) {
+        orders.removeWhere((o) => stale.contains(o.id));
+        changed = true;
       }
       if (!changed) return;
       orders.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -1677,52 +1970,35 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       final lines = List<CartLine>.from(cart);
-      // A merchant-locked price is set by hand in the market's admin, and the
-      // market site can still be showing its own number. Read the lock from the
-      // products table first: for a locked line the table price is the price,
-      // and the site is not allowed to overrule it.
-      final locks = await fetchLockedPrices(
+      // The price we store for a product is the price, everywhere. This check
+      // reads that row and nothing else.
+      //
+      // It used to also ask the market site for a live price through the
+      // product-live function, and the site's catalogue is a different one: a
+      // row whose barcode pointed at another product there was re-priced from
+      // 16 to 65 in the cart while the card still showed 16. One stored number
+      // cannot disagree with itself.
+      final stored = await _storedPrices(
         lines.map((line) => line.product.id).toList(),
       );
-      final live = await Future.wait(lines.map(_liveFor));
       final changes = <PriceChange>[];
       final unchecked = <String>[];
       final unavailable = <String>[];
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        final snapshot = live[i];
-        final lockedPrice = _lockedPriceFor(line.product, locks);
-        if (lockedPrice != null) {
-          // Locked: the merchant's price is authoritative, so the site price is
-          // not a change and a silent site is not an unknown price. Stock still
-          // comes from the site when it answers.
-          if (snapshot != null && !snapshot.inStock) {
-            unavailable.add(line.product.name);
-          }
-          if ((lockedPrice - line.product.price).abs() >= 0.005) {
-            changes.add(PriceChange(
-              productId: line.product.id,
-              name: line.product.name,
-              oldPrice: line.product.price,
-              newPrice: lockedPrice,
-            ));
-            line.product = line.product.withPrice(lockedPrice);
-          }
-          continue;
-        }
-        if (snapshot == null) {
+      for (final line in lines) {
+        final row = stored?[line.product.id];
+        if (row == null) {
           unchecked.add(line.product.name);
           continue;
         }
-        if (!snapshot.inStock) unavailable.add(line.product.name);
-        if ((snapshot.price - line.product.price).abs() >= 0.005) {
+        if (row.stock <= 0) unavailable.add(line.product.name);
+        if ((row.price - line.product.price).abs() >= 0.005) {
           changes.add(PriceChange(
             productId: line.product.id,
             name: line.product.name,
             oldPrice: line.product.price,
-            newPrice: snapshot.price,
+            newPrice: row.price,
           ));
-          line.product = line.product.withPrice(snapshot.price);
+          line.product = line.product.withPrice(row.price);
         }
       }
       cartPriceChanges = changes;
@@ -1737,41 +2013,36 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// The merchant's locked price for [product], or null when its price is not
-  /// locked. [locks] is null when the table read itself failed; the flag the
-  /// catalog row carried is then the only thing left to trust.
-  double? _lockedPriceFor(Product product, Map<String, double>? locks) {
-    if (locks == null) return product.priceLocked ? product.price : null;
-    return locks[product.id];
-  }
-
-  /// The live price and stock for one line, or null when the site did not
-  /// answer. One request per line, all lines fired together.
-  Future<({double price, bool inStock})?> _liveFor(CartLine line) async {
-    if (!AppConfig.hasSupabase) return null;
-    final digits = line.product.barcode.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) return null;
-    try {
-      final uri = Uri.parse(
-          '${AppConfig.supabaseUrl}/functions/v1/product-live?id=$digits');
-      final response = await http.get(uri, headers: {
-        'apikey': AppConfig.supabaseAnonKey,
-        'Authorization': 'Bearer ${AppConfig.supabaseAnonKey}',
-      }).timeout(const Duration(seconds: 10));
-      if (response.statusCode != 200) return null;
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (decoded is! Map) return null;
-      final price = (decoded['price'] as num?)?.toDouble();
-      if (price == null || price <= 0) return null;
-      final availability =
-          (decoded['availability'] ?? '').toString().toLowerCase();
-      final inStock = availability.contains('instock') ||
-          availability.contains('in stock') ||
-          availability.contains('available');
-      return (price: price, inStock: inStock);
-    } catch (error) {
-      return null;
+  /// Current price and stock for the given products, straight from the
+  /// products table. Null when the read failed, so the caller can say
+  /// "unchecked" instead of inventing a change.
+  Future<Map<String, ({double price, int stock})>?> _storedPrices(
+      List<String> ids) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return null;
+    final wanted = <String>[];
+    for (final id in ids) {
+      final clean = id.trim();
+      if (clean.isEmpty || wanted.contains(clean)) continue;
+      wanted.add(clean);
     }
+    if (wanted.isEmpty) return const {};
+    final rows = await supabase.selectOrNull(
+      'products',
+      columns: 'id,price,stock',
+      inColumn: 'id',
+      inValues: wanted,
+      timeoutSeconds: 15,
+    );
+    if (rows == null) return null;
+    final out = <String, ({double price, int stock})>{};
+    for (final row in rows) {
+      final id = row['id']?.toString() ?? '';
+      final price = (row['price'] as num?)?.toDouble();
+      if (id.isEmpty || price == null) continue;
+      out[id] = (price: price, stock: (row['stock'] as num?)?.toInt() ?? 0);
+    }
+    return out;
   }
 
   void toggleFavorite(String productId) {
@@ -1872,6 +2143,27 @@ class AppState extends ChangeNotifier {
     ];
   }
 
+  /// A cart line's own snapshot, used when the catalogue page that holds the
+  /// product has not been loaded yet. Without it a restart would silently drop
+  /// the line now that the whole catalogue is no longer in memory.
+  Product? _productFromCartRow(Map item) {
+    final id = item['product_id'] as String?;
+    if (id == null || id.isEmpty) return null;
+    final name = (item['product_name'] ?? item['name'] ?? '').toString();
+    if (name.isEmpty) return null;
+    return productFromRow(<String, dynamic>{
+      'id': id,
+      'name': name,
+      'price': item['price'],
+      'unit': item['unit'] ?? '',
+      'image_url': item['image_url'] ?? '',
+      'barcode': item['barcode'] ?? '',
+      'vat_percent': item['vat_percent'] ?? 0,
+      'vat_included': item['vat_included'] ?? true,
+      'stock': 1,
+    });
+  }
+
   List<Product> productsForBrand(String brandId) => [
         for (final product in products)
           if (product.brandId == brandId) product,
@@ -1891,16 +2183,48 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// A category's products. The paged rows win when they exist; until the
+  /// first page of that category lands, whatever is already in memory stands
+  /// in, so the grid is never blank while it loads.
   List<Product> productsForCategory(String categoryId) {
+    final paged = _pagedRows[categoryId];
+    if (paged != null && paged.isNotEmpty) return List<Product>.unmodifiable(paged);
     final source = products;
     if (categoryId == 'all') return source;
     return source.where((p) => p.categoryId == categoryId).toList();
   }
 
+  /// One server search, for a caller that needs an answer now rather than a
+  /// stream of keystrokes (the in-app assistant). Empty when the server has
+  /// nothing to say or is not there.
+  Future<List<Product>> searchServerOnce(String query) async {
+    final supabase = SupabaseService.instance;
+    final filter = _searchFilter(query);
+    if (!supabase.isReady || filter.isEmpty) return const <Product>[];
+    final rows = await supabase.selectOrNull(
+      'products',
+      notFalseColumn: 'is_active',
+      orFilter: filter,
+      orderBy: 'id',
+      ascending: true,
+      limit: 5,
+      timeoutSeconds: 12,
+    );
+    if (rows == null) return const <Product>[];
+    return [for (final row in rows) productFromRow(row)];
+  }
+
+  /// Local search over everything the phone already holds: the first page and
+  /// any page the customer has scrolled through.
   List<Product> search(String query) {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const [];
-    return products.where((product) {
+    final loaded = <String, Product>{
+      for (final product in products) product.id: product,
+      for (final rows in _pagedRows.values)
+        for (final product in rows) product.id: product,
+    };
+    return loaded.values.where((product) {
       return product.name.toLowerCase().contains(q) ||
           product.subtitle.toLowerCase().contains(q) ||
           product.shopName.toLowerCase().contains(q) ||
@@ -2907,6 +3231,10 @@ class AppState extends ChangeNotifier {
         }
         continue;
       }
+      // Only an order this device marked unsent is ever written from here. One
+      // that was written before is the server's now; re-writing it on launch
+      // would bring back an order that was deleted or cancelled there.
+      if (!_unsentOrderIds.contains(order.id)) continue;
       await _syncOrder(order);
     }
   }
@@ -2936,6 +3264,15 @@ class AppState extends ChangeNotifier {
       limit: 1,
     );
     final serverManaged = existing.isNotEmpty;
+    final markedUnsent = _unsentOrderIds.contains(order.id);
+    if (!serverManaged &&
+        !mayCreateOnServer(creating: allowInsert, markedUnsent: markedUnsent)) {
+      // The server does not have it and nothing says this device owes it a
+      // first write: it was deleted there. Do not bring it back.
+      debugPrint('Order ${order.code} is not on the server and is not queued; '
+          'not re-creating it.');
+      return false;
+    }
 
     // A row this account cannot see, for an order this phone already sent, is
     // an order the shop deleted. It is not inserted again: the tombstone would
@@ -2993,7 +3330,9 @@ class AppState extends ChangeNotifier {
     // whose lines never did is healed here instead of staying empty forever.
     if (ok) {
       var needsLines = !serverManaged;
-      if (serverManaged && order.lines.isNotEmpty) {
+      if (serverManaged &&
+          order.lines.isNotEmpty &&
+          mayRewriteLines(creating: allowInsert, markedUnsent: markedUnsent)) {
         final lineRows = await supabase.select(
           'order_lines',
           columns: 'id',
@@ -3258,6 +3597,26 @@ class AppState extends ChangeNotifier {
   @visibleForTesting
   void setServerBrandsForTest(List<Brand> items) {
     _serverBrands = items;
+    notifyListeners();
+  }
+
+  /// Runs the same restore the boot does, without a boot.
+  @visibleForTesting
+  void restoreForTest() => _restore();
+
+  /// Puts a category's rows in place the way a finished first page would,
+  /// so a render can be taken without a server.
+  @visibleForTesting
+  void setPagedCategoryForTest(
+    String categoryId,
+    List<Product> rows, {
+    int? total,
+    bool ended = false,
+  }) {
+    _pagedRows[categoryId] = rows;
+    _pagedNextPage[categoryId] = 1;
+    _pagedEnded[categoryId] = ended;
+    _pagedTotal[categoryId] = total;
     notifyListeners();
   }
 

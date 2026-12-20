@@ -35,7 +35,10 @@ class AssistantService {
     'عايز أقدم شكوى',
   ];
 
-  AssistantReply answer(String question, AppState state) {
+  /// Answers in the app's own words. Asynchronous only because a product
+  /// question may need one server read now that the catalogue is not held in
+  /// memory; everything else is answered from what the app already knows.
+  Future<AssistantReply> answer(String question, AppState state) async {
     final q = question.trim();
     if (q.isEmpty) {
       return const AssistantReply('اسألني أي حاجة عن طلبك أو عن الماركت.');
@@ -137,7 +140,12 @@ class AssistantService {
 
     final productQuery = _productQuery(text);
     if (productQuery.isNotEmpty) {
-      final results = state.search(productQuery);
+      var results = state.search(productQuery);
+      if (results.isEmpty) {
+        // The catalogue is paged now, so a product the customer has not
+        // scrolled to yet is not in memory. Ask the server before saying no.
+        results = await state.searchServerOnce(productQuery);
+      }
       if (results.isNotEmpty) {
         final list = results
             .take(3)

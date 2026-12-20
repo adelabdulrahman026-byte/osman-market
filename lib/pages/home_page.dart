@@ -36,6 +36,7 @@ class _HomePageState extends State<HomePage> {
   final PageController _bannerController = PageController(
     viewportFraction: .92,
   );
+  final ScrollController _scroll = ScrollController();
   String _query = '';
   bool _showSuggest = false;
   int _bannerIndex = 0;
@@ -61,6 +62,7 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_onScroll);
     if (_driftEnabled) {
       _bannerTimer = Timer.periodic(_bannerEvery, (_) => _advanceBanner());
     }
@@ -107,6 +109,7 @@ class _HomePageState extends State<HomePage> {
   void _useSuggestion(String text) {
     _search.text = text;
     _search.selection = TextSelection.collapsed(offset: text.length);
+    AppScope.of(context, listen: false).searchCatalog(text);
     setState(() {
       _query = text;
       _showSuggest = false;
@@ -158,8 +161,21 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// Near the bottom of a result list, ask for the next page. The list is the
+  /// only thing that grows, so nothing else is affected.
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    if (_scroll.position.pixels < _scroll.position.maxScrollExtent - 600) {
+      return;
+    }
+    final state = AppScope.of(context, listen: false);
+    if (state.searchText.trim().isEmpty) return;
+    state.searchMore();
+  }
+
   @override
   void dispose() {
+    _scroll.dispose();
     _bannerTimer?.cancel();
     _bannerResume?.cancel();
     _search.dispose();
@@ -216,13 +232,14 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final results = state.search(_query);
+    final results = state.searchHits;
     return RefreshIndicator(
       color: kBlue,
       onRefresh: () async {
         await state.detectZone(silent: true);
       },
       child: CustomScrollView(
+        controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(
           parent: BouncingScrollPhysics(),
         ),
@@ -290,9 +307,13 @@ class _HomePageState extends State<HomePage> {
             controller: _search,
             hint: 'ابحث عن أي منتج',
             onTap: () => setState(() => _showSuggest = true),
-            onChanged: (value) => setState(() => _query = value),
+            onChanged: (value) {
+              setState(() => _query = value);
+              state.searchCatalog(value);
+            },
             onClear: () {
               _search.clear();
+              state.clearSearch();
               setState(() {
                 _query = '';
                 _showSuggest = false;
@@ -574,8 +595,7 @@ class _HomePageState extends State<HomePage> {
     final midBanners = state.bannersFor(BannerSlot.middle);
     final bottomBanners = state.bannersFor(BannerSlot.bottom);
     final popular = state.popularProducts;
-    final offers =
-        state.products.where((product) => product.discountPercent > 0).toList();
+    final offers = state.offerProducts;
     final offerArts = assignGridArts(offers);
 
     // Products that carry a real picture, for the gallery cards at the bottom.
@@ -584,13 +604,7 @@ class _HomePageState extends State<HomePage> {
     // Only pictures the app already holds: the ones shipped inside it and the
     // ones the merchant picked, which arrive as data URLs. A remote URL is left
     // out on purpose so the strip never waits on the network to fill up.
-    final pictured = state.products
-        .where((product) {
-          final url = product.imageUrl.trim();
-          return url.startsWith('asset:') || url.startsWith('data:');
-        })
-        .take(10)
-        .toList();
+    final pictured = state.photoProducts.take(10).toList();
 
     return [
       const SliverToBoxAdapter(child: SizedBox(height: 14)),
@@ -779,7 +793,7 @@ class _HomePageState extends State<HomePage> {
         child: SectionHeader(
           title: results.isEmpty
               ? 'مفيش نتائج'
-              : 'نتائج البحث (${results.length})',
+              : 'نتائج البحث (${state.searchTotal ?? results.length})',
           subtitle: results.isEmpty
               ? 'جرّب كلمة تانية أو اختار من الأقسام'
               : 'لقينا الحاجات دي ليك',
@@ -787,6 +801,7 @@ class _HomePageState extends State<HomePage> {
           actionLabel: 'امسح البحث',
           onAction: () {
             _search.clear();
+            state.clearSearch();
             setState(() => _query = '');
           },
         ),
@@ -824,6 +839,19 @@ class _HomePageState extends State<HomePage> {
                 onFavorite: () => state.toggleFavorite(product.id),
               );
             }, childCount: results.length),
+          ),
+        ),
+      if (state.searchRunning && results.isNotEmpty)
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 18),
+            child: Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.4, color: kBlue),
+              ),
+            ),
           ),
         ),
     ];

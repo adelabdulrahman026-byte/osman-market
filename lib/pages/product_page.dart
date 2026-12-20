@@ -1,12 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 
-import '../core/config.dart';
 import '../core/format.dart';
-import '../data/price_lock.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -24,115 +19,28 @@ class ProductPage extends StatefulWidget {
   State<ProductPage> createState() => _ProductPageState();
 }
 
-class LiveStock {
-  const LiveStock({required this.price, required this.inStock});
-
-  final double price;
-  final bool inStock;
-}
-
 class _ProductPageState extends State<ProductPage> {
   Product get product => widget.product;
 
-  LiveStock? _live;
-  bool _liveLoading = true;
+  /// The price on this page is the price stored for this product, the same
+  /// number the card in the grid shows. Nothing on this screen reads a second
+  /// source: a page that re-prices itself is how a 16 pound item was shown as
+  /// 65 here while the card kept saying 16.
+  double get _price => product.price;
 
-  /// The merchant's locked price when the products table pins it, else null.
-  double? _lockedPrice;
+  /// False only when the catalogue row itself says there is none left.
+  bool get _available => product.stock > 0;
 
-  /// True once the lock read has answered, so a lock is only trusted when the
-  /// table actually said so.
-  bool _lockKnown = false;
-
-  /// The price the customer is shown and the price the cart takes. A locked
-  /// price wins over the market site; otherwise the live market price once it
-  /// lands, and the catalog price until then.
-  double get _price => resolvePrice(
-        catalogPrice: product.price,
-        livePrice: _live?.price,
-        lockKnown: _lockKnown,
-        lockedPrice: _lockedPrice,
-        rowLocked: product.priceLocked,
-      );
-
-  /// The locked price to show, or null when this product's price is not locked.
-  double? get _shownLock {
-    if (_lockKnown) return _lockedPrice;
-    return product.priceLocked ? product.price : null;
-  }
-
-  /// False only when the market site itself says the item is unavailable.
-  bool get _available => (product.stock > 0) && (_live?.inStock ?? true);
-
-  /// The product carrying [_price], so the cart holds what was displayed.
-  Product get _priced =>
-      _price == product.price ? product : product.withPrice(_price);
+  /// The product the cart takes: the very one the card handed over.
+  Product get _priced => product;
 
   @override
   void initState() {
     super.initState();
-    _loadLive();
   }
 
-  /// Live price and stock from the market site through the product-live
-  /// edge function. Silent on failure: the catalog price stays.
-  Future<void> _loadLive() async {
-    await _loadLock();
-    if (!mounted) return;
-    final digits = product.barcode.replaceAll(RegExp(r'[^0-9]'), '');
-    final siteId = int.tryParse(digits);
-    if (!AppConfig.hasSupabase || siteId == null) {
-      _liveLoading = false;
-      return;
-    }
-    try {
-      final uri = Uri.parse(
-          '${AppConfig.supabaseUrl}/functions/v1/product-live?id=$siteId');
-      final response = await http.get(uri, headers: {
-        'apikey': AppConfig.supabaseAnonKey,
-        'Authorization': 'Bearer ${AppConfig.supabaseAnonKey}',
-      }).timeout(const Duration(seconds: 12));
-      if (!mounted) return;
-      if (response.statusCode != 200) {
-        setState(() => _liveLoading = false);
-        return;
-      }
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      final map = decoded is Map ? decoded : const {};
-      final price = (map['price'] as num?)?.toDouble();
-      final availability =
-          (map['availability'] ?? '').toString().toLowerCase();
-      setState(() {
-        _liveLoading = false;
-        _live = LiveStock(
-          price: price ?? product.price,
-          inStock: availability.contains('instock') ||
-              availability.contains('in stock') ||
-              availability.contains('available'),
-        );
-      });
-    } catch (error) {
-      if (mounted) setState(() => _liveLoading = false);
-    }
-  }
-
-  /// Reads the merchant lock from the products table. Silent on failure: the
-  /// catalog row's own flag stays in charge.
-  Future<void> _loadLock() async {
-    if (!AppConfig.hasSupabase) return;
-    final locks = await fetchLockedPrices([product.id]);
-    if (!mounted) return;
-    setState(() {
-      _lockKnown = locks != null;
-      _lockedPrice = locks?[product.id];
-    });
-  }
-
-  /// Only says something when the market site reports the item unavailable.
-  /// The price is shown once, in the blue price above, never repeated here.
-  Widget _liveStrip() {
-    final live = _live;
-    if (live == null || live.inStock) return const SizedBox.shrink();
+  /// Says the one thing the catalogue row can say for itself: none left.
+  Widget _outOfStockStrip() {
     return const Row(
       children: [
         Icon(Icons.cancel_rounded, color: kRose, size: 15),
@@ -488,7 +396,7 @@ class _ProductPageState extends State<ProductPage> {
             ],
           ),
           const SizedBox(height: 14),
-          _liveStrip(),
+          if (!_available) _outOfStockStrip(),
           ..._aboutBlock(category),
           const SizedBox(height: 16),
           ...product.features.map(

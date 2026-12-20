@@ -64,7 +64,7 @@ class _AssistantPageState extends State<AssistantPage> {
     // with the typing dots showing while it works. Input stays open.
     await Future<void>.delayed(const Duration(milliseconds: 620));
     if (!mounted) return;
-    final reply = AssistantService.instance.answer(question, state);
+    final reply = await AssistantService.instance.answer(question, state);
     setState(() {
       _thinking = false;
       _messages.add(_Bubble(reply.text, mine: false, action: reply.action));
