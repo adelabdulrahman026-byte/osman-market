@@ -2430,6 +2430,14 @@ class AppState extends ChangeNotifier {
 
   /// The shelf when the server has answered; the local picks until then, so
   /// the home screen is never empty while the count is on its way.
+  /// How many live products a server ranking needs before the shelf trusts it.
+  static const int _kMinOrderedForShelf = 4;
+
+  /// True when an order-frequency ranking has enough live products to be
+  /// shown as one.
+  static bool enoughOrderedRows(int liveRows) =>
+      liveRows >= _kMinOrderedForShelf;
+
   List<Product> get mostOrdered =>
       _popularFromServer.isNotEmpty ? _popularFromServer : popularProducts;
 
@@ -2471,6 +2479,17 @@ class AppState extends ChangeNotifier {
       for (final id in ids)
         if (byId[id] != null) byId[id]!,
     ];
+    // A ranking made of two orders is not a ranking. Below four live products
+    // the shelf keeps the mixed picks it shows when the list is empty, so the
+    // section never opens as two tiles with a dead one leading.
+    if (!enoughOrderedRows(ordered.length)) {
+      _popularFromServer = const <Product>[];
+      _popularCache = null;
+      debugPrint('most ordered: only ${ordered.length} live rows, keeping the '
+          'picks');
+      notifyListeners();
+      return;
+    }
     _popularFromServer = ordered;
     _popularCache = null;
     debugPrint('most ordered: ${ids.length} ids -> ${ordered.length} rows '
