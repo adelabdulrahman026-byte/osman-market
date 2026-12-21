@@ -1168,18 +1168,22 @@ class ProductCard extends StatelessWidget {
                   const SizedBox(width: 4),
                   if (!product.inStock)
                     // Nothing to add: the button says so instead of pretending.
+                    // «غير متوفر» is longer than the old «خلص», so the chip is
+                    // kept the same width: tighter padding and a smaller size.
                     Container(
                       height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: kMuted.withValues(alpha: .12),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: const Text(
-                        'خلص',
+                        'غير متوفر',
+                        maxLines: 1,
+                        softWrap: false,
                         style: TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 9.5,
                           fontWeight: FontWeight.w900,
                           color: kMuted,
                         ),
