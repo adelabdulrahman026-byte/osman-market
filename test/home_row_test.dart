@@ -51,6 +51,17 @@ void main() {
     expect(row.map((c) => c.id), ['a', 'b']);
   });
 
+  test('every screen that lists categories gets only the full ones', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerCategoriesForTest([
+      _cat('empty', 'ألبان ومشتقاتها', 2),
+      _cat('full', 'زيوت', 101),
+      _cat('big', 'سناكس', 200),
+    ]);
+    state.setCategoryCountsForTest({'empty': 0, 'full': 119, 'big': 431});
+    expect(state.categoriesWithProducts.map((c) => c.id), ['big', 'full']);
+  });
+
   test('nine categories at most, and counts unknown keeps the old behaviour',
       () {
     final all = [for (var i = 0; i < 14; i++) _cat('c$i', 'قسم $i', i)];

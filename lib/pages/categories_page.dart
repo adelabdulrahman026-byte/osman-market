@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
+import '../state/app_state.dart';
 import '../widgets/motion_extra.dart';
 import '../widgets/ui.dart';
 import 'product_page.dart';
@@ -75,8 +76,10 @@ class _CategoriesPageState extends State<CategoriesPage> {
         emoji: '🛍️',
         colors: [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
       ),
-      ...state.categories,
+      ...state.categoriesWithProducts,
     ];
+
+    final labels = AppState.categoryLabels(all);
 
     return Scaffold(
       backgroundColor: kBg,
@@ -172,7 +175,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                                 selected: isSelected),
                             const SizedBox(height: 6),
                             Text(
-                              category.name,
+                              labels[category.id] ?? category.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -209,8 +212,12 @@ class _CategoriesPageState extends State<CategoriesPage> {
                       ),
                     ),
                     const SizedBox(width: 6),
+                    // The server's active total for this category. Until it
+                    // arrives nothing is shown: a zero that only means "not
+                    // loaded yet" reads as an empty shop.
+                    if (state.categoryTotal(selected) != null)
                     TagChip(
-                      label: '${state.categoryTotal(selected) ?? products.length}',
+                      label: '${state.categoryTotal(selected)}',
                       bg: const Color(0xFFEAF1FF),
                       fg: kBlue,
                       fontSize: 9,

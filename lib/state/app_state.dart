@@ -2253,6 +2253,51 @@ class AppState extends ChangeNotifier {
 
   /// The home row: only categories that hold at least one active product, one
   /// tile per stored name, the fullest category first.
+  /// Every category that holds at least one active product, fullest first.
+  /// Any screen that lists categories reads this, so an empty department never
+  /// appears anywhere in the customer app.
+  List<Category> get categoriesWithProducts =>
+      homeRowCategories(categories, _categoryCounts, limit: 1 << 20);
+
+  /// The word(s) under a category tile. One word, unless two tiles in the
+  /// same list start with the same word - then those read with two words, so
+  /// four departments called «عناية …» do not become four identical tiles. A
+  /// leading «قسم» is dropped: «قسم الشيكولاتة» reads «شيكولاتة».
+  static Map<String, String> categoryLabels(List<Category> items) {
+    List<String> wordsOf(String name) {
+      final arabic = name.split(RegExp(r'[A-Za-z]')).first.trim();
+      final source = arabic.isEmpty ? name.trim() : arabic;
+      return source.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    }
+
+    final first = <String, int>{};
+    for (final item in items) {
+      final words = wordsOf(item.name);
+      if (words.isEmpty) continue;
+      final lead = words.first == 'قسم' && words.length > 1 ? 1 : 0;
+      final word = words.sublist(lead).first;
+      first[word] = (first[word] ?? 0) + 1;
+    }
+    final labels = <String, String>{};
+    for (final item in items) {
+      final words = wordsOf(item.name);
+      if (words.isEmpty) {
+        labels[item.id] = item.name;
+        continue;
+      }
+      final lead = words.first == 'قسم' && words.length > 1 ? 1 : 0;
+      final rest = words.sublist(lead);
+      if (item.id == 'all') {
+        labels[item.id] = item.name;
+        continue;
+      }
+      labels[item.id] = (first[rest.first] ?? 0) <= 1
+          ? rest.first
+          : rest.take(2).join(' ');
+    }
+    return labels;
+  }
+
   static List<Category> homeRowCategories(
     List<Category> all,
     Map<String, int> counts, {

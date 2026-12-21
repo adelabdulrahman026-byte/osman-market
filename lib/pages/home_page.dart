@@ -119,7 +119,9 @@ class _HomePageState extends State<HomePage> {
 
   Widget _suggestions(AppState state) {
     final recent = _recent();
-    final popular = [for (final c in state.categories) c.name].take(8).toList();
+    final popular = [
+      for (final c in state.categoriesWithProducts) c.name
+    ].take(8).toList();
     Widget chip(String t, IconData icon) => PressableScale(
           onTap: () => _useSuggestion(t),
           child: Container(
@@ -956,29 +958,7 @@ class _HomePageState extends State<HomePage> {
       ...AppState.homeRowCategories(
           state.categories, state.categoryProductCounts),
     ];
-    // A tile's label is the first real word of the name, unless two tiles in
-    // the row start with the same word; then those read with two words so
-    // they are told apart.
-    List<String> wordsOf(String name) {
-      return _nameWords(name);
-    }
-
-    final firstWords = <String, int>{};
-    for (final item in items) {
-      final words = wordsOf(item.name);
-      if (words.isEmpty) continue;
-      firstWords[words.first] = (firstWords[words.first] ?? 0) + 1;
-    }
-    String labelFor(Category category) {
-      final words = wordsOf(category.name);
-      if (words.isEmpty) return category.name;
-      // «قسم الشيكولاتة» reads «شيكولاتة» under the tile, never «قسم».
-      final lead = words.first == 'قسم' && words.length > 1 ? 1 : 0;
-      final rest = words.sublist(lead);
-      if (category.id == 'all' || rest.length == 1) return rest.first;
-      if ((firstWords[rest.first] ?? 0) <= 1) return rest.first;
-      return rest.take(2).join(' ');
-    }
+    final labels = AppState.categoryLabels(items);
 
     return SizedBox(
       height: 118,
@@ -1011,7 +991,7 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 9),
                   Text(
                     // One word under the tile, like the reference.
-                    labelFor(category),
+                    labels[category.id] ?? category.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
