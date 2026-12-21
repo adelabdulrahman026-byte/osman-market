@@ -816,6 +816,7 @@ class SectionHeader extends StatelessWidget {
     this.onAction,
     this.padding = const EdgeInsets.fromLTRB(20, 0, 20, 12),
     this.emoji,
+    this.titleMaxLines = 1,
   });
 
   final String title;
@@ -824,6 +825,10 @@ class SectionHeader extends StatelessWidget {
   final VoidCallback? onAction;
   final EdgeInsetsGeometry padding;
   final String? emoji;
+
+  /// A long section name may run to a second line; every other section keeps
+  /// its one line.
+  final int titleMaxLines;
 
   @override
   Widget build(BuildContext context) {
@@ -845,7 +850,7 @@ class SectionHeader extends StatelessWidget {
                     Flexible(
                       child: Text(
                         title,
-                        maxLines: 1,
+                        maxLines: titleMaxLines,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 20,

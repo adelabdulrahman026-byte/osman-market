@@ -622,6 +622,125 @@ class AppState extends ChangeNotifier {
     return products.where((product) => product.discountPercent > 0).toList();
   }
 
+  // ── «صور من السوق»: the one place for the product photos ─────────────
+  //
+  // Every active product that has a picture, paged, so the section covers the
+  // catalogue instead of a decorative handful. Each tile keeps its product id,
+  // and tapping it opens that product.
+
+  List<Product> _photoGallery = const <Product>[];
+  int _photoGalleryPage = 0;
+  bool _photoGalleryEnded = true;
+  bool _photoGalleryLoading = false;
+  int? _photoGalleryTotal;
+
+  List<Product> get photoGallery => _photoGallery;
+  int? get photoGalleryTotal => _photoGalleryTotal;
+  bool get photoGalleryLoading => _photoGalleryLoading;
+  bool get photoGalleryHasMore => !_photoGalleryEnded;
+
+  Future<void> loadPhotoGallery({bool refresh = false}) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    if (_photoGalleryLoading) return;
+    if (!refresh && _photoGallery.isNotEmpty) return;
+    _photoGalleryLoading = true;
+    if (refresh) {
+      _photoGallery = const <Product>[];
+      _photoGalleryPage = 0;
+    }
+    notifyListeners();
+    final rowsF = supabase.selectOrNull(
+      'products',
+      notFalseColumn: 'is_active',
+      notEmptyColumn: 'image_url',
+      orderBy: 'id',
+      ascending: true,
+      limit: _kProductPage,
+      timeoutSeconds: 20,
+    );
+    final totalF = supabase.countExact(
+      'products',
+      notFalseColumn: 'is_active',
+      notEmptyColumn: 'image_url',
+    );
+    final rows = await rowsF;
+    final total = await totalF;
+    _photoGalleryLoading = false;
+    if (rows == null) {
+      notifyListeners();
+      return;
+    }
+    _photoGallery = [for (final row in rows) productFromRow(row)];
+    _photoGalleryPage = 1;
+    _photoGalleryEnded = rows.length < _kProductPage;
+    if (total != null) _photoGalleryTotal = total;
+    notifyListeners();
+  }
+
+  Future<void> loadMorePhotoGallery() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    if (_photoGalleryLoading || _photoGalleryEnded) return;
+    _photoGalleryLoading = true;
+    notifyListeners();
+    final rows = await supabase.selectOrNull(
+      'products',
+      notFalseColumn: 'is_active',
+      notEmptyColumn: 'image_url',
+      orderBy: 'id',
+      ascending: true,
+      limit: _kProductPage,
+      offset: _photoGalleryPage * _kProductPage,
+      timeoutSeconds: 20,
+    );
+    _photoGalleryLoading = false;
+    if (rows == null) {
+      notifyListeners();
+      return;
+    }
+    final seen = {for (final product in _photoGallery) product.id};
+    final grown = <Product>[..._photoGallery];
+    for (final row in rows) {
+      final product = productFromRow(row);
+      if (seen.add(product.id)) grown.add(product);
+    }
+    _photoGallery = grown;
+    _photoGalleryPage++;
+    _photoGalleryEnded = rows.length < _kProductPage;
+    notifyListeners();
+  }
+
+  /// One product by id, from what the phone already holds, or from the row
+  /// itself. This is how a photo opens its product: by id, never by name and
+  /// never by where the tile sat in a list.
+  Future<Product?> productById(String id) async {
+    final wanted = id.trim();
+    if (wanted.isEmpty) return null;
+    for (final product in products) {
+      if (product.id == wanted) return product;
+    }
+    for (final rows in _pagedRows.values) {
+      for (final product in rows) {
+        if (product.id == wanted) return product;
+      }
+    }
+    for (final product in _photoGallery) {
+      if (product.id == wanted) return product;
+    }
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return null;
+    final rows = await supabase.selectOrNull(
+      'products',
+      eqColumn: 'id',
+      eqValue: wanted,
+      limit: 1,
+      timeoutSeconds: 12,
+    );
+    if (rows == null || rows.isEmpty) return null;
+    return productFromRow(rows.first);
+  }
+
   /// The photo strip: the rows that actually carry a picture.
   List<Product> get photoProducts {
     if (_photoRail.isNotEmpty) return _photoRail;
@@ -751,6 +870,7 @@ class AppState extends ChangeNotifier {
           _offerRail = picked;
           notifyListeners();
         }));
+        unawaited(loadMostOrdered());
         unawaited(photoRailF.then((rows) {
           if (rows == null) return;
           final picked = <Product>[];
@@ -2302,6 +2422,62 @@ class AppState extends ChangeNotifier {
     return source.where((banner) => banner.slot == slot).toList();
   }
 
+  /// «المنتجات الأكثر طلب»: what customers actually order, counted on the
+  /// server. The orders tables are readable only by their owner, so the app
+  /// cannot count them; popular_products() sums the lines where every order is
+  /// visible and returns ids and quantities, and the rows are then read here.
+  List<Product> _popularFromServer = const <Product>[];
+
+  /// The shelf when the server has answered; the local picks until then, so
+  /// the home screen is never empty while the count is on its way.
+  List<Product> get mostOrdered =>
+      _popularFromServer.isNotEmpty ? _popularFromServer : popularProducts;
+
+  /// True once the server's own ordering is what the shelf is showing.
+  bool get mostOrderedFromServer => _popularFromServer.isNotEmpty;
+
+  Future<void> loadMostOrdered({int limit = 12}) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    final rows = await supabase.rpcRows('popular_products', {'p_limit': limit});
+    if (rows == null) return; // the function is not there yet; keep the picks
+    final ids = <String>[];
+    for (final row in rows) {
+      final id = row['product_id']?.toString() ?? '';
+      if (id.isNotEmpty) ids.add(id);
+    }
+    if (ids.isEmpty) {
+      _popularFromServer = const <Product>[];
+      notifyListeners();
+      return;
+    }
+    final quoted = ids.map((id) => '"${id.replaceAll('"', '')}"').join(',');
+    final productRows = await supabase.selectOrNull(
+      'products',
+      notFalseColumn: 'is_active',
+      inColumn: 'id',
+      inValues: ids,
+      timeoutSeconds: 20,
+    );
+    if (productRows == null) return;
+    final byId = <String, Product>{
+      for (final row in productRows)
+        if ((row['id']?.toString() ?? '').isNotEmpty)
+          row['id'].toString(): productFromRow(row),
+    };
+    // The function's order is the ranking; keep it, drop rows it named but the
+    // catalogue no longer has.
+    final ordered = <Product>[
+      for (final id in ids)
+        if (byId[id] != null) byId[id]!,
+    ];
+    _popularFromServer = ordered;
+    _popularCache = null;
+    debugPrint('most ordered: ${ids.length} ids -> ${ordered.length} rows '
+        '(${quoted.length} chars)');
+    notifyListeners();
+  }
+
   /// "مختارات عثمان": a capped pick mixed across departments.
   ///
   /// There is no order history and the catalog carries no popularity figure
@@ -3656,6 +3832,26 @@ class AppState extends ChangeNotifier {
   // ─────────────────────────────  Navigation  ─────────────────────────────
 
   @visibleForTesting
+  void setPhotoRailForTest(List<Product> items) {
+    _photoRail = items;
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void setPhotoGalleryForTest(List<Product> items, {int? total, bool ended = true}) {
+    _photoGallery = items;
+    _photoGalleryTotal = total;
+    _photoGalleryEnded = ended;
+    notifyListeners();
+  }
+
+  @visibleForTesting
+  void setMostOrderedForTest(List<Product> items) {
+    _popularFromServer = items;
+    notifyListeners();
+  }
+
+  @visibleForTesting
   void setServerCategoriesForTest(List<Category> items) {
     _serverCategories = items;
     notifyListeners();
@@ -3688,6 +3884,13 @@ class AppState extends ChangeNotifier {
   }
 
   @visibleForTesting
+  void setOrdersForTest(List<Order> items) {
+    orders
+      ..clear()
+      ..addAll(items);
+    notifyListeners();
+  }
+
   void setServerProductsForTest(List<Product> items) {
     _serverProducts = items;
     _popularCache = null;

@@ -144,6 +144,36 @@ class SupabaseService {
     }
   }
 
+  /// An RPC that answers with a table: every row, in the order the function
+  /// gave them. [rpc] unwraps to the first row, which is wrong for a list.
+  Future<List<Map<String, dynamic>>?> rpcRows(
+    String function,
+    Map<String, dynamic> params, {
+    int timeoutSeconds = 20,
+  }) async {
+    final supabase = client;
+    if (supabase == null) return null;
+    try {
+      final result = await supabase
+          .rpc(function, params: params)
+          .timeout(Duration(seconds: timeoutSeconds));
+      lastServerMessage = null;
+      lastServerCode = null;
+      if (result is! List) return const [];
+      return [
+        for (final row in result)
+          if (row is Map) Map<String, dynamic>.from(row),
+      ];
+    } catch (error) {
+      failures++;
+      lastServerMessage = _serverMessage(error);
+      lastServerCode = _serverCode(error);
+      lastError = 'RPC $function failed: $error';
+      debugPrint(lastError);
+      return null;
+    }
+  }
+
   /// The sentence a trigger or a constraint wrote, when there is one. Our own
   /// wrapper text stays in [lastError] for the logs.
   String? _serverMessage(Object error) => serverMessageOf(error);

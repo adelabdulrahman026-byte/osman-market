@@ -21,6 +21,7 @@ import '../widgets/othman_logo.dart';
 import 'brands_page.dart';
 import 'notifications_page.dart';
 import 'order_detail_page.dart';
+import 'photo_gallery_page.dart';
 import 'product_page.dart';
 import 'zone_page.dart';
 
@@ -535,25 +536,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // ─────────────────────────────  Feed  ─────────────────────────────
-
-  /// Same feed, with each block fading and sliding in one after another.
-  List<Widget> _feedSlivers(AppState state) {
-    var i = 0;
-    return [
-      for (final w in _feedSlivers0(state))
-        if (w is SliverToBoxAdapter && w.child != null && w.child is! SizedBox)
-          SliverToBoxAdapter(
-              child: FadeSlideIn(
-                  delay: Duration(milliseconds: 90 * (i++ < 7 ? i : 7)),
-                  child: w.child!))
-        else
-          w
-    ];
-  }
-
-  /// Retry strip: shown when a catalog request failed, so a partial list
-  /// never looks like a finished one.
   Widget _catalogErrorBanner(BuildContext context, AppState state) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -589,12 +571,26 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  List<Widget> _feedSlivers(AppState state) {
+    var i = 0;
+    return [
+      for (final w in _feedSlivers0(state))
+        if (w is SliverToBoxAdapter && w.child != null && w.child is! SizedBox)
+          SliverToBoxAdapter(
+              child: FadeSlideIn(
+                  delay: Duration(milliseconds: 90 * (i++ < 7 ? i : 7)),
+                  child: w.child!))
+        else
+          w
+    ];
+  }
+
   List<Widget> _feedSlivers0(AppState state) {
     final topBanners = state.bannersFor(BannerSlot.top);
     _bannerCount = topBanners.length;
     final midBanners = state.bannersFor(BannerSlot.middle);
     final bottomBanners = state.bannersFor(BannerSlot.bottom);
-    final popular = state.popularProducts;
+    final popular = state.mostOrdered;
     final offers = state.offerProducts;
     final offerArts = assignGridArts(offers);
 
@@ -707,8 +703,8 @@ class _HomePageState extends State<HomePage> {
       if (popular.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: SectionHeader(
-            title: 'مختارات عثمان',
-            subtitle: 'اختيارات من كل قسم',
+            title: 'المنتجات الأكثر طلب',
+            subtitle: 'اللي العملاء بيطلبوه أكتر',
             emoji: '✨',
             actionLabel: 'شوف الكل',
             onAction: () => state.selectTab(1),
@@ -767,9 +763,16 @@ class _HomePageState extends State<HomePage> {
         const SliverToBoxAdapter(child: SizedBox(height: 26)),
         SliverToBoxAdapter(
           child: SectionHeader(
-            title: 'صور من السوق',
+            title: 'كل اللي أنت محتاجه في مكان واحد',
+            titleMaxLines: 2,
             subtitle: 'المنتجات زي ما هي عندنا',
             emoji: '🖼️',
+            actionLabel: 'شوف الكل',
+            onAction: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const PhotoGalleryPage(),
+              ),
+            ),
           ),
         ),
         SliverToBoxAdapter(
@@ -927,14 +930,6 @@ class _HomePageState extends State<HomePage> {
           color: kBlue,
           onTap: () => state.selectTab(5),
         ),
-      if (state.orders.isNotEmpty)
-        _QuickCard(
-          icon: Icons.receipt_long_rounded,
-          label: 'طلباتك',
-          note: '${state.orders.length} طلب',
-          color: const Color(0xFF12A150),
-          onTap: () => state.selectTab(3),
-        ),
     ];
     if (cards.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -1060,14 +1055,20 @@ class _PictureCard extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            child: Text(
-              product.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: kInk,
+            // Two lines reserved for every tile, so long catalogue names read
+            // in full and every picture keeps the same height in the row.
+            child: SizedBox(
+              height: 30,
+              child: Text(
+                product.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  height: 1.25,
+                  fontWeight: FontWeight.w800,
+                  color: kInk,
+                ),
               ),
             ),
           ),

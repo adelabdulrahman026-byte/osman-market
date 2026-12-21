@@ -73,12 +73,12 @@ void main() {
     expect(find.text('الطلبات'), findsOneWidget);
     expect(find.text('الفئات'), findsWidgets);
     await tester.scrollUntilVisible(
-      find.text('مختارات عثمان'),
+      find.text('المنتجات الأكثر طلب'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.settleFor();
-    expect(find.text('مختارات عثمان'), findsOneWidget);
+    expect(find.text('المنتجات الأكثر طلب'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
