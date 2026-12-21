@@ -137,7 +137,7 @@ void main() {
       ),
     ));
     await tester.settleFor(900);
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -700));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
     await tester.settleFor(600);
     await snap(tester, 'product_no_reviews');
 

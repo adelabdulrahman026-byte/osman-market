@@ -2194,6 +2194,67 @@ class AppState extends ChangeNotifier {
     return source.where((p) => p.categoryId == categoryId).toList();
   }
 
+  // ── Back-in-stock watches ────────────────────────────────────────────
+  //
+  // «بلّغني» on the product page: the customer asks to hear when the shop has
+  // the item again. The row is stored server side because the stock changes on
+  // the shop's own sync, not on this phone; a trigger there writes the
+  // notification and clears the request.
+
+  final Set<String> _stockWatches = <String>{};
+
+  bool isWatchingStock(String productId) => _stockWatches.contains(productId);
+
+  /// Asks the server to tell this customer when the product is back. False
+  /// when the request could not be stored, so the button can say so instead of
+  /// pretending it worked.
+  Future<bool> watchStock(String productId) async {
+    final supabase = SupabaseService.instance;
+    final userId = supabase.userId;
+    if (!supabase.isReady || userId == null || productId.isEmpty) return false;
+    final stored = await supabase.insert('stock_watch', {
+      'user_id': userId,
+      'product_id': productId,
+    });
+    // A second tap on the same product is already a request: the table holds
+    // one row per customer per product, so the duplicate is success, not an
+    // error the customer should see.
+    if (stored || supabase.lastWasDuplicateKey) {
+      _stockWatches.add(productId);
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  /// The watches this account already has, so the button shows the truth when
+  /// the page opens again.
+  Future<void> loadStockWatches(List<String> productIds) async {
+    final supabase = SupabaseService.instance;
+    final userId = supabase.userId;
+    if (!supabase.isReady || userId == null || productIds.isEmpty) return;
+    final rows = await supabase.selectOrNull(
+      'stock_watch',
+      columns: 'product_id',
+      eqColumn: 'user_id',
+      eqValue: userId,
+      inColumn: 'product_id',
+      inValues: productIds,
+      timeoutSeconds: 10,
+    );
+    if (rows == null) return;
+    // The server is the truth: a watch the trigger already consumed is gone
+    // from the table, so it must not stay "registered" in this session.
+    for (final productId in productIds) {
+      _stockWatches.remove(productId);
+    }
+    for (final row in rows) {
+      final id = row['product_id']?.toString() ?? '';
+      if (id.isNotEmpty) _stockWatches.add(id);
+    }
+    notifyListeners();
+  }
+
   /// One server search, for a caller that needs an answer now rather than a
   /// stream of keystrokes (the in-app assistant). Empty when the server has
   /// nothing to say or is not there.
@@ -3593,6 +3654,12 @@ class AppState extends ChangeNotifier {
   }
 
   // ─────────────────────────────  Navigation  ─────────────────────────────
+
+  @visibleForTesting
+  void setServerCategoriesForTest(List<Category> items) {
+    _serverCategories = items;
+    notifyListeners();
+  }
 
   @visibleForTesting
   void setServerBrandsForTest(List<Brand> items) {
