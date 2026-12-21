@@ -12,6 +12,7 @@ import '../widgets/othman_logo.dart';
 import 'merchant_notifications_page.dart';
 import 'merchant_order_detail_page.dart';
 import 'orders_export.dart';
+import 'merchant_stock_shortage_page.dart';
 import 'safety_feed.dart';
 import 'scan_page.dart';
 import 'state.dart';
@@ -74,6 +75,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
       // Safety reports refresh themselves too, so the bell count is
       // never stale while the market is open.
       unawaited(MerchantSafetyFeed.instance.start());
+      // The shortage count behind the same bell, kept fresh the same way.
+      unawaited(MerchantLowStockFeed.instance.refresh());
     });
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
@@ -166,18 +169,33 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
               // Driver safety reports for the market, with the count of
               // ones this phone has not opened yet.
               AnimatedBuilder(
-                animation: MerchantSafetyFeed.instance,
+                animation: Listenable.merge([
+                  MerchantSafetyFeed.instance,
+                  MerchantLowStockFeed.instance,
+                ]),
                 builder: (_, __) {
                   final unread = MerchantSafetyFeed.instance.unreadCount;
+                  final shortage = MerchantLowStockFeed.instance.total;
+                  final count = unread + shortage;
+                  final label = [
+                    if (unread > 0) 'إشعارات السلامة — $unread',
+                    if (shortage > 0) 'نواقص المخزون — $shortage',
+                  ].join(' • ');
                   return IconButton(
-                    tooltip: unread > 0
-                        ? 'إشعارات السلامة — $unread جديد'
-                        : 'إشعارات السلامة',
-                    icon: Badge.count(
-                      count: unread,
-                      isLabelVisible: unread > 0,
-                      child: const Icon(Icons.notifications_rounded),
-                    ),
+                    tooltip: label.isEmpty ? 'الإشعارات' : label,
+                    // A handful of items gets a number; a standing shortage of
+                    // thousands gets a plain dot, so the bell stays a signal
+                    // instead of a permanent alarm.
+                    icon: count == 0
+                        ? const Icon(Icons.notifications_rounded)
+                        : count <= 9
+                            ? Badge(
+                                label: Text('$count'),
+                                child: const Icon(Icons.notifications_rounded),
+                              )
+                            : const Badge(
+                                child: Icon(Icons.notifications_rounded),
+                              ),
                     onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
                             builder: (_) =>

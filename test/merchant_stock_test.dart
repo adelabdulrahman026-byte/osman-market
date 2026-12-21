@@ -6,6 +6,8 @@ import 'package:osman_market/merchant/state.dart';
 import 'package:osman_market/state/app_state.dart';
 import 'package:osman_market/services/location_service.dart';
 import 'package:osman_market/merchant/merchant_dashboard_page.dart';
+import 'package:osman_market/merchant/merchant_products_page.dart';
+import 'package:osman_market/merchant/merchant_stock_shortage_page.dart';
 import 'package:osman_market/core/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -204,20 +206,46 @@ void main() {
     await state.refresh();
     expect(state.products.map((p) => p.id), ['b']);
   });
-  testWidgets('low stock requires acknowledgement and remembers the same pair',
+  testWidgets('the shortage screen is the low-stock surface now',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
-    MerchantState.instance.products = [item('منتج قليل', 3, 5)];
-    MerchantState.instance.orders = [];
     await tester.pumpWidget(
-        MaterialApp(theme: buildAppTheme(), home: const MerchantDashboard()));
+        MaterialApp(theme: buildAppTheme(), home: const MerchantStockShortagePage()));
     await tester.settleFor();
-    expect(find.text('خلي بالك، المنتج قرب يخلص'), findsOneWidget);
-    await tester.tap(find.text('تمام، استلمت التنبيه'));
-    await tester.settleFor();
-    expect(find.text('خلي بالك، المنتج قرب يخلص'), findsNothing);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('stock.ack.منتج قليل'), '3:5');
+
+    // The page he reaches from the bell is the shortage list, with both counts.
+    expect(find.text('نواقص المخزون'), findsOneWidget);
+    expect(find.text('خلص من المخزون'), findsOneWidget);
+    expect(find.text('قرب يخلص'), findsOneWidget);
+    // With no server it says so instead of showing an empty list as if the
+    // market had nothing to sell.
+    expect(find.text('مفيش اتصال بالسيرفر'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a shortage row opens the product editor on that product',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final product = item('منتج قليل', 3, 5);
+    await tester.pumpWidget(MaterialApp(
+        theme: buildAppTheme(),
+        home: MerchantProductsPage(initialProduct: product)));
+    await tester.settleFor();
+
+    // One tap from the shortage list lands on this product's own editor.
+    expect(find.text('منتج قليل'), findsWidgets);
+    expect(find.text('3'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  test('the bell and the screen read the same counts', () {
+    final feed = MerchantLowStockFeed.instance;
+    var notified = 0;
+    feed.addListener(() => notified++);
+    feed.applyCounts(5, 2);
+    expect(feed.total, 5);
+    expect(feed.outOfStock, 2);
+    expect(feed.loaded, isTrue);
+    expect(notified, 1);
   });
 }

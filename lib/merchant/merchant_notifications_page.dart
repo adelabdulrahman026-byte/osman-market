@@ -6,6 +6,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
 import 'merchant_order_detail_page.dart';
+import 'merchant_stock_shortage_page.dart';
 import 'safety_feed.dart';
 import 'state.dart';
 
@@ -86,8 +87,10 @@ class _MerchantNotificationsPageState extends State<MerchantNotificationsPage> {
     if (feed.events.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          const SizedBox(height: 90),
+          _shortageCard(),
+          const SizedBox(height: 70),
           Icon(Icons.health_and_safety_outlined, size: 54, color: kMuted),
           const SizedBox(height: 12),
           const Center(
@@ -116,9 +119,74 @@ class _MerchantNotificationsPageState extends State<MerchantNotificationsPage> {
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-      itemCount: feed.events.length,
+      itemCount: feed.events.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) => _row(feed, feed.events[index]),
+      itemBuilder: (context, index) => index == 0
+          ? _shortageCard()
+          : _row(feed, feed.events[index - 1]),
+    );
+  }
+
+  /// The way into the shortage list. It sits above the safety rows because
+  /// the merchant asked for one place that carries every low product, and it
+  /// makes no sound: the count is the whole alert.
+  Widget _shortageCard() {
+    return AnimatedBuilder(
+      animation: MerchantLowStockFeed.instance,
+      builder: (_, __) {
+        final feed = MerchantLowStockFeed.instance;
+        final total = feed.total;
+        final out = feed.outOfStock;
+        return AppCard(
+          padding: EdgeInsets.zero,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () async {
+              await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const MerchantStockShortagePage()));
+              unawaited(feed.refresh());
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: kAmber.withValues(alpha: .14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.inventory_2_outlined,
+                        color: kAmber, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('نواقص المخزون',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                color: kInk)),
+                        const SizedBox(height: 4),
+                        Text(
+                          total == 0
+                              ? 'مفيش منتجات تحت حد التنبيه'
+                              : '$total منتج تحت حد التنبيه • $out خلص',
+                          style: const TextStyle(fontSize: 12, color: kMuted),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_left_rounded, color: kMuted),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

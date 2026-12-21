@@ -15,7 +15,11 @@ import 'catalog_edit.dart';
 import 'state.dart';
 
 class MerchantProductsPage extends StatefulWidget {
-  const MerchantProductsPage({super.key});
+  const MerchantProductsPage({super.key, this.initialProduct});
+
+  /// When set, the page opens straight into this product's editor. The
+  /// shortage list uses it so one tap lands on the stock field.
+  final Product? initialProduct;
 
   @override
   State<MerchantProductsPage> createState() => _ProductsPageState();
@@ -45,6 +49,12 @@ class _ProductsPageState extends State<MerchantProductsPage> {
   void initState() {
     super.initState();
     _shop.text = MerchantState.instance.merchantName;
+    final first = widget.initialProduct;
+    if (first != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _edit(first);
+      });
+    }
   }
 
   @override
