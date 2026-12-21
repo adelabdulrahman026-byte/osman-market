@@ -51,6 +51,7 @@ Category categoryFromRow(Map<String, dynamic> row) => Category(
           ? row['emoji'] as String
           : '🛒',
       colors: const [kSky, kBlue],
+      sort: (row['sort'] as num?)?.toInt() ?? 0,
     );
 
 Brand brandFromRow(Map<String, dynamic> row) => Brand(

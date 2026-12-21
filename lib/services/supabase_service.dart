@@ -522,6 +522,37 @@ class SupabaseService {
     }
   }
 
+  /// Active product count per category, in one request. The home row may only
+  /// show categories that actually hold something, and the count also decides
+  /// which of two categories with the same sort value comes first.
+  Future<Map<String, int>?> categoryActiveCounts() async {
+    final supabase = client;
+    if (supabase == null) return null;
+    try {
+      final rows = await supabase
+          .from('categories')
+          .select('id, products!inner(count)')
+          .not('products.is_active', 'is', false)
+          .limit(1000)
+          .timeout(const Duration(seconds: 20));
+      final out = <String, int>{};
+      for (final row in (rows as List).whereType<Map>()) {
+        final id = row['id']?.toString() ?? '';
+        final list = row['products'];
+        if (id.isEmpty || list is! List || list.isEmpty) continue;
+        final first = list.first;
+        if (first is! Map) continue;
+        out[id] = (first['count'] as num?)?.toInt() ?? 0;
+      }
+      return out;
+    } catch (error) {
+      failures++;
+      lastError = 'Category counts failed: $error';
+      debugPrint(lastError);
+      return null;
+    }
+  }
+
   Future<int> count(String table,
       {String? eqColumn, Object? eqValue, int timeoutSeconds = 15}) async {
     final supabase = client;

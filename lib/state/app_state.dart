@@ -842,6 +842,13 @@ class AppState extends ChangeNotifier {
           _serverCategories = [for (final row in rows) categoryFromRow(row)];
           notifyListeners();
         }));
+        // Which categories hold something. Without it the row falls back to
+        // showing every category, which is what it did before this read.
+        unawaited(supabase.categoryActiveCounts().then((counts) {
+          if (counts == null || counts.isEmpty) return;
+          _categoryCounts = counts;
+          notifyListeners();
+        }));
         unawaited(shopsF.then((rows) {
           if (rows == null || rows.isEmpty) return;
           _serverShops = [for (final row in rows) shopFromRow(row)];
@@ -2238,6 +2245,39 @@ class AppState extends ChangeNotifier {
   /// of products that cannot be bought.
   List<Product> get products =>
       AppConfig.isDemo ? _serverProducts.orDemo(demoProducts) : _serverProducts;
+
+  Map<String, int> _categoryCounts = const <String, int>{};
+
+  /// Active products behind each category id, read once with the catalogue.
+  Map<String, int> get categoryProductCounts => _categoryCounts;
+
+  /// The home row: only categories that hold at least one active product, one
+  /// tile per stored name, the fullest category first.
+  static List<Category> homeRowCategories(
+    List<Category> all,
+    Map<String, int> counts, {
+    int limit = 9,
+  }) {
+    final hasCounts = counts.isNotEmpty;
+    // Fullest first: the row is the shop's real departments, not the order the
+    // sort column happened to keep from an older catalogue.
+    final ordered = [...all]..sort((a, b) {
+        final byCount = (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0);
+        if (byCount != 0) return byCount;
+        return a.name.compareTo(b.name);
+      });
+    final seen = <String>{};
+    final out = <Category>[];
+    for (final category in ordered) {
+      final name = category.name.trim();
+      if (name.isEmpty || name == 'غير' || name.contains('مصنف')) continue;
+      if (hasCounts && (counts[category.id] ?? 0) <= 0) continue;
+      if (!seen.add(name)) continue;
+      out.add(category);
+      if (out.length == limit) break;
+    }
+    return out;
+  }
 
   List<Category> get categories => AppConfig.isDemo
       ? _serverCategories.orDemo(demoCategories)
@@ -3871,6 +3911,11 @@ class AppState extends ChangeNotifier {
   }
 
   @visibleForTesting
+  void setCategoryCountsForTest(Map<String, int> counts) {
+    _categoryCounts = counts;
+    notifyListeners();
+  }
+
   void setServerCategoriesForTest(List<Category> items) {
     _serverCategories = items;
     notifyListeners();

@@ -953,8 +953,33 @@ class _HomePageState extends State<HomePage> {
         emoji: '🛍️',
         colors: [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
       ),
-      ..._homeCategories(state.categories),
+      ...AppState.homeRowCategories(
+          state.categories, state.categoryProductCounts),
     ];
+    // A tile's label is the first real word of the name, unless two tiles in
+    // the row start with the same word; then those read with two words so
+    // they are told apart.
+    List<String> wordsOf(String name) {
+      return _nameWords(name);
+    }
+
+    final firstWords = <String, int>{};
+    for (final item in items) {
+      final words = wordsOf(item.name);
+      if (words.isEmpty) continue;
+      firstWords[words.first] = (firstWords[words.first] ?? 0) + 1;
+    }
+    String labelFor(Category category) {
+      final words = wordsOf(category.name);
+      if (words.isEmpty) return category.name;
+      // «قسم الشيكولاتة» reads «شيكولاتة» under the tile, never «قسم».
+      final lead = words.first == 'قسم' && words.length > 1 ? 1 : 0;
+      final rest = words.sublist(lead);
+      if (category.id == 'all' || rest.length == 1) return rest.first;
+      if ((firstWords[rest.first] ?? 0) <= 1) return rest.first;
+      return rest.take(2).join(' ');
+    }
+
     return SizedBox(
       height: 118,
       child: ListView.separated(
@@ -986,7 +1011,7 @@ class _HomePageState extends State<HomePage> {
                   const SizedBox(height: 9),
                   Text(
                     // One word under the tile, like the reference.
-                    _shortName(category.name),
+                    labelFor(category),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
@@ -1009,23 +1034,13 @@ class _HomePageState extends State<HomePage> {
   /// The catalog repeats the same departments under several ids and mixes an
   /// English tail into the name. The row shows one clean Arabic word per
   /// department, deduplicated, and drops the catch-all bucket.
-  List<Category> _homeCategories(List<Category> all) {
-    final seen = <String>{};
-    final out = <Category>[];
-    for (final category in all) {
-      final short = _shortName(category.name);
-      if (short.isEmpty || short == 'غير' || short.contains('مصنف')) continue;
-      if (!seen.add(short)) continue;
-      out.add(category);
-      if (out.length == 9) break;
-    }
-    return out;
-  }
+  String _shortName(String name) => _nameWords(name).first;
 
-  String _shortName(String name) {
+  /// The Arabic part of a name, as words.
+  List<String> _nameWords(String name) {
     final arabic = name.split(RegExp(r'[A-Za-z]')).first.trim();
     final source = arabic.isEmpty ? name.trim() : arabic;
-    return source.split(RegExp(r'\s+')).first;
+    return source.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
   }
 }
 

@@ -42,9 +42,13 @@ class Category {
     required this.emoji,
     required this.colors,
     this.imageUrl = '',
+    this.sort = 0,
   });
 
   final String imageUrl;
+
+  /// The catalogue's own order for the home row.
+  final int sort;
   final String id;
   final String name;
   final String emoji;
