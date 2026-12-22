@@ -2285,29 +2285,30 @@ List<String> productArtFamily(String name, String id) {
   if (has(['منظف', 'تنظيف', 'غسيل', 'صابون', 'مطهر', 'كلور'])) {
     return family(['soap.webp', 'broom.webp']);
   }
-  if (has(['عناية', 'أطفال', 'طفل', 'بامبرز', 'حفاض', 'فوط', 'مناديل'])) {
+  if (has(['عناية', 'شامبو', 'كريم', 'غسول', 'معجون', 'مزيل', 'لوشن'])) {
+    return family(['soap.webp', 'broom.webp']);
+  }
+  if (has(['أطفال', 'طفل', 'بامبرز', 'حفاض'])) {
     return family(['baby_bottle.webp', 'soap.webp']);
   }
-  if (has([
-    'حلو',
-    'بسكويت',
-    'بسكوت',
-    'شوكولات',
-    'شيكولات',
-    'سناكس',
-    'مقرمش',
-    'اولكر',
-    'أولكر',
-    'شيبس',
-    'تمر',
-    'بونبون',
-    'لب سوداني',
-    'كوكيز',
-    'ويفر',
-    'مربى',
-  ])) {
-    return family(
-        ['soft_ice_cream.webp', 'croissant.webp', 'cup_with_straw.webp']);
+  // Sweets, biscuits and snacks each get the closest picture in the same 3D
+  // family, never the ice cream that used to stand in for all of them: a
+  // dessert for sweets, a pastry for biscuits, a packaged snack for snacks.
+  if (has(['حلويات', 'حلو', 'بونبون', 'كاندي', 'مربى'])) {
+    return family(['soft_ice_cream.webp', 'croissant.webp']);
+  }
+  // Nothing in the set looks like a chocolate bar, so it keeps the icon that
+  // matches its name rather than borrowing another department's picture.
+  if (has(['شوكولات', 'شيكولات'])) {
+    return const [];
+  }
+  if (has(['بسكويت', 'بسكوت', 'كوكيز', 'ويفر', 'كيك', 'اولكر', 'أولكر'])) {
+    return family(['croissant.webp', 'bread.webp']);
+  }
+  // No chips bag, no nuts and no dates in the set either. A can of tomatoes
+  // would be as wrong as the ice cream, so these keep the icon for their name.
+  if (has(['سناكس', 'مقرمش', 'شيبس', 'تمر', 'لب سوداني', 'مكسرات', 'بذور'])) {
+    return const [];
   }
   if (has(['فطار', 'حبوب', 'كورن', 'مكرون', 'مكرونة', 'نودلز', 'شعري'])) {
     return family(['croissant.webp', 'bread.webp', 'canned_food.webp']);
@@ -2461,7 +2462,19 @@ class CategoryTile extends StatelessWidget {
             Positioned.fill(
               child: Padding(
                 padding: EdgeInsets.all(size * .17),
-                child: Image.asset(picture, fit: BoxFit.contain),
+                // A category picture may come from the catalogue (a URL) as
+                // well as from the bundle, so the drawn icon set can replace
+                // the bundled art without an app build.
+                child: picture.startsWith('http')
+                    ? CachedNetworkImage(
+                        imageUrl: picture,
+                        fit: BoxFit.contain,
+                        placeholder: (context, _) =>
+                            Icon(icon, size: size * .42, color: color),
+                        errorWidget: (context, _, __) =>
+                            Icon(icon, size: size * .42, color: color),
+                      )
+                    : Image.asset(picture, fit: BoxFit.contain),
               ),
             ),
           ],
@@ -2525,18 +2538,34 @@ class CategoryTile extends StatelessWidget {
     (['ألبان', 'البان', 'لبن', 'زبادي', 'حليب'], Icons.local_drink_rounded,
         Color(0xFF2E6BFF)),
     (['جبن'], Icons.breakfast_dining_rounded, Color(0xFFE8A21B)),
-    (['مخبوز', 'خبز', 'بسكويت'], Icons.bakery_dining_rounded, Color(0xFFB4651B)),
+    (['مخبوز', 'خبز', 'توست'], Icons.bakery_dining_rounded,
+        Color(0xFFB4651B)),
     (['مجمد', 'ايس كريم', 'آيس'], Icons.ac_unit_rounded, Color(0xFF1FA2C4)),
     (['لحوم', 'فراخ', 'دواجن'], Icons.set_meal_rounded, Color(0xFFD14343)),
     (['حلويات', 'شوكول', 'كاندي'], Icons.cake_rounded, Color(0xFFE45C9A)),
     (['عصائر', 'مشروب', 'مياه'], Icons.local_cafe_rounded, Color(0xFFF07B1E)),
     (['زيوت'], Icons.opacity_rounded, Color(0xFFC99400)),
     (['عطارة', 'توابل', 'بهار'], Icons.grass_rounded, Color(0xFF3F8F4B)),
+    (['شعر'], Icons.content_cut_rounded, Color(0xFFB25BE0)),
+    (['يدين', 'غسول'], Icons.wash_rounded, Color(0xFF2E9BD6)),
+    (['أسنان', 'اسنان'], Icons.brush_rounded, Color(0xFF2E9BD6)),
+    (['ملابس', 'غسيل'], Icons.local_laundry_service_rounded, Color(0xFF0E9AA7)),
+    (['ورقيات', 'مناديل', 'فوط'], Icons.layers_rounded, Color(0xFF7A8CA8)),
     (['عناية', 'تجميل', 'منزلية'], Icons.spa_rounded, Color(0xFFB25BE0)),
     (['نظافة', 'منزلك'], Icons.cleaning_services_rounded, Color(0xFF0E9AA7)),
     (['أطفال', 'اطفال', 'حفاض'], Icons.child_friendly_rounded, Color(0xFF4F8BF5)),
     (['ألعاب', 'العاب'], Icons.toys_rounded, Color(0xFF8B5CF6)),
     (['بقول', 'بقالة', 'مخللات'], Icons.grain_rounded, Color(0xFFA8761C)),
+    (['سناكس', 'شيبس', 'مقرمش'], Icons.fastfood_rounded, Color(0xFFE07B1F)),
+    (['بسكويت', 'بسكوت', 'كوكيز', 'ويفر'], Icons.cookie_rounded,
+        Color(0xFFB4651B)),
+    (['شيكولات', 'شوكولات', 'حلويات'], Icons.cake_rounded, Color(0xFFE45C9A)),
+    (['قهوة', 'شاي', 'نسكافيه', 'اعشاب', 'أعشاب'],
+        Icons.emoji_food_beverage_rounded, Color(0xFF8A5A2B)),
+    (['أرز', 'ارز', 'سكر', 'دقيق', 'شوفان'], Icons.rice_bowl_rounded,
+        Color(0xFF9A7B4F)),
+    (['معلب', 'دريسينج', 'مرقة', 'صلصة', 'مكرونة', 'نودلز'],
+        Icons.kitchen_rounded, Color(0xFFB4651B)),
     (['بطاري', 'إلكترون'], Icons.battery_charging_full_rounded,
         Color(0xFF3E7B2F)),
   ];

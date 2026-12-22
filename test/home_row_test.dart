@@ -12,7 +12,102 @@ Category _cat(String id, String name, int sort) => Category(
       sort: sort,
     );
 
+Brand _brand(String id, String name,
+        {bool featured = false, int sort = 0}) =>
+    Brand(
+        id: id,
+        name: name,
+        logoUrl: '',
+        isFeatured: featured,
+        featuredSort: sort);
+
 void main() {
+  test('a brand with nothing behind it gets no tile', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerBrandsForTest([
+      _brand('b1', 'المراعي'),
+      _brand('b2', 'ماركة فاضية'),
+      _brand('b3', 'جهينه'),
+    ]);
+    state.setBrandCountsForTest({'b1': 127, 'b2': 0, 'b3': 124});
+    expect(state.brandsWithProducts.map((b) => b.name), ['المراعي', 'جهينه']);
+  });
+
+  test('brands lead with the fullest, own brand still first', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerBrandsForTest([
+      _brand('b1', 'جهينه'),
+      _brand('b2', 'المراعي'),
+      _brand('own', 'عثمان ماركت'),
+    ]);
+    state.setBrandCountsForTest({'b1': 124, 'b2': 127, 'own': 21});
+    expect(state.brandsWithProducts.map((b) => b.name),
+        ['عثمان ماركت', 'المراعي', 'جهينه']);
+  });
+
+  test('the shelf follows the owner list, own brand first, names matched '
+      'across spellings', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerBrandsForTest([
+      _brand('x1', 'ماركة مش في القائمة'),
+      _brand('own', 'عثمان ماركت'),
+      _brand('a', 'المراعي'),
+      _brand('b', 'جهينه'), // ه where the list writes ة
+      _brand('c', 'ابو عوف'), // no hamza
+      _brand('d', 'كوكي'), // ي where the list writes ى
+    ]);
+    state.setBrandCountsForTest(
+        {'x1': 99, 'own': 21, 'a': 127, 'b': 124, 'c': 108, 'd': 25});
+    expect(state.featuredBrands.map((b) => b.name),
+        ['عثمان ماركت', 'المراعي', 'جهينه', 'ابو عوف', 'كوكي']);
+  });
+
+  test('a listed name with no live products is skipped', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerBrandsForTest([
+      _brand('a', 'المراعي'),
+      _brand('k', 'الكرمة'),
+    ]);
+    state.setBrandCountsForTest({'a': 127, 'k': 0});
+    expect(state.featuredBrands.map((b) => b.name), ['المراعي']);
+  });
+
+  test('the shelf is the marked brands, own brand first', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerBrandsForTest([
+      _brand('own', 'عثمان ماركت', featured: false, sort: 0),
+      _brand('a', 'المراعي', featured: true, sort: 2),
+      _brand('b', 'جهينة', featured: true, sort: 1),
+      _brand('c', 'ماركة مش مشهورة', featured: false, sort: 0),
+    ]);
+    state.setBrandCountsForTest({'own': 21, 'a': 127, 'b': 124, 'c': 9});
+    expect(state.featuredBrands.map((b) => b.name),
+        ['عثمان ماركت', 'جهينة', 'المراعي']);
+  });
+
+  test('a marked brand with nothing behind it never reaches the shelf', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerBrandsForTest([
+      _brand('a', 'المراعي', featured: true),
+      _brand('b', 'فاضية', featured: true),
+    ]);
+    state.setBrandCountsForTest({'a': 127, 'b': 0});
+    expect(state.featuredBrands.map((b) => b.name), ['المراعي']);
+  });
+
+  test('nothing marked falls back to the fullest-first list', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerBrandsForTest([_brand('a', 'جهينة'), _brand('b', 'المراعي')]);
+    state.setBrandCountsForTest({'a': 124, 'b': 127});
+    expect(state.featuredBrands.map((b) => b.name), ['المراعي', 'جهينة']);
+  });
+
+  test('without brand counts the shelf behaves as before', () {
+    final state = AppState()..phase = AppPhase.ready;
+    state.setServerBrandsForTest([_brand('b1', 'جهينه')]);
+    expect(state.brandsWithProducts.map((b) => b.name), ['جهينه']);
+  });
+
   test('an empty category never gets a tile', () {
     final all = [
       _cat('a', 'ألبان ومشتقاتها', 2),

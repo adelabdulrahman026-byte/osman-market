@@ -89,7 +89,7 @@ class BrandsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final brands = state.brands;
+    final brands = state.brandsWithProducts;
     return Scaffold(
       backgroundColor: kBg,
       body: SafeArea(

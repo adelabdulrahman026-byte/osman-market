@@ -661,7 +661,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-      if (state.brands.isNotEmpty) ...[
+      if (state.brandsWithProducts.isNotEmpty) ...[
         const SliverToBoxAdapter(child: SizedBox(height: 22)),
         SliverToBoxAdapter(child: _brands(state)),
       ],
@@ -863,8 +863,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _brands(AppState state) {
-    final brands = state.brands;
-    final shown = brands.length > 12 ? brands.sublist(0, 12) : brands;
+    // The shelf is curated on the brand rows; the last tile opens the rest.
+    final shown = state.featuredBrands;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -881,13 +881,15 @@ class _HomePageState extends State<HomePage> {
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: shown.length,
+            itemCount: shown.length + 1,
             separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, index) => BrandTile(
-              brand: shown[index],
-              size: 60,
-              onTap: () => _openBrandProducts(shown[index]),
-            ),
+            itemBuilder: (context, index) => index == shown.length
+                ? _MoreBrandsTile(size: 60, onTap: _openBrands)
+                : BrandTile(
+                    brand: shown[index],
+                    size: 60,
+                    onTap: () => _openBrandProducts(shown[index]),
+                  ),
           ),
         ),
       ],
@@ -985,7 +987,7 @@ class _HomePageState extends State<HomePage> {
                     size: 78,
                     art: category.id == 'all'
                         ? 'assets/dept3d/shopping_cart.webp'
-                        : categoryArtFor(category.name, category.id),
+                        : _categoryArt(category),
                     selected: false,
                   ),
                   const SizedBox(height: 9),
@@ -1014,6 +1016,18 @@ class _HomePageState extends State<HomePage> {
   /// The catalog repeats the same departments under several ids and mixes an
   /// English tail into the name. The row shows one clean Arabic word per
   /// department, deduplicated, and drops the catch-all bucket.
+  /// The picture on a category tile: the category's own picture when the
+  /// catalogue carries one, then a keyword picture, and nothing when neither
+  /// matches - the tile then shows the icon for its name, never a borrowed
+  /// subject from another department.
+  String? _categoryArt(Category category) {
+    final url = category.imageUrl;
+    if (url.startsWith('asset:')) return url.substring(6);
+    if (url.startsWith('http')) return url;
+    if (url.isNotEmpty) return null;
+    return categoryArtFor(category.name, category.id);
+  }
+
   String _shortName(String name) => _nameWords(name).first;
 
   /// The Arabic part of a name, as words.
@@ -1021,6 +1035,52 @@ class _HomePageState extends State<HomePage> {
     final arabic = name.split(RegExp(r'[A-Za-z]')).first.trim();
     final source = arabic.isEmpty ? name.trim() : arabic;
     return source.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+  }
+}
+
+/// The last tile on the brand shelf: it opens every brand.
+class _MoreBrandsTile extends StatelessWidget {
+  const _MoreBrandsTile({required this.size, required this.onTap});
+
+  final double size;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size + 34,
+      child: PressableScale(
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF1FF),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: kLine),
+              ),
+              child: const Icon(Icons.grid_view_rounded,
+                  color: kBlue, size: 24),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'ماركات تانية',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: kInkSoft,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

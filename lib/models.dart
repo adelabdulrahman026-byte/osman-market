@@ -61,12 +61,19 @@ class Brand {
     required this.name,
     this.logoUrl = '',
     this.productCount = 0,
+    this.isFeatured = false,
+    this.featuredSort = 0,
   });
 
   final String id;
   final String name;
   final String logoUrl;
   final int productCount;
+
+  /// Chosen for the home shelf, and where it sits there. Both are set on the
+  /// brand row, so the shelf can be changed without a new build.
+  final bool isFeatured;
+  final int featuredSort;
 }
 
 class Product {

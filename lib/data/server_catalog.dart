@@ -59,6 +59,8 @@ Brand brandFromRow(Map<String, dynamic> row) => Brand(
       name: row['name'] as String? ?? '',
       logoUrl: row['logo_url'] as String? ?? '',
       productCount: (row['product_count'] as num?)?.toInt() ?? 0,
+      isFeatured: row['is_featured'] == true,
+      featuredSort: (row['featured_sort'] as num?)?.toInt() ?? 0,
     );
 
 Shop shopFromRow(Map<String, dynamic> row) => Shop(

@@ -865,6 +865,13 @@ class AppState extends ChangeNotifier {
           _serverBrands = [for (final row in rows) brandFromRow(row)];
           notifyListeners();
         }));
+        // Which brands hold something. Without it the shelf falls back to
+        // showing every brand, which is what it did before this read.
+        unawaited(supabase.brandActiveCounts().then((counts) {
+          if (counts == null || counts.isEmpty) return;
+          _brandCounts = counts;
+          notifyListeners();
+        }));
         unawaited(zonesF.then(_applyZoneRows));
         unawaited(offerRailF.then((rows) {
           if (rows == null) return;
@@ -2336,6 +2343,32 @@ class AppState extends ChangeNotifier {
   /// so it also works when the catalog is re-synced.
   static const String _kOwnBrandName = 'عثمان ماركت';
 
+  Map<String, int> _brandCounts = const <String, int>{};
+
+  /// Active products behind each brand id, read once with the catalogue.
+  Map<String, int> get brandProductCounts => _brandCounts;
+
+  /// Every brand that holds at least one active product, fullest first, with
+  /// the market's own brand still leading. A brand with nothing behind it has
+  /// no tile on the home shelf and no card on the brands page.
+  List<Brand> get brandsWithProducts {
+    final rows = brands;
+    if (_brandCounts.isEmpty) return rows;
+    final live = [
+      for (final brand in rows)
+        if ((_brandCounts[brand.id] ?? 0) > 0) brand,
+    ]..sort((a, b) {
+        final own = (a.name.trim() == _kOwnBrandName ? 0 : 1)
+            .compareTo(b.name.trim() == _kOwnBrandName ? 0 : 1);
+        if (own != 0) return own;
+        final byCount =
+            (_brandCounts[b.id] ?? 0).compareTo(_brandCounts[a.id] ?? 0);
+        if (byCount != 0) return byCount;
+        return a.name.compareTo(b.name);
+      });
+    return live;
+  }
+
   List<Brand> get brands {
     final rows = _serverBrands;
     final index =
@@ -2346,6 +2379,94 @@ class AppState extends ChangeNotifier {
       for (var i = 0; i < rows.length; i++)
         if (i != index) rows[i],
     ];
+  }
+
+  /// The home brand shelf, in the order the owner asked for. Matched by name
+  /// rather than id, so it survives a catalogue re-sync, and tolerant of the
+  /// ة/ه, ى/ي and hamza spellings the till writes. A name with no live
+  /// products is simply skipped. A brand flagged on its row (is_featured)
+  /// overrides this list if that flag ever exists, so the shelf can move to
+  /// the database without a build.
+  static const List<String> kFeaturedBrandNames = <String>[
+    'عثمان ماركت',
+    'المراعي',
+    'جهينة',
+    'أبو عوف',
+    'دومتي',
+    'الضحى',
+    'دوبيلا',
+    'حلواني',
+    'دريم',
+    'نسكافيه',
+    'كادبوري',
+    'كنوز',
+    'كنور',
+    'لمار',
+    'هاينز',
+    'شويبس',
+    'بامبرز',
+    'فيتراك',
+    'مزارع دينا',
+    'كورونا',
+    'كريستال',
+    'جونسون',
+    'أطياب',
+    'كوكى',
+    'بيبسي',
+    'V7',
+    'شيبسي',
+    'وادي السعادة',
+    'الكرمة',
+    'بسمة',
+    'ريجينا',
+    'هارفست',
+    'صن شاين',
+    'رودس',
+    'ايزيس',
+    'حواء',
+    'بيتى',
+  ];
+
+  /// One spelling for comparing brand names: hamza folded, ة as ه, ى as ي,
+  /// no double spaces, lower case for the Latin names.
+  static String brandKey(String name) {
+    var text = name.trim().toLowerCase();
+    text = text.replaceAll(RegExp(r'[أإآٱ]'), 'ا');
+    text = text.replaceAll('ة', 'ه');
+    text = text.replaceAll('ى', 'ي');
+    text = text.replaceAll(RegExp(r'\s+'), ' ');
+    return text;
+  }
+
+  /// The shelf: the owner's list, own brand pinned first, only brands that
+  /// hold a live product.
+  List<Brand> get featuredBrands {
+    final live = brandsWithProducts;
+    final byKey = <String, Brand>{};
+    for (final brand in live) {
+      byKey.putIfAbsent(brandKey(brand.name), () => brand);
+    }
+    final ordered = <Brand>[];
+    final flagged = [for (final brand in live) if (brand.isFeatured) brand];
+    if (flagged.isNotEmpty) {
+      flagged.sort((a, b) {
+        final bySort = a.featuredSort.compareTo(b.featuredSort);
+        if (bySort != 0) return bySort;
+        return a.name.compareTo(b.name);
+      });
+      ordered.addAll(flagged);
+    } else {
+      for (final name in kFeaturedBrandNames) {
+        final brand = byKey[brandKey(name)];
+        if (brand != null && !ordered.contains(brand)) ordered.add(brand);
+      }
+    }
+    final own = byKey[brandKey(_kOwnBrandName)];
+    if (own != null) {
+      ordered.remove(own);
+      ordered.insert(0, own);
+    }
+    return ordered.isEmpty ? live : ordered;
   }
 
   /// A cart line's own snapshot, used when the catalogue page that holds the
@@ -3956,6 +4077,11 @@ class AppState extends ChangeNotifier {
   }
 
   @visibleForTesting
+  void setBrandCountsForTest(Map<String, int> counts) {
+    _brandCounts = counts;
+    notifyListeners();
+  }
+
   void setCategoryCountsForTest(Map<String, int> counts) {
     _categoryCounts = counts;
     notifyListeners();
