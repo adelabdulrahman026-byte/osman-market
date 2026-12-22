@@ -142,6 +142,10 @@ class _ProductPageState extends State<ProductPage> {
                             ],
                           ),
                         ],
+                        if (product.hasUnit2) ...[
+                          const SizedBox(height: 14),
+                          _unitCards(context),
+                        ],
                         const SizedBox(height: 14),
                         _factsStrip(category),
                         if (!_available) ...[
@@ -212,7 +216,6 @@ class _ProductPageState extends State<ProductPage> {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (product.hasUnit2) _unitBar(context),
           _bottomBar(context, state, quantity),
         ],
       ),
@@ -631,68 +634,40 @@ class _ProductPageState extends State<ProductPage> {
   }
 
   // ── the unit choice ────────────────────────────────────────────────────
-  /// «قطعة» or «كرتونة» at its own price, straight from the till. Only shown
-  /// when the till actually prices a second purchase unit for this product;
-  /// bundle offers and weights never reach this bar.
-  Widget _unitBar(BuildContext context) {
+  /// The chooser he picked on Dec 22: two large cards side by side, one per
+  /// unit the till prices. The chosen card carries the blue border, the tick
+  /// and the tint; the other stays white. Only shown when the till actually
+  /// prices a second unit, so a plain product page is untouched.
+  Widget _unitCards(BuildContext context) {
     final factor = product.unit2Factor;
     final pieces = factor != null && factor > 1 ? factor : 1.0;
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+    final pieceLabel = product.unit.trim().isEmpty ? 'قطعة' : product.unit;
+    return IntrinsicHeight(
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'الوحدة',
-            style: TextStyle(fontSize: 11, color: kMuted),
+          Expanded(
+            child: _UnitCard(
+              title: pieceLabel,
+              inside: 'الحبة',
+              price: product.price,
+              selected: !_byUnit2,
+              onTap: () => setState(() => _byUnit2 = false),
+            ),
           ),
           const SizedBox(width: 10),
-          _unitChip(
-            label: product.unit.trim().isEmpty ? 'قطعة' : product.unit,
-            price: product.price,
-            selected: !_byUnit2,
-            onTap: () => setState(() => _byUnit2 = false),
-          ),
-          const SizedBox(width: 8),
-          _unitChip(
-            label: pieces > 1
-                ? '${product.unit2Label} (${egpAr(pieces)})'
-                : product.unit2Label,
-            price: product.unit2Price ?? 0,
-            selected: _byUnit2,
-            onTap: () => setState(() => _byUnit2 = true),
+          Expanded(
+            child: _UnitCard(
+              title: product.unit2Label,
+              inside: pieces > 1
+                  ? '${toArabicDigits(pieces == pieces.roundToDouble() ? pieces.toStringAsFixed(0) : pieces.toString())} حبة'
+                  : 'الوحدة',
+              price: product.unit2Price ?? 0,
+              selected: _byUnit2,
+              onTap: () => setState(() => _byUnit2 = true),
+            ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _unitChip({
-    required String label,
-    required double price,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? kBlue.withValues(alpha: .1) : const Color(0xFFF4F5F9),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: selected ? kBlue : const Color(0xFFE3E6EF),
-            width: selected ? 1.4 : 1,
-          ),
-        ),
-        child: Text(
-          '$label · ${egpAr(price)}',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-            color: selected ? kBlue : kInkSoft,
-          ),
-        ),
       ),
     );
   }
@@ -844,6 +819,117 @@ class _ProductPageState extends State<ProductPage> {
                     ),
                   ),
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One card of the unit chooser: the unit's name, what is inside it, its own
+/// price and «للوحدة» under the number. The chosen card is tinted, bordered in
+/// blue and ticked; the other stays white.
+class _UnitCard extends StatelessWidget {
+  const _UnitCard({
+    required this.title,
+    required this.inside,
+    required this.price,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final String inside;
+  final double price;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+        decoration: BoxDecoration(
+          color: selected ? kBlue.withValues(alpha: .07) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? kBlue : const Color(0xFFE3E6EF),
+            width: selected ? 2 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: selected ? kBlue : kInk,
+                    ),
+                  ),
+                ),
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: selected ? kBlue : Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected ? kBlue : const Color(0xFFCBD3E3),
+                      width: 1.6,
+                    ),
+                  ),
+                  child: selected
+                      ? const Icon(Icons.check_rounded,
+                          size: 13, color: Colors.white)
+                      : null,
+                ),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(
+              inside,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 10.5,
+                color: kMuted,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 10),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                egpAr(price),
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w900,
+                  color: kInk,
+                  height: 1.1,
+                ),
+              ),
+            ),
+            const SizedBox(height: 1),
+            const Text(
+              'للوحدة',
+              style: TextStyle(
+                fontSize: 9.5,
+                color: kMuted,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
