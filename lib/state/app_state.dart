@@ -2466,6 +2466,26 @@ class AppState extends ChangeNotifier {
     return labels;
   }
 
+  /// Names the customer app never shows as a category.
+  ///
+  /// «غير مصنف» is the till's unclassified bucket. The «لاغى» family - لاغى,
+  /// لاغي, ملغى, ملغي, whichever hamza or ya the till writes - is its
+  /// cancelled bucket: 3,527 rows sit under that name at the till. None of it
+  /// is in the catalogue today, and if a named product ever arrives under it
+  /// the app must still never offer it as a department.
+  static bool isHiddenCategoryName(String raw) {
+    final name = raw.trim();
+    if (name.isEmpty) return true;
+    if (name == 'غير' || name.contains('مصنف')) return true;
+    final folded = name
+        .replaceAll('ى', 'ي')
+        .replaceAll('أ', 'ا')
+        .replaceAll('إ', 'ا')
+        .replaceAll('آ', 'ا')
+        .replaceAll('ة', 'ه');
+    return folded.contains('لاغي') || folded.contains('ملغي');
+  }
+
   static List<Category> homeRowCategories(
     List<Category> all,
     Map<String, int> counts, {
@@ -2485,10 +2505,9 @@ class AppState extends ChangeNotifier {
     final seen = <String>{};
     final out = <Category>[];
     for (final category in ordered) {
-      final name = category.name.trim();
-      if (name.isEmpty || name == 'غير' || name.contains('مصنف')) continue;
+      if (isHiddenCategoryName(category.name)) continue;
       if (hasCounts && (counts[category.id] ?? 0) <= 0) continue;
-      if (!seen.add(name)) continue;
+      if (!seen.add(category.name.trim())) continue;
       out.add(category);
       if (out.length == limit) break;
     }

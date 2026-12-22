@@ -187,4 +187,33 @@ void main() {
     expect(state.categoriesWithProducts.first.id, 'c0');
     expect(state.categoriesWithProducts.last.id, 'c13');
   });
+
+  test('the cancelled bucket never reaches the customer app', () {
+    // The till's «لاغى» bucket, in the spellings it writes, plus the
+    // unclassified bucket that was already dropped. A named product under any
+    // of them must not turn one into a department.
+    final all = [
+      _cat('cancelled', 'لاغى', 1),
+      _cat('cancelled2', 'لاغي', 2),
+      _cat('cancelled3', 'ملغى', 3),
+      _cat('cancelled4', 'ملغي', 4),
+      _cat('unknown', 'غير مصنف', 5),
+      _cat('eggs', 'بيض', 6),
+    ];
+    final row = AppState.homeRowCategories(all, {
+      'cancelled': 12,
+      'cancelled2': 3,
+      'cancelled3': 5,
+      'cancelled4': 1,
+      'unknown': 40,
+      'eggs': 30,
+    });
+    expect(row.map((c) => c.id), ['eggs']);
+  });
+
+  test('a real department whose name merely starts with a word is kept', () {
+    final all = [_cat('a', 'ألعاب أطفال', 1), _cat('b', 'بالعدل', 2)];
+    final row = AppState.homeRowCategories(all, {'a': 9, 'b': 4});
+    expect(row.map((c) => c.id), ['a', 'b']);
+  });
 }
