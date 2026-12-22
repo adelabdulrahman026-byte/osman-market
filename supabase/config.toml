@@ -47,6 +47,10 @@ verify_jwt = true
 [functions.payment-webhook]
 verify_jwt = false
 
+# PayMob sends the customer's browser here after paying: no session exists.
+[functions.payment-return]
+verify_jwt = false
+
 # Signup and recovery run before a user session exists.
 [functions.customer-auth]
 verify_jwt = false
