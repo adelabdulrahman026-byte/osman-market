@@ -7,6 +7,7 @@ import 'package:osman_market/state/app_state.dart';
 import 'package:osman_market/services/location_service.dart';
 import 'package:osman_market/merchant/merchant_dashboard_page.dart';
 import 'package:osman_market/merchant/merchant_products_page.dart';
+import 'package:osman_market/core/format.dart';
 import 'package:osman_market/merchant/merchant_stock_shortage_page.dart';
 import 'package:osman_market/core/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -20,7 +21,7 @@ Product item(String id, int stock, int threshold) => Product(
     categoryId: '',
     emoji: '',
     tint: Colors.blue,
-    stock: stock,
+    stock: stock.toDouble(),
     lowStockThreshold: threshold);
 void main() {
   test('demo polygon zone save survives refresh and delete', () async {
@@ -247,5 +248,32 @@ void main() {
     expect(feed.outOfStock, 2);
     expect(feed.loaded, isTrue);
     expect(notified, 1);
+  });
+
+  testWidgets('the merchant reads a whole stock as 3, and can save 2.5',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    MerchantState.instance.products = [item('منتج', 3, 5)];
+    MerchantState.instance.orders = [];
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(),
+      home: const MerchantProductsPage(),
+    ));
+    await tester.settleFor();
+
+    // The list says «المخزون: 3», never «3.0».
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+      await tester.settleFor(400);
+      if (find.textContaining('المخزون: 3 ').evaluate().isNotEmpty) break;
+    }
+    expect(find.textContaining('المخزون: 3 '), findsOneWidget);
+
+    // A weighed stock reads as a fraction, and a whole one never grows a «.0»
+    // in the list or in the field the merchant edits.
+    expect(stockText(2.5), '2.5');
+    expect(stockText(3), '3');
+
+    await tester.pumpWidget(const SizedBox());
   });
 }

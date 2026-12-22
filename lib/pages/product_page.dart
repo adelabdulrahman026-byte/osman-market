@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/weight.dart';
 import '../core/theme.dart';
 import '../data/server_catalog.dart' show packSizeFromName;
 import '../models.dart';
@@ -9,6 +10,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/review_carousel.dart';
 import '../widgets/ui.dart';
+import '../widgets/weight_sheet.dart';
 
 /// The product page he picked on Dec 21: a spec sheet. The photo sits in a
 /// white card with the price in a navy badge on it, the name under it, the
@@ -618,7 +620,7 @@ class _ProductPageState extends State<ProductPage> {
   }
 
   // ── the navy bar ───────────────────────────────────────────────────────
-  Widget _bottomBar(BuildContext context, AppState state, int quantity) {
+  Widget _bottomBar(BuildContext context, AppState state, double quantity) {
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
       decoration: const BoxDecoration(
@@ -653,8 +655,25 @@ class _ProductPageState extends State<ProductPage> {
                 quantity: quantity,
                 size: 44,
                 light: true,
-                onAdd: () => state.increment(_priced),
-                onRemove: () => state.decrement(product),
+                label: product.soldByWeight ? weightLabel(quantity) : null,
+                onAdd: () {
+                  final added = product.soldByWeight
+                      ? state.addToCart(_priced,
+                          quantity: 0.25, requested: 0.25)
+                      : state.increment(_priced);
+                  if (!added) {
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(
+                        content: Text(state.stockNote(_priced)),
+                        duration: const Duration(milliseconds: 1800),
+                      ));
+                  }
+                },
+                onRemove: () => product.soldByWeight
+                    ? state.addToCart(_priced,
+                        quantity: -0.25, requested: -0.25)
+                    : state.decrement(product),
               ),
               const SizedBox(width: 10),
             ],
@@ -662,13 +681,18 @@ class _ProductPageState extends State<ProductPage> {
               child: GestureDetector(
                 onTap: _available
                     ? () {
-                        state.increment(_priced);
+                        if (product.soldByWeight) {
+                          showWeightSheet(context, _priced, pricePerKilo: _price);
+                          return;
+                        }
+                        final added = state.increment(_priced);
                         ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
                           ..showSnackBar(
                             SnackBar(
-                              content:
-                                  Text('تمت إضافة ${product.name} للسلة'),
+                              content: Text(added
+                                  ? 'تمت إضافة ${product.name} للسلة'
+                                  : state.stockNote(_priced)),
                               duration:
                                   const Duration(milliseconds: 1400),
                               action: SnackBarAction(
@@ -710,9 +734,13 @@ class _ProductPageState extends State<ProductPage> {
                           Text(
                             !_available
                                 ? 'غير متوفر حاليًا'
-                                : quantity > 0
-                                    ? 'أضف واحدة كمان'
-                                    : 'أضف للسلة',
+                                : product.soldByWeight
+                                    ? (quantity > 0
+                                        ? 'زوّد الوزن'
+                                        : 'حدد الوزن')
+                                    : quantity > 0
+                                        ? 'أضف واحدة كمان'
+                                        : 'أضف للسلة',
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,

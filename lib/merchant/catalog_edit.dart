@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../core/format.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/supabase_service.dart';
@@ -24,7 +25,7 @@ class CatalogHit {
   String get categoryId => raw['category_id']?.toString() ?? '';
   String get brandId => raw['brand_id']?.toString() ?? '';
   double get price => (raw['price'] as num?)?.toDouble() ?? 0;
-  int get stock => (raw['stock'] as num?)?.toInt() ?? 0;
+  double get stock => (raw['stock'] as num?)?.toDouble() ?? 0;
   bool get active => raw['is_active'] != false;
   List<String> get locked => [
         for (final f in (raw['merchant_locked'] as List? ?? const []))
@@ -291,7 +292,7 @@ class _HitRow extends StatelessWidget {
                       Text('${hit.price.toStringAsFixed(hit.price % 1 == 0 ? 0 : 2)} ج',
                           style: const TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w800)),
-                      Text('الكمية ${hit.stock}',
+                      Text('الكمية ${stockText(hit.stock)}',
                           style: const TextStyle(fontSize: 11.5)),
                       if (hit.barcode.isNotEmpty)
                         Text(hit.barcode,
@@ -346,7 +347,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       text: widget.hit.price % 1 == 0
           ? widget.hit.price.toStringAsFixed(0)
           : widget.hit.price.toString());
-  late final _stock = TextEditingController(text: '${widget.hit.stock}');
+  late final _stock = TextEditingController(text: stockText(widget.hit.stock));
   late String _category = widget.hit.categoryId;
   late String _brand = widget.hit.brandId;
   late String _image = widget.hit.imageUrl;
@@ -382,7 +383,8 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
     final h = widget.hit;
     final name = _name.text.trim();
     final price = double.tryParse(_price.text.trim());
-    final stock = int.tryParse(_stock.text.trim());
+    final stock = double.tryParse(
+        normalizeDigits(_stock.text.trim()).replaceAll(',', '.'));
     if (name.isEmpty) {
       setState(() => _error = 'اكتب اسم المنتج');
       return;

@@ -8,6 +8,15 @@ String egp(num value) {
   return '$text ج.م';
 }
 
+/// Stock as the merchant reads it: 3 stays «3», and a weighed 2.5 stays
+/// «2.5». Never «3.0».
+String stockText(num value) {
+  final rounded = value.roundToDouble();
+  if ((value - rounded).abs() < .0005) return rounded.toInt().toString();
+  final text = value.toStringAsFixed(3);
+  return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
+}
+
 String compactNumber(num value) {
   if (value >= 1000000) {
     return '${(value / 1000000).toStringAsFixed(1)}M';

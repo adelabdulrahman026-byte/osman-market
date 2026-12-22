@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import '../core/order_reconcile.dart';
 import '../core/config.dart';
 import '../core/format.dart';
+import '../core/weight.dart';
 import '../data/demo_data.dart';
 import '../data/server_catalog.dart';
 import '../models.dart';
@@ -358,6 +359,18 @@ class AppState extends ChangeNotifier {
   ///
   /// Ordered by id, which is unique, so a page boundary can never repeat or
   /// skip a row the way ordering by name could when two products share one.
+  /// A product row as the app holds it, with the «الأوزان» department marked
+  /// so a product in it is sold by weight even when its unit says otherwise.
+  Product _productFromServerRow(Map<String, dynamic> row) {
+    final categoryId = row['category_id'] as String? ?? '';
+    final categoryName = _serverCategories
+        .where((category) => category.id == categoryId)
+        .map((category) => category.name)
+        .firstOrNull;
+    return productFromRow(row,
+        weighedByCategory: isWeightsCategory(categoryName));
+  }
+
   /// The paged-grid key for one brand's products. A brand page pages the
   /// server exactly the way a category grid does, so it only has to name
   /// itself and the same first-page/next-page machinery serves it.
@@ -454,7 +467,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _pagedRows[categoryId] = [for (final row in rows) productFromRow(row)];
+    _pagedRows[categoryId] = [for (final row in rows) _productFromServerRow(row)];
     _pagedNextPage[categoryId] = 1;
     _pagedEnded[categoryId] = rows.length < _kProductPage;
     if (total != null) _pagedTotal[categoryId] = total;
@@ -486,7 +499,7 @@ class AppState extends ChangeNotifier {
     final seen = {for (final product in existing) product.id};
     final grown = <Product>[...existing];
     for (final row in rows) {
-      final product = productFromRow(row);
+      final product = _productFromServerRow(row);
       if (seen.add(product.id)) grown.add(product);
     }
     _pagedRows[categoryId] = grown;
@@ -574,7 +587,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _searchHits = [for (final row in rows) productFromRow(row)];
+    _searchHits = [for (final row in rows) _productFromServerRow(row)];
     _searchNextPage = 1;
     _searchEnded = rows.length < _kProductPage;
     _searchTotal = total;
@@ -609,7 +622,7 @@ class AppState extends ChangeNotifier {
     final seen = {for (final product in _searchHits) product.id};
     final grown = <Product>[..._searchHits];
     for (final row in rows) {
-      final product = productFromRow(row);
+      final product = _productFromServerRow(row);
       if (seen.add(product.id)) grown.add(product);
     }
     _searchHits = grown;
@@ -689,7 +702,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _photoGallery = [for (final row in rows) productFromRow(row)];
+    _photoGallery = [for (final row in rows) _productFromServerRow(row)];
     _photoGalleryPage = 1;
     _photoGalleryEnded = rows.length < _kProductPage;
     if (total != null) _photoGalleryTotal = total;
@@ -720,7 +733,7 @@ class AppState extends ChangeNotifier {
     final seen = {for (final product in _photoGallery) product.id};
     final grown = <Product>[..._photoGallery];
     for (final row in rows) {
-      final product = productFromRow(row);
+      final product = _productFromServerRow(row);
       if (seen.add(product.id)) grown.add(product);
     }
     _photoGallery = grown;
@@ -756,7 +769,7 @@ class AppState extends ChangeNotifier {
       timeoutSeconds: 12,
     );
     if (rows == null || rows.isEmpty) return null;
-    return productFromRow(rows.first);
+    return _productFromServerRow(rows.first);
   }
 
   /// The photo strip: the rows that actually carry a picture.
@@ -895,7 +908,7 @@ class AppState extends ChangeNotifier {
           if (rows == null) return;
           final picked = <Product>[];
           for (final row in rows) {
-            final product = productFromRow(row);
+            final product = _productFromServerRow(row);
             if (product.discountPercent > 0) picked.add(product);
             if (picked.length >= 12) break;
           }
@@ -907,7 +920,7 @@ class AppState extends ChangeNotifier {
           if (rows == null) return;
           final picked = <Product>[];
           for (final row in rows) {
-            final product = productFromRow(row);
+            final product = _productFromServerRow(row);
             if (product.imageUrl.trim().isEmpty) continue;
             picked.add(product);
             if (picked.length >= 10) break;
@@ -926,7 +939,7 @@ class AppState extends ChangeNotifier {
           notifyListeners();
         } else if (firstPage.isNotEmpty) {
           _setOffline(false);
-          final fresh = [for (final row in firstPage) productFromRow(row)];
+          final fresh = [for (final row in firstPage) _productFromServerRow(row)];
           _serverProducts = fresh;
           _popularCache = null;
           catalogError = null;
@@ -1029,7 +1042,7 @@ class AppState extends ChangeNotifier {
         for (final item in list) {
           if (item is! Map) continue;
           final id = item['product_id'] as String?;
-          final qty = (item['quantity'] as num?)?.toInt() ?? 0;
+          final qty = (item['quantity'] as num?)?.toDouble() ?? 0;
           final product = _productById(id) ?? _productFromCartRow(item);
           if (product != null && qty > 0) {
             cart.add(CartLine(product: product, quantity: qty));
@@ -1739,7 +1752,9 @@ class AppState extends ChangeNotifier {
 
   // ─────────────────────────────  Cart  ─────────────────────────────
 
-  int get cartCount => cart.fold(0, (sum, line) => sum + line.quantity);
+  /// Items in the cart badge: whole pieces plus one per weighed line.
+  int get cartCount =>
+      cart.fold(0, (sum, line) => sum + (line.isWeighed ? 1 : line.quantity.round()));
 
   bool get cartIsEmpty => cart.isEmpty;
 
@@ -1983,32 +1998,102 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  int quantityOf(String productId) => lineFor(productId)?.quantity ?? 0;
+  /// How much of this product is in the cart: pieces, or kilos for a weighed
+  /// line, so a badge can say ٢ and a weighed line can say 0.25.
+  double quantityOf(String productId) => lineFor(productId)?.quantity ?? 0;
 
   /// Adds to the cart. Returns false when the product has no stock left or the
   /// customer already has every unit the market has, so the caller can say why
   /// instead of silently doing nothing.
-  bool addToCart(Product product, {int quantity = 1}) {
+  /// How much one tap of + or - moves a weighed line.
+  static const double kWeightStep = 0.25;
+
+  /// Adds to the cart. A product sold by weight takes kilos: 0.25, 0.5, or
+  /// whatever the customer typed, and a negative amount takes weight off the
+  /// line the same way. Everything else adds whole pieces, exactly as before.
+  bool addToCart(Product product,
+      {double quantity = 1, double? requested, double? amount}) {
     if (!product.inStock) return false;
+    final weighed = product.soldByWeight;
+    // «عايز بـ٣٠ جنيه»: the weight is worked out from the kilo price, and the
+    // line's price is set so the line costs exactly the amount they typed.
+    if (weighed && amount != null && amount > 0 && product.price > 0) {
+      final kilos = weightForAmount(amount, product.price);
+      if (kilos <= 0) return false;
+      // Never price an amount the shelf cannot fill: the caller says
+      // «متوفر ٢ بس» instead of quietly handing over less than they paid for.
+      if (kilos > product.stock) return false;
+      final start = kilos;
+      final price = roundMoney(amount / start);
+      final existing = lineFor(product.id);
+      if (existing == null) {
+        cart.add(CartLine(
+          product: product,
+          quantity: start,
+          requestedQuantity: start,
+          priceOverride: price,
+        ));
+      } else {
+        existing.quantity = start;
+        existing.requestedQuantity = start;
+        existing.priceOverride = price;
+      }
+      _persistCart();
+      notifyListeners();
+      return true;
+    }
+    final delta = weighed ? roundWeight(quantity) : quantity;
     final line = lineFor(product.id);
     if (line == null) {
+      if (delta <= 0) return false;
+      // Asking for three of something with two on the shelf is refused here,
+      // by name, rather than passed to an order the market cannot fill.
+      if (delta > product.stock) return false;
+      final start = delta;
       cart.add(CartLine(
         product: product,
-        quantity: quantity > product.stock ? product.stock : quantity,
+        quantity: start,
+        requestedQuantity: weighed ? roundWeight(requested ?? start) : null,
       ));
     } else {
-      if (line.quantity >= product.stock) return false;
-      line.quantity = (line.quantity + quantity).clamp(1, product.stock);
+      final next =
+          weighed ? roundWeight(line.quantity + delta) : line.quantity + delta;
+      if (weighed && next <= 0) {
+        cart.remove(line);
+        _persistCart();
+        notifyListeners();
+        return true;
+      }
+      if (next > product.stock) return false;
+      line.quantity = next;
+      // Until the market weighs it, what the customer asked for is what the
+      // line holds; the scale weight replaces only the billed quantity.
+      if (weighed) line.requestedQuantity = next;
     }
     _persistCart();
     notifyListeners();
     return true;
   }
 
+  /// What the customer reads when the shelf holds less than they asked for.
+  /// Pieces say «متوفر ٢ بس»; a weighed line says its kilos.
+  String stockNote(Product product) {
+    final shown = product.soldByWeight
+        ? weightLabel(product.stock)
+        : toArabicDigits(stockText(product.stock));
+    return '«${product.name}» متوفر $shown بس';
+  }
+
   bool increment(Product product) {
     final line = lineFor(product.id);
-    if (line == null) return addToCart(product);
+    if (line == null) {
+      return addToCart(product,
+          quantity: product.soldByWeight ? kWeightStep : 1);
+    }
     if (!product.inStock || line.quantity >= product.stock) return false;
+    if (product.soldByWeight) {
+      return addToCart(product, quantity: kWeightStep);
+    }
     line.quantity++;
     _persistCart();
     notifyListeners();
@@ -2042,6 +2127,20 @@ class AppState extends ChangeNotifier {
   void decrement(Product product) {
     final line = lineFor(product.id);
     if (line == null) return;
+    if (product.soldByWeight) {
+      // A weighed line comes down by the same quarter kilo it goes up by, and
+      // disappears at zero.
+      final next = roundWeight(line.quantity - kWeightStep);
+      if (next <= 0) {
+        cart.remove(line);
+      } else {
+        line.quantity = next;
+        line.requestedQuantity = next;
+      }
+      _persistCart();
+      notifyListeners();
+      return;
+    }
     line.quantity--;
     if (line.quantity <= 0) cart.remove(line);
     _persistCart();
@@ -2081,6 +2180,17 @@ class AppState extends ChangeNotifier {
   /// Lines the market site reported as unavailable on the last check.
   List<String> cartUnavailable = const [];
 
+  /// Lines the last check had to cut back because the shelf holds less than
+  /// the cart asked for: the customer sees «متوفر ٢ بس».
+  List<({String name, double available, bool weighed})> cartStockCuts = const [];
+
+  @visibleForTesting
+  void setCartStockCutsForTest(
+      List<({String name, double available, bool weighed})> cuts) {
+    cartStockCuts = cuts;
+    notifyListeners();
+  }
+
   bool cartPriceChecking = false;
   DateTime? cartPriceCheckedAt;
 
@@ -2108,6 +2218,7 @@ class AppState extends ChangeNotifier {
     cartPriceChanges = const [];
     cartPriceUnchecked = const [];
     cartUnavailable = const [];
+    cartStockCuts = const [];
     notifyListeners();
   }
 
@@ -2136,13 +2247,29 @@ class AppState extends ChangeNotifier {
       final changes = <PriceChange>[];
       final unchecked = <String>[];
       final unavailable = <String>[];
+      final stockCuts = <({String name, double available, bool weighed})>[];
+      var changed = false;
       for (final line in lines) {
         final row = stored?[line.product.id];
         if (row == null) {
           unchecked.add(line.product.name);
           continue;
         }
-        if (row.stock <= 0) unavailable.add(line.product.name);
+        if (row.stock <= 0) {
+          unavailable.add(line.product.name);
+          continue;
+        }
+        // The shop may have sold some since this line was added. A line that
+        // now wants more than the shelf holds is cut back to what is there,
+        // and the customer is told the number instead of finding out at the
+        // door.
+        if (line.quantity > row.stock) {
+          line.quantity = row.stock;
+          if (line.isWeighed) line.requestedQuantity = row.stock;
+          stockCuts.add(
+              (name: line.product.name, available: row.stock, weighed: line.isWeighed));
+          changed = true;
+        }
         if ((row.price - line.product.price).abs() >= 0.005) {
           changes.add(PriceChange(
             productId: line.product.id,
@@ -2156,8 +2283,9 @@ class AppState extends ChangeNotifier {
       cartPriceChanges = changes;
       cartPriceUnchecked = unchecked;
       cartUnavailable = unavailable;
+      cartStockCuts = stockCuts;
       cartPriceCheckedAt = DateTime.now();
-      if (changes.isNotEmpty) _persistCart();
+      if (changes.isNotEmpty || changed) _persistCart();
       return changes;
     } finally {
       cartPriceChecking = false;
@@ -2168,7 +2296,7 @@ class AppState extends ChangeNotifier {
   /// Current price and stock for the given products, straight from the
   /// products table. Null when the read failed, so the caller can say
   /// "unchecked" instead of inventing a change.
-  Future<Map<String, ({double price, int stock})>?> _storedPrices(
+  Future<Map<String, ({double price, double stock})>?> _storedPrices(
       List<String> ids) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return null;
@@ -2187,12 +2315,12 @@ class AppState extends ChangeNotifier {
       timeoutSeconds: 15,
     );
     if (rows == null) return null;
-    final out = <String, ({double price, int stock})>{};
+    final out = <String, ({double price, double stock})>{};
     for (final row in rows) {
       final id = row['id']?.toString() ?? '';
       final price = (row['price'] as num?)?.toDouble();
       if (id.isEmpty || price == null) continue;
-      out[id] = (price: price, stock: (row['stock'] as num?)?.toInt() ?? 0);
+      out[id] = (price: price, stock: (row['stock'] as num?)?.toDouble() ?? 0);
     }
     return out;
   }
@@ -2626,7 +2754,7 @@ class AppState extends ChangeNotifier {
       timeoutSeconds: 12,
     );
     if (rows == null) return const <Product>[];
-    return [for (final row in rows) productFromRow(row)];
+    return [for (final row in rows) _productFromServerRow(row)];
   }
 
   /// Local search over everything the phone already holds: the first page and
@@ -2705,7 +2833,7 @@ class AppState extends ChangeNotifier {
     final byId = <String, Product>{
       for (final row in productRows)
         if ((row['id']?.toString() ?? '').isNotEmpty)
-          row['id'].toString(): productFromRow(row),
+          row['id'].toString(): _productFromServerRow(row),
     };
     // The function's order is the ranking; keep it, drop rows it named but the
     // catalogue no longer has.
@@ -3132,6 +3260,18 @@ class AppState extends ChangeNotifier {
     if (moved.isNotEmpty) {
       paymentError =
           'الأسعار اتغيرت على موقع الماركت. راجع السلة ووافق على السعر الجديد.';
+      notifyListeners();
+      return null;
+    }
+    // The shelf holds less than this cart asks for: stop, and say the number.
+    // The lines were already cut back to what is there, so a second tap goes
+    // through at the honest quantity.
+    if (cartStockCuts.isNotEmpty) {
+      final cut = cartStockCuts.first;
+      final available = cut.weighed
+          ? weightLabel(cut.available)
+          : '${cut.available.toStringAsFixed(0)}';
+      paymentError = '«${cut.name}» متوفر $available بس. راجع الكمية في السلة.';
       notifyListeners();
       return null;
     }
@@ -3612,7 +3752,8 @@ class AppState extends ChangeNotifier {
 
   void reorder(Order order) {
     for (final line in order.lines) {
-      addToCart(line.product, quantity: line.quantity);
+      addToCart(line.product,
+          quantity: line.quantity, requested: line.requestedQuantity);
     }
   }
 
@@ -3865,8 +4006,10 @@ class AppState extends ChangeNotifier {
               'vat_included': line.product.vatIncluded,
               'emoji': line.product.emoji,
               'unit': line.product.unit,
-              'price': line.product.price,
+              'price': line.price,
               'quantity': line.quantity,
+              'requested_quantity': line.wantedQuantity,
+              'actual_quantity': line.actualQuantity,
             });
             if (!ok) {
               // Say which line the market refused, not just that something

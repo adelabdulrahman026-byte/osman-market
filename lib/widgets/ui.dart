@@ -718,9 +718,13 @@ class QtyStepper extends StatelessWidget {
     required this.onRemove,
     this.size = 32,
     this.light = false,
+    this.label,
   });
 
-  final int quantity;
+  final double quantity;
+
+  /// What the badge shows instead of the number, for a weighed line.
+  final String? label;
   final VoidCallback onAdd;
   final VoidCallback onRemove;
   final double size;
@@ -754,15 +758,21 @@ class QtyStepper extends StatelessWidget {
             onTap: onRemove,
           ),
           SizedBox(
-            width: size * .9,
+            // A weight label («٢٥٠ جم») needs more room than a piece count.
+            width: size * (label == null ? .9 : 2.1),
             child: Center(
-              child: Text(
-                '$quantity',
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                label ?? (quantity == quantity.roundToDouble()
+                    ? quantity.toStringAsFixed(0)
+                    : quantity.toStringAsFixed(2)),
                 style: TextStyle(
                   color: fg,
                   fontSize: size * .4,
                   fontWeight: FontWeight.w900,
                 ),
+              ),
               ),
             ),
           ),
@@ -1035,7 +1045,7 @@ class ProductCard extends StatelessWidget {
 
   final Product product;
   final bool isFavorite;
-  final int quantity;
+  final double quantity;
   final VoidCallback onTap;
   final VoidCallback onAdd;
   final VoidCallback onRemove;

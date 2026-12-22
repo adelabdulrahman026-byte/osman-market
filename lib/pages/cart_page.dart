@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/config.dart';
 import '../core/format.dart';
+import '../core/weight.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -102,7 +103,8 @@ class _CartPageState extends State<CartPage> {
               ),
               if (state.cartPriceChanges.isNotEmpty ||
                   state.cartPriceUnchecked.isNotEmpty ||
-                  state.cartUnavailable.isNotEmpty)
+                  state.cartUnavailable.isNotEmpty ||
+                  state.cartStockCuts.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -450,6 +452,7 @@ class _CartPageState extends State<CartPage> {
     final changes = state.cartPriceChanges;
     final unchecked = state.cartPriceUnchecked;
     final unavailable = state.cartUnavailable;
+    final cuts = state.cartStockCuts;
     return Container(
       padding: const EdgeInsets.fromLTRB(13, 11, 10, 12),
       decoration: BoxDecoration(
@@ -460,6 +463,21 @@ class _CartPageState extends State<CartPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (cuts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final cut in cuts)
+              Text(
+                '«${cut.name}» متوفر '
+                '${cut.weighed ? weightLabel(cut.available) : toArabicDigits(stockText(cut.available))} بس، '
+                'فقللناه للكمية المتاحة',
+                style: const TextStyle(
+                  fontSize: 10.5,
+                  height: 1.5,
+                  fontWeight: FontWeight.w700,
+                  color: kInk,
+                ),
+              ),
+          ],
           Row(
             children: [
               const Icon(Icons.sync_rounded, size: 17, color: kAmber),
@@ -625,7 +643,16 @@ class _CartTile extends StatelessWidget {
                     ),
                   ],
                 ),
-                if ([product.unit, product.subtitle]
+                if (line.isWeighed)
+                  Text(
+                    weightLabel(line.wantedQuantity),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: kBlueDeep,
+                    ),
+                  )
+                else if ([product.unit, product.subtitle]
                     .any((part) => part.isNotEmpty))
                   Text(
                     [product.unit, product.subtitle]
@@ -634,6 +661,14 @@ class _CartTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 9.5, color: kMuted),
+                  ),
+                if (line.isWeighed)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Text(
+                      kWeightCartNote,
+                      style: TextStyle(fontSize: 8.5, color: kMuted),
+                    ),
                   ),
                 const SizedBox(height: 7),
                 Row(
@@ -655,7 +690,18 @@ class _CartTile extends StatelessWidget {
                     QtyStepper(
                       quantity: line.quantity,
                       size: 32,
-                      onAdd: () => state.increment(product),
+                      // A weighed line shows its weight, not a piece count.
+                      label:
+                          line.isWeighed ? weightLabel(line.quantity) : null,
+                      onAdd: () {
+                        if (state.increment(product)) return;
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(SnackBar(
+                            content: Text(state.stockNote(product)),
+                            duration: const Duration(milliseconds: 1800),
+                          ));
+                      },
                       onRemove: () => state.decrement(product),
                     ),
                   ],

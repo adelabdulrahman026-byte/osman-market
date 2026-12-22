@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import '../core/config.dart';
 import '../core/format.dart';
+import '../core/weight.dart';
 import '../core/theme.dart';
 import '../data/demo_data.dart';
 import '../data/server_catalog.dart';
@@ -34,7 +35,7 @@ Product productFromServer(Map<dynamic, dynamic> m) => Product(
       subtitle: m['subtitle'] as String? ?? '',
       imageUrl: m['image_url'] as String? ?? '',
       barcode: m['barcode'] as String? ?? '',
-      stock: (m['stock'] as num?)?.toInt() ?? 0,
+      stock: (m['stock'] as num?)?.toDouble() ?? 0,
       vatPercent: (m['vat_percent'] as num?)?.toDouble() ?? 0,
       vatIncluded: m['vat_included'] as bool? ?? true,
       lowStockThreshold: (m['low_stock_threshold'] as num?)?.toInt() ?? 5,
@@ -1136,6 +1137,54 @@ class MerchantState extends ChangeNotifier {
       final index = orders.indexWhere((o) => o.id == id);
       if (index >= 0)
         orders[index] = orders[index].copyWith(status: OrderStatus.preparing);
+    }
+    await refresh();
+    return null;
+  }
+
+  /// The market weighed a line: send the scale weight and take back the
+  /// recomputed money.
+  ///
+  /// The arithmetic runs on the server, in merchant_set_line_weight, so the
+  /// total the customer is charged is the total stored with the order - not a
+  /// number the phone worked out and hoped the server agreed with.
+  Future<String?> setLineWeight(
+    String orderId,
+    String productId,
+    double kilos,
+  ) async {
+    final weight = roundWeight(kilos);
+    if (weight <= 0) return 'الوزن لازم يكون أكبر من صفر';
+    final supabase = SupabaseService.instance;
+    if (supabase.isReady) {
+      final result = await supabase.rpc('merchant_set_line_weight', {
+        'p_order_id': orderId,
+        'p_product_id': productId,
+        'p_actual_weight': weight,
+      });
+      if (result == null || result['ok'] != true) {
+        return result?['error']?.toString() ??
+            'مقدرناش نسجل الوزن: ${supabase.lastServerMessage ?? supabase.lastError ?? 'السيرفر مش بيرد'}';
+      }
+    } else {
+      // Demo mode: the same arithmetic the function does, so the screen and
+      // the server cannot disagree about how the total is built.
+      final index = orders.indexWhere((o) => o.id == orderId);
+      if (index < 0) return 'الطلب غير موجود';
+      final order = orders[index];
+      final lines = [for (final line in order.lines) line];
+      final target = lines.indexWhere((line) => line.product.id == productId);
+      if (target < 0) return 'السطر مش موجود في الطلب';
+      lines[target].actualQuantity = weight;
+      lines[target].quantity = weight;
+      final subtotal = roundMoney(
+          lines.fold<double>(0, (sum, line) => sum + line.total));
+      orders[index] = order.copyWith(
+        lines: lines,
+        subtotal: subtotal,
+        total: roundMoney(subtotal + order.vatAdded + order.deliveryFee -
+            order.discount),
+      );
     }
     await refresh();
     return null;

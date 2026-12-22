@@ -115,7 +115,7 @@ class _ProductsPageState extends State<MerchantProductsPage> {
       return;
     }
     final price = double.tryParse(_price.text);
-    final stock = int.tryParse(_stock.text);
+    final stock = double.tryParse(normalizeDigits(_stock.text.trim()).replaceAll(',', '.'));
     if (price == null ||
         !price.isFinite ||
         price <= 0 ||
@@ -169,7 +169,7 @@ class _ProductsPageState extends State<MerchantProductsPage> {
         price: price,
         unit: _unit.text.trim(),
         categoryId: _category,
-        stock: stock,
+        stock: stock.toDouble(),
         lowStockThreshold: threshold,
         vatPercent: vat,
         vatIncluded: _vatIncluded,
@@ -208,7 +208,7 @@ class _ProductsPageState extends State<MerchantProductsPage> {
       _unit.text = p.unit;
       _emoji.text = p.emoji;
       _code.text = p.barcode;
-      _stock.text = p.stock.toString();
+      _stock.text = stockText(p.stock);
       _threshold.text = p.lowStockThreshold.toString();
       _vat.text = p.vatPercent.toString();
       _vatIncluded = p.vatIncluded;
@@ -607,7 +607,7 @@ class _ProductRow extends StatelessWidget {
                 Text('${egp(product.price)} • ${product.shopName}',
                     style: const TextStyle(fontSize: 10, color: kBlue)),
                 Text(
-                    'المخزون: ${product.stock} ${product.unit.isEmpty ? 'قطعة' : product.unit}',
+                    'المخزون: ${stockText(product.stock)} ${product.unit.isEmpty ? 'قطعة' : product.unit}',
                     style: const TextStyle(fontSize: 10, color: kMuted)),
               ],
             ),

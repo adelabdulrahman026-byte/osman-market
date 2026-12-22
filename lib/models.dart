@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/theme.dart';
+import 'core/weight.dart';
 
 // ─────────────────────────────  Banners  ─────────────────────────────
 
@@ -104,6 +105,7 @@ class Product {
     this.vatIncluded = true,
     this.priceLocked = false,
     this.weightGrams,
+    this.weighedByCategory = false,
   });
 
   final String id;
@@ -133,10 +135,18 @@ class Product {
 
   /// The market's product code / EAN barcode scanned at verification time.
   final String barcode;
-  final int stock;
+  final double stock;
 
   /// A product the merchant has none of cannot be ordered.
   bool get inStock => stock > 0;
+
+  /// True when the shop sells this product by weight: its unit is a weight
+  /// unit, or it sits in the shop's «الأوزان» department. Set at catalogue
+  /// load, because the department is a name the product row does not carry.
+  bool get soldByWeight => isWeightUnit(unit) || weighedByCategory;
+
+  /// Set when the product's department is «الأوزان».
+  final bool weighedByCategory;
   final int lowStockThreshold;
   final double vatPercent;
   final bool vatIncluded;
@@ -366,6 +376,9 @@ class CartLine {
   CartLine({
     required this.product,
     required this.quantity,
+    this.requestedQuantity,
+    this.actualQuantity,
+    this.priceOverride,
     this.lineId = '',
     this.lineStatus = 'ok',
     this.substituteName = '',
@@ -378,7 +391,25 @@ class CartLine {
   /// The product as it sits in the cart. Its price is the price the customer
   /// was shown, and it is replaced when a live check moves the market price.
   Product product;
-  int quantity;
+
+  /// How many of this line: whole pieces for a normal product, kilos to three
+  /// decimals for one sold by weight.
+  double quantity;
+
+  /// What the customer asked for, kept when the scale weight replaces
+  /// [quantity] so the order can show both.
+  double? requestedQuantity;
+
+  /// The weight the market's scale actually showed, once it has weighed.
+  double? actualQuantity;
+
+  /// The price per kilo this line was agreed at, when the customer ordered by
+  /// amount: the line then costs exactly what they typed, not a piastre more
+  /// because the weight was rounded to the gram.
+  double? priceOverride;
+
+  /// The price one unit of this line costs.
+  double get price => priceOverride ?? product.price;
 
   /// Server-side order_lines.id — empty for cart lines and demo orders.
   String lineId;
@@ -404,7 +435,33 @@ class CartLine {
   /// True when the market offered a list the customer has to pick from.
   bool get hasSubstituteChoices => substituteOptions.length > 1;
 
-  double get total => product.price * quantity;
+  /// The money this line costs. A weighed line multiplies a fractional weight
+  /// by the kilo price, so the product is rounded to the piastre here - the
+  /// order's subtotal is the sum of these, and it has to add up on a receipt.
+  double get total => roundMoney(price * quantity);
+
+  bool get isWeighed => product.soldByWeight;
+
+  /// The weight the customer asked for: what they chose, or the billed
+  /// quantity when the line was never re-weighed.
+  double get wantedQuantity => requestedQuantity ?? quantity;
+
+  /// The scale weight once the market has weighed, else null.
+  double? get weighedQuantity => actualQuantity;
+
+  /// True once the market has replaced the requested weight with the scale's.
+  bool get wasWeighed => actualQuantity != null;
+
+  /// How much heavier or lighter the real weight came out, in kilos. Positive
+  /// means the customer got more than they asked for.
+  double get weightDifference =>
+      actualQuantity == null ? 0 : roundWeight(actualQuantity! - wantedQuantity);
+
+  /// How much the final price moved from what the customer expected, in money.
+  double get priceDifference {
+    if (actualQuantity == null) return 0;
+    return roundMoney(price * actualQuantity! - price * wantedQuantity);
+  }
 
   Map<String, dynamic> toJson() => {
         'product_id': product.id,
@@ -412,10 +469,12 @@ class CartLine {
         'image_url': product.imageUrl,
         'barcode': product.barcode,
         'unit': product.unit,
-        'price': product.price,
+        'price': price,
         'vat_percent': product.vatPercent,
         'vat_included': product.vatIncluded,
         'quantity': quantity,
+        'requested_quantity': requestedQuantity,
+        'actual_quantity': actualQuantity,
         'id': lineId,
         'status': lineStatus,
         'substitute_name': substituteName,
@@ -780,7 +839,10 @@ class Order {
   final DateTime? dispatchedAt;
   final DateTime? deliveredAt;
 
-  int get itemCount => lines.fold(0, (sum, line) => sum + line.quantity);
+  /// How many items the order holds. A weighed line counts as one item, the
+  /// way a customer counts a bag of nuts as one thing, not as 0.25 of a thing.
+  int get itemCount => lines.fold(
+      0, (sum, line) => sum + (line.isWeighed ? 1 : line.quantity.round()));
 
   /// When the oldest substitute offer still waiting on the customer went out.
   /// Lines offered before the timestamp column existed fall back to the order
@@ -987,7 +1049,9 @@ class Order {
       lines.add(
         CartLine(
           product: product,
-          quantity: (raw['quantity'] as num?)?.toInt() ?? 1,
+          quantity: (raw['quantity'] as num?)?.toDouble() ?? 1,
+          requestedQuantity: (raw['requested_quantity'] as num?)?.toDouble(),
+          actualQuantity: (raw['actual_quantity'] as num?)?.toDouble(),
           lineId: raw['id']?.toString() ?? '',
           lineStatus: raw['status'] as String? ?? 'ok',
           substituteName: raw['substitute_name'] as String? ?? '',

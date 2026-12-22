@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../chat/chat_page.dart';
 import '../core/format.dart';
+import '../core/weight.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -527,13 +528,31 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     ],
                   ),
                 ),
-                Text(
-                  '× ${line.quantity}',
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: kMuted,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      line.isWeighed
+                          ? weightLabel(line.quantity)
+                          : '× ${line.quantity.toInt()}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: kMuted,
+                      ),
+                    ),
+                    if (line.wasWeighed && line.weightDifference != 0)
+                      Text(
+                        '${line.weightDifference > 0 ? '+' : ''}${weightLabel(line.weightDifference.abs())}'
+                        '${line.weightDifference > 0 ? ' زيادة' : ' أقل'}',
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w800,
+                          color: kMuted,
+                        ),
+                      ),
+                  ],
                 ),
                 const SizedBox(width: 10),
                 Text(

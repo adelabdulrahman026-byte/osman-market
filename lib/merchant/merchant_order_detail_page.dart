@@ -6,6 +6,7 @@ import '../chat/chat_page.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../delivery/safety/order_safety_card.dart';
+import '../core/weight.dart';
 import '../models.dart';
 import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
@@ -386,6 +387,66 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
     );
   }
 
+  /// The scale weight for one weighed line. The price and the order total are
+  /// recomputed by the server and shown here as soon as it answers.
+  Future<void> _enterWeight(Order order, CartLine line) async {
+    final controller = TextEditingController(
+      text: weightInputValue(line.wasWeighed ? line.actualQuantity! : line.wantedQuantity),
+    );
+    final value = await showDialog<double>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(line.product.name,
+            maxLines: 2, style: const TextStyle(fontSize: 15)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'الطلب: ${weightLabel(line.wantedQuantity)} · ${egp(line.product.price)} للكيلو',
+              style: const TextStyle(fontSize: 11, color: kMuted),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'الوزن الفعلي بالكيلو',
+                suffixText: 'كجم',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () {
+              final parsed = double.tryParse(
+                  normalizeDigits(controller.text).replaceAll(',', '.'));
+              Navigator.of(context).pop(parsed);
+            },
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || value <= 0) return;
+    final state = MerchantState.instance;
+    final error = await state.setLineWeight(order.id, line.product.id, value);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(error ??
+            'اتسجل الوزن: ${weightLabel(value)} — الإجمالي بقى ${egp(order.total)}'),
+      ));
+  }
+
   Widget _scanCard(Order order) {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -426,13 +487,48 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                                       ? TextDecoration.lineThrough
                                       : null)),
                         ),
-                        Text('×${line.quantity}',
+                        Text(
+                            line.isWeighed
+                                ? weightLabel(line.quantity)
+                                : '×${line.quantity.toInt()}',
                             style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
                                 color: kMuted)),
                       ],
                     ),
+                    if (line.isWeighed)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                line.wasWeighed
+                                    ? 'الوزن المسجل: ${weightLabel(line.actualQuantity!)}'
+                                    : 'العميل طلب ${weightLabel(line.wantedQuantity)}',
+                                style: const TextStyle(
+                                    fontSize: 10.5, color: kMuted),
+                              ),
+                            ),
+                            TextButton.icon(
+                              onPressed: () => _enterWeight(order, line),
+                              icon: const Icon(Icons.scale_rounded, size: 15),
+                              label: Text(
+                                line.wasWeighed
+                                    ? 'تعديل الوزن'
+                                    : 'أدخل الوزن الفعلي',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                              style: TextButton.styleFrom(
+                                foregroundColor: kBlue,
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(0, 28),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (line.lineStatus == 'substitute_offered')
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

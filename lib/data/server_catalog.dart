@@ -16,7 +16,8 @@ Color _hexColor(String? value, Color fallback) {
   return parsed == null ? fallback : Color(parsed);
 }
 
-Product productFromRow(Map<String, dynamic> row) {
+Product productFromRow(Map<String, dynamic> row,
+    {bool weighedByCategory = false}) {
   final emoji = (row['emoji'] as String?)?.trim() ?? '';
   final description = (row['description'] as String?)?.trim() ?? '';
   return Product(
@@ -25,7 +26,7 @@ Product productFromRow(Map<String, dynamic> row) {
     subtitle: cleanSubtitle(row['subtitle'] as String?),
     imageUrl: realImageUrl(row['image_url'] as String?),
     barcode: row['barcode'] as String? ?? '',
-    stock: (row['stock'] as num?)?.toInt() ?? 0,
+    stock: (row['stock'] as num?)?.toDouble() ?? 0,
     vatPercent: (row['vat_percent'] as num?)?.toDouble() ?? 0,
     vatIncluded: row['vat_included'] as bool? ?? true,
     lowStockThreshold: (row['low_stock_threshold'] as num?)?.toInt() ?? 5,
@@ -40,6 +41,7 @@ Product productFromRow(Map<String, dynamic> row) {
     brandId: row['brand_id'] as String? ?? '',
     priceLocked: lockPinsPrice(row['merchant_locked']),
     weightGrams: (row['weight_grams'] as num?)?.toInt(),
+    weighedByCategory: weighedByCategory,
   );
 }
 

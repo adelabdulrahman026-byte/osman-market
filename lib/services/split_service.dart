@@ -123,7 +123,7 @@ class SplitService {
     for (final line in lines) {
       final own = line.product.weightGrams;
       final perItem = own ?? categoryWeights[line.product.categoryId] ?? 0;
-      total += perItem * line.quantity;
+      total += (perItem * line.quantity).round();
     }
     return total;
   }

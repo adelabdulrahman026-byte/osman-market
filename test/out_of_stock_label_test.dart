@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/models.dart';
 import 'package:osman_market/widgets/ui.dart';
 
-Product _product({required int stock}) => Product(
+Product _product({required double stock}) => Product(
       id: 'p-$stock',
       name: 'لبن جهينة كامل الدسم ١ لتر',
       subtitle: '١ لتر',
