@@ -265,6 +265,15 @@ class Product {
         vatIncluded: vatIncluded,
         priceLocked: priceLocked,
         weightGrams: weightGrams,
+        weighedByCategory: weighedByCategory,
+        // A line that was a carton stays a carton: the pieces in it and the
+        // till's own unit-2 facts must survive a price move, or the order
+        // would send one piece instead of thirty.
+        piecesPerUnit: piecesPerUnit,
+        unit2Label: unit2Label,
+        unit2Price: unit2Price,
+        unit2Barcode: unit2Barcode,
+        unit2Factor: unit2Factor,
       );
 }
 
@@ -534,6 +543,7 @@ class CartLine {
         'image_url': product.imageUrl,
         'barcode': product.barcode,
         'unit': product.unit,
+        'pieces_per_unit': product.piecesPerUnit,
         'price': price,
         'vat_percent': product.vatPercent,
         'vat_included': product.vatIncluded,

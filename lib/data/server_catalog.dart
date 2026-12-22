@@ -46,6 +46,7 @@ Product productFromRow(Map<String, dynamic> row,
     unit2Price: (row['unit2_price'] as num?)?.toDouble(),
     unit2Barcode: (row['unit2_barcode'] as String?)?.trim() ?? '',
     unit2Factor: (row['unit2_factor'] as num?)?.toDouble(),
+    piecesPerUnit: (row['pieces_per_unit'] as num?)?.toDouble() ?? 1,
   );
 }
 

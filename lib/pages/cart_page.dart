@@ -104,8 +104,7 @@ class _CartPageState extends State<CartPage> {
                     child: _stockCutNotice(state),
                   ),
                 ),
-              if (state.cartPriceChanges.isNotEmpty ||
-                  state.cartPriceUnchecked.isNotEmpty ||
+              if (state.cartPriceUnchecked.isNotEmpty ||
                   state.cartUnavailable.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -501,7 +500,6 @@ class _CartPageState extends State<CartPage> {
   /// What the last live check found. Informational only: the customer is
   /// asked to agree to a new price at checkout, where the money moves.
   Widget _priceNotice(AppState state) {
-    final changes = state.cartPriceChanges;
     final unchecked = state.cartPriceUnchecked;
     final unavailable = state.cartUnavailable;
     return Container(
@@ -520,9 +518,7 @@ class _CartPageState extends State<CartPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  changes.isNotEmpty
-                      ? 'الأسعار اتحدثت من موقع الماركت'
-                      : 'مش قادرين نتأكد من الأسعار دلوقتي',
+                  'مش قادرين نتأكد من الأسعار دلوقتي',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -539,18 +535,6 @@ class _CartPageState extends State<CartPage> {
               ),
             ],
           ),
-          for (final change in changes)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                '${change.name}: ${egpAr(change.oldPrice)} → ${egpAr(change.newPrice)}',
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: kInk,
-                ),
-              ),
-            ),
           if (unavailable.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -691,9 +675,13 @@ class _CartTile extends StatelessWidget {
                 else if ([product.unit, product.subtitle]
                     .any((part) => part.isNotEmpty))
                   Text(
-                    [product.unit, product.subtitle]
-                        .where((part) => part.isNotEmpty)
-                        .join(' • '),
+                    [
+                      if (product.unit.trim().isNotEmpty)
+                        product.piecesPerUnit > 1
+                            ? '${product.unit.trim()} • ${toArabicDigits(product.piecesPerUnit == product.piecesPerUnit.roundToDouble() ? product.piecesPerUnit.toStringAsFixed(0) : product.piecesPerUnit.toString())} حبة'
+                            : product.unit.trim(),
+                      if (product.subtitle.trim().isNotEmpty) product.subtitle,
+                    ].join(' • '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 9.5, color: kMuted),

@@ -1105,7 +1105,16 @@ class AppState extends ChangeNotifier {
           if (item is! Map) continue;
           final id = item['product_id'] as String?;
           final qty = (item['quantity'] as num?)?.toDouble() ?? 0;
-          final product = _productById(id) ?? _productFromCartRow(item);
+          final storedUnit = (item['unit'] as String? ?? '').trim();
+          var product = _productById(id);
+          // The catalogue row is the base product. A cart line that was bought
+          // as its carton must come back as that carton - same label, same
+          // price, same pieces - not as the piece row the catalogue holds.
+          if (product == null ||
+              (storedUnit.isNotEmpty &&
+                  product.unit.trim() != storedUnit)) {
+            product = _productFromCartRow(item) ?? product;
+          }
           if (product != null && qty > 0) {
             cart.add(CartLine(product: product, quantity: qty));
           }
@@ -2347,14 +2356,22 @@ class AppState extends ChangeNotifier {
               (name: line.product.name, available: row.stock, weighed: line.isWeighed));
           changed = true;
         }
-        if ((row.price - line.product.price).abs() >= 0.005) {
+        // A carton line is priced by the till's unit-2 price, never by the
+        // piece price of the base row: comparing the two would re-price the
+        // carton to the piece and quietly turn it into loose eggs.
+        final unit2Line = line.product.piecesPerUnit > 1 ||
+            (row.unit2Label.trim().isNotEmpty &&
+                line.product.unit.trim() == row.unit2Label.trim());
+        final storedPrice =
+            unit2Line && (row.unit2Price ?? 0) > 0 ? row.unit2Price! : row.price;
+        if ((storedPrice - line.product.price).abs() >= 0.005) {
           changes.add(PriceChange(
             productId: line.product.id,
             name: line.product.name,
             oldPrice: line.product.price,
-            newPrice: row.price,
+            newPrice: storedPrice,
           ));
-          line.product = line.product.withPrice(row.price);
+          line.product = line.product.withPrice(storedPrice);
         }
       }
       cartPriceChanges = changes;
@@ -2373,7 +2390,13 @@ class AppState extends ChangeNotifier {
   /// Current price and stock for the given products, straight from the
   /// products table. Null when the read failed, so the caller can say
   /// "unchecked" instead of inventing a change.
-  Future<Map<String, ({double price, double stock})>?> _storedPrices(
+  Future<
+      Map<String, ({
+        double price,
+        double stock,
+        String unit2Label,
+        double? unit2Price,
+      })>?> _storedPrices(
       List<String> ids) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return null;
@@ -2386,18 +2409,28 @@ class AppState extends ChangeNotifier {
     if (wanted.isEmpty) return const {};
     final rows = await supabase.selectOrNull(
       'products',
-      columns: 'id,price,stock',
+      columns: 'id,price,stock,unit2_label,unit2_price',
       inColumn: 'id',
       inValues: wanted,
       timeoutSeconds: 15,
     );
     if (rows == null) return null;
-    final out = <String, ({double price, double stock})>{};
+    final out = <String, ({
+      double price,
+      double stock,
+      String unit2Label,
+      double? unit2Price,
+    })>{};
     for (final row in rows) {
       final id = row['id']?.toString() ?? '';
       final price = (row['price'] as num?)?.toDouble();
       if (id.isEmpty || price == null) continue;
-      out[id] = (price: price, stock: (row['stock'] as num?)?.toDouble() ?? 0);
+      out[id] = (
+        price: price,
+        stock: (row['stock'] as num?)?.toDouble() ?? 0,
+        unit2Label: (row['unit2_label'] as String?)?.trim() ?? '',
+        unit2Price: (row['unit2_price'] as num?)?.toDouble(),
+      );
     }
     return out;
   }
@@ -2733,6 +2766,7 @@ class AppState extends ChangeNotifier {
       'name': name,
       'price': item['price'],
       'unit': item['unit'] ?? '',
+      'pieces_per_unit': item['pieces_per_unit'] ?? 1,
       'image_url': item['image_url'] ?? '',
       'barcode': item['barcode'] ?? '',
       'vat_percent': item['vat_percent'] ?? 0,

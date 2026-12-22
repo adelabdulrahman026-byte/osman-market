@@ -729,7 +729,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          '${line.product.name} × ${line.quantity}',
+                          '${line.product.name} × ${line.quantity}'
+                          '${line.product.unit.trim().isEmpty ? '' : ' ${line.product.unit.trim()}'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
