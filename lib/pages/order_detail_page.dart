@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../chat/chat_page.dart';
 import '../core/format.dart';
+import '../core/payment_copy.dart';
 import '../core/weight.dart';
 import '../core/theme.dart';
 import '../models.dart';
@@ -950,22 +951,31 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _paymentCard(Order order) {
     final online = order.paymentMethod.isOnline;
+    // Charged mode has no hold to show: the card was taken at checkout, so a
+    // payment still marked authorized reads as paid instead of as a hold.
+    final state = order.paymentState == PaymentState.authorized &&
+            cardChargedAtCheckout
+        ? PaymentState.captured
+        : order.paymentState;
     final (Color color, IconData icon, String title, String body) =
-        switch (order.paymentState) {
+        switch (state) {
       PaymentState.authorized => (
           kAmber,
           Icons.lock_clock_rounded,
-          'المبلغ محجوز — مش متخصوم',
-          'حجزنا ${egp(order.total)} على ${order.paymentMethod.label}. '
-              'الخصم بيتم لما طلبك يجهز. لو الطلب اتلغى، الحجز بيتحرر تلقائيًا.',
+          PaymentCopy.authorizedTitle,
+          PaymentCopy.authorizedBody(
+            egp(order.total),
+            order.paymentMethod.label,
+          ),
         ),
       PaymentState.captured => (
           kMint,
           Icons.verified_rounded,
-          'تم الدفع',
-          order.capturedAt == null
-              ? 'تم خصم ${egp(order.total)} لما طلبك جهز.'
-              : 'تم خصم ${egp(order.total)} في ${clockTime(order.capturedAt!)} لما طلبك جهز.',
+          PaymentCopy.paidTitle,
+          PaymentCopy.paidBody(
+            egp(order.total),
+            order.capturedAt == null ? null : clockTime(order.capturedAt!),
+          ),
         ),
       PaymentState.cashOnDelivery => (
           kBlue,
@@ -976,8 +986,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       PaymentState.refunded => (
           kMuted,
           Icons.undo_rounded,
-          'تم تحرير المبلغ',
-          'الحجز اتلغى ومش هيتخصم منك أي مبلغ.',
+          PaymentCopy.refundedTitle,
+          PaymentCopy.refundedBody,
         ),
       PaymentState.failed => (
           kRose,
@@ -1124,9 +1134,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   Widget _trackerCard(Order order) {
     final cancelled = order.status == OrderStatus.cancelled;
     final current = order.timelineStep;
-    const steps = <(String, String, IconData)>[
+    final steps = <(String, String, IconData)>[
       ('استلام الطلب', 'طلبك وصل للمتجر', Icons.receipt_long_rounded),
-      ('تأكيد المتجر', 'بعد التأكيد بيتم خصم المبلغ', Icons.storefront_rounded),
+      ('تأكيد المتجر', PaymentCopy.trackerConfirmStep, Icons.storefront_rounded),
       ('التجهيز', 'بنجهز طلبك بأسرع وقت', Icons.inventory_2_rounded),
       ('في الطريق', 'الكابتن في الطريق ليك', Icons.delivery_dining_rounded),
       ('التسليم', 'بالهنا والشفا', Icons.check_circle_rounded),
@@ -1381,7 +1391,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         title: const Text('تلغي الطلب؟'),
         content: Text(
           order.paymentState == PaymentState.authorized
-              ? 'الحجز هيتحرر فورًا ومش هيتخصم منك أي مبلغ.'
+              ? PaymentCopy.cancelNote
               : 'مش هتقدر ترجع الطلب بعد الإلغاء.',
         ),
         actions: [

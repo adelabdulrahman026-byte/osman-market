@@ -55,8 +55,11 @@ Deno.serve(async (req) => {
   await admin.from("notifications").insert({
     user_id: order.user_id,
     title: "المتجر أكّد طلبك ✅",
+    // The card was charged at checkout (see payment_copy.dart on the app side):
+    // this line must not promise a charge that already happened. If PayMob
+    // enables an authorisation hold, put the old wording back.
     body:
-      `طلب ${order.code} اتأكد وجاري تجهيزه. هيتم خصم ${Number(order.total)} ج.م لما الطلب يجهز.`,
+      `طلب ${order.code} اتأكد وجاري تجهيزه. اتخصم منك ${Number(order.total)} ج.م بالفعل.`,
     kind: "order",
     order_id: order.id,
   });

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/config.dart';
+import '../core/payment_copy.dart';
 import 'address_map_page.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
@@ -492,9 +493,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           const SizedBox(height: 8),
           Text(
             online
-                ? 'هنحجز ${egp(state.total)} فقط على وسيلة الدفع، '
-                    'ولن يتم خصم أي مبلغ إلا بعد موافقة المتجر على طلبك. '
-                    'لو المتجر رفض أو ألغيت الطلب، المبلغ بيتحرر تلقائيًا.'
+                ? PaymentCopy.sheetNote(egp(state.total))
                 : 'هتدفع ${egp(state.total)} كاش للمندوب عند الاستلام. '
                     'وممكن تأكد الطلب بالبصمة أو الرقم السري لحماية حسابك.',
             style: const TextStyle(
@@ -1788,7 +1787,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    online ? 'سيتم حجز المبلغ فقط' : 'تدفع كاش عند الاستلام',
+                    online ? PaymentCopy.sheetAmountNote : 'تدفع كاش عند الاستلام',
                     style: TextStyle(
                       fontSize: 11,
                       color: online ? kAmber : kBlue,
@@ -2089,8 +2088,7 @@ class OrderSuccessSheet extends StatelessWidget {
                         const SizedBox(height: 3),
                         Text(
                           online
-                              ? 'حجزنا ${egp(order.total)} فقط، ومش هتتخصم '
-                                  'غير لما طلبك يجهز.'
+                              ? PaymentCopy.successNote(egp(order.total))
                               : 'هنبلغ المتجر يجهز طلبك. الدفع ${egp(order.total)} '
                                   'كاش عند الاستلام.',
                           style: const TextStyle(

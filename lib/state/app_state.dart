@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import '../core/order_reconcile.dart';
 import '../core/config.dart';
+import '../core/payment_copy.dart';
 import '../core/format.dart';
 import '../core/search_query.dart';
 import '../core/weight.dart';
@@ -3645,10 +3646,10 @@ class AppState extends ChangeNotifier {
     pushNotification(
       title: method == PaymentMethod.cash
           ? 'تم استلام طلبك ${order.code}'
-          : 'تم حجز ${egp(order.total)} بأمان',
+          : PaymentCopy.orderedTitle(egp(order.total)),
       body: method == PaymentMethod.cash
           ? 'طلبك مستني تأكيد المتجر. جهّز ${egp(order.total)} كاش للمندوب.'
-          : 'المبلغ محجوز على ${method.label} ومش هيتخصم غير بعد تأكيد المتجر.',
+          : PaymentCopy.orderedBody(egp(order.total), method.label),
       kind: method == PaymentMethod.cash
           ? NotificationKind.order
           : NotificationKind.payment,
