@@ -2469,9 +2469,12 @@ class AppState extends ChangeNotifier {
     int limit = 9,
   }) {
     final hasCounts = counts.isNotEmpty;
-    // Fullest first: the row is the shop's real departments, not the order the
-    // sort column happened to keep from an older catalogue.
+    // The merchant's order is the order. «ترتيب الأقسام» in the merchant app
+    // writes `sort`, and this list follows it exactly; the product count only
+    // decides between two categories the merchant gave the same number.
     final ordered = [...all]..sort((a, b) {
+        final bySort = a.sort.compareTo(b.sort);
+        if (bySort != 0) return bySort;
         final byCount = (counts[b.id] ?? 0).compareTo(counts[a.id] ?? 0);
         if (byCount != 0) return byCount;
         return a.name.compareTo(b.name);
@@ -2519,6 +2522,12 @@ class AppState extends ChangeNotifier {
         final own = (a.name.trim() == _kOwnBrandName ? 0 : 1)
             .compareTo(b.name.trim() == _kOwnBrandName ? 0 : 1);
         if (own != 0) return own;
+        // «ترتيب الماركات» writes featured_sort 1, 2, 3…; a brand the merchant
+        // has not placed yet keeps a 0 and waits after the placed ones.
+        final aSort = a.featuredSort > 0 ? a.featuredSort : 1 << 20;
+        final bSort = b.featuredSort > 0 ? b.featuredSort : 1 << 20;
+        final bySort = aSort.compareTo(bSort);
+        if (bySort != 0) return bySort;
         final byCount =
             (_brandCounts[b.id] ?? 0).compareTo(_brandCounts[a.id] ?? 0);
         if (byCount != 0) return byCount;

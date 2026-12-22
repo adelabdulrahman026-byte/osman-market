@@ -504,6 +504,67 @@ class MerchantState extends ChangeNotifier {
     return null;
   }
 
+  /// The brands the catalogue knows, in the order the merchant arranged:
+  /// `featured_sort` ascending, unnumbered ones after, then by name.
+  List<({String id, String name})> brandOrder = const [];
+
+  Future<void> loadBrandOrder() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) {
+      brandOrder = const [];
+      notifyListeners();
+      return;
+    }
+    final rows = await supabase.selectOrNull(
+      'brands',
+      columns: 'id,name,featured_sort',
+      orderBy: 'featured_sort',
+      ascending: true,
+      limit: 2000,
+    );
+    if (rows == null) return;
+    final list = [
+      for (final row in rows)
+        if ((row['id']?.toString() ?? '').isNotEmpty)
+          (id: row['id'].toString(), name: row['name']?.toString() ?? ''),
+    ];
+    brandOrder = list;
+    notifyListeners();
+  }
+
+  /// Saves the order the merchant arranged: the ids in the order they should
+  /// read, top to bottom. Returns an error message or null.
+  Future<String?> reorder(String table, List<String> ids) async {
+    final supabase = SupabaseService.instance;
+    if (supabase.isReady) {
+      final result = await supabase.invoke('merchant/reorder', {
+        'table': table,
+        'ids': ids,
+      });
+      if (result?['ok'] != true) {
+        return result?['error']?.toString() ??
+            'مقدرناش نحفظ الترتيب: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+      }
+    } else {
+      // Demo: the order lives in memory and in the saved category list.
+      final byId = {for (final c in categories) c.id: c};
+      final ordered = [for (final id in ids) if (byId[id] != null) byId[id]!];
+      if (table == 'categories' && ordered.isNotEmpty) {
+        categories = [
+          ...ordered,
+          ...categories.where((c) => !ids.contains(c.id)),
+        ];
+        await _persistCategories();
+      }
+    }
+    if (table == 'categories') {
+      await refreshCategories();
+    } else {
+      await loadBrandOrder();
+    }
+    return null;
+  }
+
   /// Delete a category. Products keep selling with no category.
   /// Returns an error message or null.
   Future<String?> deleteCategory(String id) async {

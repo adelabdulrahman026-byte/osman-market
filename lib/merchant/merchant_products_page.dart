@@ -12,6 +12,7 @@ import '../widgets/othman_logo.dart';
 import 'scan_page.dart';
 import 'merchant_categories_page.dart';
 import 'catalog_edit.dart';
+import 'merchant_reorder_page.dart';
 import 'state.dart';
 
 class MerchantProductsPage extends StatefulWidget {
@@ -472,6 +473,26 @@ class _ProductsPageState extends State<MerchantProductsPage> {
                     expand: true,
                     height: 46,
                     onTap: _downloadTemplate,
+                  ),
+                  const SizedBox(height: 8),
+                  SoftButton(
+                    label: 'ترتيب الماركات',
+                    icon: Icons.swap_vert_rounded,
+                    color: kViolet,
+                    expand: true,
+                    height: 46,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const MerchantReorderPage(
+                          title: 'ترتيب الماركات',
+                          subtitle:
+                              'اللي تحطه الأول يظهر الأول في تطبيق العميل',
+                          table: 'brands',
+                          items: [],
+                          loadBrands: true,
+                        ),
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   if (state.products.isEmpty)

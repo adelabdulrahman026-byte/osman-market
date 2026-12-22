@@ -128,20 +128,29 @@ void main() {
     expect(row.map((c) => c.id), ['y', 'z']);
   });
 
-  test('the fuller category leads, whatever its sort value', () {
+  test('the merchant order leads, whatever the product counts', () {
+    // The merchant put سناكس first by giving it the lowest sort number; the
+    // row follows that, not the number of products behind each department.
     final all = [
-      _cat('low', 'سناكس', 200),
+      _cat('snacks', 'سناكس', 1),
       _cat('a', 'عناية الشعر', 100),
       _cat('b', 'عناية شخصية', 100),
       _cat('c', 'بسكويت', 100),
     ];
     final row = AppState.homeRowCategories(
-        all, {'low': 431, 'a': 400, 'b': 283, 'c': 334});
-    expect(row.map((c) => c.id), ['low', 'a', 'c', 'b']);
+        all, {'snacks': 12, 'a': 400, 'b': 283, 'c': 334});
+    expect(row.map((c) => c.id), ['snacks', 'a', 'c', 'b']);
   });
 
-  test('a tie on count breaks on the name', () {
-    final all = [_cat('b', 'بسكويت', 1), _cat('a', 'أرز', 2)];
+  test('two categories the merchant gave the same number read fullest first',
+      () {
+    final all = [_cat('a', 'أرز', 7), _cat('b', 'بسكويت', 7)];
+    final row = AppState.homeRowCategories(all, {'a': 50, 'b': 120});
+    expect(row.map((c) => c.id), ['b', 'a']);
+  });
+
+  test('a real tie on sort and count breaks on the name', () {
+    final all = [_cat('b', 'بسكويت', 1), _cat('a', 'أرز', 1)];
     final row = AppState.homeRowCategories(all, {'a': 50, 'b': 50});
     expect(row.map((c) => c.id), ['a', 'b']);
   });
@@ -154,7 +163,8 @@ void main() {
       _cat('big', 'سناكس', 200),
     ]);
     state.setCategoryCountsForTest({'empty': 0, 'full': 119, 'big': 431});
-    expect(state.categoriesWithProducts.map((c) => c.id), ['big', 'full']);
+    // The order is the merchant's `sort`, and the empty one is dropped.
+    expect(state.categoriesWithProducts.map((c) => c.id), ['full', 'big']);
   });
 
   test('nine categories at most, and counts unknown keeps the old behaviour',
