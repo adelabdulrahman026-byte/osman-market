@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../widgets/remote_image.dart';
 
-import '../core/format.dart';
 import '../core/theme.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
@@ -514,152 +513,12 @@ class _BottomArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final showCartBar = state.cartCount > 0 && state.tab != 2;
+    // The owner's call on Dec 22: no floating cart bar over the screen. The
+    // cart lives in the raised disc of the bar, with its count on the
+    // shoulder, and the order total belongs inside the cart page itself.
     return Container(
       color: kBg,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.bottomCenter,
-            child: showCartBar
-                ? Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-                    child: _CartBar(state: state),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-          _NavBar(state: state),
-        ],
-      ),
-    );
-  }
-}
-
-class _CartBar extends StatelessWidget {
-  const _CartBar({required this.state});
-
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 6, 14, 2),
-      child: PressableScale(
-        onTap: () => _openCart(state),
-        child: Container(
-          height: 56,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            gradient: kHeroGradient,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: [
-              BoxShadow(
-                color: kBlue.withValues(alpha: .30),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              // The count badge is inset inside the bar, never hanging over
-              // its edge.
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .16),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.shopping_bag_rounded,
-                      color: Colors.white,
-                      size: 19,
-                    ),
-                  ),
-                  PositionedDirectional(
-                    top: -3,
-                    end: -3,
-                    child: PopBadge(
-                      count: state.cartCount,
-                      child: Container(
-                        constraints: const BoxConstraints(
-                          minWidth: 18,
-                          minHeight: 18,
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(99),
-                          border: Border.all(color: kBlueDeep, width: 1.4),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '${state.cartCount}',
-                            style: const TextStyle(
-                              color: kBlueDeep,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              height: 1.1,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  '${state.cartCount} منتج في السلة',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                height: 34,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      egp(state.total),
-                      style: const TextStyle(
-                        color: kBlueDeep,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.chevron_left_rounded,
-                      color: kBlueDeep,
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      child: _NavBar(state: state),
     );
   }
 }
@@ -830,6 +689,7 @@ class _NavBar extends StatelessWidget {
           ),
         ),
         PressableScale(
+          key: const Key('nav-cart-disc'),
           onTap: () => _openCart(state),
           scale: .94,
           child: Container(

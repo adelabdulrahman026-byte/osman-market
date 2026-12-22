@@ -111,11 +111,12 @@ void main() {
     await tester.tap(find.textContaining('أضف للسلة'));
     await tester.settleFor();
 
-    // Back to the shell: the sticky cart bar now shows the added item.
+    // Back to the shell: the cart now lives in the raised disc of the bar,
+    // with the item count on its shoulder.
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded).first);
     await tester.settleFor();
-    expect(find.textContaining('منتج في السلة'), findsWidgets);
-    await tester.tap(find.textContaining('منتج في السلة').first);
+    expect(find.byKey(const Key('nav-cart-disc')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav-cart-disc')));
     await tester.settleFor();
     expect(find.text('راجع طلبك قبل الدفع'), findsOneWidget);
 
