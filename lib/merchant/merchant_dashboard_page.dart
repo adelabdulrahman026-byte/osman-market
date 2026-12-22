@@ -6,8 +6,6 @@ import '../core/weight.dart';
 import '../models.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
-import '../services/notification_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import 'batches/drivers_hub_page.dart';
@@ -31,88 +29,6 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
   /// the orders list, so one tap hides it until the app restarts.
   bool _pushBannerHidden = false;
   int _tab = 0;
-  bool _stockDialogOpen = false;
-  final Map<String, String> _stockAcknowledged = {};
-  bool _ackReady = false;
-  @override
-  void initState() {
-    super.initState();
-    MerchantState.instance.addListener(_checkStock);
-    _loadAcknowledgements();
-  }
-
-  Future<void> _loadAcknowledgements() async {
-    final prefs = await SharedPreferences.getInstance();
-    for (final p in MerchantState.instance.products) {
-      final token = prefs.getString('stock.ack.${p.id}');
-      if (token != null) _stockAcknowledged[p.id] = token;
-    }
-    _ackReady = true;
-    _checkStock();
-  }
-
-  @override
-  void dispose() {
-    MerchantState.instance.removeListener(_checkStock);
-    super.dispose();
-  }
-
-  /// The pair the acknowledgement is remembered by. A whole stock reads «3»,
-  /// a weighed one reads its weight, so a product weighed to 2.5 kg keys as
-  /// 2.5 and a piece product keys as 3.
-  String _stockToken(Product p) =>
-      '${p.stock == p.stock.roundToDouble() ? p.stock.toStringAsFixed(0) : p.stock}:'
-      '${p.lowStockThreshold}';
-  void _checkStock() {
-    if (!mounted || !_ackReady || _stockDialogOpen) return;
-    final candidates = MerchantState.instance.products
-        .where((p) =>
-            p.stock <= p.lowStockThreshold &&
-            _stockAcknowledged[p.id] != _stockToken(p))
-        .toList();
-    if (candidates.isEmpty) return;
-    _stockDialogOpen = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      final p = candidates.first;
-      final id = ('low-stock:${p.id}').hashCode & 0x7fffffff;
-      await NotificationService.instance.showAlert(
-          id: id,
-          title: 'المخزون قرب يخلص',
-          body: '${p.name}: باقي ${stockText(p.stock)} ${p.unit}',
-          payload: 'stock:${p.id}');
-      if (!mounted) {
-        await NotificationService.instance.cancelAlert(id);
-        return;
-      }
-      await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => PopScope(
-              canPop: false,
-              child: AlertDialog(
-                  icon: const Icon(Icons.inventory_2_outlined,
-                      color: kAmber, size: 34),
-                  title: const Text('خلي بالك، المنتج قرب يخلص'),
-                  content: Text(
-                      '${p.name}\nالمتبقي: ${p.stock} ${p.unit}\nحد التنبيه: ${p.lowStockThreshold}'),
-                  actions: [
-                    TextButton(
-                        onPressed: () async {
-                          await NotificationService.instance.cancelAlert(id);
-                          _stockAcknowledged[p.id] = _stockToken(p);
-                          final prefs = await SharedPreferences.getInstance();
-                          await prefs.setString(
-                              'stock.ack.${p.id}', _stockToken(p));
-                          if (dialogContext.mounted)
-                            Navigator.of(dialogContext).pop();
-                        },
-                        child: const Text('تمام، استلمت التنبيه'))
-                  ])));
-      _stockDialogOpen = false;
-      _checkStock();
-    });
-  }
 
   @override
   Widget build(BuildContext context) {

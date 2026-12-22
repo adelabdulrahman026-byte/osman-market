@@ -575,6 +575,32 @@ class MerchantState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A quiet heads-up, once per stock value, that a product is running out.
+  ///
+  /// It never opens a popup: it posts one silent notification, the same way
+  /// every other non-order notice arrives, and it does not post again for the
+  /// same number until the stock actually changes.
+  Future<void> _notifyLowStock() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      for (final p in products) {
+        if (p.stock > p.lowStockThreshold) continue;
+        final token = (p.stock * 1000).round().toString();
+        final key = 'stock.notified.${p.id}';
+        if (prefs.getString(key) == token) continue;
+        await prefs.setString(key, token);
+        unawaited(NotificationService.instance.showSilent(
+          id: ('low-stock:${p.id}').hashCode & 0x7fffffff,
+          title: 'المنتج قرب يخلص',
+          body: '${p.name}: باقي ${stockText(p.stock)} ${p.unit}',
+          payload: 'stock:${p.id}',
+        ));
+      }
+    } catch (_) {
+      // A notification that cannot be posted must never break the refresh.
+    }
+  }
+
   Future<void> refresh() async {
     isLoading = true;
     notifyListeners();
@@ -590,6 +616,7 @@ class MerchantState extends ChangeNotifier {
             for (final m in (prods['products'] as List? ?? const []))
               productFromServer(m),
           ];
+          unawaited(_notifyLowStock());
         }
         final data = await supabase.invoke('merchant/my-orders', {});
         if (data == null || data['error'] != null) {

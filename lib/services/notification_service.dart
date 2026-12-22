@@ -221,6 +221,48 @@ class NotificationService {
     }
   }
 
+  /// A notification with no sound and no vibration: it lands in the
+  /// notification list and waits to be read. Only a new order rings.
+  Future<void> showSilent({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+  }) async {
+    if (!_initialized) return;
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        NotificationDetails(
+          android: const AndroidNotificationDetails(
+            // Its own channel: Android keeps the first sound a channel is
+            // created with, so a silent channel has to be a separate one.
+            'osman_silent_v1',
+            'تنبيهات من غير صوت',
+            channelDescription: 'تنبيهات المخزون والتحديثات — بدون صوت',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            icon: '@mipmap/ic_launcher',
+            color: Color(0xFF1F5EFF),
+            playSound: false,
+            enableVibration: false,
+            onlyAlertOnce: true,
+          ),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: false,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (error) {
+      debugPrint('Show silent notification failed: $error');
+    }
+  }
+
   Future<void> show({
     required int id,
     required String title,

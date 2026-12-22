@@ -7,8 +7,8 @@ import 'package:osman_market/state/app_state.dart';
 import 'package:osman_market/services/location_service.dart';
 import 'package:osman_market/merchant/merchant_dashboard_page.dart';
 import 'package:osman_market/merchant/merchant_products_page.dart';
-import 'package:osman_market/core/format.dart';
 import 'package:osman_market/merchant/merchant_stock_shortage_page.dart';
+import 'package:osman_market/core/format.dart';
 import 'package:osman_market/core/theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -207,6 +207,24 @@ void main() {
     await state.refresh();
     expect(state.products.map((p) => p.id), ['b']);
   });
+  testWidgets('a low stock product never opens a popup', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    MerchantState.instance.products = [item('منتج قليل', 3, 5)];
+    MerchantState.instance.orders = [];
+    await tester.pumpWidget(
+        MaterialApp(theme: buildAppTheme(), home: const MerchantDashboard()));
+    await tester.settleFor();
+
+    // The heads-up lives in the notifications now, silent. Nothing opens over
+    // the merchant's screen, not on open and not on a refresh.
+    expect(find.text('خلي بالك، المنتج قرب يخلص'), findsNothing);
+    MerchantState.instance.notifyListeners();
+    await tester.settleFor();
+    expect(find.text('خلي بالك، المنتج قرب يخلص'), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('the shortage screen is the low-stock surface now',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -276,4 +294,5 @@ void main() {
 
     await tester.pumpWidget(const SizedBox());
   });
+
 }

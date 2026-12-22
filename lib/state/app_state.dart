@@ -4182,13 +4182,11 @@ class AppState extends ChangeNotifier {
     _persistNotifications();
     notifyListeners();
     if (showSystem) {
-      // Order/payment/substitution events ring the looping alert sound;
-      // everything else is a normal system notification.
-      final loud = kind == NotificationKind.order ||
-          kind == NotificationKind.payment ||
-          kind == NotificationKind.substitution;
+      // Only a new order rings. Everything else - payment news, a
+      // substitution, a stock note - lands silently in the notifications and
+      // waits to be read.
       unawaited(
-        loud
+        kind == NotificationKind.order
             ? NotificationService.instance.showAlert(
                 id: notification.id.hashCode & 0x7fffffff,
                 title: title,
@@ -4196,7 +4194,7 @@ class AppState extends ChangeNotifier {
                 payload: orderId,
                 soft: true,
               )
-            : NotificationService.instance.show(
+            : NotificationService.instance.showSilent(
                 id: notification.id.hashCode & 0x7fffffff,
                 title: title,
                 body: body,
