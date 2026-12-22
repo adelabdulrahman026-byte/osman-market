@@ -3364,7 +3364,7 @@ class AppState extends ChangeNotifier {
       note: note,
     );
 
-    var promoRowLanded = false;
+    var rowLanded = false;
     if (promo != null) {
       await _syncOrder(order, allowInsert: true);
       // A refusal from the code trigger and a failure to write the lines both
@@ -3385,7 +3385,7 @@ class AppState extends ChangeNotifier {
         notifyListeners();
         return null;
       }
-      promoRowLanded = true;
+      rowLanded = true;
       // What the server decided: the discount and the total it wrote, not
       // anything we calculated.
       final served = row.first;
@@ -3400,35 +3400,39 @@ class AppState extends ChangeNotifier {
       );
     }
 
-    // Paymob is not live yet, so an online payment completes here without the
-    // gateway ever being called. The order is recorded as paid exactly like a
-    // real card payment on every screen; the only difference is in the data,
-    // is_test_payment on the order and a TEST- reference, so real money can be
-    // told apart later without anything visible changing now.
-    // Cash on delivery is untouched: a captain still collects it at the door.
-    // Demo builds keep their own simulated gateway; the fake path is for the
-    // real app, where a gateway would otherwise be called.
-    final testPayments = !AppConfig.isDemo && method != PaymentMethod.cash;
-    final PaymentAuthorization authorization;
-    if (testPayments) {
-      // The fake gateway does what the real one does at checkout: a hold, not
-      // a payment. The order becomes paid when the merchant confirms, through
-      // the same capture step a real card order goes through, minus the call.
-      authorization = PaymentAuthorization(
-        ok: true,
-        state: PaymentState.authorized,
-        reference: 'TEST-$orderId',
-      );
-    } else {
-      authorization = await PaymentService.instance.authorize(
-        orderId: orderId,
-        amount: order.total,
-        method: method,
-        customerPhone: profile?.phone,
-      );
+    // An online order has to exist on the server before a gateway is asked for
+    // a payment page: the server prices it, and PayMob's webhook finds it again
+    // by its own id. A card order the customer never pays is cancelled below.
+    if (!AppConfig.isDemo && method != PaymentMethod.cash && !rowLanded) {
+      rowLanded = await _syncOrder(order, rejectable: true, allowInsert: true);
+      if (!rowLanded) {
+        final detail = SupabaseService.instance.lastServerMessage ??
+            SupabaseService.instance.lastError;
+        paymentError = (detail != null && detail.trim().isNotEmpty)
+            ? 'الطلب ماسجلش على السيرفر: $detail — السلة زي ما هي، جرّب تاني.'
+            : 'الطلب ماسجلش على السيرفر. السلة زي ما هي، جرّب تاني.';
+        notifyListeners();
+        return null;
+      }
     }
+
+    // An online payment asks the server what to do. The server holds the
+    // switch (public.payment_settings): with PayMob's keys installed it returns
+    // PayMob's hosted checkout page, and without them it says the payment is
+    // simulated, exactly the behaviour the store had before the gateway
+    // existed. The app never decides that on its own, and the order records
+    // which one happened in is_test_payment.
+    // Cash on delivery is untouched: a captain still collects it at the door.
+    // Demo builds keep their own simulated gateway.
+    final PaymentAuthorization authorization =
+        await PaymentService.instance.authorize(
+      orderId: orderId,
+      amount: order.total,
+      method: method,
+      customerPhone: profile?.phone,
+    );
     if (!authorization.ok) {
-      if (promoRowLanded) {
+      if (rowLanded) {
         // The row exists and the customer is not paying for it: cancel it so
         // the market never sees a live order nobody is going to receive.
         final cancelled = order.copyWith(
@@ -3443,12 +3447,12 @@ class AppState extends ChangeNotifier {
     }
     order = order.copyWith(
       paymentState: authorization.state,
-      isTestPayment: testPayments,
+      isTestPayment: authorization.simulated,
       paymentReference: authorization.reference,
       fawryCode: authorization.fawryCode,
       paymentPageUrl: authorization.paymentPageUrl,
     );
-    if (promoRowLanded && order.paymentState != PaymentState.none) {
+    if (rowLanded && order.paymentState != PaymentState.none) {
       // The row was created before the payment step, so the hold has to be
       // recorded on it too.
       unawaited(supabase.update(
@@ -3456,6 +3460,7 @@ class AppState extends ChangeNotifier {
         {
           'payment_state': order.paymentState.name,
           'payment_reference': order.paymentReference,
+          'is_test_payment': order.isTestPayment,
         },
         eqColumn: 'id',
         eqValue: order.id,
@@ -3468,7 +3473,9 @@ class AppState extends ChangeNotifier {
     final accepted =
         AppConfig.isDemo
             ? true
-            : await _syncOrder(order, rejectable: true, allowInsert: true);
+            : rowLanded
+                ? true
+                : await _syncOrder(order, rejectable: true, allowInsert: true);
     if (!AppConfig.isDemo) unawaited(_verifySplitPlan(order));
     if (!accepted) {
       final detail = SupabaseService.instance.lastServerMessage ??
@@ -3675,6 +3682,32 @@ class AppState extends ChangeNotifier {
   /// Pulls one order (with its lines, including substitution state) from the
   /// server and replaces the local copy. Safe to call anytime; no-ops when
   /// offline or the order isn't on the server yet.
+  /// Waits for PayMob's webhook to settle a card order, refreshing the order
+  /// from the server every few seconds. Returns the state the server reports
+  /// when it stops waiting; a timeout is not an error — the webhook may still
+  /// land, and the order screen reads the truth from the server anyway.
+  Future<PaymentState> awaitPayment(
+    String orderId, {
+    Duration timeout = const Duration(seconds: 90),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    var state = PaymentState.none;
+    while (DateTime.now().isBefore(deadline)) {
+      await refreshOrderFromServer(orderId);
+      final index = orders.indexWhere((order) => order.id == orderId);
+      if (index >= 0) {
+        state = orders[index].paymentState;
+        if (state == PaymentState.captured ||
+            state == PaymentState.refunded ||
+            state == PaymentState.failed) {
+          return state;
+        }
+      }
+      await Future<void>.delayed(const Duration(seconds: 3));
+    }
+    return state;
+  }
+
   Future<void> refreshOrderFromServer(String orderId) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return;

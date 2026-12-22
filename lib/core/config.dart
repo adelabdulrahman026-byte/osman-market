@@ -62,6 +62,11 @@ class AppConfig {
     defaultValue: 'payment-capture',
   );
 
+  /// Where PayMob sends the browser when a payment attempt ends. The in-app
+  /// checkout screen watches for this URL and closes itself when it appears.
+  static String get paymentReturnUrl =>
+      '$supabaseUrl/functions/v1/payment-return';
+
   // ── Social sign-up ──────────────────────────────────────────────────────
   /// Filled in only when the store has created its own OAuth apps. Empty means
   /// the sign-up screen explains what is missing instead of showing a button

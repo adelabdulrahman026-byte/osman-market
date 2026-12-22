@@ -1,167 +1,162 @@
-// Paymob Accept (accept.paymob.com) adapter — the Egyptian gateway route.
+// PayMob Accept (accept.paymob.com) adapter — the Egyptian gateway route.
 //
-// UNTESTED until a real Paymob account exists. Secrets (server-only):
-//   PAYMOB_API_KEY               — from the Paymob dashboard
-//   PAYMOB_CARD_INTEGRATION_ID   — card integration id
-//   PAYMOB_FAWRY_INTEGRATION_ID  — Fawry integration id (optional)
-//   PAYMOB_IFRAME_ID             — hosted payment page iframe id
-//   PAYMOB_HMAC                  — webhook callback secret
+// Uses PayMob's current flow: create an Intention, then hand the customer
+// PayMob's hosted Unified Checkout page. The card details never touch the app
+// or this server.
 //
-// Flow (card): we register a Paymob order + payment key and hand the app a
-// hosted payment page URL. The customer pays there (pre-authorization hold).
-// The webhook records Paymob's transaction id; capture happens server-side
-// when the merchant confirms / the order becomes ready.
+// Secrets (server-only, set on the Supabase project):
+//   PAYMOB_SECRET_KEY             sk_live_… / sk_test_…  (server only)
+//   PAYMOB_PUBLIC_KEY             pk_live_… / pk_test_…  (safe in a URL)
+//   PAYMOB_CARD_INTEGRATION_ID    the card integration id from the dashboard
+//   PAYMOB_HMAC                   callback signing secret
+//   PAYMOB_BASE_URL               optional, defaults to https://accept.paymob.com
+//
+// Mode is read from the key itself (sk_live_… is live), so a test set and a
+// live set never get mixed up silently.
 
-const BASE = "https://accept.paymob.com";
+const DEFAULT_BASE = "https://accept.paymob.com";
 
 function env(name: string): string {
   return Deno.env.get(name) ?? "";
 }
 
-/**
- * Test and live are separate secret sets, so switching is a config change and
- * not a code change: PAYMOB_*_TEST for test, PAYMOB_* for live, and
- * PAYMOB_MODE=live picks the live set. Test is the default, because a project
- * with only test keys should never be treated as live.
- */
+export function paymobBaseUrl(): string {
+  return (env("PAYMOB_BASE_URL") || DEFAULT_BASE).replace(/\/+$/, "");
+}
+
 export function paymobMode(): "test" | "live" {
-  return (env("PAYMOB_MODE") || "test").toLowerCase() === "live"
-    ? "live"
-    : "test";
+  return env("PAYMOB_SECRET_KEY").trim().startsWith("sk_live_") ? "live" : "test";
 }
 
-function key(name: string): string {
-  return paymobMode() === "live" ? env(name) : env(`${name}_TEST`);
+/** Names of the secrets that are missing, in dashboard order. */
+export function paymobMissing(): string[] {
+  const needed: Array<[string, string]> = [
+    ["PAYMOB_SECRET_KEY", env("PAYMOB_SECRET_KEY")],
+    ["PAYMOB_PUBLIC_KEY", env("PAYMOB_PUBLIC_KEY")],
+    ["PAYMOB_CARD_INTEGRATION_ID", env("PAYMOB_CARD_INTEGRATION_ID")],
+    ["PAYMOB_HMAC", env("PAYMOB_HMAC")],
+  ];
+  return needed.filter(([, value]) => value.trim().length === 0).map(([k]) => k);
 }
 
-/** True when the current mode has an API key, so a caller can refuse to fake it. */
+/** True when every value a card payment needs is installed. */
 export function paymobConfigured(): boolean {
-  return key("PAYMOB_API_KEY").trim().length > 0;
+  return paymobMissing().length === 0;
 }
 
-async function paymobToken(): Promise<string> {
-  const apiKey = key("PAYMOB_API_KEY");
-  if (!apiKey) {
-    // Never fall through to a simulated hold: a fake authorization that looks
-    // like a payment is worse than a clear refusal.
-    throw new Error(
-      `Paymob ${paymobMode()} key missing: ${
-        paymobMode() === "test" ? "PAYMOB_API_KEY_TEST" : "PAYMOB_API_KEY"
-      }`,
-    );
-  }
-  const res = await fetch(`${BASE}/api/auth/tokens`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ api_key: apiKey }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || !data.token) {
-    throw new Error(data.detail ?? data.message ?? "Paymob auth failed");
-  }
-  return data.token as string;
+function secretKey(): string {
+  const key = env("PAYMOB_SECRET_KEY").trim();
+  if (!key) throw new Error("Paymob secret key missing: PAYMOB_SECRET_KEY");
+  return key;
 }
 
-export interface PaymobAuthorizeResult {
-  reference: string; // Paymob order id
-  paymentPageUrl: string;
+function authHeaders(): Record<string, string> {
+  return {
+    "Content-Type": "application/json",
+    // PayMob wants the literal word "Token", not "Bearer".
+    Authorization: `Token ${secretKey()}`,
+  };
+}
+
+export interface PaymobCheckout {
+  /** PayMob's order id for this intention. */
+  reference: string;
+  /** PayMob's intention id (correlates refunds and support tickets). */
+  intentionId: string | null;
+  /** The hosted page the customer pays on. */
+  checkoutUrl: string;
   gatewayPayload: Record<string, unknown>;
 }
 
-export async function paymobAuthorize(opts: {
+/**
+ * Creates a PayMob Intention and returns the hosted checkout URL.
+ *
+ * `orderId` is sent as `special_reference`, which PayMob returns in the
+ * transaction callback as `order.merchant_order_id` — that is how the webhook
+ * finds our order again without trusting anything else in the callback.
+ */
+export async function paymobCreateCheckout(opts: {
   orderId: string;
   amount: number;
   currency: string;
-  method: string; // "card" | "fawry" | "wallet"
   customerPhone: string;
   customerName: string;
-}): Promise<PaymobAuthorizeResult> {
-  const token = await paymobToken();
+  /** Public base of this project's functions, e.g. https://x.supabase.co/functions/v1 */
+  functionsBaseUrl: string;
+}): Promise<PaymobCheckout> {
   const amountCents = Math.round(opts.amount * 100);
+  if (!(amountCents > 0)) throw new Error("Paymob: amount must be positive");
 
-  // 1) Register the order.
-  const orderRes = await fetch(`${BASE}/api/ecommerce/orders`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      auth_token: token,
-      delivery_needed: false,
-      amount_cents: amountCents,
-      currency: opts.currency,
-      merchant_order_id: opts.orderId,
-      items: [],
-    }),
-  });
-  const orderData = await orderRes.json().catch(() => ({}));
-  if (!orderRes.ok || !orderData.id) {
-    throw new Error(orderData.detail ?? "Paymob order registration failed");
-  }
-  const paymobOrderId = orderData.id as number;
-
-  // 2) Payment key for the right integration.
-  const integrationId = opts.method === "fawry"
-    ? key("PAYMOB_FAWRY_INTEGRATION_ID")
-    : key("PAYMOB_CARD_INTEGRATION_ID");
   const names = opts.customerName.trim().split(/\s+/);
-  const keyRes = await fetch(`${BASE}/api/acceptance/payment_keys`, {
+  const phone = opts.customerPhone.replace(/[^\d+]/g, "");
+
+  const body = {
+    amount: amountCents,
+    currency: opts.currency || "EGP",
+    payment_methods: [Number(env("PAYMOB_CARD_INTEGRATION_ID"))],
+    items: [],
+    billing_data: {
+      apartment: "NA",
+      floor: "NA",
+      building: "NA",
+      street: "NA",
+      city: "NA",
+      state: "NA",
+      country: "EG",
+      postal_code: "NA",
+      email: "orders@osmanmarket.app",
+      phone_number: phone || "NA",
+      first_name: names[0] || "عميل",
+      last_name: names.slice(1).join(" ") || "عثمان ماركت",
+    },
+    special_reference: opts.orderId,
+    notification_url: `${opts.functionsBaseUrl}/payment-webhook`,
+    redirection_url: `${opts.functionsBaseUrl}/payment-return`,
+  };
+
+  const res = await fetch(`${paymobBaseUrl()}/v1/intention/`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      auth_token: token,
-      amount_cents: amountCents,
-      expiration: 3600,
-      order_id: paymobOrderId,
-      currency: opts.currency,
-      integration_id: Number(integrationId),
-      billing_data: {
-        apartment: "NA",
-        floor: "NA",
-        building: "NA",
-        street: "NA",
-        city: "NA",
-        country: "EG",
-        state: "NA",
-        postal_code: "NA",
-        email: "customer@osmanmarket.app",
-        phone_number: opts.customerPhone,
-        first_name: names[0] || "عميل",
-        last_name: names.slice(1).join(" ") || "عثمان ماركت",
-      },
-    }),
+    headers: authHeaders(),
+    body: JSON.stringify(body),
   });
-  const keyData = await keyRes.json().catch(() => ({}));
-  if (!keyRes.ok || !keyData.token) {
-    throw new Error(keyData.detail ?? "Paymob payment key failed");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.client_secret) {
+    const detail = data?.detail ?? data?.message ?? data?.error ?? "";
+    throw new Error(
+      `Paymob intention failed (${res.status})${detail ? `: ${detail}` : ""}`,
+    );
   }
 
-  // 3) Hosted payment page.
-  const iframe = key("PAYMOB_IFRAME_ID");
-  const paymentPageUrl =
-    `${BASE}/api/acceptance/iframes/${iframe}?payment_token=${keyData.token}`;
+  const publicKey = env("PAYMOB_PUBLIC_KEY").trim();
+  const clientSecret = String(data.client_secret);
+  const checkoutUrl = `${paymobBaseUrl()}/unifiedcheckout/?publicKey=${
+    encodeURIComponent(publicKey)
+  }&clientSecret=${encodeURIComponent(clientSecret)}`;
 
   return {
-    reference: String(paymobOrderId),
-    paymentPageUrl,
+    reference: String(data.intention_order_id ?? data.id ?? ""),
+    intentionId: data.id != null ? String(data.id) : null,
+    checkoutUrl,
     gatewayPayload: {
       provider: "paymob",
-      paymob_order_id: paymobOrderId,
-      method: opts.method,
+      mode: paymobMode(),
+      intention_id: data.id != null ? String(data.id) : null,
+      intention_order_id: data.intention_order_id ?? null,
+      order_id: opts.orderId,
+      amount_cents: amountCents,
     },
   };
 }
 
-/** Capture a pre-authorized transaction (needs the transaction id recorded
- *  by the webhook when the customer paid). */
+/** Capture an authorized (held) transaction. Purchases need no capture. */
 export async function paymobCapture(
   transactionId: string,
   amount: number,
 ): Promise<{ captured: boolean; error?: string }> {
-  const token = await paymobToken();
-  const res = await fetch(`${BASE}/api/acceptance/capture`, {
+  const res = await fetch(`${paymobBaseUrl()}/api/acceptance/capture`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders(),
     body: JSON.stringify({
-      auth_token: token,
       transaction_id: transactionId,
       amount_cents: Math.round(amount * 100),
     }),
@@ -176,15 +171,14 @@ export async function paymobCapture(
   };
 }
 
-/** Void a pre-authorized (not yet captured) transaction. */
+/** Void a hold that was never captured. */
 export async function paymobVoid(
   transactionId: string,
 ): Promise<{ voided: boolean; error?: string }> {
-  const token = await paymobToken();
-  const res = await fetch(`${BASE}/api/acceptance/void_refund/void`, {
+  const res = await fetch(`${paymobBaseUrl()}/api/acceptance/void_refund/void`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ auth_token: token, transaction_id: transactionId }),
+    headers: authHeaders(),
+    body: JSON.stringify({ transaction_id: transactionId }),
   });
   const data = await res.json().catch(() => ({}));
   if (res.ok && (data.success === true || data.id != null)) {
@@ -197,29 +191,24 @@ export async function paymobVoid(
 }
 
 /**
- * Refund a captured transaction. A captured payment cannot be voided, so this
- * is the only path that puts money back. Partial refunds are allowed up to the
- * captured amount; the refund is a transaction of its own and its id is the
- * reference to keep.
+ * Refund money that was already taken. A captured payment cannot be voided,
+ * so this is the only path that puts money back.
  */
 export async function paymobRefund(
   transactionId: string,
   amount: number,
-): Promise<{
-  refunded: boolean;
-  refundTransactionId?: string;
-  error?: string;
-}> {
-  const token = await paymobToken();
-  const res = await fetch(`${BASE}/api/acceptance/void_refund/refund`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      auth_token: token,
-      transaction_id: transactionId,
-      amount_cents: Math.round(amount * 100),
-    }),
-  });
+): Promise<{ refunded: boolean; refundTransactionId?: string; error?: string }> {
+  const res = await fetch(
+    `${paymobBaseUrl()}/api/acceptance/void_refund/refund`,
+    {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        transaction_id: transactionId,
+        amount_cents: Math.round(amount * 100),
+      }),
+    },
+  );
   const data = await res.json().catch(() => ({}));
   if (res.ok && data.success === true) {
     return {
@@ -271,10 +260,10 @@ export async function verifyPaymobHmac(
   transaction: Record<string, any>,
   receivedHmac: string,
 ): Promise<boolean> {
-  const secret = key("PAYMOB_HMAC");
-  if (!secret) return false;
+  const secret = env("PAYMOB_HMAC").trim();
+  if (!secret || !receivedHmac) return false;
   const message = HMAC_FIELDS.map((f) => dig(transaction, f)).join("");
-  const key = await crypto.subtle.importKey(
+  const cryptoKey = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-512" },
@@ -283,11 +272,11 @@ export async function verifyPaymobHmac(
   );
   const sig = await crypto.subtle.sign(
     "HMAC",
-    key,
+    cryptoKey,
     new TextEncoder().encode(message),
   );
   const hex = [...new Uint8Array(sig)]
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
-  return hex.toLowerCase() === receivedHmac.toLowerCase();
+  return hex.toLowerCase() === receivedHmac.trim().toLowerCase();
 }

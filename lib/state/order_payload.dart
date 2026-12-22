@@ -38,6 +38,7 @@ Map<String, dynamic> customerOrderInsertFields(Order order, String userId) {
     'user_id': userId,
     'status': order.status.name,
     'payment_state': order.paymentState.name,
+    'is_test_payment': order.isTestPayment,
     'subtotal': order.subtotal,
     'vat_amount': order.vatAmount,
     'vat_added': order.vatAdded,

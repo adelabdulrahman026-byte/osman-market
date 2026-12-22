@@ -15,6 +15,7 @@ import '../state/app_state.dart';
 import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
 import '../widgets/driver_rating_summary.dart';
+import 'payment_checkout_page.dart';
 import 'support_page.dart';
 
 class OrderDetailPage extends StatefulWidget {
@@ -1047,18 +1048,20 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   const SizedBox(height: 10),
                   SoftButton(
                     label: 'أكمل الدفع أونلاين',
-                    icon: Icons.open_in_new_rounded,
+                    icon: Icons.lock_rounded,
                     color: kMint,
                     expand: true,
                     height: 38,
                     onTap: () async {
-                      final uri = Uri.tryParse(order.paymentPageUrl!);
-                      if (uri != null) {
-                        await launchUrl(
-                          uri,
-                          mode: LaunchMode.externalApplication,
-                        );
-                      }
+                      final state = AppScope.of(context, listen: false);
+                      await Navigator.of(context).push<bool>(
+                        MaterialPageRoute(
+                          builder: (_) => PaymentCheckoutPage(
+                            checkoutUrl: order.paymentPageUrl!,
+                          ),
+                        ),
+                      );
+                      await state.awaitPayment(order.id);
                     },
                   ),
                 ],
