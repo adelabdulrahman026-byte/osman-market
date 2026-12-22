@@ -58,8 +58,9 @@ void main() {
         .widgetList<Text>(find.byType(Text))
         .map((t) => t.data ?? '')
         .toList();
-    final stored = egp(16).replaceAll(' ج.م', '');
-    final other = egp(65).replaceAll(' ج.م', '');
+    // The detail page prints its prices in Arabic digits now.
+    final stored = egpAr(16).replaceAll(' ج.م', '');
+    final other = egpAr(65).replaceAll(' ج.م', '');
     expect(texts.any((t) => t.contains(stored)), isTrue,
         reason: 'the stored price 16 must be on the page');
     expect(texts.any((t) => t.contains(other)), isFalse,

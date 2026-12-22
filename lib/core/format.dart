@@ -17,6 +17,17 @@ String stockText(num value) {
   return text.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
 }
 
+/// Money the Arabic way, for the screens the customer reads in Arabic:
+/// ٥١٠ ج.م، ١٢٧٫٥٠ ج.م. Same rounding as [egp], only the digits and the
+/// decimal separator change.
+String egpAr(num value) {
+  final rounded = value.roundToDouble();
+  final text = (value - rounded).abs() < .01
+      ? rounded.toInt().toString()
+      : value.toStringAsFixed(2);
+  return '${toArabicDigits(text).replaceAll('.', '٫')} ج.م';
+}
+
 String compactNumber(num value) {
   if (value >= 1000000) {
     return '${(value / 1000000).toStringAsFixed(1)}M';

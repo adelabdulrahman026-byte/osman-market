@@ -4,11 +4,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/core/format.dart';
+import 'package:osman_market/core/theme.dart';
 import 'package:osman_market/core/weight.dart';
 import 'package:osman_market/merchant/state.dart';
 import 'package:osman_market/models.dart';
+import 'package:osman_market/pages/product_page.dart';
 import 'package:osman_market/state/app_scope.dart';
 import 'package:osman_market/state/app_state.dart';
+import 'package:osman_market/widgets/ui.dart';
 import 'package:osman_market/widgets/weight_sheet.dart';
 
 Product _product({
@@ -313,7 +316,80 @@ void main() {
       // The amount field still prices the whole line exactly.
       await tester.enterText(find.byType(TextField), '30');
       await tester.pumpAndSettle();
-      expect(find.textContaining('30 ج.م'), findsWidgets);
+      expect(find.textContaining('٣٠ ج.م'), findsWidgets);
+    });
+  });
+
+  group('the + at the last unit', () {
+    test('the short sentence names how many are left', () {
+      final state = AppState()..phase = AppPhase.ready;
+      expect(state.stockLimitNote(_product(unit: 'قطعة', stock: 2)),
+          'متاح قطعتين بس');
+      expect(state.stockLimitNote(_product(unit: 'قطعة', stock: 1)),
+          'متاح قطعة واحدة بس');
+      expect(state.stockLimitNote(_product(unit: 'قطعة', stock: 5)),
+          'متاح ٥ قطع بس');
+      expect(state.stockLimitNote(_product(unit: 'قطعة', stock: 20)),
+          'متاح ٢٠ قطعة بس');
+      expect(state.stockLimitNote(_product(stock: 1)), 'متاح ١ كجم بس');
+      expect(state.stockLimitNote(_product(stock: 0.5)), 'متاح ٥٠٠ جم بس');
+    });
+
+    testWidgets('a closed + adds nothing and answers with the number',
+        (tester) async {
+      var taps = 0;
+      var adds = 0;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: QtyStepper(
+              quantity: 2,
+              atLimit: true,
+              onAdd: () => adds++,
+              onLimitTap: () => taps++,
+              onRemove: () {},
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.byIcon(Icons.add_rounded));
+      expect(taps, 1);
+      expect(adds, 0);
+    });
+  });
+
+  group('arabic money and the product page limit', () {
+    test('money reads in arabic digits, with the arabic decimal point', () {
+      expect(egpAr(510), '٥١٠ ج.م');
+      expect(egpAr(127.5), '١٢٧٫٥٠ ج.م');
+      expect(egpAr(63.75), '٦٣٫٧٥ ج.م');
+      expect(egpAr(5100), '٥١٠٠ ج.م');
+    });
+
+    testWidgets('the + on the product page closes at the last unit and says so',
+        (tester) async {
+      final state = AppState()..phase = AppPhase.ready;
+      final product = _product(unit: 'قطعة', stock: 2);
+      state.setServerProductsForTest([product]);
+
+      await tester.pumpWidget(AppScope(
+        state: state,
+        child: MaterialApp(
+          theme: buildAppTheme(),
+          home: ProductPage(product: product),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Two pieces on the shelf, two in the cart.
+      state.addToCart(product);
+      state.addToCart(product);
+      await tester.pump(const Duration(milliseconds: 300));
+
+      await tester.tap(find.byIcon(Icons.add_rounded).last);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('متاح قطعتين بس'), findsOneWidget);
+      expect(state.quantityOf(product.id), 2);
     });
   });
 }

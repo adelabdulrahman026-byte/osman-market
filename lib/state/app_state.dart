@@ -2084,6 +2084,18 @@ class AppState extends ChangeNotifier {
     return '«${product.name}» متوفر $shown بس';
   }
 
+  /// The short line the customer gets when they push + at the last unit the
+  /// shop has: «متاح قطعتين بس» for pieces, «متاح ١ كجم بس» by weight.
+  String stockLimitNote(Product product) {
+    final stock = product.stock;
+    if (product.soldByWeight) return 'متاح ${weightLabel(stock)} بس';
+    final n = stock.round();
+    if (n == 1) return 'متاح قطعة واحدة بس';
+    if (n == 2) return 'متاح قطعتين بس';
+    if (n >= 3 && n <= 10) return 'متاح ${toArabicDigits('$n')} قطع بس';
+    return 'متاح ${toArabicDigits('$n')} قطعة بس';
+  }
+
   bool increment(Product product) {
     final line = lineFor(product.id);
     if (line == null) {

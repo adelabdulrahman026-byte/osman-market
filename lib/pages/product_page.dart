@@ -120,7 +120,7 @@ class _ProductPageState extends State<ProductPage> {
                           Row(
                             children: [
                               Text(
-                                egp(product.oldPrice!),
+                                egpAr(product.oldPrice!),
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   color: kMuted,
@@ -129,7 +129,7 @@ class _ProductPageState extends State<ProductPage> {
                               ),
                               const SizedBox(width: 8),
                               TagChip(
-                                label: 'وفّر ${egp(product.oldPrice! - _price)}',
+                                label: 'وفّر ${egpAr(product.oldPrice! - _price)}',
                                 bg: const Color(0xFFE7FBF3),
                                 fg: kMint,
                                 fontSize: 9.5,
@@ -284,7 +284,7 @@ class _ProductPageState extends State<ProductPage> {
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
-                egp(_price),
+                egpAr(_price),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w900,
@@ -640,7 +640,7 @@ class _ProductPageState extends State<ProductPage> {
                   style: TextStyle(fontSize: 10, color: Color(0xFF9DB0DE)),
                 ),
                 Text(
-                  egp(_price),
+                  egpAr(_price),
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
@@ -656,6 +656,18 @@ class _ProductPageState extends State<ProductPage> {
                 size: 44,
                 light: true,
                 label: product.soldByWeight ? weightLabel(quantity) : null,
+                // The same wall as the cart, but here, while the customer is
+                // still choosing: at the last unit the + closes, and pressing
+                // it says how many the shop has.
+                atLimit: _priced.stock > 0 && quantity >= _priced.stock,
+                onLimitTap: () {
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(SnackBar(
+                      content: Text(state.stockLimitNote(_priced)),
+                      duration: const Duration(milliseconds: 1600),
+                    ));
+                },
                 onAdd: () {
                   final added = product.soldByWeight
                       ? state.addToCart(_priced,
@@ -665,8 +677,8 @@ class _ProductPageState extends State<ProductPage> {
                     ScaffoldMessenger.of(context)
                       ..hideCurrentSnackBar()
                       ..showSnackBar(SnackBar(
-                        content: Text(state.stockNote(_priced)),
-                        duration: const Duration(milliseconds: 1800),
+                        content: Text(state.stockLimitNote(_priced)),
+                        duration: const Duration(milliseconds: 1600),
                       ));
                   }
                 },
@@ -692,7 +704,7 @@ class _ProductPageState extends State<ProductPage> {
                             SnackBar(
                               content: Text(added
                                   ? 'تمت إضافة ${product.name} للسلة'
-                                  : state.stockNote(_priced)),
+                                  : state.stockLimitNote(_priced)),
                               duration:
                                   const Duration(milliseconds: 1400),
                               action: SnackBarAction(

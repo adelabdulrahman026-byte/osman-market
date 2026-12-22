@@ -101,10 +101,16 @@ class _CartPageState extends State<CartPage> {
                   child: _deliveryCard(state),
                 ),
               ),
+              if (state.cartStockCuts.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                    child: _stockCutNotice(state),
+                  ),
+                ),
               if (state.cartPriceChanges.isNotEmpty ||
                   state.cartPriceUnchecked.isNotEmpty ||
-                  state.cartUnavailable.isNotEmpty ||
-                  state.cartStockCuts.isNotEmpty)
+                  state.cartUnavailable.isNotEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -165,7 +171,7 @@ class _CartPageState extends State<CartPage> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                   child: PrimaryButton(
-                    label: 'متابعة الطلب • ${egp(state.total)}',
+                    label: 'متابعة الطلب • ${egpAr(state.total)}',
                     icon: Icons.arrow_back_rounded,
                     onTap: _openCheckout,
                   ),
@@ -317,7 +323,7 @@ class _CartPageState extends State<CartPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'رسوم التوصيل ${egp(state.deliveryFee)}',
+                  'رسوم التوصيل ${egpAr(state.deliveryFee)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -446,15 +452,12 @@ class _CartPageState extends State<CartPage> {
     );
   }
 
-  /// What the last live check found. Informational only: the customer is
-  /// asked to agree to a new price at checkout, where the money moves.
-  Widget _priceNotice(AppState state) {
-    final changes = state.cartPriceChanges;
-    final unchecked = state.cartPriceUnchecked;
-    final unavailable = state.cartUnavailable;
-    final cuts = state.cartStockCuts;
+  /// The quantity note: the shelf holds less than this cart asked for, so the
+  /// line was cut back to what is there. It sits in its own box, away from the
+  /// price news, because the two are different things.
+  Widget _stockCutNotice(AppState state) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(13, 11, 10, 12),
+      padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
       decoration: BoxDecoration(
         color: kAmber.withValues(alpha: .09),
         borderRadius: BorderRadius.circular(16),
@@ -463,10 +466,26 @@ class _CartPageState extends State<CartPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (cuts.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            for (final cut in cuts)
-              Text(
+          Row(
+            children: [
+              const Icon(Icons.inventory_2_outlined, size: 17, color: kAmber),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'الكمية اتعدلت حسب المتاح',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: kInk,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          for (final cut in state.cartStockCuts)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
                 '«${cut.name}» متوفر '
                 '${cut.weighed ? weightLabel(cut.available) : toArabicDigits(stockText(cut.available))} بس، '
                 'فقللناه للكمية المتاحة',
@@ -477,7 +496,28 @@ class _CartPageState extends State<CartPage> {
                   color: kInk,
                 ),
               ),
-          ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// What the last live check found. Informational only: the customer is
+  /// asked to agree to a new price at checkout, where the money moves.
+  Widget _priceNotice(AppState state) {
+    final changes = state.cartPriceChanges;
+    final unchecked = state.cartPriceUnchecked;
+    final unavailable = state.cartUnavailable;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(13, 11, 10, 12),
+      decoration: BoxDecoration(
+        color: kAmber.withValues(alpha: .09),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: kAmber.withValues(alpha: .32)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Row(
             children: [
               const Icon(Icons.sync_rounded, size: 17, color: kAmber),
@@ -507,7 +547,7 @@ class _CartPageState extends State<CartPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                '${change.name}: ${egp(change.oldPrice)} → ${egp(change.newPrice)}',
+                '${change.name}: ${egpAr(change.oldPrice)} → ${egpAr(change.newPrice)}',
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -549,18 +589,18 @@ class _CartPageState extends State<CartPage> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          InfoRow(label: 'المجموع الفرعي', value: egp(state.subtotal)),
+          InfoRow(label: 'المجموع الفرعي', value: egpAr(state.subtotal)),
           if (state.discount > 0)
             InfoRow(
               label: 'خصم ${state.promoCode ?? ''}',
-              value: '- ${egp(state.discount)}',
+              value: '- ${egpAr(state.discount)}',
               valueColor: kMint,
             ),
           InfoRow(
             label: state.splitDrivers > 1
                 ? 'التوصيل (${state.splitDrivers} مندوبين)'
                 : 'التوصيل',
-            value: state.deliveryFee == 0 ? 'مجاني' : egp(state.deliveryFee),
+            value: state.deliveryFee == 0 ? 'مجاني' : egpAr(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
           ),
           if (state.splitNote != null)
@@ -582,7 +622,7 @@ class _CartPageState extends State<CartPage> {
           ),
           InfoRow(
             label: 'الإجمالي',
-            value: egp(state.total),
+            value: egpAr(state.total),
             valueColor: kBlue,
             bold: true,
           ),
@@ -678,7 +718,7 @@ class _CartTile extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
                         child: Text(
-                          egp(line.total),
+                          egpAr(line.total),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w900,
@@ -693,13 +733,25 @@ class _CartTile extends StatelessWidget {
                       // A weighed line shows its weight, not a piece count.
                       label:
                           line.isWeighed ? weightLabel(line.quantity) : null,
+                      // The + stops at the last unit on the shelf. Pressing it
+                      // there says how many are left instead of adding one.
+                      atLimit: product.stock > 0 &&
+                          line.quantity >= product.stock,
+                      onLimitTap: () {
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(SnackBar(
+                            content: Text(state.stockLimitNote(product)),
+                            duration: const Duration(milliseconds: 1600),
+                          ));
+                      },
                       onAdd: () {
                         if (state.increment(product)) return;
                         ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
                           ..showSnackBar(SnackBar(
-                            content: Text(state.stockNote(product)),
-                            duration: const Duration(milliseconds: 1800),
+                            content: Text(state.stockLimitNote(product)),
+                            duration: const Duration(milliseconds: 1600),
                           ));
                       },
                       onRemove: () => state.decrement(product),

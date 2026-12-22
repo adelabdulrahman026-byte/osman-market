@@ -719,6 +719,8 @@ class QtyStepper extends StatelessWidget {
     this.size = 32,
     this.light = false,
     this.label,
+    this.atLimit = false,
+    this.onLimitTap,
   });
 
   final double quantity;
@@ -729,6 +731,11 @@ class QtyStepper extends StatelessWidget {
   final VoidCallback onRemove;
   final double size;
   final bool light;
+
+  /// True when the line already holds every unit the shop has: the + is drawn
+  /// closed, and a tap on it says how many are left instead of adding one.
+  final bool atLimit;
+  final VoidCallback? onLimitTap;
 
   @override
   Widget build(BuildContext context) {
@@ -779,8 +786,8 @@ class QtyStepper extends StatelessWidget {
           _StepIcon(
             icon: Icons.add_rounded,
             size: size,
-            color: fg,
-            onTap: onAdd,
+            color: atLimit ? fg.withValues(alpha: .3) : fg,
+            onTap: atLimit ? (onLimitTap ?? onAdd) : onAdd,
           ),
         ],
       ),

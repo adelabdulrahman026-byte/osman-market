@@ -185,11 +185,11 @@ class _WeightSheetState extends State<_WeightSheet> {
     if (_byAmount) {
       final typed = _typedAmount;
       if (typed == null || typed <= 0) {
-        amountError = 'اكتب مبلغ بين ${egp(_kMinAmount)} و${egp(_kMaxAmount)}';
+        amountError = 'اكتب مبلغ بين ${egpAr(_kMinAmount)} و${egpAr(_kMaxAmount)}';
       } else if (typed < _kMinAmount) {
-        amountError = 'أقل مبلغ ${egp(_kMinAmount)}';
+        amountError = 'أقل مبلغ ${egpAr(_kMinAmount)}';
       } else if (typed > _kMaxAmount) {
-        amountError = 'أقصى مبلغ ${egp(_kMaxAmount)}';
+        amountError = 'أقصى مبلغ ${egpAr(_kMaxAmount)}';
       }
     }
     final canAdd = _weightKilos > 0 &&
@@ -234,7 +234,7 @@ class _WeightSheetState extends State<_WeightSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${egp(widget.pricePerKilo)} للكيلو',
+                '${egpAr(widget.pricePerKilo)} للكيلو',
                 style: const TextStyle(fontSize: 12, color: kMuted),
               ),
               const SizedBox(height: 16),
@@ -299,13 +299,13 @@ class _WeightSheetState extends State<_WeightSheet> {
                     Expanded(
                       child: Text(
                         byAmountTotal != null
-                            ? '${weightLabel(_weightKilos)} مقابل ${egp(byAmountTotal)}'
-                            : '${weightLabel(_weightKilos)} × ${egp(widget.pricePerKilo)}',
+                            ? '${weightLabel(_weightKilos)} مقابل ${egpAr(byAmountTotal)}'
+                            : '${weightLabel(_weightKilos)} × ${egpAr(widget.pricePerKilo)}',
                         style: const TextStyle(fontSize: 12, color: kMuted),
                       ),
                     ),
                     Text(
-                      egp(total),
+                      egpAr(total),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
@@ -372,7 +372,7 @@ class _WeightSheetState extends State<_WeightSheet> {
                   child: Center(
                     child: Text(
                       canAdd
-                          ? 'أضف ${weightLabel(_weightKilos)} للسلة · ${egp(total)}'
+                          ? 'أضف ${weightLabel(_weightKilos)} للسلة · ${egpAr(total)}'
                           : (amountError ?? 'الوزن المطلوب أكبر من المتاح'),
                       style: TextStyle(
                         fontSize: 13.5,
