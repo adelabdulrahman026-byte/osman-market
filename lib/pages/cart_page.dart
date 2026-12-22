@@ -7,7 +7,6 @@ import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
-import '../widgets/lottie_art.dart';
 import '../widgets/ui.dart';
 import 'checkout_page.dart';
 
@@ -71,10 +70,7 @@ class _CartPageState extends State<CartPage> {
                   padding: const EdgeInsets.only(top: 40),
                   child: EmptyState(
                     emoji: '🛒',
-                    art: const LottieArt(
-                      'assets/lottie/cart_empty.json',
-                      size: 168,
-                    ),
+                    art: const _CartMascot(),
                     title: 'السلة فاضية',
                     body:
                         'لسه مضفتش حاجة. لف على الأقسام واختار اللي نفسك فيه، وهنجهزه لك في دقايق.',
@@ -762,6 +758,70 @@ class _CartTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+/// The empty cart's mascot: the same artwork the «الكل» tile wears in the
+/// customer app, the man holding his shopping cart, bobbing gently on the
+/// spot. One small rise and fall over 3.2s with a hair of tilt - alive enough
+/// to catch the eye once, never enough to pull it away from «ابدأ التسوق».
+class _CartMascot extends StatefulWidget {
+  const _CartMascot();
+
+  @override
+  State<_CartMascot> createState() => _CartMascotState();
+}
+
+class _CartMascotState extends State<_CartMascot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _bob = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 3200),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _bob.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _bob,
+      builder: (context, child) {
+        final t = Curves.easeInOut.transform(_bob.value);
+        return Transform.translate(
+          offset: Offset(0, -5 * t),
+          child: Transform.rotate(
+            angle: (t - .5) * .028,
+            child: child,
+          ),
+        );
+      },
+      child: Container(
+        width: 188,
+        height: 188,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(34),
+          boxShadow: [
+            BoxShadow(
+              color: kBlue.withValues(alpha: .10),
+              blurRadius: 26,
+              offset: const Offset(0, 12),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(34),
+          child: Image.asset(
+            'assets/dept3d/all_mascot.png',
+            fit: BoxFit.cover,
+          ),
+        ),
       ),
     );
   }
