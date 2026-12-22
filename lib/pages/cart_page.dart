@@ -802,26 +802,10 @@ class _CartMascotState extends State<_CartMascot>
           ),
         );
       },
-      child: Container(
-        width: 188,
-        height: 188,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(34),
-          boxShadow: [
-            BoxShadow(
-              color: kBlue.withValues(alpha: .10),
-              blurRadius: 26,
-              offset: const Offset(0, 12),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(34),
-          child: Image.asset(
-            'assets/dept3d/all_mascot.png',
-            fit: BoxFit.cover,
-          ),
-        ),
+      child: Image.asset(
+        'assets/dept3d/all_mascot_cutout.png',
+        height: 214,
+        fit: BoxFit.contain,
       ),
     );
   }
