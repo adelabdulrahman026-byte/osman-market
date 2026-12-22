@@ -2401,6 +2401,21 @@ List<String?> assignGridArts(List<Product> products, {String? seed}) {
   return out;
 }
 
+/// A tile picture carried inline (a data: URL) decoded once per URL, so a
+/// rebuild of the row does not decode it again and flash an empty tile.
+final Map<String, ImageProvider> _inlineTilePictures = <String, ImageProvider>{};
+
+ImageProvider? _inlineTilePicture(String url) {
+  if (!url.startsWith('data:')) return null;
+  final cached = _inlineTilePictures[url];
+  if (cached != null) return cached;
+  final made = remoteImage(url);
+  if (made == null) return null;
+  if (_inlineTilePictures.length > 60) _inlineTilePictures.clear();
+  _inlineTilePictures[url] = made;
+  return made;
+}
+
 class CategoryTile extends StatelessWidget {
   const CategoryTile({
     super.key,
@@ -2410,6 +2425,8 @@ class CategoryTile extends StatelessWidget {
     this.selected = false,
     this.art,
     this.faceOverride,
+    this.fill = false,
+    this.artScale = 1,
   });
 
   final IconData icon;
@@ -2417,6 +2434,14 @@ class CategoryTile extends StatelessWidget {
   final double size;
   final bool selected;
   final String? art;
+
+  /// One square, the picture in it edge to edge: no white card behind it and
+  /// no padding around it, so a tile never reads as a frame inside a frame.
+  final bool fill;
+
+  /// How much a bundled drawing is scaled up inside its square. A drawing
+  /// carries its own margins; 1 leaves them, above 1 fills the square more.
+  final double artScale;
 
   /// Deeper tile background for art that would wash out on the pale face.
   final Color? faceOverride;
@@ -2430,6 +2455,85 @@ class CategoryTile extends StatelessWidget {
     final deep = faceOverride;
     final top = deep == null ? Colors.white : Color.lerp(deep, Colors.white, .42)!;
     final bottom = deep == null ? face : deep;
+    if (fill && picture == null) {
+      // No picture: one coloured square with its icon, still one square.
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color.lerp(color, Colors.white, .18)!, color],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: .18),
+                blurRadius: size * .08,
+                offset: Offset(0, size * .02),
+              ),
+            ],
+          ),
+          child: Center(
+            child: Icon(icon, size: size * .44, color: Colors.white),
+          ),
+        ),
+      );
+    }
+    if (picture != null && fill) {
+      final inline = _inlineTilePicture(picture);
+      // A catalogue picture brings its own ground; the tile behind it is the
+      // same cream so nothing reads as a second square at the corners.
+      final ground = deep ??
+          (picture.startsWith('http') || inline != null
+              ? const Color(0xFFFAF4EA)
+              : Color.lerp(color, Colors.white, .92)!);
+      final Widget pictureWidget = inline != null
+          ? Image(image: inline, fit: BoxFit.cover)
+          : picture.startsWith('http')
+              ? CachedNetworkImage(
+                  imageUrl: picture,
+                  fit: BoxFit.cover,
+                  placeholder: (context, _) =>
+                      Icon(icon, size: size * .5, color: color),
+                  errorWidget: (context, _, __) =>
+                      Icon(icon, size: size * .5, color: color),
+                )
+              : Image.asset(picture, fit: BoxFit.contain);
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            color: ground,
+            // A neutral, tight shadow only. A coloured one rings the tile and
+            // makes it read as the selected one, and a deep offset one reads
+            // as a second card behind it.
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .10),
+                blurRadius: size * .09,
+                offset: Offset(0, size * .025),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            // A catalogue picture can carry its own rounded corners, which
+            // would show the ground at the tile's corners; a hair of scale
+            // pushes them outside the clip so the picture reaches the edge.
+            child: picture.startsWith('http') || inline != null
+                ? Transform.scale(scale: 1.16, child: pictureWidget)
+                // Bundled art is drawn with its own margins; artScale fills
+                // the square as much as the caller asks for.
+                : Transform.scale(scale: artScale, child: pictureWidget),
+          ),
+        ),
+      );
+    }
     if (picture != null) {
       return SizedBox(
         width: size,

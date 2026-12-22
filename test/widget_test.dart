@@ -66,6 +66,14 @@ void main() {
   testWidgets('demo login opens the new home face', (tester) async {
     await _demoLogin(tester);
 
+    // The categories now stand three rows tall, so the cards under them sit
+    // below the first screen; the row is reached by scrolling to it.
+    await tester.scrollUntilVisible(
+      find.text('عروض النهاردة'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.settleFor();
     expect(find.text('عروض النهاردة'), findsOneWidget);
     expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('العروض'), findsNothing);

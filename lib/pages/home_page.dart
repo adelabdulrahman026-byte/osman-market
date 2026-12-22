@@ -949,6 +949,10 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// His own mascot, drawn on the same cream as the category tiles, so the
+  /// «الكل» tile reads as one of them rather than a special button.
+  static const String _kAllTileArt = 'assets/dept3d/all_mascot.png';
+
   Widget _categories(AppState state) {
     final items = <Category>[
       const Category(
@@ -957,60 +961,94 @@ class _HomePageState extends State<HomePage> {
         emoji: '🛍️',
         colors: [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
       ),
-      // Every department that holds products, fullest first: the row scrolls,
-      // so it does not stop at the biggest few any more.
+      // Every department that holds products, fullest first.
       ...state.categoriesWithProducts,
     ];
     final labels = AppState.categoryLabels(items);
+    const pad = 20.0;
+    const gap = 12.0;
+    const rows = 3;
+    const columns = 4;
 
-    return SizedBox(
-      height: 118,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 16),
-        itemBuilder: (context, index) {
-          final category = items[index];
-          final look = category.id == 'all'
-              ? (icon: Icons.grid_view_rounded, color: kBlue)
-              : categoryLook(category.name, category.id);
-          return SizedBox(
-            width: 84,
-            child: PressableScale(
-              onTap: () => state.openCategory(category.id),
-              child: Column(
-                children: [
-                  CategoryTile(
-                    icon: look.icon,
-                    color: look.color,
-                    size: 78,
-                    art: category.id == 'all'
-                        ? 'assets/dept3d/shopping_cart.webp'
-                        : _categoryArt(category),
-                    selected: false,
-                  ),
-                  const SizedBox(height: 9),
-                  Text(
-                    // One word under the tile, like the reference.
-                    labels[category.id] ?? category.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
-                      color: kBlueDeep,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // A way through to the whole الفئات page from the section itself.
+        SectionHeader(
+          title: 'الأقسام',
+          emoji: '🧺',
+          actionLabel: 'كل الأقسام',
+          onAction: () => state.selectTab(1),
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            // Three rows one below the other, scrolling sideways, four tiles
+            // across: enough of them on screen without crowding the row.
+            final tile = ((constraints.maxWidth - pad * 2 - gap * (columns - 1)) /
+                    columns)
+                .clamp(60.0, 124.0);
+            final cell = tile + 34;
+            return SizedBox(
+              height: cell * rows + gap * (rows - 1),
+              child: GridView.builder(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: pad),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: rows,
+                  mainAxisSpacing: gap,
+                  crossAxisSpacing: gap,
+                  childAspectRatio: cell / tile,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final category = items[index];
+                  final look = category.id == 'all'
+                      ? (icon: Icons.grid_view_rounded, color: kBlue)
+                      : categoryLook(category.name, category.id);
+                  return PressableScale(
+                    onTap: () => state.openCategory(category.id),
+                    child: Column(
+                      children: [
+                        CategoryTile(
+                          icon: look.icon,
+                          color: look.color,
+                          size: tile,
+                          fill: true,
+                          art: category.id == 'all'
+                              ? _kAllTileArt
+                              : _categoryArt(category),
+                          // His mascot is trimmed to a thin border of its own
+                          // ground, so it fills the square at the same weight
+                          // as the product tiles without being cropped.
+                          artScale: 1,
+                          selected: false,
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          // One word under the tile, like the reference; a
+                          // longer department name wraps to a second line
+                          // rather than ending in an ellipsis.
+                          labels[category.id] ?? category.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            height: 1.12,
+                            fontWeight: FontWeight.w800,
+                            color: kBlueDeep,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -1024,7 +1062,7 @@ class _HomePageState extends State<HomePage> {
   String? _categoryArt(Category category) {
     final url = category.imageUrl;
     if (url.startsWith('asset:')) return url.substring(6);
-    if (url.startsWith('http')) return url;
+    if (url.startsWith('http') || url.startsWith('data:')) return url;
     if (url.isNotEmpty) return null;
     return categoryArtFor(category.name, category.id);
   }
