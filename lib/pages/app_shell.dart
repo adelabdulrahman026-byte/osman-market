@@ -685,119 +685,203 @@ class _NavBar extends StatelessWidget {
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 6),
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
+      child: SizedBox(
+        height: 88,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.bottomCenter,
+          children: [
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 0,
+              child: Container(
+                height: 62,
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: kLine),
+                  boxShadow: [
+                    BoxShadow(
+                      color: kInk.withValues(alpha: .08),
+                      blurRadius: 24,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: _slot(0)),
+                    Expanded(child: _slot(1)),
+                    // the middle of the bar belongs to the raised cart disc
+                    const Expanded(child: SizedBox()),
+                    Expanded(child: _slot(2)),
+                    Expanded(child: _slot(3)),
+                  ],
+                ),
+              ),
+            ),
+            Positioned(bottom: 21, child: _cartDisc()),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// One text tab of the bar, exactly as it was before the cart became a
+  /// raised disc: the icon, the label, the tint behind the active one and the
+  /// الطلبات count on its shoulder.
+  Widget _slot(int index) {
+    final item = _items[index];
+    final active = state.tab == _tabOf[index];
+    final badge = switch (index) {
+      2 => state.activeOrders.length,
+      _ => 0,
+    };
+    return PressableScale(
+      onTap: () => state.selectTab(_tabOf[index]),
+      scale: .94,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: kLine),
-          boxShadow: [
-            BoxShadow(
-              color: kInk.withValues(alpha: .08),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
+          color: active ? kBlue.withValues(alpha: .08) : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  active ? item.$1 : item.$2,
+                  size: 21,
+                  color: active ? kBlue : kMuted,
+                ),
+                if (badge > 0)
+                  Positioned(
+                    top: -5,
+                    right: -8,
+                    child: PopBadge(
+                      count: badge,
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        decoration: BoxDecoration(
+                          color: kRose,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: Colors.white, width: 1.4),
+                        ),
+                        child: Center(
+                          child: Text(
+                            badge > 9 ? '9+' : '$badge',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 8,
+                              height: 1.1,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              item.$3,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 9,
+                height: 1.1,
+                fontWeight: active ? FontWeight.w900 : FontWeight.w600,
+                color: active ? kBlue : kMuted,
+              ),
             ),
           ],
         ),
-        child: Row(
-          children: List.generate(_items.length, (index) {
-            final item = _items[index];
-            final active = state.tab == _tabOf[index];
-            final badge = switch (index) {
-              2 => state.activeOrders.length,
-              _ => 0,
-            };
-            return Expanded(
-              child: PressableScale(
-                onTap: () {
-                  if (_tabOf[index] == 2) {
-                    _openCart(state);
-                  } else {
-                    state.selectTab(_tabOf[index]);
-                  }
-                },
-                scale: .94,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  padding: const EdgeInsets.symmetric(vertical: 5),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? kBlue.withValues(alpha: .08)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Icon(
-                            active ? item.$1 : item.$2,
-                            size: 21,
-                            color: active ? kBlue : kMuted,
-                          ),
-                          if (badge > 0)
-                            Positioned(
-                              top: -5,
-                              right: -8,
-                              child: PopBadge(
-                                count: badge,
-                                child: Container(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 16,
-                                    minHeight: 16,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: kRose,
-                                    borderRadius: BorderRadius.circular(9),
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 1.4,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      badge > 9 ? '9+' : '$badge',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 8,
-                                        height: 1.1,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        item.$3,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 9,
-                          height: 1.1,
-                          fontWeight:
-                              active ? FontWeight.w900 : FontWeight.w600,
-                          color: active ? kBlue : kMuted,
-                        ),
-                      ),
-                    ],
+      ),
+    );
+  }
+
+  /// السلة as the raised blue disc in the middle: it opens the same cart page
+  /// the sticky bar opens and leaves the tab the customer was on alone. The
+  /// count sits on its shoulder and disappears at zero.
+  Widget _cartDisc() {
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        // the soft halo the disc sits in
+        Container(
+          width: 70,
+          height: 70,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: kBlue.withValues(alpha: .10),
+          ),
+        ),
+        PressableScale(
+          onTap: () => _openCart(state),
+          scale: .94,
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: kHeroGradient,
+              boxShadow: [
+                BoxShadow(
+                  color: kBlue.withValues(alpha: .38),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.shopping_bag_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+        ),
+        if (state.cartCount > 0)
+          PositionedDirectional(
+            top: 4,
+            start: 4,
+            child: PopBadge(
+              count: state.cartCount,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: kRose,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: Colors.white, width: 1.6),
+                ),
+                child: Center(
+                  child: Text(
+                    state.cartCount > 9 ? '9+' : '${state.cartCount}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      height: 1.1,
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                 ),
               ),
-            );
-          }),
-        ),
-      ),
+            ),
+          ),
+      ],
     );
   }
 }
