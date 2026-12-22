@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import '../core/order_reconcile.dart';
 import '../core/config.dart';
 import '../core/format.dart';
+import '../core/search_query.dart';
 import '../core/weight.dart';
 import '../data/demo_data.dart';
 import '../data/server_catalog.dart';
@@ -548,14 +549,18 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  /// The PostgREST `or` expression for a search. Characters that would change
-  /// the filter's own grammar are dropped instead of escaped, so a stray
-  /// bracket in a product name cannot break the request.
-  String _searchFilter(String query) {
-    final clean = query.replaceAll(RegExp(r'[,()*%:\"]'), ' ').trim();
-    if (clean.isEmpty) return '';
-    return 'name.ilike.%$clean%,subtitle.ilike.%$clean%,barcode.ilike.%$clean%';
-  }
+  /// The PostgREST expression for a search: one group per word, every column
+  /// and every spelling of that word inside it, and the groups ANDed together
+  /// so the order of the words does not matter.
+  String _searchFilter(String query) => searchFilter(
+        query,
+        brandIdsFor: _brandIdsForWord,
+        categoryIdsFor: _categoryIdsForWord,
+      );
+
+  /// The looser expression, used only if the server refuses the precise one.
+  /// The rows it returns are narrowed here with the same word rule.
+  String _searchFilterBroad(String query) => searchFilterBroad(query);
 
   Future<void> _runSearch(String query) async {
     final supabase = SupabaseService.instance;
@@ -565,7 +570,7 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    final rowsF = supabase.selectOrNull(
+    var rows = await supabase.selectOrNull(
       'products',
       notFalseColumn: 'is_active',
       orFilter: filter,
@@ -574,24 +579,81 @@ class AppState extends ChangeNotifier {
       limit: _kProductPage,
       timeoutSeconds: 20,
     );
-    final totalF = supabase.countExact(
+    if (rows == null) {
+      // The precise expression was refused (an older PostgREST that will not
+      // nest `and` inside `or`). Ask the looser question and narrow it here,
+      // so a search never dies because of the filter's grammar.
+      final broad = _searchFilterBroad(query);
+      if (broad.isNotEmpty) {
+        rows = await supabase.selectOrNull(
+          'products',
+          notFalseColumn: 'is_active',
+          orFilter: broad,
+          orderBy: 'id',
+          ascending: true,
+          limit: _kProductPage * 4,
+          timeoutSeconds: 20,
+        );
+        if (rows != null) {
+          rows = [
+            for (final row in rows)
+              if (matchesSearchWords([
+                row['name']?.toString() ?? '',
+                row['subtitle']?.toString() ?? '',
+                row['barcode']?.toString() ?? '',
+                _brandNameOfId(row['brand_id']?.toString() ?? ''),
+                _categoryNameOfId(row['category_id']?.toString() ?? ''),
+              ], query))
+                row,
+          ];
+        }
+      }
+    }
+    final total = await supabase.countExact(
       'products',
       notFalseColumn: 'is_active',
       orFilter: filter,
     );
-    final rows = await rowsF;
-    final total = await totalF;
     if (query != _searchText.trim()) return; // a newer query won
     _searchRunning = false;
+    final local = _searchHits;
     if (rows == null) {
       notifyListeners();
       return;
     }
-    _searchHits = [for (final row in rows) _productFromServerRow(row)];
+    final fromServer = [for (final row in rows) _productFromServerRow(row)];
+    if (fromServer.isEmpty) {
+      // The server answered with nothing, but the phone had already found
+      // matches in the pages it holds. Keep them instead of telling the
+      // customer the product does not exist.
+      _searchHits = local;
+      _searchNextPage = 1;
+      _searchEnded = true;
+      _searchTotal = local.isEmpty ? total : local.length;
+      notifyListeners();
+      return;
+    }
+    _searchHits = fromServer;
     _searchNextPage = 1;
     _searchEnded = rows.length < _kProductPage;
     _searchTotal = total;
     notifyListeners();
+  }
+
+  String _brandNameOfId(String id) {
+    if (id.isEmpty) return '';
+    for (final brand in brands) {
+      if (brand.id == id) return brand.name;
+    }
+    return '';
+  }
+
+  String _categoryNameOfId(String id) {
+    if (id.isEmpty) return '';
+    for (final category in categories) {
+      if (category.id == id) return category.name;
+    }
+    return '';
   }
 
   /// More results for the search grid's scroll.
@@ -2802,21 +2864,49 @@ class AppState extends ChangeNotifier {
 
   /// Local search over everything the phone already holds: the first page and
   /// any page the customer has scrolled through.
+  ///
+  /// Same rule as the server's: every word the customer typed must appear
+  /// somewhere in the product, in any order, with the Arabic spellings folded
+  /// together. The brand and the department are searched by their own names,
+  /// so «جهينة» finds a product whose name never says it.
   List<Product> search(String query) {
-    final q = query.trim().toLowerCase();
-    if (q.isEmpty) return const [];
+    final words = searchWords(query);
+    if (words.isEmpty) return const [];
     final loaded = <String, Product>{
       for (final product in products) product.id: product,
       for (final rows in _pagedRows.values)
         for (final product in rows) product.id: product,
     };
+    final brandNames = <String, String>{
+      for (final brand in brands) brand.id: brand.name,
+    };
+    final categoryNames = <String, String>{
+      for (final category in categories) category.id: category.name,
+    };
     return loaded.values.where((product) {
-      return product.name.toLowerCase().contains(q) ||
-          product.subtitle.toLowerCase().contains(q) ||
-          product.shopName.toLowerCase().contains(q) ||
-          product.categoryId.contains(q);
+      return matchesSearchWords([
+        product.name,
+        product.subtitle,
+        product.shopName,
+        product.barcode,
+        brandNames[product.brandId] ?? '',
+        categoryNames[product.categoryId] ?? '',
+        product.categoryId,
+      ], query);
     }).toList();
   }
+
+  /// The ids whose own *name* holds [word], so the server can be asked for a
+  /// brand or a department the product name never mentions.
+  Set<String> _brandIdsForWord(String word) => {
+        for (final brand in brands)
+          if (normaliseArabic(brand.name).contains(word)) brand.id,
+      };
+
+  Set<String> _categoryIdsForWord(String word) => {
+        for (final category in categories)
+          if (normaliseArabic(category.name).contains(word)) category.id,
+      };
 
   List<Shop> get shops => _serverShops.isNotEmpty ? _serverShops : demoShops;
 
