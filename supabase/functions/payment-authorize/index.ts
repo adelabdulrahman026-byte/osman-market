@@ -1,23 +1,41 @@
-// payment-authorize — puts a HOLD on the customer's money. Nothing is
-// deducted here. Capture happens only in payment-capture after the merchant
-// confirms the order.
+// payment-authorize — starts a card payment for an order.
+//
+// Real gateway: creates a PayMob Intention and returns PayMob's hosted
+// checkout URL. No money moves until the customer pays on that page; the
+// webhook (payment-webhook) then marks the order paid.
+//
+// Simulated path: the store's old behaviour, kept behind the switch in
+// public.payment_settings (provider = 'simulated', or 'auto' with no PayMob
+// secrets installed). It records a hold and returns simulated: true, and the
+// app marks the order is_test_payment so fake money stays separable.
 //
 // Request : { "order_id": "...", "amount": 240.5, "currency": "EGP",
 //             "method": "card|fawry|wallet", "customer_phone": "010..." }
-// Response: { "authorized": true, "reference": "...", "fawry_code": "12345678" }
+// Response: { "authorized": true, "simulated": false,
+//             "reference": "...", "payment_page_url": "https://accept.paymob.com/..." }
 //
-// Secrets:
-//   PAYMENT_BASE_URL    — your gateway, e.g. https://pay.osmanmarket.com
-//   PAYMENT_SECRET_KEY  — server-side key (never shipped to the app)
-//
-// Without PAYMENT_BASE_URL the function runs in demo mode and returns a
-// simulated hold so the whole flow can be tested before Fawry is connected.
+// Secrets: PAYMOB_SECRET_KEY, PAYMOB_PUBLIC_KEY, PAYMOB_CARD_INTEGRATION_ID,
+//          PAYMOB_HMAC (see _shared/paymob.ts)
 import { adminClient, corsHeaders, json, userClient } from "../_shared/utils.ts";
-import { paymobAuthorize } from "../_shared/paymob.ts";
+import {
+  paymobConfigured,
+  paymobCreateCheckout,
+  paymobMissing,
+} from "../_shared/paymob.ts";
 
-// Provider routing: PAYMENT_PROVIDER=paymob (or a PAYMOB_API_KEY present)
-// uses the Paymob adapter; otherwise the custom gateway contract
-// (PAYMENT_BASE_URL); otherwise a simulated demo hold.
+type Provider = "auto" | "paymob" | "simulated";
+
+async function providerSetting(
+  admin: ReturnType<typeof adminClient>,
+): Promise<Provider> {
+  const { data } = await admin
+    .from("payment_settings")
+    .select("provider")
+    .eq("id", 1)
+    .maybeSingle();
+  const value = String(data?.provider ?? "auto");
+  return value === "paymob" || value === "simulated" ? value : "auto";
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -52,104 +70,109 @@ Deno.serve(async (req) => {
   if (order.payment_method === "cash") {
     return json({ authorized: false, error: "الدفع عند الاستلام لا يحتاج بوابة" }, 400);
   }
-  if (order.payment_state === "authorized" || order.payment_state === "captured") {
+  // Money already taken: nothing to start again.
+  if (order.payment_state === "captured") {
     return json({
       authorized: true,
+      simulated: order.is_test_payment === true,
       reference: order.payment_reference,
-      fawry_code: order.fawry_code,
+      payment_page_url: null,
     });
   }
 
   const amount = Number(body.amount ?? order.total);
-  let reference: string | null = null;
-  let fawryCode: string | null = null;
-  let gatewayPayload: unknown = null;
-  let paymentPageUrl: string | null = null;
+  const setting = await providerSetting(admin);
+  const configured = paymobConfigured();
+  const provider: "paymob" | "simulated" = setting === "auto"
+    ? (configured ? "paymob" : "simulated")
+    : setting;
 
-  const provider = Deno.env.get("PAYMENT_PROVIDER") ??
-    (Deno.env.get("PAYMOB_API_KEY") ? "paymob" : "custom");
-  const gateway = Deno.env.get("PAYMENT_BASE_URL");
-
-  if (provider === "paymob") {
-    // ── Paymob: register order + payment key, hand back the hosted page ────
-    try {
-      const result = await paymobAuthorize({
-        orderId: order.id,
-        amount,
-        currency: body.currency ?? "EGP",
-        method: order.payment_method,
-        customerPhone: body.customer_phone ?? "",
-        customerName: "",
-      });
-      reference = result.reference;
-      paymentPageUrl = result.paymentPageUrl;
-      gatewayPayload = result.gatewayPayload;
-    } catch (err) {
-      console.error("paymob authorize failed", err);
-      return json({
-        authorized: false,
-        error: "مقدرناش نجهّز صفحة الدفع. جرّب تاني.",
-      }, 502);
-    }
-  } else if (gateway) {
-    // ── Your gateway contract ───────────────────────────────────────────────
-    const res = await fetch(`${gateway}/v1/payments/authorize`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${Deno.env.get("PAYMENT_SECRET_KEY") ?? ""}`,
-      },
-      body: JSON.stringify({
-        order_id: order.id,
-        amount,
-        currency: body.currency ?? "EGP",
-        method: order.payment_method,
-        customer_phone: body.customer_phone ?? "",
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    gatewayPayload = data;
-    if (!res.ok || data.authorized !== true) {
-      return json({
-        authorized: false,
-        error: data.error ?? "تم رفض العملية من بوابة الدفع",
-      }, 502);
-    }
-    reference = data.reference ?? null;
-    fawryCode = data.fawry_code ?? null;
-  } else {
-    // Demo hold.
-    reference = `EDGE-${Date.now()}-${Math.floor(Math.random() * 900)}`;
-    if (order.payment_method === "fawry") {
-      fawryCode = String(Math.floor(10000000 + Math.random() * 89999999));
-    }
-    gatewayPayload = { demo: true };
+  if (provider === "paymob" && !configured) {
+    // Explicitly asked for the gateway but the project is missing secrets:
+    // refuse loudly instead of pretending the customer paid.
+    console.error("paymob selected but secrets missing:", paymobMissing().join(", "));
+    return json({
+      authorized: false,
+      code: "gateway_unavailable",
+      error: "بوابة الدفع مش متظبطة على السيرفر. كلّم الدعم.",
+    }, 503);
   }
 
-  await admin.from("payments").insert({
-    order_id: order.id,
-    user_id: auth.user.id,
-    method: order.payment_method,
-    amount,
-    state: "authorized",
-    reference,
-    fawry_code: fawryCode,
-    gateway_payload: gatewayPayload,
-  });
-
-  await admin
-    .from("orders")
-    .update({
+  if (provider === "simulated") {
+    const reference = `TEST-${order.id}`;
+    // The payments row is written here as well as by the trigger in
+    // 20261216_test_card_payments.sql: an order created before this call has
+    // is_test_payment = false at insert time, so the trigger did not fire.
+    const { data: existing } = await admin
+      .from("payments")
+      .select("id")
+      .eq("order_id", order.id)
+      .limit(1)
+      .maybeSingle();
+    if (!existing) {
+      await admin.from("payments").insert({
+        order_id: order.id,
+        user_id: auth.user.id,
+        method: order.payment_method,
+        amount,
+        state: "authorized",
+        reference,
+        gateway_payload: { test: true },
+      });
+    }
+    await admin.from("orders").update({
       payment_state: "authorized",
       payment_reference: reference,
-      fawry_code: fawryCode,
-    })
-    .eq("id", order.id);
+      is_test_payment: true,
+    }).eq("id", order.id);
+    return json({ authorized: true, simulated: true, reference });
+  }
 
-  return json({
-    authorized: true,
-    reference,
-    fawry_code: fawryCode,
-    payment_page_url: paymentPageUrl,
-  });
+  // ── Real PayMob intention ────────────────────────────────────────────────
+  const functionsBase = `${Deno.env.get("SUPABASE_URL")}/functions/v1`;
+  const profilePhone = String(body.customer_phone ?? "");
+  const customerName = String(
+    (order.address as Record<string, unknown> | null)?.["receiver"] ?? "",
+  );
+
+  try {
+    const checkout = await paymobCreateCheckout({
+      orderId: order.id,
+      amount,
+      currency: body.currency ?? "EGP",
+      customerPhone: profilePhone,
+      customerName,
+      functionsBaseUrl: functionsBase,
+    });
+
+    await admin.from("payments").insert({
+      order_id: order.id,
+      user_id: auth.user.id,
+      method: order.payment_method,
+      amount,
+      state: "authorized",
+      reference: checkout.reference || checkout.intentionId,
+      gateway_payload: checkout.gatewayPayload,
+    });
+
+    await admin.from("orders").update({
+      payment_state: "authorized",
+      payment_reference: checkout.reference || checkout.intentionId,
+      is_test_payment: false,
+    }).eq("id", order.id);
+
+    return json({
+      authorized: true,
+      simulated: false,
+      reference: checkout.reference || checkout.intentionId,
+      payment_page_url: checkout.checkoutUrl,
+    });
+  } catch (err) {
+    console.error("paymob intention failed", err);
+    return json({
+      authorized: false,
+      code: "gateway_error",
+      error: "مقدرناش نجهّز صفحة الدفع. جرّب تاني أو ادفع كاش.",
+    }, 502);
+  }
 });

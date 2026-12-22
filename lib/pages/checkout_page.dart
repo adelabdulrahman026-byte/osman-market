@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/config.dart';
 import 'address_map_page.dart';
@@ -17,6 +16,7 @@ import '../state/app_state.dart';
 import '../widgets/motion.dart';
 import '../widgets/lottie_art.dart';
 import '../widgets/ui.dart';
+import 'payment_checkout_page.dart';
 
 class CheckoutPage extends StatefulWidget {
   const CheckoutPage({super.key});
@@ -1736,7 +1736,26 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       });
       return;
     }
-    Navigator.of(context).pop(order);
+    // A real card order is not paid yet: the customer pays on PayMob's page,
+    // inside the app, and PayMob's webhook marks the order paid. The sheet
+    // waits here so the customer lands back on the order with its true state.
+    final placed = order;
+    if (placed.paymentPageUrl != null) {
+      setState(() => _loading = false);
+      await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) =>
+              PaymentCheckoutPage(checkoutUrl: placed.paymentPageUrl!),
+        ),
+      );
+      if (!mounted) return;
+      await state.awaitPayment(placed.id);
+      if (!mounted) return;
+      final index = state.orders.indexWhere((o) => o.id == placed.id);
+      Navigator.of(context).pop(index >= 0 ? state.orders[index] : placed);
+      return;
+    }
+    Navigator.of(context).pop(placed);
   }
 
   @override
@@ -2123,16 +2142,18 @@ class OrderSuccessSheet extends StatelessWidget {
               const SizedBox(height: 10),
               PrimaryButton(
                 label: 'أكمل الدفع أونلاين',
-                icon: Icons.open_in_new_rounded,
+                icon: Icons.lock_rounded,
                 gradient: kMintGradient,
                 onTap: () async {
-                  final uri = Uri.tryParse(order.paymentPageUrl!);
-                  if (uri != null) {
-                    await launchUrl(
-                      uri,
-                      mode: LaunchMode.externalApplication,
-                    );
-                  }
+                  final state = AppScope.of(context, listen: false);
+                  await Navigator.of(context).push<bool>(
+                    MaterialPageRoute(
+                      builder: (_) => PaymentCheckoutPage(
+                        checkoutUrl: order.paymentPageUrl!,
+                      ),
+                    ),
+                  );
+                  await state.awaitPayment(order.id);
                 },
               ),
             ],

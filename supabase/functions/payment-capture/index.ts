@@ -1,24 +1,26 @@
-// payment-capture — deducts the money ONLY after the merchant confirmed the
-// order, or releases the hold when action = "void".
+// payment-capture — settles a card order once the market confirms it.
+//
+// With PayMob's hosted checkout the money is normally taken when the customer
+// pays, and payment-webhook has already marked the order paid by the time the
+// merchant taps confirm. This function then just agrees with the webhook.
+//
+// If the card integration is auth-only, the webhook reports a hold instead and
+// this is the call that captures it — still only after merchant_confirmed.
 //
 // Request : { "order_id": "...", "reference": "...", "amount": 240.5 }
 //        or { "reference": "...", "action": "void" }
 // Response: { "captured": true } / { "voided": true }
-//
-// The merchant_confirmed guard is the whole point of the two-phase design:
-// even if a client calls this early, the server refuses to capture.
 import { adminClient, corsHeaders, json, userClient } from "../_shared/utils.ts";
 import { paymobCapture, paymobVoid } from "../_shared/paymob.ts";
 
-const provider = () =>
-  Deno.env.get("PAYMENT_PROVIDER") ??
-  (Deno.env.get("PAYMOB_API_KEY") ? "paymob" : "custom");
+interface PaymentRow {
+  gateway_payload: Record<string, unknown> | null;
+}
 
-/** The Paymob transaction id recorded by the webhook for this order. */
-async function paymobTransactionId(
+async function latestPayment(
   admin: ReturnType<typeof adminClient>,
   orderId: string,
-): Promise<string | null> {
+): Promise<PaymentRow | null> {
   const { data } = await admin
     .from("payments")
     .select("gateway_payload")
@@ -26,8 +28,7 @@ async function paymobTransactionId(
     .order("authorized_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  const payload = data?.gateway_payload as Record<string, unknown> | null;
-  return (payload?.["transaction_id"] as string | undefined) ?? null;
+  return (data as PaymentRow | null) ?? null;
 }
 
 Deno.serve(async (req) => {
@@ -44,7 +45,6 @@ Deno.serve(async (req) => {
   const admin = adminClient();
   const voiding = body.action === "void";
 
-  // Void can be triggered by the customer (cancel) or by expiry jobs.
   const user = userClient(req);
   const { data: auth } = await user.auth.getUser();
 
@@ -57,38 +57,32 @@ Deno.serve(async (req) => {
   const { data: order } = await query.maybeSingle();
   if (!order) return json({ error: "الطلب مش موجود" }, 404);
 
-  const gateway = Deno.env.get("PAYMENT_BASE_URL");
-  const secret = Deno.env.get("PAYMENT_SECRET_KEY") ?? "";
+  const payment = await latestPayment(admin, order.id);
+  const payload = payment?.gateway_payload ?? {};
+  const txId = payload["transaction_id"] != null
+    ? String(payload["transaction_id"])
+    : null;
+  const txIsAuth = payload["paymob_is_auth"] === true;
+  const now = new Date().toISOString();
 
-  // ── Release the hold ──────────────────────────────────────────────────────
+  // ── Release a hold ───────────────────────────────────────────────────────
   if (voiding) {
     if (order.payment_state !== "authorized") {
       return json({ voided: true, note: "لا يوجد حجز نشط" });
     }
-    if (provider() === "paymob") {
-      const txId = await paymobTransactionId(admin, order.id);
-      if (txId) {
-        const result = await paymobVoid(txId);
-        if (!result.voided) {
-          return json({ error: result.error ?? "فشل تحرير المبلغ" }, 502);
-        }
+    if (txId && txIsAuth) {
+      const result = await paymobVoid(txId);
+      if (!result.voided) {
+        return json({ error: result.error ?? "فشل تحرير المبلغ" }, 502);
       }
-    } else if (gateway && order.payment_reference) {
-      await fetch(`${gateway}/v1/payments/void`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
-        body: JSON.stringify({ reference: order.payment_reference }),
-      }).catch((err) => console.error("void failed", err));
     }
-    await admin.from("payments").update({
-      state: "voided",
-      voided_at: new Date().toISOString(),
-    }).eq("order_id", order.id).eq("state", "authorized");
+    await admin.from("payments").update({ state: "voided", voided_at: now })
+      .eq("order_id", order.id).eq("state", "authorized");
     await admin.from("orders").update({ payment_state: "refunded" }).eq("id", order.id);
     return json({ voided: true });
   }
 
-  // ── Capture: merchant confirmation is mandatory ───────────────────────────
+  // ── Capture: merchant confirmation is mandatory ──────────────────────────
   if (!order.merchant_confirmed) {
     return json({
       captured: false,
@@ -100,40 +94,33 @@ Deno.serve(async (req) => {
     return json({ captured: false, error: "مفيش مبلغ محجوز للخصم" }, 400);
   }
 
-  const amount = Number(body.amount ?? order.total);
-  if (provider() === "paymob") {
-    const txId = await paymobTransactionId(admin, order.id);
-    if (!txId) {
-      return json({
-        captured: false,
-        error: "العميل لسه مكملش الدفع على صفحة Paymob",
-      }, 409);
-    }
+  if (order.is_test_payment === true) {
+    // Simulated path: there is no gateway, the hold simply becomes the
+    // payment. The database triggers keep the payments row in step.
+    await admin.from("orders").update({
+      payment_state: "captured",
+      captured_at: now,
+    }).eq("id", order.id);
+    return json({ captured: true, simulated: true });
+  }
+
+  if (!txId) {
+    return json({
+      captured: false,
+      error: "العميل لسه مكملش الدفع على صفحة Paymob",
+    }, 409);
+  }
+
+  if (txIsAuth) {
+    const amount = Number(body.amount ?? order.total);
     const result = await paymobCapture(txId, amount);
     if (!result.captured) {
       return json({ captured: false, error: result.error ?? "فشل الخصم" }, 502);
     }
-  } else if (gateway) {
-    const res = await fetch(`${gateway}/v1/payments/capture`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` },
-      body: JSON.stringify({
-        reference: order.payment_reference,
-        order_id: order.id,
-        amount,
-      }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.captured !== true) {
-      return json({ captured: false, error: data.error ?? "فشل الخصم" }, 502);
-    }
   }
 
-  const now = new Date().toISOString();
-  await admin.from("payments").update({
-    state: "captured",
-    captured_at: now,
-  }).eq("order_id", order.id).eq("state", "authorized");
+  await admin.from("payments").update({ state: "captured", captured_at: now })
+    .eq("order_id", order.id).eq("state", "authorized");
 
   await admin.from("orders").update({
     payment_state: "captured",
@@ -143,7 +130,7 @@ Deno.serve(async (req) => {
   await admin.from("notifications").insert({
     user_id: order.user_id,
     title: "تم الدفع بعد تأكيد المتجر ✅",
-    body: `تم خصم ${amount} ج.م لطلب ${order.code}`,
+    body: `تم خصم ${Number(order.total)} ج.م لطلب ${order.code}`,
     kind: "order",
     order_id: order.id,
   });

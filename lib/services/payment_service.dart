@@ -15,6 +15,7 @@ class PaymentAuthorization {
     this.reference,
     this.fawryCode,
     this.paymentPageUrl,
+    this.simulated = false,
     this.error,
   });
 
@@ -23,8 +24,12 @@ class PaymentAuthorization {
   final String? reference;
   final String? fawryCode;
 
-  /// Hosted payment page (Paymob iframe) the customer must open to pay.
+  /// Hosted payment page (Paymob checkout) the customer must open to pay.
   final String? paymentPageUrl;
+
+  /// True when no gateway was called and the order was only marked as paid.
+  /// The server decides this (public.payment_settings), never the app.
+  final bool simulated;
   final String? error;
 
   String? get message => error;
@@ -98,6 +103,7 @@ class PaymentService {
           reference: response['reference'] as String?,
           fawryCode: response['fawry_code'] as String?,
           paymentPageUrl: response['payment_page_url'] as String?,
+          simulated: response['simulated'] == true,
           error: ok ? null : response['error']?.toString() ?? 'تم رفض العملية',
         );
       }
@@ -167,6 +173,7 @@ class PaymentService {
       state: PaymentState.authorized,
       reference: reference,
       fawryCode: fawryCode,
+      simulated: true,
     );
   }
 
