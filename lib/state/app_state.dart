@@ -1991,16 +1991,19 @@ class AppState extends ChangeNotifier {
     return remaining < 0 ? 0 : remaining;
   }
 
-  CartLine? lineFor(String productId) {
+  CartLine? lineFor(String productId, {String unit = ''}) {
     for (final line in cart) {
-      if (line.product.id == productId) return line;
+      if (line.product.id != productId) continue;
+      if (unit.isNotEmpty && line.product.unit != unit) continue;
+      return line;
     }
     return null;
   }
 
   /// How much of this product is in the cart: pieces, or kilos for a weighed
   /// line, so a badge can say ٢ and a weighed line can say 0.25.
-  double quantityOf(String productId) => lineFor(productId)?.quantity ?? 0;
+  double quantityOf(String productId, {String unit = ''}) =>
+      lineFor(productId, unit: unit)?.quantity ?? 0;
 
   /// Adds to the cart. Returns false when the product has no stock left or the
   /// customer already has every unit the market has, so the caller can say why
@@ -2025,7 +2028,7 @@ class AppState extends ChangeNotifier {
       if (kilos > product.stock) return false;
       final start = kilos;
       final price = roundMoney(amount / start);
-      final existing = lineFor(product.id);
+      final existing = lineFor(product.id, unit: product.unit);
       if (existing == null) {
         cart.add(CartLine(
           product: product,
@@ -2043,7 +2046,7 @@ class AppState extends ChangeNotifier {
       return true;
     }
     final delta = weighed ? roundWeight(quantity) : quantity;
-    final line = lineFor(product.id);
+    final line = lineFor(product.id, unit: product.unit);
     if (line == null) {
       if (delta <= 0) return false;
       // Asking for three of something with two on the shelf is refused here,
@@ -2097,7 +2100,7 @@ class AppState extends ChangeNotifier {
   }
 
   bool increment(Product product) {
-    final line = lineFor(product.id);
+    final line = lineFor(product.id, unit: product.unit);
     if (line == null) {
       return addToCart(product,
           quantity: product.soldByWeight ? kWeightStep : 1);
@@ -2137,7 +2140,7 @@ class AppState extends ChangeNotifier {
       ];
 
   void decrement(Product product) {
-    final line = lineFor(product.id);
+    final line = lineFor(product.id, unit: product.unit);
     if (line == null) return;
     if (product.soldByWeight) {
       // A weighed line comes down by the same quarter kilo it goes up by, and
@@ -4027,8 +4030,11 @@ class AppState extends ChangeNotifier {
               'vat_included': line.product.vatIncluded,
               'emoji': line.product.emoji,
               'unit': line.product.unit,
+              'unit_qty': line.quantity,
               'price': line.price,
-              'quantity': line.quantity,
+              'quantity': line.product.piecesPerUnit > 1
+                  ? line.quantity * line.product.piecesPerUnit
+                  : line.quantity,
               'requested_quantity': line.wantedQuantity,
               'actual_quantity': line.actualQuantity,
             });

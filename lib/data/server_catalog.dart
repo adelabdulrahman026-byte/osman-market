@@ -42,6 +42,10 @@ Product productFromRow(Map<String, dynamic> row,
     priceLocked: lockPinsPrice(row['merchant_locked']),
     weightGrams: (row['weight_grams'] as num?)?.toInt(),
     weighedByCategory: weighedByCategory,
+    unit2Label: (row['unit2_label'] as String?)?.trim() ?? '',
+    unit2Price: (row['unit2_price'] as num?)?.toDouble(),
+    unit2Barcode: (row['unit2_barcode'] as String?)?.trim() ?? '',
+    unit2Factor: (row['unit2_factor'] as num?)?.toDouble(),
   );
 }
 

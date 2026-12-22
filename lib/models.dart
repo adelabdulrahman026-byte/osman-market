@@ -106,6 +106,11 @@ class Product {
     this.priceLocked = false,
     this.weightGrams,
     this.weighedByCategory = false,
+    this.unit2Label = '',
+    this.unit2Price,
+    this.unit2Barcode = '',
+    this.unit2Factor,
+    this.piecesPerUnit = 1,
   });
 
   final String id;
@@ -147,6 +152,66 @@ class Product {
 
   /// Set when the product's department is «الأوزان».
   final bool weighedByCategory;
+
+  /// The till's second purchase unit for this product («كرتونة», «علبة»).
+  /// Empty when the product is sold in one unit only.
+  final String unit2Label;
+
+  /// The shelf price of one [unit2Label]. Null when the till has no price for
+  /// that unit, or when the label is a bundle offer rather than a real unit.
+  final double? unit2Price;
+
+  /// The barcode printed on the second unit, when the till has one.
+  final String unit2Barcode;
+
+  /// How many unit-1 pieces one second unit holds (till unit2c / unit2cby).
+  final double? unit2Factor;
+
+  /// On the copy built by [asUnit2]: pieces in one of the units being sold.
+  /// 1 for the normal product.
+  final double piecesPerUnit;
+
+  /// True when this product can be bought by a second unit with its own price.
+  bool get hasUnit2 =>
+      unit2Label.trim().isNotEmpty && (unit2Price ?? 0) > 0;
+
+  /// The same product, priced and labelled as its second unit. The customer
+  /// sees «كرتونة» at the carton price, and [piecesPerUnit] lets the order
+  /// send the base-piece count the till expects.
+  Product asUnit2() {
+    final factor = (unit2Factor ?? 1) <= 0 ? 1.0 : unit2Factor!;
+    final pieces = factor > 1 ? factor : 1.0;
+    return Product(
+      id: id,
+      name: name,
+      subtitle: subtitle,
+      price: unit2Price ?? price,
+      unit: unit2Label,
+      categoryId: categoryId,
+      emoji: emoji,
+      tint: tint,
+      oldPrice: null,
+      rating: rating,
+      reviews: reviews,
+      badge: badge,
+      description: description,
+      features: features,
+      shopName: shopName,
+      shopEmoji: shopEmoji,
+      isPopular: isPopular,
+      brandId: brandId,
+      imageUrl: imageUrl,
+      barcode: unit2Barcode.trim().isEmpty ? barcode : unit2Barcode,
+      stock: pieces > 1 ? (stock / pieces).floorToDouble() : stock,
+      lowStockThreshold: lowStockThreshold,
+      vatPercent: vatPercent,
+      vatIncluded: vatIncluded,
+      priceLocked: priceLocked,
+      weightGrams: weightGrams,
+      weighedByCategory: weighedByCategory,
+      piecesPerUnit: pieces,
+    );
+  }
   final int lowStockThreshold;
   final double vatPercent;
   final bool vatIncluded;
