@@ -163,4 +163,18 @@ void main() {
     expect(AppState.homeRowCategories(all, {'c0': 1}).length, 1);
     expect(AppState.homeRowCategories(all, const {}).length, 9);
   });
+
+  test('the home row is every category that holds products, not the first few',
+      () {
+    final state = AppState()..phase = AppPhase.ready;
+    final all = [for (var i = 0; i < 14; i++) _cat('c$i', 'قسم $i', i)];
+    state.setServerCategoriesForTest(all);
+    state.setCategoryCountsForTest({
+      for (var i = 0; i < 14; i++) 'c$i': 100 - i,
+    });
+    // 14 departments, fullest first, nothing dropped at nine.
+    expect(state.categoriesWithProducts.length, 14);
+    expect(state.categoriesWithProducts.first.id, 'c0');
+    expect(state.categoriesWithProducts.last.id, 'c13');
+  });
 }

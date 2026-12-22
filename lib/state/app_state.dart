@@ -358,15 +358,32 @@ class AppState extends ChangeNotifier {
   ///
   /// Ordered by id, which is unique, so a page boundary can never repeat or
   /// skip a row the way ordering by name could when two products share one.
+  /// The paged-grid key for one brand's products. A brand page pages the
+  /// server exactly the way a category grid does, so it only has to name
+  /// itself and the same first-page/next-page machinery serves it.
+  static String brandProductsKey(String brandId) => 'brand:$brandId';
+
+  /// What a paged key filters the products table on: `all` is the whole
+  /// catalogue, `brand:<id>` is one brand's products, and anything else is a
+  /// category id.
+  static ({String? column, String? value}) _pageFilter(String key) {
+    if (key == 'all') return (column: null, value: null);
+    if (key.startsWith('brand:')) {
+      return (column: 'brand_id', value: key.substring('brand:'.length));
+    }
+    return (column: 'category_id', value: key);
+  }
+
   Future<List<Map<String, dynamic>>?> _productPageFor(
     SupabaseService supabase,
     String categoryId,
     int page,
   ) {
+    final filter = _pageFilter(categoryId);
     return supabase.selectOrNull(
       'products',
-      eqColumn: categoryId == 'all' ? null : 'category_id',
-      eqValue: categoryId == 'all' ? null : categoryId,
+      eqColumn: filter.column,
+      eqValue: filter.value,
       notFalseColumn: 'is_active',
       orderBy: 'id',
       ascending: true,
@@ -422,10 +439,11 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     final rowsF = _productPageFor(supabase, categoryId, 0);
+    final filter = _pageFilter(categoryId);
     final totalF = supabase.countExact(
       'products',
-      eqColumn: categoryId == 'all' ? null : 'category_id',
-      eqValue: categoryId == 'all' ? null : categoryId,
+      eqColumn: filter.column,
+      eqValue: filter.value,
       notFalseColumn: 'is_active',
     );
     final rows = await rowsF;
@@ -2490,10 +2508,11 @@ class AppState extends ChangeNotifier {
     });
   }
 
-  List<Product> productsForBrand(String brandId) => [
-        for (final product in products)
-          if (product.brandId == brandId) product,
-      ];
+  /// One brand's products, read from the server by brand id rather than from
+  /// the first page in memory. That first page holds 60 of 7,879 rows, so
+  /// filtering it by brand showed almost every brand as empty.
+  List<Product> productsForBrand(String brandId) =>
+      productsForCategory(brandProductsKey(brandId));
 
   Product? _productById(String? id) {
     if (id == null) return null;
@@ -2515,6 +2534,15 @@ class AppState extends ChangeNotifier {
   List<Product> productsForCategory(String categoryId) {
     final paged = _pagedRows[categoryId];
     if (paged != null && paged.isNotEmpty) return List<Product>.unmodifiable(paged);
+    if (categoryId.startsWith('brand:')) {
+      // Until the brand's first page lands, whatever of it is already in
+      // memory stands in, so the page is never blank while it loads.
+      final brandId = categoryId.substring('brand:'.length);
+      return [
+        for (final product in products)
+          if (product.brandId == brandId) product,
+      ];
+    }
     final source = products;
     if (categoryId == 'all') return source;
     return source.where((p) => p.categoryId == categoryId).toList();

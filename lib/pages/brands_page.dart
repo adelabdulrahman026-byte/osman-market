@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
+import '../widgets/motion_extra.dart';
 import '../widgets/remote_image.dart';
 import '../widgets/ui.dart';
 import 'product_page.dart';
@@ -136,29 +137,89 @@ class BrandsPage extends StatelessWidget {
 }
 
 /// One brand's products.
-class BrandProductsPage extends StatelessWidget {
+///
+/// The grid pages the server by brand id, the same way a category does. It
+/// used to filter the first page of the catalogue that the phone already
+/// held, and that page is 60 rows out of thousands, so a brand with 127
+/// products opened empty.
+class BrandProductsPage extends StatefulWidget {
   const BrandProductsPage({super.key, required this.brand});
 
   final Brand brand;
 
   @override
+  State<BrandProductsPage> createState() => _BrandProductsPageState();
+}
+
+class _BrandProductsPageState extends State<BrandProductsPage> {
+  late final ScrollController _scroll = ScrollController();
+  bool _asked = false;
+
+  String get _key => AppState.brandProductsKey(widget.brand.id);
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scroll.removeListener(_onScroll);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    if (_scroll.position.pixels < _scroll.position.maxScrollExtent - 600) {
+      return;
+    }
+    final state = AppScope.of(context, listen: false);
+    state.loadMoreCategory(_key);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) return;
+    _asked = true;
+    final state = AppScope.of(context, listen: false);
+    state.loadCategory(_key);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final products = state.productsForBrand(brand.id);
+    final products = state.productsForBrand(widget.brand.id);
+    final total = state.categoryTotal(_key);
+    final loading = state.categoryLoading(_key);
+    final hasMore = state.categoryHasMore(_key);
     return Scaffold(
       backgroundColor: kBg,
       body: SafeArea(
         child: Column(
           children: [
-            AppPageHeader(title: brand.name, subtitle: 'منتجات الماركة'),
+            AppPageHeader(
+              title: widget.brand.name,
+              subtitle: total != null
+                  ? 'منتجات الماركة · $total'
+                  : 'منتجات الماركة',
+            ),
             Expanded(
               child: products.isEmpty
-                  ? const EmptyState(
-                      emoji: '📦',
-                      title: 'مفيش منتجات للماركة دي',
-                      body: 'المنتجات بتتحدث من كتالوج الماركت.',
-                    )
+                  ? (loading
+                      ? const Padding(
+                          padding: EdgeInsets.fromLTRB(20, 8, 20, 24),
+                          child: ProductGridSkeleton(count: 4),
+                        )
+                      : const EmptyState(
+                          emoji: '📦',
+                          title: 'مفيش منتجات للماركة دي',
+                          body: 'المنتجات بتتحدث من كتالوج الماركت.',
+                        ))
                   : GridView.builder(
+                      controller: _scroll,
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                       physics: const BouncingScrollPhysics(),
                       gridDelegate:
@@ -168,8 +229,28 @@ class BrandProductsPage extends StatelessWidget {
                         crossAxisSpacing: 12,
                         mainAxisExtent: 262,
                       ),
-                      itemCount: products.length,
+                      itemCount: products.length + (hasMore ? 1 : 0),
                       itemBuilder: (context, index) {
+                        if (index >= products.length) {
+                          return Center(
+                            child: loading
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.4,
+                                      color: kBlue,
+                                    ),
+                                  )
+                                : SoftButton(
+                                    label: 'حمّل المزيد',
+                                    icon: Icons.expand_more_rounded,
+                                    height: 38,
+                                    onTap: () =>
+                                        state.loadMoreCategory(_key),
+                                  ),
+                          );
+                        }
                         final product = products[index];
                         return ProductCard(
                           product: product,

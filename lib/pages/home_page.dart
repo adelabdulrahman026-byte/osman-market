@@ -957,8 +957,9 @@ class _HomePageState extends State<HomePage> {
         emoji: '🛍️',
         colors: [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
       ),
-      ...AppState.homeRowCategories(
-          state.categories, state.categoryProductCounts),
+      // Every department that holds products, fullest first: the row scrolls,
+      // so it does not stop at the biggest few any more.
+      ...state.categoriesWithProducts,
     ];
     final labels = AppState.categoryLabels(items);
 
