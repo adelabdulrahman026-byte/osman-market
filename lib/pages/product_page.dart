@@ -651,6 +651,7 @@ class _ProductPageState extends State<ProductPage> {
     final factor = product.unit2Factor;
     final pieces = factor != null && factor > 1 ? factor : 1.0;
     final pieceLabel = product.unit.trim().isEmpty ? 'قطعة' : product.unit;
+    final unitWord = product.unit.trim();
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -658,7 +659,7 @@ class _ProductPageState extends State<ProductPage> {
           Expanded(
             child: _UnitCard(
               title: pieceLabel,
-              inside: 'الحبة',
+              inside: unitInsideLabel(unitWord),
               price: product.price,
               selected: !_byUnit2,
               onTap: () => setState(() => _byUnit2 = false),
@@ -669,7 +670,7 @@ class _ProductPageState extends State<ProductPage> {
             child: _UnitCard(
               title: product.unit2Label,
               inside: pieces > 1
-                  ? '${toArabicDigits(pieces == pieces.roundToDouble() ? pieces.toStringAsFixed(0) : pieces.toString())} حبة'
+                  ? packSizeLabel(pieces, unitWord)
                   : 'الوحدة',
               price: product.unit2Price ?? 0,
               selected: _byUnit2,
@@ -840,6 +841,25 @@ class _ProductPageState extends State<ProductPage> {
 /// One card of the unit chooser: the unit's name, what is inside it, its own
 /// price and «للوحدة» under the number. The chosen card is tinted, bordered in
 /// blue and ticked; the other stays white.
+/// The small line under the single-unit option: the shop's own word for one
+/// unit with «ال» on it («الظرف», «البيضة», «الكيس»). No unit word on the
+/// product keeps the old «الحبة» rather than inventing one.
+String unitInsideLabel(String unit) {
+  final word = unit.trim();
+  if (word.isEmpty) return 'الحبة';
+  return word.startsWith('ال') ? word : 'ال$word';
+}
+
+/// The small line under the second-unit option: how many of the single unit
+/// sit inside it, in the product's own word («١٢ ظرف», «٦ بيضة», «٣٠ كيس»).
+String packSizeLabel(double pieces, String unit) {
+  final count = pieces == pieces.roundToDouble()
+      ? pieces.toStringAsFixed(0)
+      : pieces.toString();
+  final word = unit.trim();
+  return '${toArabicDigits(count)} ${word.isEmpty ? 'حبة' : word}';
+}
+
 class _UnitCard extends StatelessWidget {
   const _UnitCard({
     required this.title,
