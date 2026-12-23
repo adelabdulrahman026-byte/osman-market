@@ -151,7 +151,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
     final done = await setPrimarySavedCard(card.id);
     if (!mounted) return;
     if (!done) {
-      _say('مقدرناش نخليه أساسي. جرّب تاني.');
+      _say(tr('pay.errPrimary'));
       return;
     }
     await _load();
@@ -181,7 +181,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
     final done = await deleteSavedCard(card.id);
     if (!mounted) return;
     if (!done) {
-      _say('مقدرناش نمسح الكارت. جرّب تاني.');
+      _say(tr('pay.errDelete'));
       return;
     }
     await _load();
@@ -203,14 +203,13 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SheetHeader(
-              title: 'إضافة كارت',
-              subtitle: 'الكارت بيتحفظ أول ما تدفع بيه في طلب.',
+            SheetHeader(
+              title: tr('pay.addCard'),
+              subtitle: tr('pay.addCardSub'),
             ),
             const SizedBox(height: 10),
             Text(
-              'حفظ الكروت لسه مش مفعّل في النسخة دي. أول ما يتفعّل، '
-              'هيتحفظ كارتك لوحده أول ما تدفع، وتلاقيه هنا.',
+              tr('pay.addCardBody'),
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.7,
@@ -220,7 +219,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             ),
             const SizedBox(height: 18),
             PrimaryButton(
-              label: 'تمام',
+              label: tr('common.ok'),
               onTap: () => Navigator.pop(sheetContext),
             ),
           ],
@@ -268,7 +267,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final holder = (state.profile?.name ?? '').trim().isEmpty
-        ? 'عميل عثمان'
+        ? tr('pay.customerDefault')
         : state.profile!.name.trim();
 
     return Scaffold(
@@ -327,7 +326,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                   ),
                 ),
                 Text(
-                  'عثمان باي',
+                  tr('pay.brand'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -712,12 +711,12 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
       ));
     }
     if (entries.isEmpty) {
-      children.add(const Padding(
-        padding: EdgeInsets.symmetric(vertical: 18),
+      children.add(Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
         child: Center(
           child: Text(
-            'مفيش حركات في الفلتر ده',
-            style: TextStyle(
+            tr('pay.noEntries'),
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: kMuted,
@@ -1346,9 +1345,9 @@ class _PayRow extends StatelessWidget {
 
 /// «3 منتجات» — how many items the order had, as Arabic counts it.
 String _itemsLabel(int count) {
-  if (count == 1) return 'منتج واحد';
-  if (count == 2) return 'منتجين';
-  return '${trNum(count)} منتجات';
+  if (count == 1) return tr('pay.itemsOne');
+  if (count == 2) return tr('pay.itemsTwo');
+  return tr('pay.itemsMany', vars: {'n': trNum(count)});
 }
 
 /// Four small drawn dots, the mask on a saved card.

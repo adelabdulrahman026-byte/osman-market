@@ -866,27 +866,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
 
   Future<void> _socialSheet(String provider) async {
     final (title, body) = switch (provider) {
-      'google' => (
-          'الدخول بحساب جوجل',
-          'محتاج المتجر يعمل مشروع في Google Cloud ويطلع Client ID للتطبيق، '
-              'وبعدها بيتحط في إعدادات البناء. الإعداد مجاني وبياخد حوالي '
-              '٢٠ دقيقة، وبعدها الدخول بيبقى بضغطة واحدة. لحد ساعتها سجّل '
-              'برقم الموبايل، وهو شغال عادي من غير أي تكلفة.',
-        ),
-      'facebook' => (
-          'الدخول بفيسبوك',
-          'محتاج المتجر يعمل تطبيق في Facebook for Developers وياخد App ID '
-              'ويعدّي مراجعة الأذونات. مجاني، بس المراجعة بتاخد كام يوم. '
-              'لحد ساعتها سجّل برقم الموبايل.',
-        ),
-      _ => (
-          'الدخول بآي كلاود (Apple)',
-          'تسجيل الدخول بآي كلاود على أندرويد محتاج حساب Apple Developer '
-              'مدفوع (٩٩ دولار في السنة) وSign in with Apple مفعّل. '
-              'من غير الحساب المدفوع الاختيار ده مش بيشتغل على أندرويد خالص، '
-              'وعلى الآيفون بس هو اللي بيشتغل. عشان كده الأسهل دلوقتي: '
-              'سجّل برقم الموبايل.',
-        ),
+      'google' => (tr('auth.googleTitle'), tr('auth.googleBody')),
+      'facebook' => (tr('auth.facebookTitle'), tr('auth.facebookBody')),
+      _ => (tr('auth.appleTitle'), tr('auth.appleBody')),
     };
     if (!mounted) return;
     await showModalBottomSheet<void>(

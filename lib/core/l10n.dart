@@ -134,6 +134,69 @@ IconData backArrow(BuildContext context) =>
 /// [AppLang]. A key with an empty entry is not done yet, and the test beside
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
+  // ── عثمان باي, the wallet ────────────────────────────────────────────────
+  'pay.brand': ['عثمان باي', 'Osman Pay', 'Osman Pay'],
+  'pay.customerDefault': ['عميل عثمان', 'Osman customer', 'Client Osman'],
+  'pay.errPrimary': [
+    'مقدرناش نخليه أساسي. جرّب تاني.',
+    "We couldn't make it the main card. Try again.",
+    "Impossible d'en faire la carte principale. Réessayez."
+  ],
+  'pay.errDelete': [
+    'مقدرناش نمسح الكارت. جرّب تاني.',
+    "We couldn't delete the card. Try again.",
+    'Impossible de supprimer la carte. Réessayez.'
+  ],
+  'pay.addCard': ['إضافة كارت', 'Add a card', 'Ajouter une carte'],
+  'pay.addCardSub': [
+    'الكارت بيتحفظ أول ما تدفع بيه في طلب.',
+    'The card is saved as soon as you pay for an order with it.',
+    'La carte est enregistrée dès que vous payez une commande avec.'
+  ],
+  'pay.addCardBody': [
+    'حفظ الكروت لسه مش مفعّل في النسخة دي. أول ما يتفعّل، هيتحفظ كارتك لوحده أول ما تدفع، وتلاقيه هنا.',
+    'Saving cards is not switched on in this version yet. Once it is, your card is kept on its own the first time you pay, and you will find it here.',
+    "L'enregistrement des cartes n'est pas encore activé dans cette version. Dès qu'il le sera, votre carte sera conservée dès votre premier paiement et vous la trouverez ici."
+  ],
+  'pay.noEntries': [
+    'مفيش حركات في الفلتر ده',
+    'No movements in this filter',
+    'Aucun mouvement dans ce filtre'
+  ],
+  'pay.itemsOne': ['منتج واحد', '1 item', '1 article'],
+  'pay.itemsTwo': ['منتجين', '2 items', '2 articles'],
+  'pay.itemsMany': ['{n} منتجات', '{n} items', '{n} articles'],
+  // ── signing in with a social account ─────────────────────────────────────
+  'auth.googleTitle': [
+    'الدخول بحساب جوجل',
+    'Sign in with Google',
+    'Se connecter avec Google'
+  ],
+  'auth.googleBody': [
+    'محتاج المتجر يعمل مشروع في Google Cloud ويطلع Client ID للتطبيق، وبعدها بيتحط في إعدادات البناء. الإعداد مجاني وبياخد حوالي ٢٠ دقيقة، وبعدها الدخول بيبقى بضغطة واحدة. لحد ساعتها سجّل برقم الموبايل، وهو شغال عادي من غير أي تكلفة.',
+    'The shop needs a Google Cloud project and a Client ID for the app, which then goes into the build settings. The setup is free and takes about 20 minutes, and after that signing in is one tap. Until then, sign up with your mobile number; it works normally at no cost.',
+    "La boutique a besoin d'un projet Google Cloud et d'un Client ID pour l'application, ajouté ensuite aux réglages de build. La configuration est gratuite et prend environ 20 minutes ; ensuite la connexion se fait en un geste. D'ici là, inscrivez-vous avec votre numéro de mobile, qui fonctionne normalement et sans frais."
+  ],
+  'auth.facebookTitle': [
+    'الدخول بفيسبوك',
+    'Sign in with Facebook',
+    'Se connecter avec Facebook'
+  ],
+  'auth.facebookBody': [
+    'محتاج المتجر يعمل تطبيق في Facebook for Developers وياخد App ID ويعدّي مراجعة الأذونات. مجاني، بس المراجعة بتاخد كام يوم. لحد ساعتها سجّل برقم الموبايل.',
+    'The shop needs an app in Facebook for Developers, an App ID and a pass through the permission review. It is free, but the review takes a few days. Until then, sign up with your mobile number.',
+    "La boutique a besoin d'une application dans Facebook for Developers, d'un App ID et de passer la revue des autorisations. C'est gratuit, mais la revue prend quelques jours. D'ici là, inscrivez-vous avec votre numéro de mobile."
+  ],
+  'auth.appleTitle': [
+    'الدخول بآي كلاود (Apple)',
+    'Sign in with Apple',
+    'Se connecter avec Apple'
+  ],
+  'auth.appleBody': [
+    'تسجيل الدخول بآي كلاود على أندرويد محتاج حساب Apple Developer مدفوع (٩٩ دولار في السنة) وSign in with Apple مفعّل. من غير الحساب المدفوع الاختيار ده مش بيشتغل على أندرويد خالص، وعلى الآيفون بس هو اللي بيشتغل. عشان كده الأسهل دلوقتي: سجّل برقم الموبايل.',
+    'Sign in with Apple on Android needs a paid Apple Developer account (99 dollars a year) and Sign in with Apple switched on. Without the paid account this option does not work on Android at all, and on iPhone it is the only one that works. So for now the easy way is to sign up with your mobile number.',
+    "Se connecter avec Apple sur Android exige un compte Apple Developer payant (99 dollars par an) et l'option Sign in with Apple activée. Sans le compte payant, cette option ne fonctionne pas du tout sur Android, et sur iPhone c'est la seule qui marche. Pour l'instant, le plus simple est donc de s'inscrire avec votre numéro de mobile."
+  ],
   // ── address on the map ───────────────────────────────────────────────────
   'map.title': [
     'حدد عنوانك على الخريطة',
@@ -333,7 +396,6 @@ const Map<String, List<String>> kStrings = {
   ],
   'pay.delete': ['امسح', 'Delete', 'Supprimer'],
   'pay.makePrimary': ['خليه أساسي', 'Make primary', 'Définir par défaut'],
-  'pay.addCard': ['أضف كارت', 'Add card', 'Ajouter une carte'],
   'pay.limit': [
     'وصلت للحد الأقصى — ٣ كروت. امسح كارت عشان تضيف جديد.',
     'You have reached the limit of 3 cards. Delete one to add another.',
