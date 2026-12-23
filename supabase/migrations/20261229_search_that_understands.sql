@@ -195,7 +195,9 @@ begin
            )::numeric as score
       from candidates c
   ), top as (
-    select max(score) as best from scored
+    -- Qualify the column: the function has an OUT parameter called score, so
+    -- a bare max(score) is ambiguous at run time.
+    select max(s.score) as best from scored s
   )
   select s.id, s.name, s.display_name, s.score
     from scored s, top t
