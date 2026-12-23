@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_auth_platform_interface/local_auth_platform_interface.dart';
 import 'package:osman_market/main.dart';
+import 'package:osman_market/pages/account_page.dart';
+import 'package:osman_market/pages/osman_pay_page.dart';
 import 'package:osman_market/pages/zone_page.dart';
 import 'package:osman_market/services/storage_service.dart';
 import 'package:osman_market/widgets/ui.dart';
@@ -77,7 +79,9 @@ void main() {
     expect(find.text('عروض النهاردة'), findsOneWidget);
     expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('العروض'), findsNothing);
-    expect(find.text('المزيد'), findsOneWidget);
+    // «المزيد» gave its slot to عثمان باي, and its contents moved inside it.
+    expect(find.text('المزيد'), findsNothing);
+    expect(find.text('عثمان باي'), findsWidgets);
     expect(find.text('الطلبات'), findsOneWidget);
     expect(find.text('الفئات'), findsWidgets);
     await tester.scrollUntilVisible(
@@ -151,7 +155,24 @@ void main() {
   ) async {
     await _demoLogin(tester);
 
-    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    // عثمان باي took the slot «المزيد» had, and the account page opens from
+    // inside it, unchanged.
+    await tester.tap(find.byIcon(Icons.credit_card_outlined));
+    await tester.settleFor();
+    // The account page sits under the cards and the movements, so the test
+    // scrolls to it the way a person would.
+    await tester.scrollUntilVisible(
+      find.text('حسابي وبياناتي'),
+      250,
+      scrollable: find
+          .descendant(
+            of: find.byType(OsmanPayPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await tester.settleFor();
+    await tester.tap(find.text('حسابي وبياناتي'));
     await tester.settleFor();
 
     expect(find.text('عثمان محمد'), findsWidgets);
@@ -159,7 +180,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('الأمان والخصوصية'),
       200,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find
+          .descendant(
+            of: find.byType(AccountPage),
+            matching: find.byType(Scrollable),
+          )
+          .first,
     );
     await tester.settleFor();
     expect(find.text('الأمان والخصوصية'), findsOneWidget);
@@ -220,7 +246,7 @@ void main() {
     await tester.settleFor();
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    await tester.tap(find.byIcon(Icons.credit_card_outlined));
     await tester.settleFor();
     expect(tester.takeException(), isNull);
   });

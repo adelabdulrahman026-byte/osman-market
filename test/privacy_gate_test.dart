@@ -9,6 +9,7 @@ import 'package:osman_market/data/demo_data.dart';
 import 'package:osman_market/models.dart';
 import 'package:osman_market/pages/account_page.dart';
 import 'package:osman_market/pages/app_shell.dart';
+import 'package:osman_market/pages/osman_pay_page.dart';
 import 'package:osman_market/pages/orders_page.dart';
 import 'package:osman_market/services/storage_service.dart';
 import 'package:osman_market/state/app_scope.dart';
@@ -83,10 +84,12 @@ void main() {
     await tester.pumpWidget(_app(state));
     await tester.settleFor(400);
 
+    // Tab 4 is عثمان باي now, and the account page opens from inside it.
     state.selectTab(4);
     await tester.settleFor(600);
-    expect(find.byType(AccountPage), findsOneWidget);
+    expect(find.byType(OsmanPayPage), findsOneWidget);
     expect(find.text(_gateText), findsNothing);
+    expect(find.byType(AccountPage), findsNothing);
 
     state.selectTab(3);
     await tester.settleFor(600);

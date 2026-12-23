@@ -49,7 +49,7 @@ CancelMoney cancelMoneyFor(Order order) {
     return CancelMoney(
       refunds: true,
       releases: false,
-      body: 'هيترجعلك ${egp(back)} ج.م على نفس الكارت اللي دفعت بيه. '
+      body: 'هيترجعلك ${egp(back)} على نفس الكارت اللي دفعت بيه. '
           'البنك بياخد عادةً من ٥ لـ ٧ أيام عمل، والطلب هيتلغي على طول.',
     );
   }

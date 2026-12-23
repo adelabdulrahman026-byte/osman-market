@@ -10,7 +10,7 @@ import '../state/app_state.dart';
 import '../widgets/offers_sheet.dart';
 import '../widgets/offline_view.dart';
 import '../widgets/ui.dart';
-import 'account_page.dart';
+import 'osman_pay_page.dart';
 import '../models.dart';
 import '../services/location_gate.dart';
 import '../services/storage_service.dart';
@@ -249,14 +249,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                                   'سجّل دخولك عشان تشوف طلباتك وتتابع التوصيل ومحادثات الطلبات.',
                             )
                           : const OrdersPage(),
+                      // عثمان باي took this slot from «المزيد». The account
+                      // page it used to hold is opened from inside it, so a
+                      // guest is still asked to sign in before either.
                       state.profile == null
                           ? const _SignInGate(
-                              icon: Icons.person_rounded,
-                              title: 'حسابي',
+                              icon: Icons.credit_card_rounded,
+                              title: 'عثمان باي',
                               body:
-                                  'سجّل دخولك عشان تشوف حسابك وعنوانك وكارت العضوية ونقاطك.',
+                                  'سجّل دخولك عشان تشوف كروتك المحفوظة وحركاتك، وحسابك وعنوانك ونقاطك.',
                             )
-                          : const AccountPage(),
+                          : const OsmanPayPage(),
                       const OffersPage(),
                     ],
                   )),
@@ -732,7 +735,7 @@ class _NavBar extends StatelessWidget {
     (Icons.home_rounded, Icons.home_outlined, 'الرئيسية'),
     (Icons.grid_view_rounded, Icons.grid_view_outlined, 'الفئات'),
     (Icons.receipt_long_rounded, Icons.receipt_long_outlined, 'الطلبات'),
-    (Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'المزيد'),
+    (Icons.credit_card_rounded, Icons.credit_card_outlined, 'عثمان باي'),
   ];
   // Nav slot -> page index inside the IndexedStack (cart stays at 2 and is
   // reached from the floating cart bar; the offers page stays at 5 but has

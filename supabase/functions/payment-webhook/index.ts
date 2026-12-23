@@ -206,13 +206,36 @@ async function handleCardToken(token: Record<string, any>) {
     return json({ ok: true, stored: false });
   }
 
-  const { error } = await admin.from("saved_cards").upsert({
+  // The first card a customer saves becomes the primary one; a card that is
+  // already stored keeps whatever it was, including being primary.
+  const { data: existing } = await admin
+    .from("saved_cards")
+    .select("id")
+    .eq("token", value)
+    .maybeSingle();
+
+  let primary = false;
+  if (!existing) {
+    const { count } = await admin
+      .from("saved_cards")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", order.user_id);
+    primary = (count ?? 0) === 0;
+  }
+
+  const row: Record<string, unknown> = {
     user_id: order.user_id,
     token: value,
     masked_pan: token?.masked_pan ?? null,
     brand: token?.card_subtype ?? null,
+    expiry_month: token?.expiry_month ?? null,
+    expiry_year: token?.expiry_year ?? null,
     order_id: order.id,
-  }, { onConflict: "token" });
+  };
+  if (!existing) row["is_primary"] = primary;
+
+  const { error } = await admin.from("saved_cards")
+    .upsert(row, { onConflict: "token" });
 
   if (error) {
     console.error("storing the saved card failed", error.message);

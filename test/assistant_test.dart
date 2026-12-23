@@ -2,6 +2,7 @@ import 'pump_helper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:osman_market/pages/osman_pay_page.dart';
 import 'package:local_auth_platform_interface/local_auth_platform_interface.dart';
 import 'package:osman_market/main.dart';
 import 'package:osman_market/services/storage_service.dart';
@@ -45,10 +46,22 @@ void main() {
     await tester.tap(quickLogin);
     await tester.settleFor();
 
-    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
+    // «اسأل عثمان» lives on the account page, which عثمان باي opens from its
+    // own tab now that «المزيد» gave the slot away.
+    await tester.tap(find.byIcon(Icons.credit_card_outlined));
+    await tester.settleFor();
+    await tester.scrollUntilVisible(find.text('حسابي وبياناتي'), 250,
+        scrollable: find
+            .descendant(
+              of: find.byType(OsmanPayPage),
+              matching: find.byType(Scrollable),
+            )
+            .first);
+    await tester.settleFor();
+    await tester.tap(find.text('حسابي وبياناتي'));
     await tester.settleFor();
     await tester.scrollUntilVisible(find.text('اسأل عثمان'), 200,
-        scrollable: find.byType(Scrollable).first);
+        scrollable: find.byType(Scrollable).last);
     await tester.settleFor();
     await tester.tap(find.text('اسأل عثمان'));
     await tester.settleFor();
