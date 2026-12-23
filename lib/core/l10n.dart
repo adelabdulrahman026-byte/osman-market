@@ -1792,6 +1792,7 @@ const Map<String, List<String>> kStrings = {
     'Delivery differs by your area',
     'La livraison dépend de votre quartier',
   ],
+  'home.noResultsShort': ['مفيش نتائج', 'No results', 'Aucun résultat'],
   'home.retry': ['إعادة المحاولة', 'Try again', 'Réessayer'],
   'home.specialOffers': ['عروض خاصة', 'Special offers', 'Offres spéciales'],
   'home.seeAll': ['عرض الكل', 'See all', 'Tout voir'],
@@ -1816,7 +1817,6 @@ const Map<String, List<String>> kStrings = {
     'The products exactly as we have them',
     'Les produits tels quels',
   ],
-  'home.noResults': ['مفيش نتائج', 'No results', 'Aucun résultat'],
   'home.tryOtherWord': [
     'جرّب كلمة تانية أو اختار من الأقسام',
     'Try another word or pick from the sections',

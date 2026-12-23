@@ -822,7 +822,7 @@ class _HomePageState extends State<HomePage> {
       SliverToBoxAdapter(
         child: SectionHeader(
           title: results.isEmpty
-              ? tr('home.noResults')
+              ? tr('home.noResultsShort')
               : tr('home.searchResults',
                   vars: {'count': state.searchTotal ?? results.length}),
           subtitle:
