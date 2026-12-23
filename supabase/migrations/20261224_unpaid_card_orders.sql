@@ -188,3 +188,22 @@ update public.orders
    and coalesce(payment_state, 'none') = 'none'
    and coalesce(merchant_confirmed, false) = false
    and created_at < now() - interval '15 minutes';
+
+-- ── 6. an unpaid order must not ring the market's phone ─────────────────────
+-- Hiding the row is not enough: push_new_order fired on every insert with no
+-- condition, so an order still waiting for its money would still push «طلب
+-- جديد» to the merchant and sit in the bell. The insert push now skips
+-- awaitingPayment, and a second trigger pushes the same notification the
+-- moment the order is released to awaitingMerchant, so a paid card order still
+-- alerts exactly once, just when the money lands.
+drop trigger if exists push_new_order_after_insert on public.orders;
+create trigger push_new_order_after_insert
+  after insert on public.orders
+  for each row when (new.status <> 'awaitingPayment')
+  execute function public.push_new_order();
+
+drop trigger if exists push_new_order_on_release on public.orders;
+create trigger push_new_order_on_release
+  after update on public.orders
+  for each row when (old.status = 'awaitingPayment' and new.status = 'awaitingMerchant')
+  execute function public.push_new_order();

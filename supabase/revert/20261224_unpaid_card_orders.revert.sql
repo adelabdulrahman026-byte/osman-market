@@ -42,3 +42,10 @@ update public.orders set status = 'awaitingMerchant' where status = 'awaitingPay
 alter table public.orders drop constraint if exists orders_status_check;
 alter table public.orders add constraint orders_status_check
   check (status in ('awaitingMerchant','confirmed','preparing','onTheWay','delivered','cancelled'));
+
+-- 5. the push triggers, back to the single unconditional one
+drop trigger if exists push_new_order_on_release on public.orders;
+drop trigger if exists push_new_order_after_insert on public.orders;
+create trigger push_new_order_after_insert
+  after insert on public.orders
+  for each row execute function public.push_new_order();
