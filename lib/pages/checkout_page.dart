@@ -1207,25 +1207,25 @@ class _AddressSheetState extends State<_AddressSheet> {
                       controller: _floor,
                       decoration:
                           InputDecoration(labelText: tr('checkout.floor')))),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                   child: TextField(
                       controller: _apartment,
                       decoration:
-                          const InputDecoration(labelText: 'رقم الشقة')))
+                          InputDecoration(labelText: tr('checkout.apartment'))))
             ]),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             TextField(
                 controller: _notes,
                 maxLines: 2,
-                decoration: const InputDecoration(
-                    labelText: 'ملاحظات الوصول (اختياري)')),
-            const SizedBox(height: 12),
+                decoration:
+                    InputDecoration(labelText: tr('checkout.arrivalNotes'))),
+            SizedBox(height: 12),
             OutlinedButton.icon(
-                icon: const Icon(Icons.map_outlined),
+                icon: Icon(Icons.map_outlined),
                 label: Text(_pin == null
-                    ? 'حدد مكان الاستلام على الخريطة'
-                    : 'تغيير مكان الاستلام على الخريطة'),
+                    ? tr('checkout.pickOnMap')
+                    : tr('checkout.changeOnMap')),
                 onPressed: () async {
                   final point = await Navigator.push<GeoPoint>(
                       context,
@@ -1238,18 +1238,18 @@ class _AddressSheetState extends State<_AddressSheet> {
                               zones: widget.zones)));
                   if (point != null && mounted) setState(() => _pin = point);
                 }),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             PrimaryButton(
-              label: 'حفظ العنوان',
+              label: tr('checkout.saveAddress'),
               icon: Icons.check_rounded,
               onTap: () {
                 // The phone goes through the same check the rest of the app
                 // uses, so an eleven-digit string that is not a mobile number
                 // cannot reach an order.
                 final problem = _pin == null
-                    ? 'حدد نقطة على الخريطة'
+                    ? tr('checkout.needPin')
                     : _details.text.trim().isEmpty
-                        ? 'اكتب تفاصيل العنوان'
+                        ? tr('checkout.needDetails')
                         : validateReceiverPhone(
                             receiver: _receiver.text,
                             phone: _phone.text,
@@ -1268,7 +1268,7 @@ class _AddressSheetState extends State<_AddressSheet> {
                     floor: _floor.text.trim(),
                     notes: _notes.text.trim(),
                     label: _label.text.trim().isEmpty
-                        ? 'البيت'
+                        ? tr('checkout.home')
                         : _label.text.trim(),
                     details: _details.text.trim(),
                     zoneName: widget.address.zoneName,
@@ -1306,8 +1306,8 @@ class _PriceChangeSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SheetHeader(
-              title: 'الأسعار اتغيرت',
-              subtitle: 'موقع الماركت بقى بسعر تاني',
+              title: tr('checkout.pricesChanged'),
+              subtitle: tr('checkout.pricesChangedSub'),
               icon: Icons.sync_rounded,
               onClose: () => Navigator.pop(context, false),
             ),
@@ -1359,11 +1359,11 @@ class _PriceChangeSheet extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Row(
               children: [
-                const Text(
-                  'الإجمالي الجديد',
+                Text(
+                  tr('checkout.newTotal'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -1381,17 +1381,17 @@ class _PriceChangeSheet extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             PrimaryButton(
-              label: 'موافق على السعر الجديد',
+              label: tr('checkout.acceptPrice'),
               icon: Icons.check_rounded,
               onTap: () => Navigator.pop(context, true),
             ),
             Center(
               child: TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text(
-                  'تعديل السلة',
+                child: Text(
+                  tr('checkout.editCart'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -1423,12 +1423,12 @@ class _UnverifiedPriceSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SheetHeader(
-              title: 'مقدرناش نتأكد من الأسعار',
-              subtitle: 'موقع الماركت مش بيرد دلوقتي',
+              title: tr('checkout.pricesUnknown'),
+              subtitle: tr('checkout.pricesUnknownSub'),
               icon: Icons.wifi_off_rounded,
               onClose: () => Navigator.pop(context, false),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -1437,8 +1437,8 @@ class _UnverifiedPriceSheet extends StatelessWidget {
                 border: Border.all(color: kRose.withValues(alpha: .3)),
               ),
               child: Text(
-                'مش قادرين نطابق سعر ${names.join('، ')} مع موقع الماركت دلوقتي. '
-                'لو كمّلت، الطلب هيتسجل بسعر الكتالوج والتاجر هو اللي بيأكد الطلب.',
+                tr('checkout.pricesUnknownBody',
+                    vars: {'names': names.join('، ')}),
                 style: const TextStyle(
                   fontSize: 11.5,
                   height: 1.6,
@@ -1447,17 +1447,17 @@ class _UnverifiedPriceSheet extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             PrimaryButton(
-              label: 'كمّل بسعر الكتالوج',
+              label: tr('checkout.continueCatalogue'),
               icon: Icons.arrow_forward_rounded,
               onTap: () => Navigator.pop(context, true),
             ),
             Center(
               child: TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text(
-                  'رجوع',
+                child: Text(
+                  tr('common.back'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -1691,7 +1691,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   Future<void> _biometric() async {
     setState(() => _error = null);
     final result = await BiometricService.instance.authenticate(
-      reason: 'أكد دفع ${egp(widget.amount)} في عثمان ماركت',
+      reason:
+          tr('checkout.biometricReason', vars: {'amount': egp(widget.amount)}),
     );
     if (!mounted) return;
     switch (result) {
@@ -1700,14 +1701,14 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       case BiometricOutcome.unavailable:
         setState(() => _showPin = true);
       case BiometricOutcome.canceled:
-        setState(() => _error = 'تم إلغاء التأكيد. جرّب تاني.');
+        setState(() => _error = tr('checkout.confirmCancelled'));
       case BiometricOutcome.lockedOut:
         setState(() {
           _showPin = true;
-          _error = 'البصمة مقفولة مؤقتًا. استخدم الرقم السري.';
+          _error = tr('checkout.fingerprintLocked');
         });
       case BiometricOutcome.failed:
-        setState(() => _error = 'البصمة مش متطابقة. جرّب تاني أو استخدم PIN.');
+        setState(() => _error = tr('checkout.fingerprintFailed'));
     }
   }
 
@@ -1717,7 +1718,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       _pin.text,
       state.profile?.pinHash,
     )) {
-      setState(() => _error = 'الرقم السري غلط');
+      setState(() => _error = tr('checkout.pinWrong'));
       return;
     }
     await _place();
@@ -1746,14 +1747,13 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           .timeout(const Duration(seconds: 60));
     } catch (_) {
       order = null;
-      state.paymentError =
-          'الطلب اتأخر عن الرد. متقلقش، متكررش الطلب، جرّب تاني بعد شوية.';
+      state.paymentError = tr('checkout.orderTimedOut');
     }
     if (!mounted) return;
     if (order == null) {
       setState(() {
         _loading = false;
-        _error = state.paymentError ?? 'مقدرناش نكمل العملية. جرّب تاني.';
+        _error = state.paymentError ?? tr('checkout.cannotFinish');
       });
       return;
     }
@@ -1789,7 +1789,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SheetHeader(
-              title: 'تأكيد الدفع',
+              title: tr('checkout.confirmPayment'),
               subtitle: widget.method.label,
               icon: Icons.lock_rounded,
               onClose: _loading ? null : () => Navigator.pop(context),
@@ -1807,11 +1807,11 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                       letterSpacing: -.8,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     online
                         ? PaymentCopy.sheetAmountNote
-                        : 'تدفع كاش عند الاستلام',
+                        : tr('checkout.payCash'),
                     style: TextStyle(
                       fontSize: 11,
                       color: online ? kAmber : kBlue,
@@ -1838,12 +1838,12 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                     color: online ? kAmber : kBlue,
                     size: 19,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       online
-                          ? 'فلوسك محجوزة بأمان ومش هتتخصم إلا بعد ما المتجر يأكد طلبك.'
-                          : 'هنبلغ المتجر يجهز طلبك، وهتدفع للمندوب عند الباب.',
+                          ? tr('checkout.moneyHeld')
+                          : tr('checkout.cashAtDoor'),
                       style: const TextStyle(
                         fontSize: 10,
                         height: 1.6,
@@ -1855,12 +1855,12 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 ],
               ),
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: 20),
             if (_checking)
-              const Center(child: CircularProgressIndicator())
+              Center(child: CircularProgressIndicator())
             else if (_showPin) ...[
-              const Text(
-                'أدخل الرقم السري',
+              Text(
+                tr('checkout.enterPin'),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
@@ -1896,19 +1896,19 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 onSubmitted: (_) => _pinConfirm(),
               ),
               if (AppConfig.isDemo)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6),
                   child: Text(
-                    'وضع التجربة: الرقم السري ${AppConfig.demoPin}',
+                    tr('checkout.demoPin', vars: {'pin': AppConfig.demoPin}),
                     style: TextStyle(
                       fontSize: 9,
                       color: kMuted,
                     ),
                   ),
                 ),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               PrimaryButton(
-                label: 'تأكيد الدفع',
+                label: tr('checkout.confirmPayment'),
                 icon: Icons.check_rounded,
                 loading: _loading,
                 onTap: _pinConfirm,
@@ -1919,8 +1919,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                     onPressed: _loading
                         ? null
                         : () => setState(() => _showPin = false),
-                    child: const Text(
-                      'استخدم البصمة بدلًا من كده',
+                    child: Text(
+                      tr('checkout.useFingerprint'),
                       style: TextStyle(fontSize: 11),
                     ),
                   ),
@@ -1953,20 +1953,21 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              const Center(
+              SizedBox(height: 12),
+              Center(
                 child: Text(
-                  'المس البصمة لتأكيد الدفع',
+                  tr('checkout.touchFingerprint'),
                   style: TextStyle(
                     fontSize: 10.5,
                     color: kMuted,
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               PrimaryButton(
-                label:
-                    _loading ? 'بنتأكد من الدفع...' : 'تأكيد بالبصمة / Face ID',
+                label: _loading
+                    ? tr('checkout.checkingPayment')
+                    : tr('checkout.confirmBiometric'),
                 icon: Icons.fingerprint_rounded,
                 loading: _loading,
                 onTap: _biometric,
@@ -1975,8 +1976,8 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 child: TextButton(
                   onPressed:
                       _loading ? null : () => setState(() => _showPin = true),
-                  child: const Text(
-                    'استخدم الرقم السري',
+                  child: Text(
+                    tr('checkout.usePin'),
                     style: TextStyle(fontSize: 11),
                   ),
                 ),
@@ -2002,16 +2003,16 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 ),
               ),
             ],
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: const [
-                Icon(Icons.lock_outline_rounded, size: 12, color: kMuted),
-                SizedBox(width: 4),
+              children: [
+                const Icon(Icons.lock_outline_rounded, size: 12, color: kMuted),
+                const SizedBox(width: 4),
                 Flexible(
                   child: Text(
-                    'اتأكد بالبصمة أو Face ID أو رقمك السري',
-                    style: TextStyle(fontSize: 8.5, color: kMuted),
+                    tr('checkout.confirmHint'),
+                    style: const TextStyle(fontSize: 8.5, color: kMuted),
                   ),
                 ),
               ],
@@ -2063,18 +2064,18 @@ class OrderSuccessSheet extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'تم استلام طلبك',
+            SizedBox(height: 16),
+            Text(
+              tr('checkout.orderReceived'),
               style: TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.w900,
                 color: kInk,
               ),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
-              'طلب رقم ${order.code}',
+              tr('checkout.orderNumber', vars: {'code': order.code}),
               style: const TextStyle(fontSize: 11, color: kMuted),
             ),
             const SizedBox(height: 18),
@@ -2096,25 +2097,25 @@ class OrderSuccessSheet extends StatelessWidget {
                     color: kAmber,
                     size: 20,
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'بانتظار تأكيد المتجر',
+                        Text(
+                          tr('checkout.awaitingShop'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w900,
                             color: Color(0xFF8A5A00),
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        SizedBox(height: 3),
                         Text(
                           online
                               ? PaymentCopy.successNote(egp(order.total))
-                              : 'هنبلغ المتجر يجهز طلبك. الدفع ${egp(order.total)} '
-                                  'كاش عند الاستلام.',
+                              : tr('checkout.cashOrderBody',
+                                  vars: {'total': egp(order.total)}),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -2139,8 +2140,8 @@ class OrderSuccessSheet extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    const Text(
-                      'كود فوري',
+                    Text(
+                      tr('checkout.instapay'),
                       style: TextStyle(fontSize: 10, color: kMuted),
                     ),
                     Text(
@@ -2152,8 +2153,8 @@ class OrderSuccessSheet extends StatelessWidget {
                         color: kBlue,
                       ),
                     ),
-                    const Text(
-                      'افتح كود فوري خلال ٢٠ دقيقة',
+                    Text(
+                      tr('checkout.instapayHint'),
                       style: TextStyle(fontSize: 9, color: kMuted),
                     ),
                   ],
@@ -2161,9 +2162,9 @@ class OrderSuccessSheet extends StatelessWidget {
               ),
             ],
             if (order.paymentPageUrl != null) ...[
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               PrimaryButton(
-                label: 'أكمل الدفع أونلاين',
+                label: tr('checkout.payOnline'),
                 icon: Icons.lock_rounded,
                 gradient: kMintGradient,
                 onTap: () async {
@@ -2179,17 +2180,17 @@ class OrderSuccessSheet extends StatelessWidget {
                 },
               ),
             ],
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             PrimaryButton(
-              label: 'تتبع الطلب',
+              label: tr('checkout.trackOrder'),
               icon: Icons.local_shipping_rounded,
               onTap: () => Navigator.pop(context),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text(
-                'متابعة التسوق',
+              child: Text(
+                tr('checkout.keepShopping'),
                 style: TextStyle(fontSize: 11, color: kMuted),
               ),
             ),

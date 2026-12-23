@@ -1022,13 +1022,21 @@ const Map<String, List<String>> kStrings = {
     'If you have a code from an offer or a campaign',
     'Si vous avez un code d\'une offre ou d\'une campagne',
   ],
-  'checkout.promoFieldHint': ['اكتب الكود هنا', 'Type the code here', 'Saisissez le code ici'],
+  'checkout.promoFieldHint': [
+    'اكتب الكود هنا',
+    'Type the code here',
+    'Saisissez le code ici'
+  ],
   'checkout.checkingCode': [
     'بنتأكد من الكود…',
     'Checking the code…',
     'Vérification du code…',
   ],
-  'checkout.codeRejected': ['الكود مش مقبول', 'The code is not accepted', 'Le code est refusé'],
+  'checkout.codeRejected': [
+    'الكود مش مقبول',
+    'The code is not accepted',
+    'Le code est refusé'
+  ],
   'checkout.summary': ['ملخص الطلب', 'Order summary', 'Récapitulatif'],
   'checkout.lineItem': ['{name} × {qty}', '{name} × {qty}', '{name} × {qty}'],
   'checkout.moreItems': [
@@ -1064,14 +1072,22 @@ const Map<String, List<String>> kStrings = {
     'Pick the address we deliver to',
     'Choisissez l\'adresse de livraison',
   ],
-  'checkout.addNewAddress': ['أضف عنوان جديد', 'Add a new address', 'Ajouter une adresse'],
+  'checkout.addNewAddress': [
+    'أضف عنوان جديد',
+    'Add a new address',
+    'Ajouter une adresse'
+  ],
   'checkout.addressWord': ['عنوان', 'Address', 'Adresse'],
   'checkout.confirmDetails': [
     'أكد بياناتك قبل الدفع',
     'Check your details before paying',
     'Vérifiez vos informations avant de payer',
   ],
-  'checkout.recipientName': ['اسم المستلم', 'Recipient name', 'Nom du destinataire'],
+  'checkout.recipientName': [
+    'اسم المستلم',
+    'Recipient name',
+    'Nom du destinataire'
+  ],
   'checkout.addressLabel': [
     'اسم العنوان (البيت / الشغل)',
     'Label (home / work)',
@@ -1084,6 +1100,207 @@ const Map<String, List<String>> kStrings = {
   ],
   'checkout.building': ['رقم العمارة', 'Building number', 'Numéro d\'immeuble'],
   'checkout.floor': ['الدور', 'Floor', 'Étage'],
+  'checkout.apartment': ['رقم الشقة', 'Apartment', 'Appartement'],
+  'checkout.arrivalNotes': [
+    'ملاحظات الوصول (اختياري)',
+    'Arrival notes (optional)',
+    'Notes d\'accès (facultatif)',
+  ],
+  'checkout.pickOnMap': [
+    'حدد مكان الاستلام على الخريطة',
+    'Set the pickup place on the map',
+    'Choisir le lieu sur la carte',
+  ],
+  'checkout.changeOnMap': [
+    'تغيير مكان الاستلام على الخريطة',
+    'Change the pickup place on the map',
+    'Changer le lieu sur la carte',
+  ],
+  'checkout.saveAddress': [
+    'حفظ العنوان',
+    'Save the address',
+    'Enregistrer l\'adresse'
+  ],
+  'checkout.needPin': [
+    'حدد نقطة على الخريطة',
+    'Set a point on the map',
+    'Choisissez un point sur la carte'
+  ],
+  'checkout.needDetails': [
+    'اكتب تفاصيل العنوان',
+    'Write the address details',
+    'Écrivez les détails de l\'adresse',
+  ],
+  'checkout.home': ['البيت', 'Home', 'Maison'],
+  'checkout.pricesChanged': [
+    'الأسعار اتغيرت',
+    'The prices changed',
+    'Les prix ont changé'
+  ],
+  'checkout.pricesChangedSub': [
+    'موقع الماركت بقى بسعر تاني',
+    'The market site now shows another price',
+    'Le site affiche un autre prix',
+  ],
+  'checkout.newTotal': ['الإجمالي الجديد', 'The new total', 'Le nouveau total'],
+  'checkout.acceptPrice': [
+    'موافق على السعر الجديد',
+    'I accept the new price',
+    'J\'accepte le nouveau prix',
+  ],
+  'checkout.editCart': ['تعديل السلة', 'Edit the cart', 'Modifier le panier'],
+  'checkout.pricesUnknown': [
+    'مقدرناش نتأكد من الأسعار',
+    'We could not confirm the prices',
+    'Impossible de confirmer les prix',
+  ],
+  'checkout.pricesUnknownSub': [
+    'موقع الماركت مش بيرد دلوقتي',
+    'The market site is not answering right now',
+    'Le site ne répond pas pour le moment',
+  ],
+  'checkout.pricesUnknownBody': [
+    'مش قادرين نطابق سعر {names} مع موقع الماركت دلوقتي. لو كمّلت، الطلب هيتسجل بسعر الكتالوج والتاجر هو اللي بيأكد الطلب.',
+    'We cannot match the price of {names} with the market site right now. If you go on, the order is recorded at the catalogue price and the shop confirms it.',
+    'Impossible de comparer le prix de {names} avec le site. Si vous continuez, la commande est enregistrée au prix du catalogue et la boutique la confirme.',
+  ],
+  'checkout.continueCatalogue': [
+    'كمّل بسعر الكتالوج',
+    'Continue at the catalogue price',
+    'Continuer au prix du catalogue',
+  ],
+  'checkout.biometricReason': [
+    'أكد دفع {amount} في عثمان ماركت',
+    'Confirm the payment of {amount} at Osman Market',
+    'Confirmez le paiement de {amount} chez Osman Market',
+  ],
+  'checkout.confirmCancelled': [
+    'تم إلغاء التأكيد. جرّب تاني.',
+    'The confirmation was cancelled. Try again.',
+    'Confirmation annulée. Réessayez.',
+  ],
+  'checkout.fingerprintLocked': [
+    'البصمة مقفولة مؤقتًا. استخدم الرقم السري.',
+    'The fingerprint is locked for now. Use the PIN.',
+    'Empreinte bloquée. Utilisez le code.',
+  ],
+  'checkout.fingerprintFailed': [
+    'البصمة مش متطابقة. جرّب تاني أو استخدم PIN.',
+    'The fingerprint did not match. Try again or use the PIN.',
+    'Empreinte incorrecte. Réessayez ou utilisez le code.',
+  ],
+  'checkout.pinWrong': [
+    'الرقم السري غلط',
+    'The PIN is wrong',
+    'Code incorrect'
+  ],
+  'checkout.orderTimedOut': [
+    'الطلب اتأخر عن الرد. متقلقش، متكررش الطلب، جرّب تاني بعد شوية.',
+    'The order took too long to answer. Do not worry, do not order again, try again in a moment.',
+    'La commande a mis trop de temps. Ne recommencez pas, réessayez dans un instant.',
+  ],
+  'checkout.cannotFinish': [
+    'مقدرناش نكمل العملية. جرّب تاني.',
+    'We could not finish. Try again.',
+    'Nous n\'avons pas pu terminer. Réessayez.',
+  ],
+  'checkout.confirmPayment': [
+    'تأكيد الدفع',
+    'Confirm the payment',
+    'Confirmer le paiement'
+  ],
+  'checkout.payCash': [
+    'تدفع كاش عند الاستلام',
+    'You pay cash on delivery',
+    'Vous payez en espèces'
+  ],
+  'checkout.moneyHeld': [
+    'فلوسك محجوزة بأمان ومش هتتخصم إلا بعد ما المتجر يأكد طلبك.',
+    'Your money is held safely and is only taken once the shop confirms your order.',
+    'Votre argent est retenu en sécurité et n\'est débité qu\'après confirmation.',
+  ],
+  'checkout.cashAtDoor': [
+    'هنبلغ المتجر يجهز طلبك، وهتدفع للمندوب عند الباب.',
+    'We tell the shop to prepare your order, and you pay the driver at the door.',
+    'Nous prévenons la boutique, et vous payez le livreur à la porte.',
+  ],
+  'checkout.enterPin': [
+    'أدخل الرقم السري',
+    'Enter the PIN',
+    'Saisissez le code'
+  ],
+  'checkout.demoPin': [
+    'وضع التجربة: الرقم السري {pin}',
+    'Demo mode: the PIN is {pin}',
+    'Mode démo : le code est {pin}',
+  ],
+  'checkout.useFingerprint': [
+    'استخدم البصمة بدلًا من كده',
+    'Use the fingerprint instead',
+    'Utiliser l\'empreinte à la place',
+  ],
+  'checkout.touchFingerprint': [
+    'المس البصمة لتأكيد الدفع',
+    'Touch the fingerprint to confirm the payment',
+    'Touchez l\'empreinte pour confirmer',
+  ],
+  'checkout.checkingPayment': [
+    'بنتأكد من الدفع...',
+    'Confirming the payment…',
+    'Confirmation du paiement…',
+  ],
+  'checkout.confirmBiometric': [
+    'تأكيد بالبصمة / Face ID',
+    'Confirm with the fingerprint / Face ID',
+    'Confirmer par empreinte / Face ID',
+  ],
+  'checkout.usePin': ['استخدم الرقم السري', 'Use the PIN', 'Utiliser le code'],
+  'checkout.confirmHint': [
+    'اتأكد بالبصمة أو Face ID أو رقمك السري',
+    'Confirm with the fingerprint, Face ID, or your PIN',
+    'Confirmez par empreinte, Face ID ou votre code',
+  ],
+  'checkout.orderReceived': [
+    'تم استلام طلبك',
+    'Your order is received',
+    'Votre commande est reçue',
+  ],
+  'checkout.orderNumber': [
+    'طلب رقم {code}',
+    'Order number {code}',
+    'Commande numéro {code}'
+  ],
+  'checkout.awaitingShop': [
+    'بانتظار تأكيد المتجر',
+    'Waiting for the shop to confirm',
+    'En attente de la boutique',
+  ],
+  'checkout.cashOrderBody': [
+    'هنبلغ المتجر يجهز طلبك. الدفع {total} كاش عند الاستلام.',
+    'We tell the shop to prepare your order. You pay {total} in cash on delivery.',
+    'Nous prévenons la boutique. Vous payez {total} en espèces à la livraison.',
+  ],
+  'checkout.instapay': ['كود فوري', 'Fawry code', 'Code Fawry'],
+  'checkout.instapayHint': [
+    'افتح كود فوري خلال ٢٠ دقيقة',
+    'Open the Fawry code within 20 minutes',
+    'Ouvrez le code Fawry sous 20 minutes',
+  ],
+  'checkout.payOnline': [
+    'أكمل الدفع أونلاين',
+    'Finish the payment online',
+    'Terminer le paiement en ligne'
+  ],
+  'checkout.trackOrder': [
+    'تتبع الطلب',
+    'Track the order',
+    'Suivre la commande'
+  ],
+  'checkout.keepShopping': [
+    'متابعة التسوق',
+    'Keep shopping',
+    'Continuer les achats'
+  ],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',
