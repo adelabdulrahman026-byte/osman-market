@@ -2967,7 +2967,9 @@ class AppState extends ChangeNotifier {
     final ranked = await supabase.rpcRows('search_products', {
       'q': query,
       'lang': LanguageController.instance.lang.code,
-      'max_rows': 8,
+      // The assistant shows three, but a tie on score is common, so ask for
+      // enough rows that the shorter, plainer name is among them.
+      'max_rows': 50,
     });
     if (ranked == null || ranked.isEmpty) return const [];
     final ids = [

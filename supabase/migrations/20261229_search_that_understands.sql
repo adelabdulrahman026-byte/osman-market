@@ -182,7 +182,7 @@ begin
                           where c.norm like '%' || k || '%'), 0)
              + coalesce((
                  select max(case when length(k) >= 3
-                                 then public.letter_overlap(k, b.word) * 45
+                                 then public.letter_overlap(k, b.word) * 60
                                  else 0 end)
                    from unnest(keep) k
                    cross join lateral (
@@ -194,11 +194,23 @@ begin
                ), 0)
            )::numeric as score
       from candidates c
+  ), top as (
+    select max(score) as best from scored
   )
   select s.id, s.name, s.display_name, s.score
-    from scored s
+    from scored s, top t
+   -- Half the best score keeps the row he meant and drops the noise the
+   -- letter comparison lets in: «روابي» should answer with the ghee, not with
+   -- every name that shares three letters with it.
    where s.score >= 45
-   order by s.score desc, s.stock desc, s.name
+     and s.score >= coalesce(t.best, 0) * 0.5
+   -- Equal scores are the common case (every ghee ties on «سنمه»), so the
+   -- shorter name wins: it is the plain product, not the one carrying four
+   -- extra words.
+   order by s.score desc,
+            length(coalesce(s.display_name, s.name)) asc,
+            s.stock desc,
+            s.name
    limit greatest(1, least(coalesce(max_rows, 20), 50));
 end;
 $$;
