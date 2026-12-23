@@ -16,7 +16,8 @@
 // (sent as special_reference when the intention was created). Nothing else in
 // the payload is trusted to identify the order.
 import { adminClient, corsHeaders, json } from "../_shared/utils.ts";
-import { verifyPaymobHmac } from "../_shared/paymob.ts";
+import { verifyCardTokenHmac, verifyPaymobHmac } from "../_shared/paymob.ts";
+import { round2, splitRefund } from "../_shared/refunds.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -27,6 +28,19 @@ Deno.serve(async (req) => {
     body = await req.json();
   } catch {
     return json({ error: "invalid_json" }, 400);
+  }
+
+  // A saved card arrives as its own callback, with its own signature. It is
+  // not a payment: it only tells us the token to charge later, for the
+  // difference the market finds after weighing.
+  if (body?.type === "TOKEN" && body?.obj) {
+    const tokenUrl = new URL(req.url);
+    const tokenHmac = tokenUrl.searchParams.get("hmac") ?? String(body.hmac ?? "");
+    if (!(await verifyCardTokenHmac(body.obj, tokenHmac))) {
+      console.error("paymob card-token callback with bad hmac rejected");
+      return json({ error: "bad_hmac" }, 401);
+    }
+    return await handleCardToken(body.obj);
   }
 
   if (body?.type !== "TRANSACTION" || !body?.obj) {
@@ -97,23 +111,11 @@ async function handlePaymobTransaction(tx: Record<string, any>) {
   }
 
   // ── Money back ───────────────────────────────────────────────────────────
+  // A refund of the difference is not the end of the order: it is a partial
+  // refund on an order that stays paid. Only a refund that covers the whole
+  // charge moves the order to refunded.
   if (isVoided || isRefunded) {
-    if (order.payment_state !== "refunded") {
-      await admin.from("orders").update({ payment_state: "refunded" })
-        .eq("id", order.id);
-      await admin.from("payments").update({
-        state: "voided",
-        voided_at: now,
-      }).eq("order_id", order.id).neq("state", "voided");
-      await admin.from("notifications").insert({
-        user_id: order.user_id,
-        title: "اتلغى الدفع",
-        body: `تم إرجاع مبلغ طلب ${order.code}.`,
-        kind: "payment",
-        order_id: order.id,
-      });
-    }
-    return json({ ok: true, state: "refunded" });
+    return await handleMoneyBack(admin, order, tx, { isVoided, now, txId });
   }
 
   // ── A hold, not a payment (auth-only integration) ────────────────────────
@@ -164,4 +166,173 @@ async function handlePaymobTransaction(tx: Record<string, any>) {
     });
   }
   return json({ ok: true, state: "failed" });
+}
+
+interface PaymentRowLite {
+  id: string;
+  amount: number | string | null;
+  state: string;
+  gateway_payload: Record<string, unknown> | null;
+}
+
+function refundsOf(row: PaymentRowLite): Array<Record<string, unknown>> {
+  const list = row.gateway_payload?.["refunds"];
+  return Array.isArray(list) ? (list as Array<Record<string, unknown>>) : [];
+}
+
+// A saved card, from PayMob's own token callback. It is not a payment: it only
+// gives us the token the difference charge will use later, on the customer's
+// account, once the market has weighed the order.
+async function handleCardToken(token: Record<string, any>) {
+  const admin = adminClient();
+  const value = String(token?.token ?? "");
+  if (!value) return json({ ok: true, ignored: true });
+
+  // order_id here is PayMob's own order id, which is what we keep as
+  // payment_reference when the intention is created.
+  const paymobOrderId = token?.order_id != null ? String(token.order_id) : null;
+  let order: { id: string; user_id: string } | null = null;
+  if (paymobOrderId) {
+    const { data } = await admin
+      .from("orders")
+      .select("id, user_id")
+      .eq("payment_reference", paymobOrderId)
+      .limit(1)
+      .maybeSingle();
+    order = (data as { id: string; user_id: string } | null) ?? null;
+  }
+  if (!order) {
+    console.error("card token for an order we do not know", paymobOrderId);
+    return json({ ok: true, stored: false });
+  }
+
+  const { error } = await admin.from("saved_cards").upsert({
+    user_id: order.user_id,
+    token: value,
+    masked_pan: token?.masked_pan ?? null,
+    brand: token?.card_subtype ?? null,
+    order_id: order.id,
+  }, { onConflict: "token" });
+
+  if (error) {
+    console.error("storing the saved card failed", error.message);
+    return json({ ok: true, stored: false });
+  }
+  return json({ ok: true, stored: true });
+}
+
+// Money going back. Two shapes:
+//   • a void releases a hold that never became a charge;
+//   • a refund returns some or all of a charge that was taken.
+// Only a refund that covers the whole charge makes the order refunded. A
+// smaller one — the price difference after weighing — leaves the order paid.
+async function handleMoneyBack(
+  admin: ReturnType<typeof adminClient>,
+  order: Record<string, any>,
+  tx: Record<string, any>,
+  flags: { isVoided: boolean; now: string; txId: string | null },
+) {
+  const { isVoided, now, txId } = flags;
+
+  const { data: paymentRows } = await admin
+    .from("payments")
+    .select("id, amount, state, gateway_payload")
+    .eq("order_id", order.id);
+  const rows = (paymentRows ?? []) as PaymentRowLite[];
+
+  // PayMob retries callbacks. A refund we have already written down is a repeat.
+  if (txId && rows.some((row) =>
+    refundsOf(row).some((r) => String(r?.["transaction_id"] ?? "") === txId)
+  )) {
+    return json({ ok: true, duplicate: true });
+  }
+
+  const capturedAmount = round2(
+    rows.filter((r) => r.state === "captured")
+      .reduce((sum, r) => sum + Number(r.amount ?? 0), 0),
+  );
+
+  // A void on a hold: nothing was ever charged, so there is no amount to weigh.
+  if (isVoided && capturedAmount <= 0) {
+    if (order.payment_state !== "refunded") {
+      await admin.from("orders").update({ payment_state: "refunded" })
+        .eq("id", order.id);
+      await admin.from("payments").update({ state: "voided", voided_at: now })
+        .eq("order_id", order.id).neq("state", "voided");
+      await admin.from("notifications").insert({
+        user_id: order.user_id,
+        title: "اتلغى الدفع",
+        body: `تم إرجاع مبلغ طلب ${order.code}.`,
+        kind: "payment",
+        order_id: order.id,
+      });
+    }
+    return json({ ok: true, state: "refunded" });
+  }
+
+  const charged = capturedAmount > 0
+    ? capturedAmount
+    : round2(Number(order.total ?? 0));
+  const refundAmount = tx?.amount_cents != null
+    ? round2(Number(tx.amount_cents) / 100)
+    : charged;
+  const split = splitRefund({
+    capturedAmount: charged,
+    alreadyRefunded: Number(order.refunded_amount ?? 0),
+    refundAmount,
+  });
+
+  if (split.over) {
+    console.error("refund larger than the charge", order.id, refundAmount, charged);
+    await admin.from("orders").update({
+      needs_review: true,
+      review_reason: "refund_exceeds_capture",
+    }).eq("id", order.id);
+    return json({ ok: true, state: "review" });
+  }
+
+  const latestCaptured = rows.find((r) => r.state === "captured") ?? null;
+  const entry = { transaction_id: txId, amount: split.amount, at: now };
+  if (latestCaptured) {
+    await admin.from("payments").update({
+      gateway_payload: {
+        ...(latestCaptured.gateway_payload ?? {}),
+        refunds: [...refundsOf(latestCaptured), entry],
+      },
+    }).eq("id", latestCaptured.id);
+  }
+
+  if (split.full) {
+    await admin.from("orders").update({
+      payment_state: "refunded",
+      refunded_amount: split.refunded,
+    }).eq("id", order.id);
+    await admin.from("payments").update({ state: "voided", voided_at: now })
+      .eq("order_id", order.id).neq("state", "voided");
+    await admin.from("notifications").insert({
+      user_id: order.user_id,
+      title: "اتلغى الدفع",
+      body: `تم إرجاع ${split.refunded} ج.م لطلب ${order.code}.`,
+      kind: "payment",
+      order_id: order.id,
+    });
+    return json({ ok: true, state: "refunded", refunded: split.refunded });
+  }
+
+  // Partial: the order stays paid, only the difference came back.
+  await admin.from("orders").update({ refunded_amount: split.refunded })
+    .eq("id", order.id);
+  await admin.from("notifications").insert({
+    user_id: order.user_id,
+    title: "رجّعنا فرق السعر",
+    body: `تم إرجاع ${split.amount} ج.م من طلب ${order.code} على نفس الكارت، `
+      + `والباقي ${split.remaining} ج.م مدفوع زي ما هو.`,
+    kind: "payment",
+    order_id: order.id,
+  });
+  return json({
+    ok: true,
+    state: "partially_refunded",
+    refunded: split.refunded,
+  });
 }

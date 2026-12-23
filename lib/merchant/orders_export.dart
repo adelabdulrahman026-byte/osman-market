@@ -45,6 +45,10 @@ Future<OrdersExportData?> fetchOrdersForExport({
       .select('id, code, created_at, status, subtotal, delivery_fee, '
           'discount, total, payment_method, payment_state, driver_name, '
           'address, zone_name')
+      // A card order whose money has not landed is not the market's business,
+      // and the sheet is the market's: it must not show an unpaid order as a
+      // row, and its totals must not count one.
+      .neq('status', 'awaitingPayment')
       .gte('created_at', from.toUtc().toIso8601String())
       .lte('created_at', to.toUtc().toIso8601String())
       .order('created_at', ascending: true);

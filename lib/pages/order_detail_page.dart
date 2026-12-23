@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../chat/chat_page.dart';
+import '../core/cancel_rules.dart';
 import '../core/format.dart';
 import '../core/weight.dart';
 import '../core/theme.dart';
@@ -1396,11 +1397,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           borderRadius: BorderRadius.circular(24),
         ),
         title: const Text('تلغي الطلب؟'),
-        content: Text(
-          order.paymentState == PaymentState.authorized
-              ? 'الحجز هيتحرر فورًا ومش هيتخصم منك أي مبلغ.'
-              : 'مش هتقدر ترجع الطلب بعد الإلغاء.',
-        ),
+        content: Text(cancelMoneyFor(order).body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -1415,9 +1412,22 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       ),
     );
     if (confirmed != true || !context.mounted) return;
-    await state.cancelOrder(order.id);
+    final money = cancelMoneyFor(order);
+    final done = await state.cancelOrder(order.id);
     if (!context.mounted) return;
-    _toast(context, 'تم إلغاء الطلب وتحرير المبلغ المحجوز');
+    if (done == null) {
+      // The money could not go back, so the order was left alone.
+      _toast(context, state.paymentError ?? 'مقدرناش نلغي الطلب. جرّب تاني.');
+      return;
+    }
+    _toast(
+      context,
+      money.refunds
+          ? 'اتلغى الطلب وبدأنا إرجاع المبلغ على الكارت'
+          : money.releases
+              ? 'اتلغى الطلب وتحرر المبلغ المحجوز'
+              : 'اتلغى الطلب',
+    );
   }
 
   void _toast(BuildContext context, String message) {

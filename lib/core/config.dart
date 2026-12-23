@@ -62,6 +62,13 @@ class AppConfig {
     defaultValue: 'payment-capture',
   );
 
+  /// Cancelling a paid order is a refund, and only the server may do it: the
+  /// app asks, the function refunds the card and answers with the amount.
+  static const String cancelOrderFunction = String.fromEnvironment(
+    'CANCEL_ORDER_FUNCTION',
+    defaultValue: 'customer-cancel-order',
+  );
+
   /// Where PayMob sends the browser when a payment attempt ends. The in-app
   /// checkout screen watches for this URL and closes itself when it appears.
   static String get paymentReturnUrl =>

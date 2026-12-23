@@ -47,6 +47,14 @@ verify_jwt = true
 [functions.payment-webhook]
 verify_jwt = false
 
+# The customer cancels their own order and the server refunds the card.
+[functions.customer-cancel-order]
+verify_jwt = true
+
+# The difference after weighing: a saved-card charge or a partial refund.
+[functions.payment-charge-difference]
+verify_jwt = true
+
 # PayMob sends the customer's browser here after paying: no session exists.
 [functions.payment-return]
 verify_jwt = false

@@ -3829,25 +3829,49 @@ class AppState extends ChangeNotifier {
         order.status == OrderStatus.cancelled) {
       return order;
     }
-    if (order.paymentState == PaymentState.authorized) {
+    var paymentState = order.paymentState;
+    var refunded = 0.0;
+    if (order.paymentMethod.isOnline &&
+        order.paymentState == PaymentState.captured) {
+      // The card was charged when the order was placed, so cancelling means
+      // the money goes back — and only the server may move it. If the refund
+      // fails the order stays exactly as it is: a paid order is never
+      // cancelled quietly with the customer's money still with us.
+      final result = await PaymentService.instance.cancelPaidOrder(order.id);
+      if (!result.ok) {
+        paymentError =
+            result.error ?? 'مقدرناش نرجّع المبلغ، فمش هنلغي الطلب دلوقتي.';
+        notifyListeners();
+        return null;
+      }
+      refunded = result.refunded;
+      paymentState = result.voided ||
+              refunded >= order.chargedAmount - 0.01
+          ? PaymentState.refunded
+          : order.paymentState;
+    } else if (order.paymentState == PaymentState.authorized) {
       await PaymentService.instance.voidHold(
         reference: order.paymentReference,
       );
+      paymentState = PaymentState.refunded;
     }
     final updated = order.copyWith(
       status: OrderStatus.cancelled,
-      paymentState: order.paymentState == PaymentState.authorized
-          ? PaymentState.refunded
-          : order.paymentState,
+      paymentState: paymentState,
+      refundedAmount: order.refundedAmount + refunded,
     );
     orders[index] = updated;
     _persistOrders();
     notifyListeners();
     pushNotification(
       title: 'تم إلغاء الطلب',
-      body: order.paymentMethod.isOnline
-          ? 'تم تحرير المبلغ المحجوز ${egp(order.total)} ولن يتم خصمه.'
-          : 'تم إلغاء الطلب ${order.code}.',
+      body: refunded > 0
+          ? 'اتلغى الطلب ورجعلك ${egp(refunded)} على الكارت. '
+              'البنك بياخد عادةً من ٥ لـ ٧ أيام عمل.'
+          : order.paymentMethod.isOnline &&
+                  order.paymentState == PaymentState.authorized
+              ? 'تم تحرير المبلغ المحجوز ${egp(order.total)} ولن يتم خصمه.'
+              : 'تم إلغاء الطلب ${order.code}.',
       kind: NotificationKind.order,
       orderId: order.id,
     );

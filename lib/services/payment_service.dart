@@ -42,6 +42,26 @@ class PaymentCapture {
   final String? error;
 }
 
+/// The answer to "cancel this order": the server cancels it and sends the
+/// money back, and tells us how much actually went back.
+class PaymentCancel {
+  const PaymentCancel({
+    required this.ok,
+    this.refunded = 0,
+    this.voided = false,
+    this.error,
+  });
+
+  final bool ok;
+
+  /// The amount returned to the card, in pounds. Zero when nothing was charged.
+  final double refunded;
+
+  /// A hold was released instead of a refund being issued.
+  final bool voided;
+  final String? error;
+}
+
 /// Two-phase payment service.
 ///
 /// 1. **authorize** — puts a hold on the customer's money. No deduction yet.
@@ -235,6 +255,35 @@ class PaymentService {
 
     await Future<void>.delayed(const Duration(milliseconds: 500));
     return const PaymentCapture(ok: true);
+  }
+
+  /// Cancels an order the customer already paid for, and returns the money.
+  ///
+  /// Only the server talks to the gateway: it knows the transaction, what has
+  /// already been refunded, and refuses to cancel when the refund fails. The
+  /// app never cancels a paid order on its own.
+  Future<PaymentCancel> cancelPaidOrder(String orderId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) {
+      // Demo build: nothing to refund, the order just cancels.
+      return const PaymentCancel(ok: true);
+    }
+    final response = await supabase.invokeKeepingErrors(
+      AppConfig.cancelOrderFunction,
+      {'order_id': orderId},
+    );
+    if (response == null) {
+      return const PaymentCancel(
+        ok: false,
+        error: 'مقدرناش نوصل للسيرفر، فمش هنلغي طلب مدفوع من غير ما نتأكد. جرّب تاني.',
+      );
+    }
+    return PaymentCancel(
+      ok: response['ok'] == true,
+      refunded: (response['refunded'] as num?)?.toDouble() ?? 0,
+      voided: response['voided'] == true,
+      error: response['error']?.toString(),
+    );
   }
 
   Future<void> voidHold({required String? reference}) async {

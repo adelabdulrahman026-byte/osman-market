@@ -854,6 +854,7 @@ class Order {
     this.isTestPayment = false,
     this.needsReview = false,
     this.reviewReason = '',
+    this.refundedAmount = 0,
   });
 
   final String id;
@@ -908,6 +909,15 @@ class Order {
   final bool needsReview;
   final String reviewReason;
 
+  /// How much of this order has already gone back to the customer's card. A
+  /// refund of the price difference is a partial refund: the order stays paid,
+  /// and this is the part that came back.
+  final double refundedAmount;
+
+  /// What is still charged on the order: the paid amount minus what came back.
+  double get chargedAmount =>
+      (total - refundedAmount).clamp(0, double.infinity).toDouble();
+
   final String? fawryCode;
   final String? promoCode;
   final String note;
@@ -960,6 +970,7 @@ class Order {
     bool? isTestPayment,
     bool? needsReview,
     String? reviewReason,
+    double? refundedAmount,
     PaymentState? paymentState,
     OrderStatus? status,
     bool? merchantConfirmed,
@@ -1007,6 +1018,7 @@ class Order {
         isTestPayment: isTestPayment ?? this.isTestPayment,
         needsReview: needsReview ?? this.needsReview,
         reviewReason: reviewReason ?? this.reviewReason,
+        refundedAmount: refundedAmount ?? this.refundedAmount,
         fawryCode: fawryCode ?? this.fawryCode,
         promoCode: promoCode ?? this.promoCode,
         note: note,
@@ -1198,6 +1210,7 @@ class Order {
       isTestPayment: json['is_test_payment'] as bool? ?? false,
       needsReview: json['needs_review'] as bool? ?? false,
       reviewReason: json['review_reason'] as String? ?? '',
+      refundedAmount: (json['refunded_amount'] as num?)?.toDouble() ?? 0,
       fawryCode: json['fawry_code'] as String?,
       promoCode: json['promo_code'] as String?,
       note: json['note'] as String? ?? '',

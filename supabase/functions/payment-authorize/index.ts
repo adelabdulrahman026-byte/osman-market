@@ -143,6 +143,9 @@ Deno.serve(async (req) => {
       customerPhone: profilePhone,
       customerName,
       functionsBaseUrl: functionsBase,
+      // Only once the owner's card integration has tokenization switched on:
+      // with it off PayMob rejects the whole intention and nobody can pay.
+      saveCard: Deno.env.get("PAYMOB_SAVE_CARD") === "1",
     });
 
     await admin.from("payments").insert({
@@ -159,6 +162,9 @@ Deno.serve(async (req) => {
       payment_state: "authorized",
       payment_reference: checkout.reference || checkout.intentionId,
       is_test_payment: false,
+      // The unpaid clock starts here, when the page the customer is looking at
+      // was created, not when the row was written.
+      payment_started_at: new Date().toISOString(),
     }).eq("id", order.id);
 
     return json({
