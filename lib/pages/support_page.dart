@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/support_service.dart';
 import '../state/app_scope.dart';
 import '../widgets/motion_extra.dart';
 import '../widgets/ui.dart';
 
-const List<String> kComplaintReasons = [
-  'الأوردر اتأخر',
-  'منتج ناقص أو مختلف',
-  'جودة المنتج',
-  'تعامل المندوب',
-  'مشكلة في الدفع',
-  'حاجة تانية',
-];
+/// The reasons a complaint can carry, in the customer's language. The list is
+/// built on demand rather than kept as a constant, because it is read text.
+List<String> complaintReasons() => [
+      tr('support.reasonLate'),
+      tr('support.reasonMissing'),
+      tr('support.reasonQuality'),
+      tr('support.reasonDriver'),
+      tr('support.reasonPayment'),
+      tr('support.reasonOther'),
+    ];
 
 /// Opens the complaint form. Pass [orderCode] when the complaint is about one
 /// delivered order so the store sees which order it belongs to.
@@ -23,7 +26,7 @@ Future<void> showComplaintSheet(
 }) async {
   final state = AppScope.of(context, listen: false);
   final note = TextEditingController();
-  var reason = kComplaintReasons.first;
+  var reason = complaintReasons().first;
   var sending = false;
   var done = false;
 
@@ -46,29 +49,29 @@ Future<void> showComplaintSheet(
             ? Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.check_circle_rounded,
+                  Icon(Icons.check_circle_rounded,
                       color: Color(0xFF12A150), size: 46),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'وصلتنا شكوتك',
+                  SizedBox(height: 12),
+                  Text(
+                    tr('support.received'),
                     style: TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w900,
                       color: kInk,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Text(
                     orderCode.isEmpty
-                        ? 'هنراجعها ونرد عليك من هنا في أقرب وقت.'
-                        : 'شكوتك على الأوردر $orderCode اتسجلت، وهنرد عليك من هنا.',
+                        ? tr('support.willReview')
+                        : tr('support.orderLogged', vars: {'code': orderCode}),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                         fontSize: 12, color: kMuted, height: 1.7),
                   ),
-                  const SizedBox(height: 16),
+                  SizedBox(height: 16),
                   PrimaryButton(
-                    label: 'تمام',
+                    label: tr('support.ok'),
                     onTap: () => Navigator.pop(sheetContext),
                   ),
                 ],
@@ -79,24 +82,25 @@ Future<void> showComplaintSheet(
                 children: [
                   Text(
                     orderCode.isEmpty
-                        ? 'شكوى جديدة'
-                        : 'شكوى على الأوردر $orderCode',
+                        ? tr('support.newComplaint')
+                        : tr('support.complaintOn', vars: {'code': orderCode}),
                     style: const TextStyle(
                       fontSize: 17,
                       fontWeight: FontWeight.w900,
                       color: kInk,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'اختار السبب واكتب التفاصيل، وهنرد عليك من داخل التطبيق.',
-                    style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.6),
+                  SizedBox(height: 4),
+                  Text(
+                    tr('support.pickReason'),
+                    style:
+                        TextStyle(fontSize: 11.5, color: kMuted, height: 1.6),
                   ),
                   const SizedBox(height: 14),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: kComplaintReasons
+                    children: complaintReasons()
                         .map(
                           (r) => ChoiceChip(
                             label: Text(
@@ -115,19 +119,19 @@ Future<void> showComplaintSheet(
                         )
                         .toList(),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   TextField(
                     controller: note,
                     minLines: 3,
                     maxLines: 5,
                     style: const TextStyle(fontSize: 13, color: kInk),
-                    decoration: const InputDecoration(
-                      hintText: 'اكتب لنا اللي حصل بالتفصيل',
+                    decoration: InputDecoration(
+                      hintText: tr('support.detailsHint'),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   PrimaryButton(
-                    label: 'ابعت الشكوى',
+                    label: tr('support.sendComplaint'),
                     icon: Icons.send_rounded,
                     loading: sending,
                     onTap: () async {
@@ -191,13 +195,13 @@ class _SupportPageState extends State<SupportPage> {
     setState(() => _sending = false);
     if (!sent) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('رسالتك محفوظة على الموبايل وهتتبعت أول ما النت يرجع'),
+        SnackBar(
+          content: Text(tr('support.savedOffline')),
         ),
       );
       return;
     }
-    ThanksToast.show(context, 'وصلتنا رسالتك. هنرد عليك في أقرب وقت.');
+    ThanksToast.show(context, tr('support.messageReceived'));
   }
 
   @override
@@ -210,8 +214,8 @@ class _SupportPageState extends State<SupportPage> {
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
-        title: const Text(
-          'الدعم والشكاوى',
+        title: Text(
+          tr('support.title'),
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
@@ -236,8 +240,8 @@ class _SupportPageState extends State<SupportPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'شكاويّ',
+                    Text(
+                      tr('support.myComplaints'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
@@ -268,7 +272,9 @@ class _SupportPageState extends State<SupportPage> {
                                   ),
                                 ),
                                 Text(
-                                  t.sent ? 'اتسجلت' : 'هتتبعت',
+                                  t.sent
+                                      ? tr('support.registered')
+                                      : tr('support.willBeSent'),
                                   style: const TextStyle(
                                       fontSize: 10, color: kMuted),
                                 ),
@@ -281,11 +287,10 @@ class _SupportPageState extends State<SupportPage> {
               ),
             Expanded(
               child: messages.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       emoji: '🎧',
-                      title: 'كلمنا من هنا',
-                      body: 'اكتب مشكلتك أو سؤالك وهنرد عليك في نفس الشاشة، '
-                          'من غير واتساب ولا مكالمات.',
+                      title: tr('support.talkHere'),
+                      body: tr('support.talkHereBody'),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -338,10 +343,9 @@ class _SupportPageState extends State<SupportPage> {
                           controller: _input,
                           minLines: 1,
                           maxLines: 3,
-                          style:
-                              const TextStyle(fontSize: 13, color: kInk),
-                          decoration: const InputDecoration(
-                            hintText: 'اكتب رسالتك',
+                          style: const TextStyle(fontSize: 13, color: kInk),
+                          decoration: InputDecoration(
+                            hintText: tr('support.messageHint'),
                           ),
                         ),
                       ),
@@ -354,11 +358,11 @@ class _SupportPageState extends State<SupportPage> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
                     child: SoftButton(
-                      label: 'عندي شكوى',
+                      label: tr('support.haveComplaint'),
                       icon: Icons.report_problem_outlined,
                       onTap: () => showComplaintSheet(context),
                     ),
