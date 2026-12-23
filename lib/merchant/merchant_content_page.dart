@@ -6,6 +6,7 @@ import '../widgets/remote_image.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'names_tab.dart';
+import 'banner_action_field.dart';
 import 'points_rate_card.dart';
 import 'points_scan_page.dart';
 import 'state.dart';
@@ -363,6 +364,11 @@ class _ContentList extends StatelessWidget {
         key: TextEditingController(text: row?[key]?.toString() ?? ''),
     };
     var image = imageKey.isEmpty ? '' : (row?[imageKey]?.toString() ?? '');
+    // Banners carry what their button does; the picker owns those two columns.
+    var bannerAction =
+        table == 'banners' ? (row?['action']?.toString() ?? '') : '';
+    var bannerActionValue =
+        table == 'banners' ? (row?['action_value']?.toString() ?? '') : '';
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
@@ -409,6 +415,17 @@ class _ContentList extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (table == 'banners') ...[
+                  const SizedBox(height: 12),
+                  BannerActionField(
+                    action: bannerAction,
+                    value: bannerActionValue,
+                    onChanged: (action, value) {
+                      bannerAction = action;
+                      bannerActionValue = value;
+                    },
+                  ),
+                ],
                 const SizedBox(height: 6),
                 PrimaryButton(
                   label: 'احفظ',
@@ -418,6 +435,8 @@ class _ContentList extends StatelessWidget {
                       if (row?['id'] != null) 'id': row!['id'],
                       if (imageKey.isNotEmpty && image.isNotEmpty)
                         imageKey: image,
+                      if (table == 'banners') 'action': bannerAction,
+                      if (table == 'banners') 'action_value': bannerActionValue,
                     };
                     var invalid = false;
                     for (final (key, _, required) in fields) {

@@ -20,6 +20,8 @@ class PromoBanner {
     this.code,
     this.cta = 'اطلب دلوقتي',
     this.imageUrl,
+    this.action = '',
+    this.actionValue = '',
   });
 
   final String? imageUrl;
@@ -33,6 +35,13 @@ class PromoBanner {
   final List<Color> colors;
   final String? code;
   final String cta;
+
+  /// What the button does: 'product', 'page', 'link', or empty for the old
+  /// behaviour (close the sheet and show the offers).
+  final String action;
+
+  /// The product id, the page name, or the URL the action points at.
+  final String actionValue;
 }
 
 // ─────────────────────────────  Catalog  ─────────────────────────────

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/format.dart';
 import '../core/l10n.dart';
@@ -120,8 +121,9 @@ class _HomePageState extends State<HomePage> {
 
   Widget _suggestions(AppState state) {
     final recent = _recent();
-    final popular =
-        [for (final c in state.categoriesWithProducts) c.displayName].take(8).toList();
+    final popular = [
+      for (final c in state.categoriesWithProducts) c.displayName
+    ].take(8).toList();
     Widget chip(String t, IconData icon) => PressableScale(
           onTap: () => _useSuggestion(t),
           child: Container(
@@ -219,8 +221,39 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// What the banner's button does.
+  ///
+  /// A product opens that product's page, a page switches to that tab, a link
+  /// leaves the app. A banner whose action is empty, or whose target no longer
+  /// exists, keeps the old behaviour: apply the code, then land on the offers.
   void _applyBanner(PromoBanner banner) {
     final state = AppScope.of(context, listen: false);
+    final target = banner.actionValue.trim();
+    if (target.isNotEmpty) {
+      if (banner.action == 'product') {
+        for (final product in state.products) {
+          if (product.id == target) {
+            Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => ProductPage(product: product)),
+            );
+            return;
+          }
+        }
+      } else if (banner.action == 'page') {
+        final tab = _tabForPage(target);
+        if (tab != null) {
+          state.selectTab(tab);
+          return;
+        }
+      } else if (banner.action == 'link' &&
+          (target.startsWith('http://') || target.startsWith('https://'))) {
+        unawaited(launchUrl(
+          Uri.parse(target),
+          mode: LaunchMode.externalApplication,
+        ));
+        return;
+      }
+    }
     if (banner.code != null) {
       final result = state.applyPromo(banner.code!);
       ScaffoldMessenger.of(context).showSnackBar(
@@ -230,6 +263,28 @@ class _HomePageState extends State<HomePage> {
     } else {
       state.selectTab(1);
     }
+  }
+
+  /// The tab a banner page name means, or null when the name is not one the
+  /// app knows - then the banner falls back to its old behaviour.
+  int? _tabForPage(String name) {
+    switch (name) {
+      case 'home':
+        return 0;
+      case 'categories':
+        return 1;
+      case 'cart':
+        return 2;
+      case 'orders':
+        return 3;
+      case 'pay':
+        return 4;
+      case 'offers':
+        return 5;
+      case 'account':
+        return 6;
+    }
+    return null;
   }
 
   @override

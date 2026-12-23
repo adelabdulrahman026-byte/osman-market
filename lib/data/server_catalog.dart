@@ -130,6 +130,8 @@ PromoBanner bannerFromRow(Map<String, dynamic> row) {
     cta: (row['cta'] as String?)?.isNotEmpty == true
         ? row['cta'] as String
         : 'اطلب دلوقتي',
+    action: row['action'] as String? ?? '',
+    actionValue: row['action_value'] as String? ?? '',
   );
 }
 
