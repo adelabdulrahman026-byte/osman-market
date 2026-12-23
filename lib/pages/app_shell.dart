@@ -530,10 +530,6 @@ class _BottomArea extends StatelessWidget {
   }
 }
 
-/// MOCKUP ONLY: which of the three looks the owner picks. 1 gradient banner,
-/// 2 the offer's own colours, 3 ticket shape.
-const int kOfferBarLook = 3;
-
 /// A slim bar above the tab bar while there is an active offer. Tapping it
 /// brings the offers sheet back, as often as the customer likes.
 class _OfferBar extends StatelessWidget {
@@ -541,268 +537,190 @@ class _OfferBar extends StatelessWidget {
 
   final AppState state;
 
-  static Color _color(Object? hex, Color fallback) {
-    if (hex == null) return fallback;
-    final value = int.tryParse(hex.toString().replaceFirst('#', ''), radix: 16);
-    return value == null ? fallback : Color(0xFF000000 | value);
-  }
-
   @override
   Widget build(BuildContext context) {
     final offers = state.activeOffers;
     if (offers.isEmpty) return const SizedBox.shrink();
     final offer = offers.first;
     final title = offer['title']?.toString() ?? '';
-    void open() => showOffersSheet(
-          context,
-          offers: offers,
-          onOrder: () => state.selectTab(5),
-        );
-    final from = _color(offer['gradient_from'], kViolet);
-    final to = _color(offer['gradient_to'], kRose);
-    final emoji = offer['emoji']?.toString() ?? '🎁';
+    final details = offer['body']?.toString() ?? '';
+    final url = offer['image_url']?.toString();
+    final image = (url != null && url.isNotEmpty) ? remoteImage(url) : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: open,
-        child: switch (kOfferBarLook) {
-          1 => _OfferBarGradient(title: title, emoji: emoji),
-          2 => _OfferBarOwnColours(title: title, emoji: emoji, from: from, to: to),
-          _ => _OfferBarTicket(title: title, from: from, to: to),
-        },
-      ),
-    );
-  }
-}
-
-/// 1 — a warm gradient banner with the mascot cut into it.
-class _OfferBarGradient extends StatelessWidget {
-  const _OfferBarGradient({required this.title, required this.emoji});
-
-  final String title;
-  final String emoji;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 48,
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFF9A3D), Color(0xFFE23B2E)],
-          begin: Alignment.centerRight,
-          end: Alignment.centerLeft,
+        onTap: () => showOffersSheet(
+          context,
+          offers: offers,
+          onOrder: () => state.selectTab(5),
         ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          PositionedDirectional(
-            end: -6,
-            bottom: -10,
-            child: Image.asset('assets/dept3d/all_mascot_cutout.png',
-                height: 66, fit: BoxFit.contain),
-          ),
-          Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 60, 0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
-                ),
-              ),
-            ),
-          ),
-        ],
+        child: _OfferBarMarker(title: title, details: details, image: image),
       ),
     );
   }
 }
 
-/// 2 — the offer's own two colours, emoji in a white disc.
-class _OfferBarOwnColours extends StatelessWidget {
-  const _OfferBarOwnColours({
+Widget _barImage(ImageProvider? image, {BoxFit fit = BoxFit.cover}) {
+  if (image == null) {
+    return Container(color: const Color(0xFF7A2E2E));
+  }
+  return Image(image: image, fit: fit, width: double.infinity, height: double.infinity);
+}
+
+/// The bar the owner picked: the offer's photo in a disc at one end, its name
+/// in white bold on a red marker stroke, and its details as a plain line
+/// under the name. The stroke and the words stay clear of the disc and the
+/// chevron.
+class _OfferBarMarker extends StatelessWidget {
+  const _OfferBarMarker({
     required this.title,
-    required this.emoji,
-    required this.from,
-    required this.to,
+    required this.details,
+    required this.image,
   });
 
   final String title;
-  final String emoji;
-  final Color from;
-  final Color to;
+  final String details;
+  final ImageProvider? image;
+
+  static const _colors = [kBlueDeep, kBlue, kBlue2];
+  static const _marker = Color(0xFFE5312B);
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [from, to],
+        gradient: const LinearGradient(
+          colors: _colors,
           begin: Alignment.centerRight,
           end: Alignment.centerLeft,
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(29),
       ),
       child: Row(
         children: [
-          Container(
-            width: 30,
-            height: 30,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-                color: Colors.white, shape: BoxShape.circle),
-            child: Text(emoji, style: const TextStyle(fontSize: 15)),
+          ClipOval(
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: _barImage(image),
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          const Icon(Icons.keyboard_arrow_up_rounded,
-              size: 20, color: Colors.white),
-        ],
-      ),
-    );
-  }
-}
-
-/// 3 — a ticket: notched sides, a dashed divider, title one side and a chip
-/// the other.
-class _OfferBarTicket extends StatelessWidget {
-  const _OfferBarTicket({
-    required this.title,
-    required this.from,
-    required this.to,
-  });
-
-  final String title;
-  final Color from;
-  final Color to;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [from, to],
-                  begin: Alignment.centerRight,
-                  end: Alignment.centerLeft,
-                ),
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 96,
-            top: 0,
-            bottom: 0,
-            child: CustomPaint(
-                size: const Size(1, 48),
-                painter: _DashedLinePainter(color: Colors.white54)),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: _MarkerTitle(title: title),
+                ),
+                if (details.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(top: 1),
+                    child: Text(
+                      details,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: .92),
+                      ),
                     ),
                   ),
-                ),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'شوف العرض',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      color: kBlueDeep,
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
-          PositionedDirectional(
-            start: -7,
-            top: 17,
-            child: _Notch(),
-          ),
-          PositionedDirectional(
-            end: -7,
-            top: 17,
-            child: _Notch(),
-          ),
+          const Icon(Icons.chevron_left_rounded, size: 20, color: Colors.white),
+          const SizedBox(width: 6),
         ],
       ),
     );
   }
 }
 
-class _Notch extends StatelessWidget {
+/// The name in white bold, with a marker stroke painted behind the words
+/// only: it starts a few pixels before the first letter and ends a few
+/// pixels after the last, with rounded ends.
+class _MarkerTitle extends StatelessWidget {
+  const _MarkerTitle({required this.title});
+
+  final String title;
+
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 14,
-      height: 14,
-      decoration: const BoxDecoration(color: kBg, shape: BoxShape.circle),
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: const CustomPaint(painter: _MarkerPainter(_OfferBarMarker._marker)),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _DashedLinePainter extends CustomPainter {
-  _DashedLinePainter({required this.color});
+class _MarkerPainter extends CustomPainter {
+  const _MarkerPainter(this.color);
 
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1.4;
-    for (var y = 0.0; y < size.height; y += 7) {
-      canvas.drawLine(Offset(0, y), Offset(0, y + 4), paint);
-    }
+    // A hand-made pen swipe rather than a printed bar: the edges are uneven,
+    // the ends are blobby, and it covers the whole height of the words with a
+    // margin above and below so no letter is ever cut by its edge.
+    final w = size.width;
+    final h = size.height;
+    final tilt = h * .025;
+    final topL = h * .06 + tilt;
+    final topR = h * .06 - tilt;
+    final botL = h * .94 + tilt;
+    final botR = h * .94 - tilt;
+    double topAt(double t) => topL + (topR - topL) * t;
+    double botAt(double t) => botL + (botR - botL) * t;
+    final wob = h * .022;
+    const bl = 4.0;
+    final br = w - 4.0;
+    final path = Path()
+      ..moveTo(bl, (topL + botL) / 2)
+      // top edge, uneven, running out to the right
+      ..quadraticBezierTo(bl - 3, topAt(0) + h * .05, w * .14,
+          topAt(.14) + wob * .4)
+      ..quadraticBezierTo(w * .36, topAt(.36) - wob, w * .56,
+          topAt(.56) + wob * .3)
+      ..quadraticBezierTo(w * .78, topAt(.78) + wob, br - 1, topAt(1) - wob * .4)
+      // blobby right end
+      ..quadraticBezierTo(br + 3, (topR + botR) / 2, br - 1, botAt(1) + wob * .4)
+      // bottom edge back
+      ..quadraticBezierTo(w * .78, botAt(.78) - wob, w * .56,
+          botAt(.56) + wob * .3)
+      ..quadraticBezierTo(w * .34, botAt(.34) + wob, w * .14,
+          botAt(.14) - wob * .4)
+      // blobby left end
+      ..quadraticBezierTo(bl - 3, botAt(0) - h * .05, bl, (topL + botL) / 2)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(covariant _DashedLinePainter old) => old.color != color;
+  bool shouldRepaint(_MarkerPainter old) => old.color != color;
 }
 
 class _NavBar extends StatelessWidget {

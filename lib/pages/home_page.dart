@@ -808,7 +808,7 @@ class _HomePageState extends State<HomePage> {
       // Room for the offers bar that sits above the tab bar, so the last card
       // on the home screen is never hidden behind it.
       SliverToBoxAdapter(
-        child: SizedBox(height: state.activeOffers.isEmpty ? 0 : 58),
+        child: SizedBox(height: state.activeOffers.isEmpty ? 0 : 60),
       ),
     ];
   }
