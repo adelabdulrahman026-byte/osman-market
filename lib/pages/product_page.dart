@@ -238,7 +238,14 @@ class _ProductPageState extends State<ProductPage> {
 
   // ── top bar ────────────────────────────────────────────────────────────
   Widget _topBar(BuildContext context, AppState state, bool isFavorite) {
-    return Padding(
+    // Solid, not transparent: the page scrolls under it, and a name half
+    // showing through the bar reads as a clipped title.
+    return Container(
+      decoration: const BoxDecoration(
+        color: kBg,
+        border: Border(bottom: BorderSide(color: kLine)),
+      ),
+      child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Row(
         children: [
@@ -272,6 +279,7 @@ class _ProductPageState extends State<ProductPage> {
             },
           ),
         ],
+      ),
       ),
     );
   }
@@ -368,9 +376,23 @@ class _ProductPageState extends State<ProductPage> {
 
   // ── the three facts ────────────────────────────────────────────────────
   Widget _factsStrip(String? category) {
-    final size = product.unit.isNotEmpty
-        ? product.unit
+    final unitWord = product.unit.trim();
+    // A piece is a unit, not a weight: only a weighed item gets the weight
+    // label, everything else says what one of it is.
+    final weighed = unitWord.contains('كجم') ||
+        unitWord.contains('كيلو') ||
+        unitWord.contains('جم') ||
+        unitWord.toLowerCase().contains('kg');
+    final size = unitWord.isNotEmpty
+        ? unitWord
         : (packSizeFromName(product.displayName) ?? '—');
+    // An empty cell reads as missing data, so the department we know by id
+    // still names itself when the category list has not loaded.
+    final section = (category != null && category.isNotEmpty)
+        ? category
+        : (product.effectiveCategoryId == kHanyDepartment
+            ? tr('category.baladi')
+            : '—');
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
@@ -380,10 +402,9 @@ class _ProductPageState extends State<ProductPage> {
       ),
       child: Row(
         children: [
-          _fact(tr('product.weight'), size),
+          _fact(weighed ? tr('product.weight') : tr('product.unitLabel'), size),
           Container(width: 1, height: 30, color: const Color(0xFFEDF1FA)),
-          _fact(tr('product.section'),
-              category == null || category.isEmpty ? '—' : category),
+          _fact(tr('product.section'), section),
           Container(width: 1, height: 30, color: const Color(0xFFEDF1FA)),
           _fact(
             tr('product.state'),
@@ -659,16 +680,21 @@ class _ProductPageState extends State<ProductPage> {
     final pieces = factor != null && factor > 1 ? factor : 1.0;
     final pieceLabel = product.unit.trim().isEmpty ? 'قطعة' : product.unit;
     final unitWord = product.unit.trim();
+    // «كبير» is a size, not a second unit: the pair reads «وسط» and «كبير»
+    // rather than «قطعة» and «الوحدة» side by side.
+    final isSizePair =
+        const {'كبير', 'وسط', 'صغير'}.contains(product.unit2Label.trim());
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: _UnitCard(
-              title: pieceLabel,
+              title: isSizePair ? tr('product.sizeMedium') : pieceLabel,
               inside: unitInsideLabel(unitWord),
               price: product.price,
               selected: !_byUnit2,
+              note: isSizePair ? '' : tr('product.perUnit'),
               onTap: () => setState(() => _byUnit2 = false),
             ),
           ),
@@ -678,9 +704,10 @@ class _ProductPageState extends State<ProductPage> {
               title: product.unit2Label,
               inside: pieces > 1
                   ? packSizeLabel(pieces, unitWord)
-                  : tr('product.unit'),
+                  : unitInsideLabel(unitWord),
               price: product.unit2Price ?? 0,
               selected: _byUnit2,
+              note: isSizePair ? '' : tr('product.perUnit'),
               onTap: () => setState(() => _byUnit2 = true),
             ),
           ),
@@ -856,6 +883,7 @@ class _UnitCard extends StatelessWidget {
     required this.price,
     required this.selected,
     required this.onTap,
+    this.note = '',
   });
 
   final String title;
@@ -863,6 +891,10 @@ class _UnitCard extends StatelessWidget {
   final double price;
   final bool selected;
   final VoidCallback onTap;
+
+  /// The small line under the price. A size card leaves it empty: «للوحدة»
+  /// under «كبير» says nothing true about the choice.
+  final String note;
 
   @override
   Widget build(BuildContext context) {
@@ -941,15 +973,17 @@ class _UnitCard extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 1),
-            Text(
-              tr('product.perUnit'),
-              style: TextStyle(
-                fontSize: 9.5,
-                color: kMuted,
-                fontWeight: FontWeight.w600,
+            if (note.isNotEmpty) ...[
+              const SizedBox(height: 1),
+              Text(
+                note,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  color: kMuted,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

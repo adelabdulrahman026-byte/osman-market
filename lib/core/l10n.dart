@@ -1432,6 +1432,9 @@ const Map<String, List<String>> kStrings = {
     'Avis des clients'
   ],
   'product.about': ['عن المنتج', 'About the product', 'À propos du produit'],
+  'product.unitLabel': ['الوحدة', 'Unit', 'Unité'],
+  'product.sizeMedium': ['وسط', 'Medium', 'Moyen'],
+  'category.baladi': ['لحوم بلدي', 'Local meat', 'Viande locale'],
   'product.hanySource': [
     'من مشويات هاني',
     "From Hany's grills",
