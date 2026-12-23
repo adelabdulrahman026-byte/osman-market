@@ -437,7 +437,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     const TextStyle(fontSize: 10.5, color: kMuted, height: 1.5),
               ),
               if (has && (zone != null || a.zoneName.isNotEmpty)) ...[
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Row(
                   children: [
                     Icon(Icons.pin_drop_rounded, size: 14, color: kMint),
@@ -560,13 +560,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   size: 19,
                 ),
               ),
-              const SizedBox(width: 10),
-              const Expanded(
+              SizedBox(width: 10),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'كود الخصم',
+                      tr('checkout.promoTitle'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w900,
@@ -574,7 +574,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ),
                     ),
                     Text(
-                      'لو معاك كود من عرض أو حملة',
+                      tr('checkout.promoSub'),
                       style: TextStyle(fontSize: 10, color: kMuted),
                     ),
                   ],
@@ -596,8 +596,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     fontWeight: FontWeight.w800,
                     letterSpacing: .6,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: 'اكتب الكود هنا',
+                  decoration: InputDecoration(
+                    hintText: tr('checkout.promoFieldHint'),
                     prefixIcon: Icon(
                       Icons.confirmation_number_rounded,
                       size: 19,
@@ -611,9 +611,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   onSubmitted: (_) => _applyPromo(state),
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               SoftButton(
-                label: 'تطبيق',
+                label: tr('cart.apply'),
                 height: 46,
                 onTap: () => _applyPromo(state),
               ),
@@ -659,26 +659,26 @@ class _CheckoutPageState extends State<CheckoutPage> {
               color: color,
               size: 18,
             ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'كود ${state.promoCode}',
+                  tr('cart.code', vars: {'code': state.promoCode ?? ''}),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
                     color: kInk,
                   ),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
                   loading
-                      ? 'بنتأكد من الكود…'
+                      ? tr('checkout.checkingCode')
                       : refused
                           ? (preview.message.isEmpty
-                              ? 'الكود مش مقبول'
+                              ? tr('checkout.codeRejected')
                               : preview.message)
                           : state.promoLabel ?? '',
                   style: TextStyle(
@@ -711,8 +711,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
         children: [
           Row(
             children: [
-              const Text(
-                'ملخص الطلب',
+              Text(
+                tr('checkout.summary'),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w900,
@@ -721,7 +721,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
               const Spacer(),
               Text(
-                '${state.cartCount} منتج',
+                tr('cart.productsCount',
+                    vars: {'count': trNum(state.cartCount)}),
                 style: const TextStyle(fontSize: 9.5, color: kMuted),
               ),
             ],
@@ -737,7 +738,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          '${line.product.name} × ${line.quantity}'
+                          '${line.product.name} × ${trNum(line.quantity)}'
                           '${line.product.unit.trim().isEmpty ? '' : ' ${line.product.unit.trim()}'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -762,32 +763,37 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
           if (state.cart.length > 4)
             Text(
-              '+ ${state.cart.length - 4} منتجات أخرى',
+              tr('checkout.moreItems',
+                  vars: {'count': trNum(state.cart.length - 4)}),
               style: const TextStyle(fontSize: 9, color: kMuted),
             ),
-          InfoRow(label: 'ضريبة القيمة المضافة', value: egp(state.vatAmount)),
+          InfoRow(label: tr('checkout.vat'), value: egp(state.vatAmount)),
           if (state.vatAmount > 0)
             Text(
                 state.vatAdded == 0
-                    ? 'الضريبة مشمولة في أسعار المنتجات'
-                    : 'الضريبة المضافة للإجمالي: ${egp(state.vatAdded)}',
+                    ? tr('checkout.vatIncluded')
+                    : tr('checkout.vatAdded',
+                        vars: {'amount': egp(state.vatAdded)}),
                 style: const TextStyle(fontSize: 10, color: kMuted)),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SoftDivider(),
           ),
-          InfoRow(label: 'المجموع الفرعي', value: egp(state.subtotal)),
+          InfoRow(label: tr('cart.subtotal'), value: egp(state.subtotal)),
           if (state.discount > 0)
             InfoRow(
-              label: 'خصم ${state.promoCode ?? ''}',
+              label: tr('cart.discount', vars: {'code': state.promoCode ?? ''}),
               value: '- ${egp(state.discount)}',
               valueColor: kMint,
             ),
           InfoRow(
             label: state.splitDrivers > 1
-                ? 'التوصيل (${state.splitDrivers} مندوبين)'
-                : 'التوصيل',
-            value: state.deliveryFee == 0 ? 'مجاني' : egp(state.deliveryFee),
+                ? tr('cart.deliveryDrivers',
+                    vars: {'count': trNum(state.splitDrivers)})
+                : tr('cart.delivery'),
+            value: state.deliveryFee == 0
+                ? tr('cart.free')
+                : egp(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
           ),
           if (state.splitNote != null)
@@ -812,12 +818,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ],
               ),
             ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SoftDivider(),
           ),
           InfoRow(
-            label: 'الإجمالي',
+            label: tr('cart.total'),
             value: egp(state.total),
             valueColor: kBlue,
             bold: true,
@@ -828,8 +834,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'كود ${state.promoCode} بيتحسب على السيرفر وقت تأكيد الطلب، '
-                'والإجمالي النهائي بيظهر في الطلب.',
+                tr('checkout.promoServerNote',
+                    vars: {'code': state.promoCode ?? ''}),
                 style:
                     const TextStyle(fontSize: 9.5, color: kMuted, height: 1.6),
               ),
@@ -862,9 +868,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
         state.savedAddresses.where((a) => a.id == choice).firstOrNull;
     if (existing == null) return;
     if (!state.chooseSavedAddress(existing)) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text(
-              'العنوان خارج نطاق التوصيل أو محتاج نقطة على الخريطة. عدّله الأول')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tr('checkout.addressOutOfZone'))),
+      );
     }
   }
 
@@ -901,10 +907,13 @@ class _AddressPickerSheet extends StatelessWidget {
     final zone = zones.where((z) => z.name == a.zoneName).firstOrNull;
     if (a.hasPin && current.hasPin && a.id != current.id) {
       final km = distanceKm(a.lat, a.lng, current.lat, current.lng);
-      if (km > .05) bits.add('يبعد ${km.toStringAsFixed(1)} كم');
+      if (km > .05)
+        bits.add(tr('checkout.awayKm',
+            vars: {'km': toArabicDigits(km.toStringAsFixed(1))}));
     }
     if (zone != null) {
-      bits.add('${zone.etaMinutes} دقيقة');
+      bits.add(
+          tr('checkout.minutes', vars: {'minutes': trNum(zone.etaMinutes)}));
       bits.add(egp(zone.deliveryFee));
     } else if (a.zoneName.isNotEmpty) {
       bits.add(a.zoneName);
@@ -922,8 +931,8 @@ class _AddressPickerSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SheetHeader(
-              title: 'عنوان التوصيل',
-              subtitle: 'اختار العنوان اللي نوصّل عليه',
+              title: tr('checkout.deliveryAddress'),
+              subtitle: tr('checkout.pickAddress'),
               onClose: () => Navigator.pop(context),
             ),
             const SizedBox(height: 14),
@@ -950,12 +959,12 @@ class _AddressPickerSheet extends StatelessWidget {
                   border: Border.all(
                       color: kBlue.withValues(alpha: .35), width: 1.2),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
                     Icon(Icons.add_rounded, size: 19, color: kBlue),
                     SizedBox(width: 8),
                     Text(
-                      'أضف عنوان جديد',
+                      tr('checkout.addNewAddress'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -990,9 +999,11 @@ class _AddressOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = address.label.trim().isEmpty ? 'عنوان' : address.label.trim();
+    final label = address.label.trim().isEmpty
+        ? tr('checkout.addressWord')
+        : address.label.trim();
     final street = address.fullDetails.trim().isEmpty
-        ? 'حدد موقعك'
+        ? tr('checkout.setLocation')
         : address.fullDetails.trim();
     return InkWell(
       borderRadius: BorderRadius.circular(16),
@@ -1138,16 +1149,16 @@ class _AddressSheetState extends State<_AddressSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SheetHeader(
-              title: 'عنوان التوصيل',
-              subtitle: 'أكد بياناتك قبل الدفع',
+              title: tr('checkout.deliveryAddress'),
+              subtitle: tr('checkout.confirmDetails'),
               onClose: () => Navigator.pop(context),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             TextField(
               controller: _receiver,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'اسم المستلم',
+              decoration: InputDecoration(
+                labelText: tr('checkout.recipientName'),
                 prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
               ),
             ),
@@ -1160,40 +1171,42 @@ class _AddressSheetState extends State<_AddressSheet> {
                 LengthLimitingTextInputFormatter(11),
               ],
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'رقم الموبايل',
+              decoration: InputDecoration(
+                labelText: tr('auth.phoneNumber'),
                 prefixIcon: Icon(Icons.phone_outlined, size: 19),
               ),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             TextField(
               controller: _label,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'اسم العنوان (البيت / الشغل)',
+              decoration: InputDecoration(
+                labelText: tr('checkout.addressLabel'),
                 prefixIcon: Icon(Icons.bookmark_border_rounded, size: 19),
               ),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             TextField(
               controller: _details,
               maxLines: 2,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'الشارع وتفاصيل الوصول',
+              decoration: InputDecoration(
+                labelText: tr('checkout.street'),
                 prefixIcon: Icon(Icons.location_on_outlined, size: 19),
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             TextField(
                 controller: _building,
-                decoration: const InputDecoration(labelText: 'رقم العمارة')),
-            const SizedBox(height: 12),
+                decoration:
+                    InputDecoration(labelText: tr('checkout.building'))),
+            SizedBox(height: 12),
             Row(children: [
               Expanded(
                   child: TextField(
                       controller: _floor,
-                      decoration: const InputDecoration(labelText: 'الدور'))),
+                      decoration:
+                          InputDecoration(labelText: tr('checkout.floor')))),
               const SizedBox(width: 12),
               Expanded(
                   child: TextField(
