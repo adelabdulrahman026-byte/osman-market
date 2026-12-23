@@ -550,7 +550,12 @@ class SupabaseService {
     try {
       final rows = await supabase
           .from('categories')
-          .select('id, products!inner(count)')
+          // The relationship has to be named: products carries two foreign keys
+          // into categories, category_id and category_override, so a bare
+          // products!inner is ambiguous and the server rejects the whole read
+          // (PGRST201). Naming category_id keeps this counting the department a
+          // product sits in at the till, which is what the join always did.
+          .select('id, products!products_category_id_fkey!inner(count)')
           .not('products.is_active', 'is', false)
           .limit(1000)
           .timeout(const Duration(seconds: 20));
