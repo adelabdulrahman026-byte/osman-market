@@ -3,8 +3,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../core/config.dart';
+import '../core/legal_text.dart';
+import '../pages/legal_page.dart';
 import '../services/customer_password_service.dart';
+import '../services/storage_service.dart';
 import 'motion.dart';
+
+/// The storage key that holds the terms version this phone accepted.
+const String _kTermsAccepted = 'terms_accepted_version';
 
 /// Signup / password recovery card. Same look as the customer login: mascot
 /// header, pill fields, gradient button, waves. Step 1 collects the details
@@ -49,6 +55,10 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
   String _msg(Object e) =>
       e is FormatException ? e.message : e.toString().replaceFirst('Exception: ', '');
 
+  /// Signup asks for the terms once, at the moment the account is made. The
+  /// version accepted is stored, so a later change can ask again.
+  bool accepted = false;
+
   Future<void> submit() async {
     if (busy || success) return;
     setState(() {
@@ -70,6 +80,9 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
           _startCountdown();
         }
       } else {
+        if (!widget.reset && !accepted) {
+          throw const FormatException('وافق على الشروط والأحكام الأول');
+        }
         await CustomerPasswordService.instance.confirm(
             phone: phone.text,
             purpose: purpose,
@@ -77,6 +90,9 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
             password: password.text,
             name: name.text);
         if (!mounted) return;
+        if (!widget.reset) {
+          await StorageService.write(_kTermsAccepted, kTermsVersion);
+        }
         setState(() => success = true);
         await Future<void>.delayed(const Duration(milliseconds: 1400));
         if (mounted) Navigator.pop(context, phone.text);
@@ -225,6 +241,12 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
             delay: const Duration(milliseconds: 220),
             child: _field(password, 'كلمة المرور', Icons.lock_outline_rounded,
                 secret: true, helper: 'من ٦ إلى ١٢٨ حرف أو رقم')),
+        if (!widget.reset) ...[
+          const SizedBox(height: 12),
+          FadeSlideIn(
+              delay: const Duration(milliseconds: 270),
+              child: _termsRow()),
+        ],
         const SizedBox(height: 16),
         FadeSlideIn(
             delay: const Duration(milliseconds: 300),
@@ -318,6 +340,56 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                       }),
               child: const Text('تعديل البيانات')),
       ]);
+
+  /// One line, one box: the terms are agreed to here, and read from here.
+  Widget _termsRow() {
+    return Row(
+      children: [
+        SizedBox(
+          width: 26,
+          height: 26,
+          child: Checkbox(
+            value: accepted,
+            onChanged: busy ? null : (value) =>
+                setState(() => accepted = value == true),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(7),
+            ),
+            side: const BorderSide(color: Color(0xFFC9D6EC), width: 1.6),
+            activeColor: const Color(0xFF0061E9),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text(
+                'أوافق على ',
+                style: TextStyle(fontSize: 12, color: Color(0xFF4B5870)),
+              ),
+              GestureDetector(
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LegalPage(doc: termsFor(LegalLang.ar)),
+                  ),
+                ),
+                child: const Text(
+                  'الشروط والأحكام',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0061E9),
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _field(TextEditingController c, String hint, IconData icon,
           {TextInputType? keyboard, bool secret = false, String? helper}) =>
