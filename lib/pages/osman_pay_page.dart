@@ -311,13 +311,13 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               filterQuality: FilterQuality.high,
             ),
           ),
-          const SizedBox(width: 10),
-          const Expanded(
+          SizedBox(width: 10),
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'عثمان ماركت',
+                  tr('shop.name'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -351,8 +351,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.verified_user_rounded, size: 15, color: kMint),
-                const SizedBox(width: 5),
+                Icon(Icons.verified_user_rounded, size: 15, color: kMint),
+                SizedBox(width: 5),
                 Text(
                   tr('pay.secureWallet'),
                   style: TextStyle(
@@ -391,9 +391,9 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                 color: kRose.withValues(alpha: .16),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.gpp_bad_rounded, size: 19, color: kRose),
+              child: Icon(Icons.gpp_bad_rounded, size: 19, color: kRose),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: Text(
                 tr('pay.fraudWarning'),
@@ -490,10 +490,9 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               color: kBlue.withValues(alpha: .08),
               borderRadius: BorderRadius.circular(18),
             ),
-            child:
-                const Icon(Icons.credit_card_rounded, color: kBlue, size: 26),
+            child: Icon(Icons.credit_card_rounded, color: kBlue, size: 26),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Text(
             tr('pay.emptyTitle'),
             style: TextStyle(
@@ -502,7 +501,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               color: kBlueDeep,
             ),
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Text(
             tr('pay.emptyBody'),
             textAlign: TextAlign.center,
@@ -513,7 +512,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               color: kMuted,
             ),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             child: _ActionButton(
@@ -540,7 +539,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             onTap: () => _delete(card),
           ),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         Expanded(
           child: _ActionButton(
             label: tr('pay.makePrimary'),
@@ -549,7 +548,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             onTap: card.isPrimary ? null : () => _makePrimary(card),
           ),
         ),
-        const SizedBox(width: 8),
+        SizedBox(width: 8),
         Expanded(
           child: _ActionButton(
             label: tr('pay.addCard'),
@@ -573,8 +572,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded, size: 16, color: kAmber),
-          const SizedBox(width: 8),
+          Icon(Icons.error_outline_rounded, size: 16, color: kAmber),
+          SizedBox(width: 8),
           Expanded(
             child: Text(
               tr('pay.limit'),
@@ -631,17 +630,17 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
                 _filterChip(0, tr('pay.filterAll')),
-                const SizedBox(width: 7),
+                SizedBox(width: 7),
                 _filterChip(1, tr('pay.filterPaid')),
-                const SizedBox(width: 7),
+                SizedBox(width: 7),
                 _filterChip(2, tr('pay.filterRefunded')),
-                const SizedBox(width: 7),
+                SizedBox(width: 7),
                 _filterChip(3, tr('pay.filterAdjust')),
               ],
             ),
@@ -746,8 +745,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
         ),
         child: Column(
           children: [
-            const Icon(Icons.receipt_long_outlined, color: kMuted, size: 26),
-            const SizedBox(height: 8),
+            Icon(Icons.receipt_long_outlined, color: kMuted, size: 26),
+            SizedBox(height: 8),
             Text(
               tr('pay.noMovements'),
               style: TextStyle(
@@ -895,7 +894,7 @@ class _CardFace extends StatelessWidget {
                     const Spacer(),
                     if (expiry.isNotEmpty) ...[
                       _CardMeta(label: tr('pay.expires'), value: expiry),
-                      const SizedBox(width: 18),
+                      SizedBox(width: 18),
                     ],
                     _CardMeta(label: tr('pay.holder'), value: holder),
                   ],

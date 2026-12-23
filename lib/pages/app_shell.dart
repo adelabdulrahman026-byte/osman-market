@@ -75,21 +75,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         barrierDismissible: true,
         builder: (ctx) => AlertDialog(
                 backgroundColor: Colors.white,
-                title: const Text('محتاجين نتأكد من تقييم آخر توصيل',
+                title: Text(tr('shell.rateCheckTitle'),
                     style: TextStyle(
                         color: kInk,
                         fontSize: 16,
                         fontWeight: FontWeight.w900)),
-                content: const Text(
-                    'التحقق فشل. راجع الإنترنت وحاول تاني علشان تكمّل.',
+                content: Text(tr('shell.rateCheckFailed'),
                     style: TextStyle(color: kInkSoft, fontSize: 13.5)),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(ctx, false),
-                      child: const Text('لاحقاً')),
+                      child: Text(tr('shell.later'))),
                   FilledButton(
                       onPressed: () => Navigator.pop(ctx, true),
-                      child: const Text('إعادة المحاولة')),
+                      child: Text(tr('shell.retry'))),
                 ]));
     if (!mounted) return;
     if (retry == true) {
@@ -175,15 +174,15 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
               Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Text('طلبك الأخير ${code} وصل. قيّم الكابتن',
+                  child: Text(tr('shell.rateLast', vars: {'code': code}),
                       style: const TextStyle(fontWeight: FontWeight.bold))),
               DriverRatingCard(
                   orderId: orderId!,
                   driverName: driverName,
                   onSaved: () => Navigator.pop(ctx)),
-              const Padding(
+              Padding(
                   padding: EdgeInsets.all(12),
-                  child: Text('لازم تسجّل تقييمك علشان تكمّل',
+                  child: Text(tr('shell.mustRate'),
                       style: TextStyle(fontSize: 12, color: kMuted))),
             ])))));
     if (mounted) setState(() => _ratingOpen = false);
@@ -244,22 +243,20 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       // signed-out phone cannot show orders, the address book or
                       // the membership code.
                       state.profile == null
-                          ? const _SignInGate(
+                          ? _SignInGate(
                               icon: Icons.receipt_long_rounded,
-                              title: 'طلباتي',
-                              body:
-                                  'سجّل دخولك عشان تشوف طلباتك وتتابع التوصيل ومحادثات الطلبات.',
+                              title: tr('shell.myOrders'),
+                              body: tr('shell.gateOrders'),
                             )
                           : const OrdersPage(),
                       // عثمان باي took this slot from «المزيد». The account
                       // page it used to hold is opened from inside it, so a
                       // guest is still asked to sign in before either.
                       state.profile == null
-                          ? const _SignInGate(
+                          ? _SignInGate(
                               icon: Icons.credit_card_rounded,
-                              title: 'عثمان باي',
-                              body:
-                                  'سجّل دخولك عشان تشوف كروتك المحفوظة وحركاتك، وحسابك وعنوانك ونقاطك.',
+                              title: tr('nav.pay'),
+                              body: tr('shell.gatePay'),
                             )
                           : const OsmanPayPage(),
                       const OffersPage(),
@@ -267,11 +264,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                       // account page exactly as it did before عثمان باي
                       // arrived, so nothing it holds lives inside another tab.
                       state.profile == null
-                          ? const _SignInGate(
+                          ? _SignInGate(
                               icon: Icons.person_rounded,
-                              title: 'حسابي',
-                              body:
-                                  'سجّل دخولك عشان تشوف حسابك وعنوانك وكارت العضوية ونقاطك.',
+                              title: tr('shell.myAccount'),
+                              body: tr('shell.gateAccount'),
                             )
                           : const AccountPage(),
                     ],
@@ -328,7 +324,7 @@ class _SignInGate extends StatelessWidget {
             children: [
               AppPageHeader(
                 title: title,
-                subtitle: 'محتاج تسجيل دخول',
+                subtitle: tr('shell.needsSignIn'),
                 showBack: false,
               ),
               Padding(
@@ -346,9 +342,9 @@ class _SignInGate extends StatelessWidget {
                         ),
                         child: Icon(icon, color: kMint, size: 32),
                       ),
-                      const SizedBox(height: 14),
+                      SizedBox(height: 14),
                       Text(
-                        'سجّل دخولك الأول',
+                        tr('shell.signInFirst'),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: kInk,
@@ -367,9 +363,9 @@ class _SignInGate extends StatelessWidget {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 18),
+                      SizedBox(height: 18),
                       SoftButton(
-                        label: 'تسجيل الدخول',
+                        label: tr('shell.signIn'),
                         icon: Icons.login_rounded,
                         expand: true,
                         height: 50,
@@ -403,10 +399,10 @@ class _OfferPopup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context, listen: false);
-    final title = offer['title']?.toString() ?? 'عرض جديد';
+    final title = offer['title']?.toString() ?? tr('shell.newOffer');
     final body = offer['body']?.toString() ?? '';
     final emoji = offer['emoji']?.toString() ?? '🎁';
-    final cta = offer['cta']?.toString() ?? 'اطلب دلوقتي';
+    final cta = offer['cta']?.toString() ?? tr('shell.orderNow');
     final promoCode = offer['promo_code']?.toString() ?? '';
     final from = _color(offer['gradient_from']?.toString(), kViolet);
     final to = _color(offer['gradient_to']?.toString(), kRose);
@@ -891,7 +887,7 @@ class _NavBar extends StatelessWidget {
                   ),
               ],
             ),
-            const SizedBox(height: 3),
+            SizedBox(height: 3),
             Text(
               tr(item.$3),
               maxLines: 1,

@@ -378,8 +378,8 @@ class _HomePageState extends State<HomePage> {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const Text(
-                    'عثمان ماركت',
+                  Text(
+                    tr('shop.name'),
                     style: TextStyle(
                       color: Color(0xFF0B2A7A),
                       fontSize: 30,

@@ -194,8 +194,8 @@ class AccountPage extends StatelessWidget {
                           subtitle: snap.hasData
                               ? '${tr('account.version', vars: {
                                       'version': trNum(snap.data!)
-                                    })} • عثمان ماركت'
-                              : 'عثمان ماركت',
+                                    })} • ${tr('shop.name')}'
+                              : tr('shop.name'),
                           onTap: () => _about(context),
                         ),
                       ),
@@ -1136,7 +1136,7 @@ Future<void> _about(BuildContext context) {
               FutureBuilder<String>(
                 future: _appVersion,
                 builder: (context, snap) => SheetHeader(
-                  title: 'عثمان ماركت',
+                  title: tr('shop.name'),
                   subtitle: snap.hasData
                       ? tr('account.version',
                           vars: {'version': trNum(snap.data!)})

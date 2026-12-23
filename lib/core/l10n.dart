@@ -129,6 +129,7 @@ IconData backArrow(BuildContext context) =>
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
   // ── the bar ──────────────────────────────────────────────────────────────
+  'shop.name': ['عثمان ماركت', 'Osman Market', 'Osman Market'],
   'nav.home': ['الرئيسية', 'Home', 'Accueil'],
   'nav.categories': ['الفئات', 'Categories', 'Catégories'],
   'nav.orders': ['الطلبات', 'Orders', 'Commandes'],
@@ -2119,15 +2120,39 @@ const Map<String, List<String>> kStrings = {
     'Ce poids dépasse le disponible',
   ],
   // ── reviews ──────────────────────────────────────────────────────────────
-  'review.productTitle': ['تقييمات العملاء', 'Customer reviews', 'Avis des clients'],
-  'review.shopTitle': ['آراء عملائنا', 'What our customers say', 'L\'avis de nos clients'],
+  'review.productTitle': [
+    'تقييمات العملاء',
+    'Customer reviews',
+    'Avis des clients'
+  ],
+  'review.shopTitle': [
+    'آراء عملائنا',
+    'What our customers say',
+    'L\'avis de nos clients'
+  ],
   'review.write': ['اكتب تقييمك', 'Write your review', 'Écrire votre avis'],
-  'review.summary': ['{average} • {count} تقييم', '{average} • {count} reviews', '{average} • {count} avis'],
+  'review.summary': [
+    '{average} • {count} تقييم',
+    '{average} • {count} reviews',
+    '{average} • {count} avis'
+  ],
   'review.today': ['النهاردة', 'Today', 'Aujourd\'hui'],
   'review.yesterday': ['امبارح', 'Yesterday', 'Hier'],
-  'review.daysAgo': ['قبل {count} يوم', '{count} days ago', 'il y a {count} jours'],
-  'review.monthsAgo': ['قبل {count} شهر', '{count} months ago', 'il y a {count} mois'],
-  'review.yearsAgo': ['قبل {count} سنة', '{count} years ago', 'il y a {count} ans'],
+  'review.daysAgo': [
+    'قبل {count} يوم',
+    '{count} days ago',
+    'il y a {count} jours'
+  ],
+  'review.monthsAgo': [
+    'قبل {count} شهر',
+    '{count} months ago',
+    'il y a {count} mois'
+  ],
+  'review.yearsAgo': [
+    'قبل {count} سنة',
+    '{count} years ago',
+    'il y a {count} ans'
+  ],
   'review.yours': ['تقييمك', 'Your review', 'Votre avis'],
   'review.notSaved': [
     'التقييم ماطلعش للسيرفر. جرّب تاني.',
@@ -2144,10 +2169,22 @@ const Map<String, List<String>> kStrings = {
     'No reviews yet. Rate the product and be the first.',
     'Aucun avis. Notez le produit et soyez le premier.',
   ],
-  'review.tellUs': ['قولنا رأيك في {name}', 'Tell us what you think of {name}', 'Dites-nous ce que vous pensez de {name}'],
-  'review.tellUsProduct': ['قولنا رأيك في المنتج', 'Tell us what you think of it', 'Dites-nous ce que vous en pensez'],
+  'review.tellUs': [
+    'قولنا رأيك في {name}',
+    'Tell us what you think of {name}',
+    'Dites-nous ce que vous pensez de {name}'
+  ],
+  'review.tellUsProduct': [
+    'قولنا رأيك في المنتج',
+    'Tell us what you think of it',
+    'Dites-nous ce que vous en pensez'
+  ],
   'review.publish': ['انشر التقييم', 'Publish the review', 'Publier l\'avis'],
-  'review.thanks': ['شكراً على تقييمك', 'Thank you for your review', 'Merci pour votre avis'],
+  'review.thanks': [
+    'شكراً على تقييمك',
+    'Thank you for your review',
+    'Merci pour votre avis'
+  ],
   'review.yoursShown': [
     'تقييمك بقى ظاهر في آراء عملائنا.',
     'Your review now shows in what our customers say.',
@@ -2180,7 +2217,11 @@ const Map<String, List<String>> kStrings = {
   'chat.roleShop': ['المتجر', 'The shop', 'La boutique'],
   'chat.roleCustomer': ['العميل', 'The customer', 'Le client'],
   'chat.alternative': ['عرض بديل', 'An alternative', 'Une alternative'],
-  'chat.outOfStock': ['«{name}» مش متوفر', '«{name}» is not available', '«{name}» est indisponible'],
+  'chat.outOfStock': [
+    '«{name}» مش متوفر',
+    '«{name}» is not available',
+    '«{name}» est indisponible'
+  ],
   'chat.dontWant': ['مش عايزه', 'I do not want it', 'Je n\'en veux pas'],
   'chat.answered': ['تم الرد', 'Answered', 'Répondu'],
   'chat.accept': ['موافق', 'Accept', 'Accepter'],
@@ -2199,11 +2240,73 @@ const Map<String, List<String>> kStrings = {
     'The offer was already answered',
     'L\'offre a déjà reçu une réponse',
   ],
-  'chat.startTitle': ['ابدأ المحادثة', 'Start the conversation', 'Commencez la discussion'],
+  'chat.startTitle': [
+    'ابدأ المحادثة',
+    'Start the conversation',
+    'Commencez la discussion'
+  ],
   'chat.startBody': [
     'أي رسالة هنا بتخص الطلب ده بس.',
     'Every message here is about this order only.',
     'Chaque message ici concerne cette commande.',
+  ],
+  // ── the shell, the gates and the zone strip ──────────────────────────────
+  'shell.rateCheckTitle': [
+    'محتاجين نتأكد من تقييم آخر توصيل',
+    'We need to check the last delivery\'s rating',
+    'Nous devons vérifier la note de la dernière livraison',
+  ],
+  'shell.rateCheckFailed': [
+    'التحقق فشل. راجع الإنترنت وحاول تاني علشان تكمّل.',
+    'The check failed. Check the connection and try again to continue.',
+    'La vérification a échoué. Vérifiez la connexion et réessayez.',
+  ],
+  'shell.later': ['لاحقاً', 'Later', 'Plus tard'],
+  'shell.retry': ['إعادة المحاولة', 'Try again', 'Réessayer'],
+  'shell.rateLast': [
+    'طلبك الأخير {code} وصل. قيّم الكابتن',
+    'Your last order {code} arrived. Rate the driver',
+    'Votre dernière commande {code} est arrivée. Notez le livreur',
+  ],
+  'shell.mustRate': [
+    'لازم تسجّل تقييمك علشان تكمّل',
+    'You have to leave your rating to go on',
+    'Vous devez noter pour continuer',
+  ],
+  'shell.myAccount': ['حسابي', 'My account', 'Mon compte'],
+  'shell.myOrders': ['طلباتي', 'My orders', 'Mes commandes'],
+  'shell.gateOrders': [
+    'سجّل دخولك عشان تشوف طلباتك وتتابع التوصيل ومحادثات الطلبات.',
+    'Sign in to see your orders, follow the delivery and the order chats.',
+    'Connectez-vous pour voir vos commandes et suivre la livraison.',
+  ],
+  'shell.gatePay': [
+    'سجّل دخولك عشان تشوف كروتك المحفوظة وحركاتك، وحسابك وعنوانك ونقاطك.',
+    'Sign in to see your saved cards and movements, your account, address and points.',
+    'Connectez-vous pour voir vos cartes, votre compte et vos points.',
+  ],
+  'shell.gateAccount': [
+    'سجّل دخولك عشان تشوف حسابك وعنوانك وكارت العضوية ونقاطك.',
+    'Sign in to see your account, address, membership card and points.',
+    'Connectez-vous pour voir votre compte et vos points.',
+  ],
+  'shell.needsSignIn': [
+    'محتاج تسجيل دخول',
+    'Needs signing in',
+    'Connexion requise'
+  ],
+  'shell.signInFirst': [
+    'سجّل دخولك الأول',
+    'Sign in first',
+    'Connectez-vous d\'abord'
+  ],
+  'shell.signIn': ['تسجيل الدخول', 'Sign in', 'Se connecter'],
+  'shell.newOffer': ['عرض جديد', 'A new offer', 'Une nouvelle offre'],
+  'shell.orderNow': ['اطلب دلوقتي', 'Order now', 'Commander'],
+  'zone.enableLocation': [
+    'فعّل الموقع للتوصيل',
+    'Turn on location for delivery',
+    'Activez la position'
   ],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
