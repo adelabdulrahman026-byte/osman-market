@@ -129,6 +129,9 @@ IconData backArrow(BuildContext context) =>
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
   // ── the bar ──────────────────────────────────────────────────────────────
+  'account.ordersWord': ['طلب', 'Orders', 'Commandes'],
+  'account.pointsWord': ['نقطة', 'Points', 'Points'],
+  'account.savedWord': ['وفّرت', 'Saved', 'Économisé'],
   'login.remember': ['تذكرني', 'Remember me', 'Se souvenir de moi'],
   'login.forgot': [
     'هل نسيت كلمة المرور؟',

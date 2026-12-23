@@ -69,6 +69,25 @@ class AccountPage extends StatelessWidget {
                       ],
               ),
             ),
+            // The language sits at the top, one tap from the tab itself. A
+            // phone that opened in the wrong language must not need a hunt:
+            // this is the first thing a customer looks for.
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: AppCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  child: SheetActionTile(
+                    icon: Icons.translate_rounded,
+                    color: kBlue,
+                    title: tr('lang.title'),
+                    subtitle: LanguageController.instance.lang.label,
+                    onTap: () => _pickLanguage(context),
+                  ),
+                ),
+              ),
+            ),
             // One state only: a signed-in customer sees the profile card, a
             // guest sees the sign-in card. Never both.
             if (state.profile == null)
@@ -371,20 +390,20 @@ class AccountPage extends StatelessWidget {
             Row(
               children: [
                 _ProfileStat(
-                  value: '${state.orders.length}',
-                  label: 'طلب',
+                  value: trNum(state.orders.length),
+                  label: tr('account.ordersWord'),
                 ),
                 _StatDivider(),
                 _ProfileStat(
                   value: !AppConfig.isDemo && !state.serverPointsVerified
                       ? '—'
-                      : '${profile?.points ?? 0}',
-                  label: 'نقطة',
+                      : trNum(profile?.points ?? 0),
+                  label: tr('account.pointsWord'),
                 ),
                 _StatDivider(),
                 _ProfileStat(
                   value: egp(state.totalSaved),
-                  label: 'وفّرت',
+                  label: tr('account.savedWord'),
                 ),
               ],
             ),
