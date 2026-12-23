@@ -1255,9 +1255,9 @@ class _PayRow extends StatelessWidget {
       PayKind.priceUp => (kAmber, Icons.arrow_upward_rounded),
       PayKind.priceDown => (kMint, Icons.arrow_downward_rounded),
     };
-    // egp() already carries «ج.م», and the sign goes outside the number.
+    // money() already carries «ج.م», and the sign goes outside the number.
     final amountText =
-        '${entry.incoming ? '+' : '-'}${egp(entry.amount.abs())}';
+        '${entry.incoming ? '+' : '-'}${money(entry.amount.abs())}';
     final month = payMonthLabel(entry.at).split(' ').first;
     final subtitle = [
       if (entry.items > 0) _itemsLabel(entry.items),

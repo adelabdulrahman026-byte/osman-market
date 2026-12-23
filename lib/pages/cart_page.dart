@@ -165,7 +165,7 @@ class _CartPageState extends State<CartPage> {
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                   child: PrimaryButton(
                     label: tr('cart.continueOrder',
-                        vars: {'total': egpAr(state.total)}),
+                        vars: {'total': money(state.total)}),
                     icon: Icons.arrow_back_rounded,
                     onTap: _openCheckout,
                   ),
@@ -321,7 +321,7 @@ class _CartPageState extends State<CartPage> {
                 SizedBox(height: 2),
                 Text(
                   tr('cart.deliveryFee',
-                      vars: {'fee': egpAr(state.deliveryFee)}),
+                      vars: {'fee': money(state.deliveryFee)}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -577,11 +577,11 @@ class _CartPageState extends State<CartPage> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          InfoRow(label: tr('cart.subtotal'), value: egpAr(state.subtotal)),
+          InfoRow(label: tr('cart.subtotal'), value: money(state.subtotal)),
           if (state.discount > 0)
             InfoRow(
               label: tr('cart.discount', vars: {'code': state.promoCode ?? ''}),
-              value: '- ${egpAr(state.discount)}',
+              value: '- ${money(state.discount)}',
               valueColor: kMint,
             ),
           InfoRow(
@@ -591,7 +591,7 @@ class _CartPageState extends State<CartPage> {
                 : tr('cart.delivery'),
             value: state.deliveryFee == 0
                 ? tr('cart.free')
-                : egpAr(state.deliveryFee),
+                : money(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
           ),
           if (state.splitNote != null)
@@ -613,7 +613,7 @@ class _CartPageState extends State<CartPage> {
           ),
           InfoRow(
             label: tr('cart.total'),
-            value: egpAr(state.total),
+            value: money(state.total),
             valueColor: kBlue,
             bold: true,
           ),
@@ -713,7 +713,7 @@ class _CartTile extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerRight,
                         child: Text(
-                          egpAr(line.total),
+                          money(line.total),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w900,

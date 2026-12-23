@@ -125,7 +125,7 @@ class _ProductPageState extends State<ProductPage> {
                           Row(
                             children: [
                               Text(
-                                egpAr(product.oldPrice!),
+                                money(product.oldPrice!),
                                 style: const TextStyle(
                                   fontSize: 12.5,
                                   color: kMuted,
@@ -135,7 +135,7 @@ class _ProductPageState extends State<ProductPage> {
                               SizedBox(width: 8),
                               TagChip(
                                 label: tr('product.save', vars: {
-                                  'amount': egpAr(product.oldPrice! - _price)
+                                  'amount': money(product.oldPrice! - _price)
                                 }),
                                 bg: const Color(0xFFE7FBF3),
                                 fg: kMint,
@@ -311,7 +311,7 @@ class _ProductPageState extends State<ProductPage> {
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
-                egpAr(_price),
+                money(_price),
                 style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w900,
@@ -706,7 +706,7 @@ class _ProductPageState extends State<ProductPage> {
                   style: TextStyle(fontSize: 10, color: Color(0xFF9DB0DE)),
                 ),
                 Text(
-                  egpAr(_price),
+                  money(_price),
                   style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
@@ -928,7 +928,7 @@ class _UnitCard extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                egpAr(price),
+                money(price),
                 style: const TextStyle(
                   fontSize: 21,
                   fontWeight: FontWeight.w900,

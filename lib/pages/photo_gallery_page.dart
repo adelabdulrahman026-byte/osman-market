@@ -224,7 +224,7 @@ class _PhotoTile extends StatelessWidget {
           ),
           const SizedBox(height: 2),
           Text(
-            egp(product.price),
+            money(product.price),
             style: const TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w900,

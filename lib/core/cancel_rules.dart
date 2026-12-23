@@ -1,5 +1,6 @@
 import '../models.dart';
 import 'format.dart';
+import 'l10n.dart';
 
 /// What cancelling an order does to the customer's money, decided in one place
 /// so the dialog, the call that moves the money, and the message afterwards
@@ -49,7 +50,7 @@ CancelMoney cancelMoneyFor(Order order) {
     return CancelMoney(
       refunds: true,
       releases: false,
-      body: 'هيترجعلك ${egp(back)} على نفس الكارت اللي دفعت بيه. '
+      body: 'هيترجعلك ${money(back)} على نفس الكارت اللي دفعت بيه. '
           'البنك بياخد عادةً من ٥ لـ ٧ أيام عمل، والطلب هيتلغي على طول.',
     );
   }

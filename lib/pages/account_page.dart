@@ -1008,7 +1008,7 @@ Future<void> _favorites(
                                   ),
                                 ),
                                 Text(
-                                  egp(product.price),
+                                  money(product.price),
                                   style: const TextStyle(
                                     fontSize: 10.5,
                                     color: kBlue,

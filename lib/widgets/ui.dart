@@ -1073,7 +1073,7 @@ class ProductCard extends StatelessWidget {
   final VoidCallback? onAddUnit2;
   final VoidCallback? onRemoveUnit2;
 
-  String _price(double v) => egp(v).replaceAll(' \u062C.\u0645', '');
+  String _price(double v) => money(v).replaceAll(' \u062C.\u0645', '');
 
   /// One full-width button that says what it adds: the unit and the price are
   /// on the button, so nothing has to be remembered.

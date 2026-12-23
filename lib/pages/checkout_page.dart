@@ -302,7 +302,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       style: TextStyle(fontSize: 9.5, color: kMuted),
                     ),
                     Text(
-                      egp(state.total),
+                      money(state.total),
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
@@ -449,7 +449,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                             : tr('checkout.zoneLine', vars: {
                                 'zone': zone.name,
                                 'minutes': trNum(zone.etaMinutes),
-                                'fee': egp(zone.deliveryFee),
+                                'fee': money(zone.deliveryFee),
                               }),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
@@ -503,8 +503,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
           SizedBox(height: 8),
           Text(
             online
-                ? PaymentCopy.sheetNote(egp(state.total))
-                : tr('checkout.cashBody', vars: {'total': egp(state.total)}),
+                ? PaymentCopy.sheetNote(money(state.total))
+                : tr('checkout.cashBody', vars: {'total': money(state.total)}),
             style: const TextStyle(
               fontSize: 9.5,
               color: kMuted,
@@ -750,7 +750,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         ),
                       ),
                       Text(
-                        egp(line.total),
+                        money(line.total),
                         style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -767,23 +767,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   vars: {'count': trNum(state.cart.length - 4)}),
               style: const TextStyle(fontSize: 9, color: kMuted),
             ),
-          InfoRow(label: tr('checkout.vat'), value: egp(state.vatAmount)),
+          InfoRow(label: tr('checkout.vat'), value: money(state.vatAmount)),
           if (state.vatAmount > 0)
             Text(
                 state.vatAdded == 0
                     ? tr('checkout.vatIncluded')
                     : tr('checkout.vatAdded',
-                        vars: {'amount': egp(state.vatAdded)}),
+                        vars: {'amount': money(state.vatAdded)}),
                 style: const TextStyle(fontSize: 10, color: kMuted)),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SoftDivider(),
           ),
-          InfoRow(label: tr('cart.subtotal'), value: egp(state.subtotal)),
+          InfoRow(label: tr('cart.subtotal'), value: money(state.subtotal)),
           if (state.discount > 0)
             InfoRow(
               label: tr('cart.discount', vars: {'code': state.promoCode ?? ''}),
-              value: '- ${egp(state.discount)}',
+              value: '- ${money(state.discount)}',
               valueColor: kMint,
             ),
           InfoRow(
@@ -793,7 +793,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 : tr('cart.delivery'),
             value: state.deliveryFee == 0
                 ? tr('cart.free')
-                : egp(state.deliveryFee),
+                : money(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
           ),
           if (state.splitNote != null)
@@ -824,7 +824,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           ),
           InfoRow(
             label: tr('cart.total'),
-            value: egp(state.total),
+            value: money(state.total),
             valueColor: kBlue,
             bold: true,
           ),
@@ -914,7 +914,7 @@ class _AddressPickerSheet extends StatelessWidget {
     if (zone != null) {
       bits.add(
           tr('checkout.minutes', vars: {'minutes': trNum(zone.etaMinutes)}));
-      bits.add(egp(zone.deliveryFee));
+      bits.add(money(zone.deliveryFee));
     } else if (a.zoneName.isNotEmpty) {
       bits.add(a.zoneName);
     }
@@ -1337,7 +1337,7 @@ class _PriceChangeSheet extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            egp(change.oldPrice),
+                            money(change.oldPrice),
                             style: const TextStyle(
                               fontSize: 11,
                               color: kMuted,
@@ -1346,7 +1346,7 @@ class _PriceChangeSheet extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            egp(change.newPrice),
+                            money(change.newPrice),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w900,
@@ -1372,7 +1372,7 @@ class _PriceChangeSheet extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  egp(state.total),
+                  money(state.total),
                   style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
@@ -1692,7 +1692,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
     setState(() => _error = null);
     final result = await BiometricService.instance.authenticate(
       reason:
-          tr('checkout.biometricReason', vars: {'amount': egp(widget.amount)}),
+          tr('checkout.biometricReason', vars: {'amount': money(widget.amount)}),
     );
     if (!mounted) return;
     switch (result) {
@@ -1799,7 +1799,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
               child: Column(
                 children: [
                   Text(
-                    egp(widget.amount),
+                    money(widget.amount),
                     style: const TextStyle(
                       fontSize: 36,
                       fontWeight: FontWeight.w900,
@@ -2113,9 +2113,9 @@ class OrderSuccessSheet extends StatelessWidget {
                         SizedBox(height: 3),
                         Text(
                           online
-                              ? PaymentCopy.successNote(egp(order.total))
+                              ? PaymentCopy.successNote(money(order.total))
                               : tr('checkout.cashOrderBody',
-                                  vars: {'total': egp(order.total)}),
+                                  vars: {'total': money(order.total)}),
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,

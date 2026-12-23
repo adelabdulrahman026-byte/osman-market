@@ -234,7 +234,7 @@ class _OrdersPageState extends State<OrdersPage> {
                   child: Text(
                     tr('orders.line', vars: {
                       'code': order.code,
-                      'total': egp(order.total),
+                      'total': money(order.total),
                     }),
                     style: const TextStyle(fontSize: 11.5, color: kInk),
                   ),
@@ -603,7 +603,7 @@ class _OrderCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  egp(order.total),
+                  money(order.total),
                   style: const TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w900,

@@ -299,7 +299,7 @@ class OrderChatBubble extends StatelessWidget {
                 ),
                 if (price is num)
                   Text(
-                    egp(price),
+                    money(price),
                     style: const TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w900,

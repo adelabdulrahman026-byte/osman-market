@@ -28,6 +28,16 @@ String egpAr(num value) {
   return '${toArabicDigits(text).replaceAll('.', '٫')} ج.م';
 }
 
+/// Money the way English and French write it: Western digits with the
+/// currency after the amount, so an English screen never carries «ج.م».
+String egpLatin(num value) {
+  final rounded = value.roundToDouble();
+  final text = (value - rounded).abs() < .01
+      ? rounded.toInt().toString()
+      : value.toStringAsFixed(2);
+  return '$text EGP';
+}
+
 String compactNumber(num value) {
   if (value >= 1000000) {
     return '${(value / 1000000).toStringAsFixed(1)}M';

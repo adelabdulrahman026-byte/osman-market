@@ -517,7 +517,7 @@ class _HomePageState extends State<HomePage> {
                   Text(
                     '${order.code} • ${tr('orders.items', vars: {
                           'count': order.itemCount
-                        })} • ${egp(order.total)}',
+                        })} • ${money(order.total)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

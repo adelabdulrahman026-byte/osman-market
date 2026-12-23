@@ -142,28 +142,28 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     const SoftDivider(),
                     SizedBox(height: 8),
                     InfoRow(
-                        label: tr('cart.subtotal'), value: egp(order.subtotal)),
+                        label: tr('cart.subtotal'), value: money(order.subtotal)),
                     InfoRow(
-                        label: tr('checkout.vat'), value: egp(order.vatAmount)),
+                        label: tr('checkout.vat'), value: money(order.vatAmount)),
                     if (order.vatAmount > 0)
                       Text(
                           order.vatAdded == 0
                               ? tr('order.vatIncluded')
                               : tr('order.vatAdded',
-                                  vars: {'amount': egp(order.vatAdded)}),
+                                  vars: {'amount': money(order.vatAdded)}),
                           style: const TextStyle(fontSize: 10, color: kMuted)),
                     if (order.discount > 0)
                       InfoRow(
                         label: tr('cart.discount',
                             vars: {'code': order.promoCode ?? ''}),
-                        value: '- ${egp(order.discount)}',
+                        value: '- ${money(order.discount)}',
                         valueColor: kMint,
                       ),
                     InfoRow(
                       label: tr('cart.delivery'),
                       value: order.deliveryFee == 0
                           ? tr('cart.free')
-                          : egp(order.deliveryFee),
+                          : money(order.deliveryFee),
                       valueColor: order.deliveryFee == 0 ? kMint : kInk,
                     ),
                     Padding(
@@ -172,7 +172,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     ),
                     InfoRow(
                       label: tr('cart.total'),
-                      value: egp(order.total),
+                      value: money(order.total),
                       valueColor: kBlue,
                       bold: true,
                     ),
@@ -462,7 +462,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
                 const Spacer(),
                 Text(
-                  egp(order.total),
+                  money(order.total),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 16,
@@ -514,7 +514,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       ),
                       SizedBox(height: 2),
                       Text(
-                        '${line.product.unit} • ${egp(line.product.price)}',
+                        '${line.product.unit} • ${money(line.product.price)}',
                         style: const TextStyle(fontSize: 9.5, color: kMuted),
                       ),
                       if (line.lineStatus == 'substituted')
@@ -564,7 +564,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  removed ? egp(0) : egp(line.total),
+                  removed ? money(0) : money(line.total),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -625,7 +625,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               tr('order.substituteOne', vars: {
                 'name': line.product.name,
                 'substitute': line.substituteName ?? '',
-                'price': egp(line.substitutePrice ?? line.product.price),
+                'price': money(line.substitutePrice ?? line.product.price),
               }),
               style: const TextStyle(fontSize: 11, color: kMuted, height: 1.5),
             )
@@ -737,7 +737,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  egp(option.price),
+                  money(option.price),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -989,7 +989,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     Icons.lock_clock_rounded,
                     PaymentCopy.authorizedTitle,
                     PaymentCopy.authorizedBody(
-                      egp(order.total),
+                      money(order.total),
                       order.paymentMethod.label,
                     ),
                   ),
@@ -998,7 +998,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     Icons.verified_rounded,
                     PaymentCopy.paidTitle,
                     PaymentCopy.paidBody(
-                      egp(order.total),
+                      money(order.total),
                       order.capturedAt == null
                           ? null
                           : clockTime(order.capturedAt!),
@@ -1008,7 +1008,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     kBlue,
                     Icons.payments_rounded,
                     tr('checkout.cashOnDelivery'),
-                    tr('order.cashBody', vars: {'total': egp(order.total)}),
+                    tr('order.cashBody', vars: {'total': money(order.total)}),
                   ),
                 PaymentState.refunded => (
                     kMuted,

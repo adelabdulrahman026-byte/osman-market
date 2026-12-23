@@ -1,3 +1,5 @@
+import 'l10n.dart';
+
 /// How a card payment behaves today, written once.
 ///
 /// PayMob charges the card at checkout, about a minute before the merchant
@@ -7,97 +9,87 @@
 /// wording without touching a screen.
 ///
 /// One rule for every string here: never promise a time for money coming back.
+/// Every line is in all three languages, so a money screen never falls back to
+/// Arabic in an English or French app.
 const bool cardChargedAtCheckout = true;
+
+/// The key for the wording this plan uses: [charged] while the card is
+/// charged at checkout, [held] while PayMob only holds the amount.
+String _copy(String charged, String held) =>
+    cardChargedAtCheckout ? charged : held;
 
 class PaymentCopy {
   const PaymentCopy._();
 
   /// Small line under the amount on the payment sheet.
-  static String get sheetAmountNote => cardChargedAtCheckout
-      ? 'هيتخصم المبلغ دلوقتي، ويرجع كامل لو المتجر رفض'
-      : 'سيتم حجز المبلغ فقط';
+  static String get sheetAmountNote => tr(_copy(
+      'pay.sheetAmountNote', 'pay.sheetAmountNoteHold'));
 
   /// Paragraph under the payment methods, before paying.
-  static String sheetNote(String amount) => cardChargedAtCheckout
-      ? 'هيتخصم $amount من وسيلة الدفع دلوقتي. '
-          'لو المتجر رفض طلبك أو ألغيته، المبلغ بيرجعلك كامل.'
-      : 'هنحجز $amount فقط على وسيلة الدفع، '
-          'ولن يتم خصم أي مبلغ إلا بعد موافقة المتجر على طلبك. '
-          'لو المتجر رفض أو ألغيت الطلب، المبلغ بيتحرر تلقائيًا.';
+  static String sheetNote(String amount) =>
+      tr(_copy('pay.sheetNote', 'pay.sheetNoteHold'), vars: {'amount': amount});
 
   /// Order-success sheet, the moment the order is placed.
-  static String successNote(String amount) => cardChargedAtCheckout
-      ? 'خصمنا $amount من وسيلة الدفع. '
-          'لو المتجر رفض أو ألغيته، المبلغ بيرجعلك كامل.'
-      : 'حجزنا $amount فقط، ومش هتتخصم غير لما طلبك يجهز.';
+  static String successNote(String amount) => tr(
+      _copy('pay.successNote', 'pay.successNoteHold'),
+      vars: {'amount': amount});
 
   /// Reassurance line under the cart.
-  static String get cartNote => cardChargedAtCheckout
-      ? 'فلوسك بأمان: في الدفع أونلاين بيتخصم المبلغ دلوقتي، '
-          'ولو المتجر رفض أو الطلب اتلغى بيرجعلك كامل.'
-      : 'فلوسك بأمان: في الدفع أونلاين بنحجز المبلغ فقط، '
-          'ومش بيتخصم غير بعد ما المتجر يأكد طلبك.';
+  static String get cartNote =>
+      tr(_copy('pay.cartNote', 'pay.cartNoteHold'));
 
   /// Push notification straight after an online order.
-  static String orderedTitle(String amount) =>
-      cardChargedAtCheckout ? 'تم خصم $amount بأمان' : 'تم حجز $amount بأمان';
+  static String orderedTitle(String amount) => tr(
+      _copy('pay.orderedTitle', 'pay.orderedTitleHold'),
+      vars: {'amount': amount});
 
-  static String orderedBody(String amount, String methodLabel) =>
-      cardChargedAtCheckout
-          ? 'اتخصم $amount من وسيلتك. لو المتجر رفض طلبك، المبلغ بيرجعلك كامل.'
-          : 'المبلغ محجوز على $methodLabel ومش هيتخصم غير بعد تأكيد المتجر.';
+  static String orderedBody(String amount, String methodLabel) => tr(
+      _copy('pay.orderedBody', 'pay.orderedBodyHold'),
+      vars: {'amount': amount, 'method': methodLabel});
 
   /// «حماية الدفع» dialog.
-  static String get helpChargeLine => cardChargedAtCheckout
-      ? '٢. في الدفع أونلاين بيتخصم المبلغ ساعة الطلب.'
-      : '٢. في الدفع أونلاين بنحجز المبلغ فقط — مش بنخصمه.';
+  static String get helpChargeLine =>
+      tr(_copy('pay.helpCharge', 'pay.helpChargeHold'));
 
-  static String get helpMerchantLine => cardChargedAtCheckout
-      ? '٤. بعد كده المتجر بيراجع الطلب ويجهزه.'
-      : '٤. بعد تأكيد المتجر بس، بيتم خصم المبلغ.';
+  static String get helpMerchantLine =>
+      tr(_copy('pay.helpMerchant', 'pay.helpMerchantHold'));
 
-  static String get helpRefundLine => cardChargedAtCheckout
-      ? '٥. لو المتجر رفض أو الطلب اتلغى، المبلغ بيرجعلك كامل.'
-      : '٥. لو الطلب اتلغى أو المتجر رفض، الحجز بيتحرر تلقائيًا ومش هتتدفع حاجة.';
+  static String get helpRefundLine =>
+      tr(_copy('pay.helpRefund', 'pay.helpRefundHold'));
 
   /// Account page row that sums the payment up in one line.
-  static String get accountRow => cardChargedAtCheckout
-      ? 'المبلغ بيتخصم عند الطلب ويرجع لو المتجر رفض'
-      : 'حجز المبلغ ثم خصمه بعد تأكيد المتجر';
+  static String get accountRow =>
+      tr(_copy('pay.accountRow', 'pay.accountRowHold'));
 
   /// Order tracker, the "merchant confirmed" step.
-  static String get trackerConfirmStep => cardChargedAtCheckout
-      ? 'بعد كده بنجهز طلبك'
-      : 'بعد التأكيد بيتم خصم المبلغ';
+  static String get trackerConfirmStep =>
+      tr(_copy('pay.trackerConfirm', 'pay.trackerConfirmHold'));
 
   /// Cancel-order dialog while the payment is not settled.
-  static String get cancelNote => cardChargedAtCheckout
-      ? 'المبلغ هيرجعلك كامل ومش هيتخصم منك حاجة.'
-      : 'الحجز هيتحرر فورًا ومش هيتخصم منك أي مبلغ.';
+  static String get cancelNote =>
+      tr(_copy('pay.cancelNote', 'pay.cancelNoteHold'));
 
   /// Order screen, payment card: paid.
-  static String get paidTitle => 'تم الدفع';
+  static String get paidTitle => tr('pay.paidTitle');
 
-  static String paidBody(String amount, String? at) => cardChargedAtCheckout
-      ? (at == null
-          ? 'اتخصم $amount من وسيلة الدفع.'
-          : 'اتخصم $amount من وسيلة الدفع الساعة $at.')
-      : (at == null
-          ? 'تم خصم $amount لما طلبك جهز.'
-          : 'تم خصم $amount في $at لما طلبك جهز.');
+  static String paidBody(String amount, String? at) {
+    final key = at == null
+        ? _copy('pay.paidBody', 'pay.paidBodyHold')
+        : _copy('pay.paidBodyAt', 'pay.paidBodyHoldAt');
+    return tr(key, vars: {'amount': amount, if (at != null) 'at': at});
+  }
 
   /// Order screen, payment card: money returned.
   static String get refundedTitle =>
-      cardChargedAtCheckout ? 'تم استرجاع المبلغ' : 'تم تحرير المبلغ';
+      tr(_copy('pay.refundedTitle', 'pay.refundedTitleHold'));
 
-  static String get refundedBody => cardChargedAtCheckout
-      ? 'المبلغ رجعلك كامل.'
-      : 'الحجز اتلغى ومش هيتخصم منك أي مبلغ.';
+  static String get refundedBody =>
+      tr(_copy('pay.refundedBody', 'pay.refundedBodyHold'));
 
   /// Order screen, payment card: while the payment is only held.
-  static String get authorizedTitle => 'المبلغ محجوز — مش متخصوم';
+  static String get authorizedTitle => tr('pay.authorizedTitle');
 
   static String authorizedBody(String amount, String methodLabel) =>
-      'حجزنا $amount على $methodLabel. '
-      'الخصم بيتم لما طلبك يجهز. لو الطلب اتلغى، الحجز بيتحرر تلقائيًا.';
+      tr('pay.authorizedBody',
+          vars: {'amount': amount, 'method': methodLabel});
 }

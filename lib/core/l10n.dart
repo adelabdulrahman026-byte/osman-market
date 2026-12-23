@@ -124,7 +124,7 @@ String listSep() =>
 /// currency after the amount in Arabic, Western digits in English and French.
 /// Use this rather than [egp] on any screen the customer reads.
 String money(num value) =>
-    LanguageController.instance.lang == AppLang.ar ? egpAr(value) : egp(value);
+    LanguageController.instance.lang == AppLang.ar ? egpAr(value) : egpLatin(value);
 
 /// The arrow that means "go on" in the language the customer picked: it points
 /// left in Arabic and right in English and French, so a button never points
@@ -3106,6 +3106,171 @@ const Map<String, List<String>> kStrings = {
     'أي حساب تاني مش تبعنا.',
     'Any other account is not ours.',
     'Tout autre compte n\'est pas le nôtre.',
+  ],
+
+  // ── how paying behaves today, on every money screen ──────────────────────
+  'pay.sheetAmountNote': [
+    'هيتخصم المبلغ دلوقتي، ويرجع كامل لو المتجر رفض',
+    'The amount is charged now and refunded in full if the store rejects the order.',
+    "Le montant est débité maintenant et remboursé en totalité si le magasin refuse la commande."
+  ],
+  'pay.sheetAmountNoteHold': [
+    'سيتم حجز المبلغ فقط',
+    'The amount is only held for now.',
+    "Le montant est seulement réservé pour l'instant."
+  ],
+  'pay.sheetNote': [
+    'هيتخصم {amount} من وسيلة الدفع دلوقتي. لو المتجر رفض طلبك أو ألغيته، المبلغ بيرجعلك كامل.',
+    '{amount} is charged to your payment method now. If the store rejects or cancels your order, you get the full amount back.',
+    "{amount} est débité de votre moyen de paiement maintenant. Si le magasin refuse ou annule votre commande, vous êtes remboursé en totalité."
+  ],
+  'pay.sheetNoteHold': [
+    'هنحجز {amount} فقط على وسيلة الدفع، ولن يتم خصم أي مبلغ إلا بعد موافقة المتجر على طلبك. لو المتجر رفض أو ألغيت الطلب، المبلغ بيتحرر تلقائيًا.',
+    'We only hold {amount} on your payment method. Nothing is charged until the store approves your order. If the store rejects it or you cancel, the hold is released automatically.',
+    "Nous réservons seulement {amount} sur votre moyen de paiement. Rien n'est débité avant l'accord du magasin. S'il refuse ou si vous annulez, la réservation est libérée automatiquement."
+  ],
+  'pay.successNote': [
+    'خصمنا {amount} من وسيلة الدفع. لو المتجر رفض أو ألغيته، المبلغ بيرجعلك كامل.',
+    'We charged {amount} to your payment method. If the store rejects or cancels your order, you get the full amount back.',
+    "Nous avons débité {amount} de votre moyen de paiement. Si le magasin refuse ou annule votre commande, vous êtes remboursé en totalité."
+  ],
+  'pay.successNoteHold': [
+    'حجزنا {amount} فقط، ومش هتتخصم غير لما طلبك يجهز.',
+    'We only held {amount}. Nothing is charged until your order is ready.',
+    "Nous avons seulement réservé {amount}. Rien n'est débité avant que votre commande soit prête."
+  ],
+  'pay.cartNote': [
+    'فلوسك بأمان: في الدفع أونلاين بيتخصم المبلغ دلوقتي، ولو المتجر رفض أو الطلب اتلغى بيرجعلك كامل.',
+    'Your money is safe: online payment charges the amount now, and if the store rejects or cancels the order you get it all back.',
+    "Votre argent est en sécurité : le paiement en ligne débite le montant maintenant, et si le magasin refuse ou annule la commande, tout vous est remboursé."
+  ],
+  'pay.cartNoteHold': [
+    'فلوسك بأمان: في الدفع أونلاين بنحجز المبلغ فقط، ومش بيتخصم غير بعد ما المتجر يأكد طلبك.',
+    'Your money is safe: online payment only holds the amount, and it is charged only after the store confirms your order.',
+    "Votre argent est en sécurité : le paiement en ligne réserve seulement le montant, débité uniquement après confirmation du magasin."
+  ],
+  'pay.orderedTitle': [
+    'تم خصم {amount} بأمان',
+    '{amount} charged safely',
+    '{amount} débité en toute sécurité'
+  ],
+  'pay.orderedTitleHold': [
+    'تم حجز {amount} بأمان',
+    '{amount} held safely',
+    '{amount} réservé en toute sécurité'
+  ],
+  'pay.orderedBody': [
+    'اتخصم {amount} من وسيلتك. لو المتجر رفض طلبك، المبلغ بيرجعلك كامل.',
+    '{amount} was charged to your payment method. If the store rejects your order, you get the full amount back.',
+    "{amount} a été débité de votre moyen de paiement. Si le magasin refuse votre commande, vous êtes remboursé en totalité."
+  ],
+  'pay.orderedBodyHold': [
+    'المبلغ محجوز على {method} ومش هيتخصم غير بعد تأكيد المتجر.',
+    'The amount is held on {method} and charged only after the store confirms.',
+    "Le montant est réservé sur {method} et débité seulement après confirmation du magasin."
+  ],
+  'pay.helpCharge': [
+    '٢. في الدفع أونلاين بيتخصم المبلغ ساعة الطلب.',
+    '2. With online payment the amount is charged at the moment you order.',
+    "2. Avec le paiement en ligne, le montant est débité au moment de la commande."
+  ],
+  'pay.helpChargeHold': [
+    '٢. في الدفع أونلاين بنحجز المبلغ فقط — مش بنخصمه.',
+    '2. With online payment we only hold the amount, we do not charge it.',
+    "2. Avec le paiement en ligne, nous réservons seulement le montant, sans le débiter."
+  ],
+  'pay.helpMerchant': [
+    '٤. بعد كده المتجر بيراجع الطلب ويجهزه.',
+    '4. The store then reviews and prepares your order.',
+    '4. Le magasin vérifie ensuite et prépare votre commande.'
+  ],
+  'pay.helpMerchantHold': [
+    '٤. بعد التأكيد بيتم خصم المبلغ.',
+    '4. After confirmation the amount is charged.',
+    '4. Après confirmation, le montant est débité.'
+  ],
+  'pay.helpRefund': [
+    '٥. لو المتجر رفض أو الطلب اتلغى، المبلغ بيرجعلك كامل.',
+    '5. If the store rejects or the order is cancelled, you get the full amount back.',
+    "5. Si le magasin refuse ou si la commande est annulée, vous êtes remboursé en totalité."
+  ],
+  'pay.helpRefundHold': [
+    '٥. لو الطلب اتلغى أو المتجر رفض، الحجز بيتحرر تلقائيًا ومش هتتدفع حاجة.',
+    '5. If the order is cancelled or the store rejects it, the hold is released automatically and you pay nothing.',
+    "5. Si la commande est annulée ou refusée par le magasin, la réservation est libérée automatiquement et vous ne payez rien."
+  ],
+  'pay.accountRow': [
+    'المبلغ بيتخصم عند الطلب ويرجع لو المتجر رفض',
+    'Charged when you order, refunded if the store rejects it',
+    'Débité à la commande, remboursé si le magasin refuse'
+  ],
+  'pay.accountRowHold': [
+    'حجز المبلغ ثم خصمه بعد تأكيد المتجر',
+    'Amount held, then charged after the store confirms',
+    'Montant réservé, puis débité après confirmation du magasin'
+  ],
+  'pay.trackerConfirm': [
+    'بعد كده بنجهز طلبك',
+    'Then we prepare your order',
+    'Ensuite nous préparons votre commande'
+  ],
+  'pay.trackerConfirmHold': [
+    'بعد التأكيد بيتم خصم المبلغ',
+    'After confirmation the amount is charged',
+    'Après confirmation, le montant est débité'
+  ],
+  'pay.cancelNote': [
+    'المبلغ هيرجعلك كامل ومش هيتخصم منك حاجة.',
+    'You get the full amount back and nothing is charged.',
+    'Vous êtes remboursé en totalité et rien ne vous est débité.'
+  ],
+  'pay.cancelNoteHold': [
+    'الحجز هيتحرر فورًا ومش هيتخصم منك أي مبلغ.',
+    'The hold is released at once and nothing is charged to you.',
+    'La réservation est libérée immédiatement et rien ne vous est débité.'
+  ],
+  'pay.paidTitle': ['تم الدفع', 'Paid', 'Payé'],
+  'pay.paidBody': [
+    'اتخصم {amount} من وسيلة الدفع.',
+    '{amount} was charged to your payment method.',
+    '{amount} a été débité de votre moyen de paiement.'
+  ],
+  'pay.paidBodyAt': [
+    'اتخصم {amount} من وسيلة الدفع الساعة {at}.',
+    '{amount} was charged to your payment method at {at}.',
+    '{amount} a été débité de votre moyen de paiement à {at}.'
+  ],
+  'pay.paidBodyHold': [
+    'تم خصم {amount} لما طلبك جهز.',
+    '{amount} was charged when your order was ready.',
+    '{amount} a été débité quand votre commande a été prête.'
+  ],
+  'pay.paidBodyHoldAt': [
+    'تم خصم {amount} في {at} لما طلبك جهز.',
+    '{amount} was charged at {at} when your order was ready.',
+    '{amount} a été débité à {at}, quand votre commande a été prête.'
+  ],
+  'pay.refundedTitle': ['تم استرجاع المبلغ', 'Amount refunded', 'Montant remboursé'],
+  'pay.refundedTitleHold': ['تم تحرير المبلغ', 'Amount released', 'Montant libéré'],
+  'pay.refundedBody': [
+    'المبلغ رجعلك كامل.',
+    'You got the full amount back.',
+    'Vous avez été remboursé en totalité.'
+  ],
+  'pay.refundedBodyHold': [
+    'الحجز اتلغى ومش هيتخصم منك أي مبلغ.',
+    'The hold was released and nothing is charged to you.',
+    'La réservation a été annulée et rien ne vous est débité.'
+  ],
+  'pay.authorizedTitle': [
+    'المبلغ محجوز — مش متخصوم',
+    'Amount held, not charged',
+    'Montant réservé, non débité'
+  ],
+  'pay.authorizedBody': [
+    'حجزنا {amount} على {method}. الخصم بيتم لما طلبك يجهز. لو الطلب اتلغى، الحجز بيتحرر تلقائيًا.',
+    'We held {amount} on {method}. It is charged when your order is ready. If the order is cancelled, the hold is released automatically.',
+    "Nous avons réservé {amount} sur {method}. Le débit a lieu quand votre commande est prête. Si la commande est annulée, la réservation est libérée automatiquement."
   ],
 };
 

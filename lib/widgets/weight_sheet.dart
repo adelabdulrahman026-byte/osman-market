@@ -189,11 +189,11 @@ class _WeightSheetState extends State<_WeightSheet> {
       final typed = _typedAmount;
       if (typed == null || typed <= 0) {
         amountError = tr('weight.between',
-            vars: {'min': egpAr(_kMinAmount), 'max': egpAr(_kMaxAmount)});
+            vars: {'min': money(_kMinAmount), 'max': money(_kMaxAmount)});
       } else if (typed < _kMinAmount) {
-        amountError = tr('weight.min', vars: {'min': egpAr(_kMinAmount)});
+        amountError = tr('weight.min', vars: {'min': money(_kMinAmount)});
       } else if (typed > _kMaxAmount) {
-        amountError = tr('weight.max', vars: {'max': egpAr(_kMaxAmount)});
+        amountError = tr('weight.max', vars: {'max': money(_kMaxAmount)});
       }
     }
     final canAdd = _weightKilos > 0 &&
@@ -239,7 +239,7 @@ class _WeightSheetState extends State<_WeightSheet> {
               const SizedBox(height: 4),
               Text(
                 tr('weight.perKilo',
-                    vars: {'price': egpAr(widget.pricePerKilo)}),
+                    vars: {'price': money(widget.pricePerKilo)}),
                 style: const TextStyle(fontSize: 12, color: kMuted),
               ),
               const SizedBox(height: 16),
@@ -305,17 +305,17 @@ class _WeightSheetState extends State<_WeightSheet> {
                         byAmountTotal != null
                             ? tr('weight.forAmount', vars: {
                                 'weight': weightLabel(_weightKilos),
-                                'amount': egpAr(byAmountTotal),
+                                'amount': money(byAmountTotal),
                               })
                             : tr('weight.times', vars: {
                                 'weight': weightLabel(_weightKilos),
-                                'price': egpAr(widget.pricePerKilo),
+                                'price': money(widget.pricePerKilo),
                               }),
                         style: const TextStyle(fontSize: 12, color: kMuted),
                       ),
                     ),
                     Text(
-                      egpAr(total),
+                      money(total),
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
@@ -386,7 +386,7 @@ class _WeightSheetState extends State<_WeightSheet> {
                       canAdd
                           ? tr('weight.addToCart', vars: {
                               'weight': weightLabel(_weightKilos),
-                              'total': egpAr(total),
+                              'total': money(total),
                             })
                           : (amountError ?? tr('weight.tooMuch')),
                       style: TextStyle(

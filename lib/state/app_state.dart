@@ -2078,9 +2078,9 @@ class AppState extends ChangeNotifier {
       if (!preview.ok) return 'الكود مش مقبول';
       return switch (preview.kind) {
         'percent' => 'خصم ${_trimPercent(preview.value)}%',
-        'amount' => 'خصم ${egp(preview.value)}',
+        'amount' => 'خصم ${money(preview.value)}',
         'free_delivery' => 'توصيل مجاني',
-        _ => 'خصم ${egp(preview.discount)}',
+        _ => 'خصم ${money(preview.discount)}',
       };
     }
     if (!AppConfig.isDemo) return 'مستنيين تأكيد الكود';
@@ -3718,10 +3718,10 @@ class AppState extends ChangeNotifier {
     pushNotification(
       title: method == PaymentMethod.cash
           ? 'تم استلام طلبك ${order.code}'
-          : PaymentCopy.orderedTitle(egp(order.total)),
+          : PaymentCopy.orderedTitle(money(order.total)),
       body: method == PaymentMethod.cash
-          ? 'طلبك مستني تأكيد المتجر. جهّز ${egp(order.total)} كاش للمندوب.'
-          : PaymentCopy.orderedBody(egp(order.total), method.label),
+          ? 'طلبك مستني تأكيد المتجر. جهّز ${money(order.total)} كاش للمندوب.'
+          : PaymentCopy.orderedBody(money(order.total), method.label),
       kind: method == PaymentMethod.cash
           ? NotificationKind.order
           : NotificationKind.payment,
@@ -3731,7 +3731,7 @@ class AppState extends ChangeNotifier {
     if (order.fawryCode != null) {
       pushNotification(
         title: 'كود فوري: ${order.fawryCode}',
-        body: 'افتح كود فوري وادفع ${egp(order.total)} خلال 20 دقيقة.',
+        body: 'افتح كود فوري وادفع ${money(order.total)} خلال 20 دقيقة.',
         kind: NotificationKind.payment,
         orderId: order.id,
       );
@@ -3781,9 +3781,9 @@ class AppState extends ChangeNotifier {
     pushNotification(
       title: 'المتجر أكد طلبك ✅',
       body: paymentState == PaymentState.captured
-          ? 'تم خصم ${egp(updated.total)} بعد تأكيد المتجر. طلبك جاري التجهيز.'
+          ? 'تم خصم ${money(updated.total)} بعد تأكيد المتجر. طلبك جاري التجهيز.'
           : paymentState == PaymentState.cashOnDelivery
-              ? 'طلبك ${updated.code} جاري التجهيز. جهّز ${egp(updated.total)} كاش.'
+              ? 'طلبك ${updated.code} جاري التجهيز. جهّز ${money(updated.total)} كاش.'
               : 'طلبك ${updated.code} جاري التجهيز.',
       kind: NotificationKind.order,
       orderId: updated.id,
@@ -3791,7 +3791,7 @@ class AppState extends ChangeNotifier {
     if (paymentState == PaymentState.captured) {
       pushNotification(
         title: 'تم تأكيد الدفع 💳',
-        body: 'خصمنا ${egp(updated.total)} بعد موافقة المتجر. شكرًا لثقتك.',
+        body: 'خصمنا ${money(updated.total)} بعد موافقة المتجر. شكرًا لثقتك.',
         kind: NotificationKind.payment,
         orderId: updated.id,
       );
@@ -3884,11 +3884,11 @@ class AppState extends ChangeNotifier {
     pushNotification(
       title: 'تم إلغاء الطلب',
       body: refunded > 0
-          ? 'اتلغى الطلب ورجعلك ${egp(refunded)} على الكارت. '
+          ? 'اتلغى الطلب ورجعلك ${money(refunded)} على الكارت. '
               'البنك بياخد عادةً من ٥ لـ ٧ أيام عمل.'
           : order.paymentMethod.isOnline &&
                   order.paymentState == PaymentState.authorized
-              ? 'تم تحرير المبلغ المحجوز ${egp(order.total)} ولن يتم خصمه.'
+              ? 'تم تحرير المبلغ المحجوز ${money(order.total)} ولن يتم خصمه.'
               : 'تم إلغاء الطلب ${order.code}.',
       kind: NotificationKind.order,
       orderId: order.id,
