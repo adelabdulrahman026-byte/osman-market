@@ -16,7 +16,7 @@ update public.products set name_en = 'Shima cucumber soap', name_fr = 'Savon au 
 update public.products set name_en = 'Shima lavender soap', name_fr = 'Savon à la lavande Shima' where id = 'pos-19368' and name_en is null;
 update public.products set name_en = 'Persil hand-wash powder 2 kg', name_fr = 'Lessive à la main Persil 2 kg' where id = 'pos-19416' and name_en is null;
 update public.products set name_en = 'Persil Black gel 3 kg', name_fr = 'Gel Persil Black 3 kg' where id = 'pos-19417' and name_en is null;
-update public.products set name_en = 'Imperial Laser activity and freshness soap 175 g', name_fr = 'Savon Imperial Laser vitalité et fraîcheur 175 g' where id = 'pos-19418' and name_en is null;
+update public.products set name_en = 'Imperial Laser activity and freshness soap 175 g', name_fr = 'Savon Imperial Laser vitalité et fraîcheur 175 g' where id = 'pos-19459' and name_en is null;
 update public.products set name_en = 'Ariel Uni hand-wash powder 2 kg', name_fr = 'Lessive à la main Ariel Uni 2 kg' where id = 'pos-19475' and name_en is null;
 update public.products set name_en = 'Persil flower perfume automatic gel 2.5 L, colours', name_fr = 'Gel automatique Persil parfum de fleurs 2,5 L, couleurs' where id = 'pos-19499' and name_en is null;
 update public.products set name_en = 'Persil flower perfume automatic gel 2.5 L, colours, 10% off', name_fr = 'Gel automatique Persil parfum de fleurs 2,5 L, couleurs, -10%' where id = 'pos-19500' and name_en is null;
