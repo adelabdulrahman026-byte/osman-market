@@ -402,7 +402,8 @@ class _ProductPageState extends State<ProductPage> {
       ),
       child: Row(
         children: [
-          _fact(weighed ? tr('product.weight') : tr('product.unitLabel'), size),
+          _fact(weighed ? tr('product.weight') : tr('product.unitLabel'),
+              displayUnitWord(size)),
           Container(width: 1, height: 30, color: const Color(0xFFEDF1FA)),
           _fact(tr('product.section'), section),
           Container(width: 1, height: 30, color: const Color(0xFFEDF1FA)),
@@ -690,8 +691,10 @@ class _ProductPageState extends State<ProductPage> {
         children: [
           Expanded(
             child: _UnitCard(
-              title: isSizePair ? tr('product.sizeMedium') : pieceLabel,
-              inside: unitInsideLabel(unitWord),
+              title: isSizePair
+                  ? tr('product.sizeMedium')
+                  : displayUnitWord(pieceLabel),
+              inside: _insideWord(unitWord),
               price: product.price,
               selected: !_byUnit2,
               note: isSizePair ? '' : tr('product.perUnit'),
@@ -701,10 +704,10 @@ class _ProductPageState extends State<ProductPage> {
           SizedBox(width: 10),
           Expanded(
             child: _UnitCard(
-              title: product.unit2Label,
+              title: displayUnitWord(product.unit2Label),
               inside: pieces > 1
                   ? packSizeLabel(pieces, unitWord)
-                  : unitInsideLabel(unitWord),
+                  : _insideWord(unitWord),
               price: product.unit2Price ?? 0,
               selected: _byUnit2,
               note: isSizePair ? '' : tr('product.perUnit'),
@@ -715,6 +718,13 @@ class _ProductPageState extends State<ProductPage> {
       ),
     );
   }
+
+  /// The line under a card's title: «القطعة» in Arabic, the plain word in the
+  /// other two languages, where an article would read as broken English.
+  String _insideWord(String unit) =>
+      LanguageController.instance.lang == AppLang.ar
+          ? unitInsideLabel(unit)
+          : displayUnitWord(unit);
 
   // ── the navy bar ───────────────────────────────────────────────────────
   Widget _bottomBar(BuildContext context, AppState state, double quantity) {

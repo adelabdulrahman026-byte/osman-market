@@ -1304,14 +1304,14 @@ class ProductCard extends StatelessWidget {
                 ),
               if (product.hasUnit2) ...[
                 _unitButton(
-                  label: product.unit,
+                  label: displayUnitWord(product.unit),
                   price: product.price,
                   color: kBlue,
                   onTap: onAdd,
                 ),
                 const SizedBox(height: 6),
                 _unitButton(
-                  label: product.unit2Label,
+                  label: displayUnitWord(product.unit2Label),
                   price: product.unit2Price ?? 0,
                   color: kMint,
                   onTap: onAddUnit2,

@@ -101,6 +101,39 @@ String tr(String key, {Map<String, Object>? vars}) {
   return text;
 }
 
+/// The words the till stores for units and sizes, said in the customer's own
+/// language. This is display only: the database keeps the merchant's own word,
+/// and anything not in this table is shown exactly as stored, because a unit
+/// he invents is better shown than blanked.
+const Map<String, List<String>> kUnitWords = {
+  'قطعة': ['قطعة', 'piece', 'pièce'],
+  'حبة': ['حبة', 'piece', 'pièce'],
+  'كجم': ['كجم', 'kg', 'kg'],
+  'كيلو': ['كيلو', 'kilo', 'kilo'],
+  'جم': ['جم', 'g', 'g'],
+  'جرام': ['جرام', 'g', 'g'],
+  'كرتونة': ['كرتونة', 'carton', 'carton'],
+  'علبة': ['علبة', 'box', 'boîte'],
+  'كيس': ['كيس', 'bag', 'sac'],
+  'زجاجة': ['زجاجة', 'bottle', 'bouteille'],
+  'برطمان': ['برطمان', 'jar', 'bocal'],
+  'ظرف': ['ظرف', 'sachet', 'sachet'],
+  'وسط': ['وسط', 'medium', 'moyen'],
+  'كبير': ['كبير', 'large', 'grand'],
+  'صغير': ['صغير', 'small', 'petit'],
+  '١/٢ فرخة': ['١/٢ فرخة', 'half chicken', 'demi poulet'],
+  '١/٤ فرخة': ['١/٤ فرخة', 'quarter chicken', 'quart de poulet'],
+};
+
+/// A stored unit or size word in the customer's language, or as stored when it
+/// is a word this table does not know.
+String displayUnitWord(String raw) {
+  final word = raw.trim();
+  final entry = kUnitWords[word];
+  if (entry == null) return word;
+  return entry[LanguageController.instance.lang.index];
+}
+
 /// A number as the customer's language writes it: Arabic-Indic digits in
 /// Arabic, Western digits in English and French.
 ///
