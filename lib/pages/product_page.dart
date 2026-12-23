@@ -192,6 +192,15 @@ class _ProductPageState extends State<ProductPage> {
                             width: 152,
                             isFavorite: state.favorites.contains(item.id),
                             quantity: state.quantityOf(item.id),
+                            quantityUnit2: item.hasUnit2
+                                ? state.quantityOf(item.id, unit: item.unit2Label)
+                                : 0,
+                            onAddUnit2: item.hasUnit2
+                                ? () => state.increment(item.asUnit2())
+                                : null,
+                            onRemoveUnit2: item.hasUnit2
+                                ? () => state.decrement(item.asUnit2())
+                                : null,
                             onTap: () => Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (_) => ProductPage(product: item),

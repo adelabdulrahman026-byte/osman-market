@@ -1048,7 +1048,9 @@ class ProductCard extends StatelessWidget {
     this.compact = false,
     this.width,
     this.art,
-    this.unit2Style = 0,
+    this.quantityUnit2 = 0,
+    this.onAddUnit2,
+    this.onRemoveUnit2,
   });
 
   final Product product;
@@ -1062,13 +1064,69 @@ class ProductCard extends StatelessWidget {
   final double? width;
   final String? art;
 
-  /// Which arrangement shows the carton price on the card: 0 draws nothing
-  /// extra, 1 puts both prices on the price line, 2 badges the carton over the
-  /// artwork, 3 adds a line under the name. Only a product with a unit 2 shows
-  /// anything at all. Temporary while the owner picks one.
-  final int unit2Style;
+  /// How many cartons are in the cart. A product the till prices by the carton
+  /// gets a button for it on the card, with the unit word on the button, so the
+  /// customer adds either unit without opening the product.
+  final double quantityUnit2;
+  final VoidCallback? onAddUnit2;
+  final VoidCallback? onRemoveUnit2;
 
   String _price(double v) => egp(v).replaceAll(' \u062C.\u0645', '');
+
+  /// One full-width button that says what it adds: the unit and the price are
+  /// on the button, so nothing has to be remembered.
+  Widget _unitButton({
+    required String label,
+    required double price,
+    required Color color,
+    required VoidCallback? onTap,
+  }) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap ?? () {},
+      child: Container(
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: color.withValues(alpha: .25)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.add_rounded, size: 16, color: color),
+            const SizedBox(width: 3),
+            // The unit word is the one stored on the product, never a word this
+            // card makes up: a product with no unit word gets a button with its
+            // price and nothing else.
+            if (label.trim().isNotEmpty)
+              Expanded(
+                child: Text(
+                  label.trim(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                  ),
+                ),
+              )
+            else
+              const Spacer(),
+            Text(
+              '${_price(price)} ج.م',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1109,33 +1167,6 @@ class ProductCard extends StatelessWidget {
                         onTap: onFavorite,
                       ),
                     ),
-                    if (product.hasUnit2 && unit2Style == 2)
-                      Positioned(
-                        left: 8,
-                        bottom: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: kMint,
-                            borderRadius: BorderRadius.circular(10),
-                            boxShadow: kShadowSoft,
-                          ),
-                          child: Text(
-                            '${product.unit2Label.trim()} '
-                            '${_price(product.unit2Price!)}',
-                            maxLines: 1,
-                            style: const TextStyle(
-                              fontSize: 10,
-                              height: 1.15,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
                     if (product.discountPercent > 0)
                       Positioned(
                         top: 0,
@@ -1180,7 +1211,11 @@ class ProductCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (sizeLineFor(product) case final sizeLine?) ...[
+              // The size line is only worth a row when it says something the
+              // buttons do not: a pack size. With the unit written on its
+              // button, repeating it above would be the same word twice.
+              if (sizeLineFor(product) case final sizeLine?
+                  when !(product.hasUnit2 && sizeLine == product.unit.trim())) ...[
                 const SizedBox(height: 3),
                 Text(
                   sizeLine,
@@ -1189,22 +1224,8 @@ class ProductCard extends StatelessWidget {
                   style: const TextStyle(fontSize: 11, color: kInkSoft),
                 ),
               ],
-              if (product.hasUnit2 && unit2Style == 3) ...[
-                const SizedBox(height: 3),
-                Text(
-                  '${product.unit2Label.trim()} · '
-                  '${_price(product.unit2Price!)} ج.م',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    height: 1.2,
-                    fontWeight: FontWeight.w900,
-                    color: kMint,
-                  ),
-                ),
-              ],
               const SizedBox(height: 6),
+              if (!product.hasUnit2)
               Row(
                 children: [
                   Expanded(
@@ -1221,34 +1242,6 @@ class ProductCard extends StatelessWidget {
                               color: kBlueDeep,
                             ),
                           ),
-                          if (product.hasUnit2 && unit2Style == 1) ...[
-                            const SizedBox(width: 5),
-                            Text(
-                              '·',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w900,
-                                color: kMuted.withValues(alpha: .6),
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              '${product.unit2Label.trim()} ',
-                              style: const TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: kMint,
-                              ),
-                            ),
-                            Text(
-                              _price(product.unit2Price!),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w900,
-                                color: kMint,
-                              ),
-                            ),
-                          ],
                           if (product.oldPrice != null) ...[
                             const SizedBox(width: 6),
                             Text(
@@ -1305,6 +1298,21 @@ class ProductCard extends StatelessWidget {
                     ),
                 ],
               ),
+              if (product.hasUnit2) ...[
+                _unitButton(
+                  label: product.unit,
+                  price: product.price,
+                  color: kBlue,
+                  onTap: onAdd,
+                ),
+                const SizedBox(height: 6),
+                _unitButton(
+                  label: product.unit2Label,
+                  price: product.unit2Price ?? 0,
+                  color: kMint,
+                  onTap: onAddUnit2,
+                ),
+              ],
             ],
           ),
         ),

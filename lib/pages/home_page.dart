@@ -692,6 +692,15 @@ class _HomePageState extends State<HomePage> {
                 art: offerArts[index % offerArts.length],
                 isFavorite: state.favorites.contains(product.id),
                 quantity: state.quantityOf(product.id),
+                quantityUnit2: product.hasUnit2
+                    ? state.quantityOf(product.id, unit: product.unit2Label)
+                    : 0,
+                onAddUnit2: product.hasUnit2
+                    ? () => state.increment(product.asUnit2())
+                    : null,
+                onRemoveUnit2: product.hasUnit2
+                    ? () => state.decrement(product.asUnit2())
+                    : null,
                 onTap: () => _openProduct(product),
                 onAdd: () => state.increment(product),
                 onRemove: () => state.decrement(product),
@@ -728,6 +737,15 @@ class _HomePageState extends State<HomePage> {
                   width: 164,
                   isFavorite: state.favorites.contains(product.id),
                   quantity: state.quantityOf(product.id),
+                quantityUnit2: product.hasUnit2
+                    ? state.quantityOf(product.id, unit: product.unit2Label)
+                    : 0,
+                onAddUnit2: product.hasUnit2
+                    ? () => state.increment(product.asUnit2())
+                    : null,
+                onRemoveUnit2: product.hasUnit2
+                    ? () => state.decrement(product.asUnit2())
+                    : null,
                   onTap: () => _openProduct(product),
                   onAdd: () => state.increment(product),
                   onRemove: () => state.decrement(product),
@@ -838,6 +856,15 @@ class _HomePageState extends State<HomePage> {
                 art: resultArts[index],
                 isFavorite: state.favorites.contains(product.id),
                 quantity: state.quantityOf(product.id),
+                quantityUnit2: product.hasUnit2
+                    ? state.quantityOf(product.id, unit: product.unit2Label)
+                    : 0,
+                onAddUnit2: product.hasUnit2
+                    ? () => state.increment(product.asUnit2())
+                    : null,
+                onRemoveUnit2: product.hasUnit2
+                    ? () => state.decrement(product.asUnit2())
+                    : null,
                 onTap: () => _openProduct(product),
                 onAdd: () => state.increment(product),
                 onRemove: () => state.decrement(product),

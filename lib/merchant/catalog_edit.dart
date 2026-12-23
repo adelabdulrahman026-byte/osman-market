@@ -27,6 +27,11 @@ class CatalogHit {
   double get price => (raw['price'] as num?)?.toDouble() ?? 0;
   double get stock => (raw['stock'] as num?)?.toDouble() ?? 0;
   bool get active => raw['is_active'] != false;
+
+  /// The name of the second unit as it is stored: the merchant's own word once
+  /// he has set one, the till's u2name otherwise.
+  String get unit2Label => raw['unit2_label']?.toString() ?? '';
+  double get unit2Price => (raw['unit2_price'] as num?)?.toDouble() ?? 0;
   List<String> get locked => [
         for (final f in (raw['merchant_locked'] as List? ?? const []))
           f.toString(),
@@ -348,6 +353,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
           ? widget.hit.price.toStringAsFixed(0)
           : widget.hit.price.toString());
   late final _stock = TextEditingController(text: stockText(widget.hit.stock));
+  late final _unit2 = TextEditingController(text: widget.hit.unit2Label);
   late String _category = widget.hit.categoryId;
   late String _brand = widget.hit.brandId;
   late String _image = widget.hit.imageUrl;
@@ -360,6 +366,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
     _name.dispose();
     _price.dispose();
     _stock.dispose();
+    _unit2.dispose();
     super.dispose();
   }
 
@@ -397,6 +404,13 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       setState(() => _error = 'اكتب كمية صحيحة');
       return;
     }
+    // The second unit's name is only offered when the till prices a second
+    // unit, and emptying it hands the field back to the till.
+    final unit2 = _unit2.text.trim();
+    final unit2Changed = unit2 != h.unit2Label.trim();
+    final unlock = <String>[
+      if (unit2Changed && unit2.isEmpty) 'unit2_label',
+    ];
     // Only what actually changed is sent, so only that becomes locked.
     final patch = <String, dynamic>{
       if (name != h.name) 'name': name,
@@ -406,6 +420,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       if (_brand != h.brandId) 'brand_id': _brand,
       if (_image != h.imageUrl) 'image_url': _image,
       if (_active != h.active) 'is_active': _active,
+      if (unit2Changed) 'unit2_label': unit2,
     };
     if (patch.isEmpty) {
       Navigator.of(context).pop(false);
@@ -415,7 +430,8 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       _busy = true;
       _error = null;
     });
-    final error = await CatalogEditApi.instance.editProduct(h.id, patch);
+    final error = await CatalogEditApi.instance
+        .editProduct(h.id, patch, unlock: unlock);
     if (!mounted) return;
     if (error != null) {
       setState(() {
@@ -481,6 +497,17 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
                 decoration: InputDecoration(
                     labelText: 'الاسم${h.isLocked('name') ? '  🔒' : ''}'),
               ),
+              if (h.unit2Price > 0 || h.unit2Label.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _unit2,
+                  decoration: InputDecoration(
+                    labelText:
+                        'اسم الوحدة التانية${h.isLocked('unit2_label') ? '  🔒' : ''}',
+                    helperText: 'سيبها فاضية وترجع لاسم الموقع',
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Row(children: [
                 Expanded(

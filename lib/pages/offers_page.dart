@@ -46,6 +46,15 @@ class OffersPage extends StatelessWidget {
                   art: offerArts[i],
                   isFavorite: state.favorites.contains(product.id),
                   quantity: state.quantityOf(product.id),
+                  quantityUnit2: product.hasUnit2
+                      ? state.quantityOf(product.id, unit: product.unit2Label)
+                      : 0,
+                  onAddUnit2: product.hasUnit2
+                      ? () => state.increment(product.asUnit2())
+                      : null,
+                  onRemoveUnit2: product.hasUnit2
+                      ? () => state.decrement(product.asUnit2())
+                      : null,
                   onTap: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => ProductPage(product: product))),
                   onAdd: () => state.increment(product),
