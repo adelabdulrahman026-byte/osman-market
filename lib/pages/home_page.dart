@@ -1059,6 +1059,8 @@ class _HomePageState extends State<HomePage> {
               rows: rows,
               gap: gap,
               pad: pad,
+              width: constraints.maxWidth,
+              peek: tile * .45,
               height: cell * rows + gap * (rows - 1),
               cell: cell,
               tile: tile,
@@ -1283,15 +1285,19 @@ class _QuickCard extends StatelessWidget {
   }
 }
 
-/// The categories grid, with a row of dots underneath when there is more than
-/// one screenful: the filled dot is where the customer is, the faint ones are
-/// the rest. Few categories, no dots - the row looks exactly as it did before.
+/// The categories grid. Two things say the row continues, both only when it
+/// actually overflows: a real piece of the next column shows at the far edge,
+/// because the viewport is the screen less that piece, and the row slides
+/// toward the start once when the home screen opens, then settles back where
+/// it started. A row that fits gets neither - it is exactly as it was.
 class _CategoryPager extends StatefulWidget {
   const _CategoryPager({
     required this.tiles,
     required this.rows,
     required this.gap,
     required this.pad,
+    required this.width,
+    required this.peek,
     required this.height,
     required this.cell,
     required this.tile,
@@ -1301,6 +1307,8 @@ class _CategoryPager extends StatefulWidget {
   final int rows;
   final double gap;
   final double pad;
+  final double width;
+  final double peek;
   final double height;
   final double cell;
   final double tile;
@@ -1309,105 +1317,98 @@ class _CategoryPager extends StatefulWidget {
   State<_CategoryPager> createState() => _CategoryPagerState();
 }
 
-class _CategoryPagerState extends State<_CategoryPager> {
+class _CategoryPagerState extends State<_CategoryPager>
+    with SingleTickerProviderStateMixin {
   final ScrollController _controller = ScrollController();
-  int _pages = 1;
-  int _page = 0;
+  AnimationController? _hint;
+
+  /// The nudge plays once per app open, not on every rebuild of the home tab.
+  static bool _hintPlayed = false;
+
+  /// How far the row travels, and for how long, on that one nudge.
+  static const double _hintDistance = 64;
+  static const Duration _hintDuration = Duration(milliseconds: 800);
 
   @override
   void initState() {
     super.initState();
-    _controller.addListener(_measure);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeHint();
+    });
   }
 
-  void _measure() {
-    if (!mounted || !_controller.hasClients) return;
+  /// Slides the row toward the start and brings it back, so the eye sees that
+  /// it moves. Skipped when the row fits, when it already played this app open,
+  /// and when the customer is already touching the row.
+  void _maybeHint() {
+    if (_hintPlayed || !mounted || !_controller.hasClients) return;
     final position = _controller.position;
-    final viewport = position.viewportDimension;
-    if (viewport <= 0) return;
-    final pages = (position.maxScrollExtent / viewport).ceil() + 1;
-    final page = (position.pixels / viewport).round().clamp(0, pages - 1);
-    if (pages != _pages || page != _page) {
-      setState(() {
-        _pages = pages;
-        _page = page;
-      });
-    }
+    if (position.maxScrollExtent <= 1) return;
+    if (position.isScrollingNotifier.value) return;
+    _hintPlayed = true;
+    final travel = position.maxScrollExtent < _hintDistance
+        ? position.maxScrollExtent
+        : _hintDistance;
+    final controller = AnimationController(vsync: this, duration: _hintDuration);
+    _hint = controller;
+    final slide = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(begin: 0.0, end: travel)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 45,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: travel, end: 0.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 55,
+      ),
+    ]).animate(controller);
+    controller.addListener(() {
+      if (!_controller.hasClients) return;
+      final live = _controller.position;
+      // A finger on the row takes over; the nudge stops where it is.
+      if (live.isScrollingNotifier.value) {
+        controller.stop();
+        return;
+      }
+      _controller.jumpTo(slide.value.clamp(0.0, live.maxScrollExtent));
+    });
+    controller.forward().whenComplete(() {
+      if (!mounted || !_controller.hasClients) return;
+      if (!_controller.position.isScrollingNotifier.value) {
+        _controller.jumpTo(0);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _hint?.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final dots = _pages > 1;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SizedBox(
-          height: widget.height,
-          child: GridView.builder(
-            controller: _controller,
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: widget.pad),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: widget.rows,
-              mainAxisSpacing: widget.gap,
-              crossAxisSpacing: widget.gap,
-              childAspectRatio: widget.cell / widget.tile,
-            ),
-            itemCount: widget.tiles.length,
-            itemBuilder: (context, index) => widget.tiles[index],
+    return SizedBox(
+      height: widget.height,
+      child: SizedBox(
+        width: widget.width - widget.peek,
+        child: GridView.builder(
+          controller: _controller,
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          padding: EdgeInsets.symmetric(horizontal: widget.pad),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: widget.rows,
+            mainAxisSpacing: widget.gap,
+            crossAxisSpacing: widget.gap,
+            childAspectRatio: widget.cell / widget.tile,
           ),
+          itemCount: widget.tiles.length,
+          itemBuilder: (context, index) => widget.tiles[index],
         ),
-        if (dots)
-          Padding(
-            padding: const EdgeInsets.only(top: 10, left: 20, right: 20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: Text(
-                        'أقسام تانية، اسحب وشوف',
-                        maxLines: 1,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: kBlue.withValues(alpha: .55),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    for (var i = 0; i < _pages; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    width: i == _page ? 16 : 6,
-                    height: 6,
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    decoration: BoxDecoration(
-                      color: i == _page ? kBlue : kBlue.withValues(alpha: .18),
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-      ],
+      ),
     );
   }
 }
