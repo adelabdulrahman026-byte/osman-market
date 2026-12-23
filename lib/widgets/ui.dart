@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../data/server_catalog.dart' show packSizeFromName;
 import '../models.dart';
@@ -1184,7 +1185,8 @@ class ProductCard extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            'خصم ${product.discountPercent}%',
+                            tr('ui.discount',
+                                vars: {'percent': product.discountPercent}),
                             style: const TextStyle(
                               fontSize: 10.5,
                               fontWeight: FontWeight.w900,
@@ -1435,7 +1437,7 @@ class ShopCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     TagChip(
-                      label: '${shop.minutes} دقيقة',
+                      label: tr('ui.minutes', vars: {'count': shop.minutes}),
                       icon: Icons.timer_rounded,
                       bg: const Color(0xFFEAF1FF),
                       fg: kBlue,
@@ -1446,7 +1448,7 @@ class ShopCard extends StatelessWidget {
                       ),
                     ),
                     TagChip(
-                      label: '${shop.distanceKm} كم',
+                      label: tr('ui.km', vars: {'count': shop.distanceKm}),
                       icon: Icons.near_me_rounded,
                       bg: const Color(0xFFF2F5FC),
                       fg: kMuted,

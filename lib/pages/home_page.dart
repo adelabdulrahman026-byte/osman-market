@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -462,7 +463,7 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(width: 8),
             SoftButton(
-              label: state.locating ? 'بندور...' : 'تحديد',
+              label: state.locating ? tr('home.locating') : tr('home.locate'),
               icon: Icons.gps_fixed_rounded,
               onTap: state.locating
                   ? null
@@ -515,7 +516,7 @@ class _HomePageState extends State<HomePage> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${order.code} • ${order.itemCount} منتج • ${egp(order.total)}',
+                    '${order.code} • ${tr('orders.items', vars: {'count': order.itemCount})} • ${egp(order.total)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -821,7 +822,8 @@ class _HomePageState extends State<HomePage> {
         child: SectionHeader(
           title: results.isEmpty
               ? 'مفيش نتائج'
-              : 'نتائج البحث (${state.searchTotal ?? results.length})',
+              : tr('home.searchResults',
+                  vars: {'count': state.searchTotal ?? results.length}),
           subtitle: results.isEmpty
               ? 'جرّب كلمة تانية أو اختار من الأقسام'
               : 'لقينا الحاجات دي ليك',
@@ -838,7 +840,7 @@ class _HomePageState extends State<HomePage> {
         SliverToBoxAdapter(
           child: EmptyState(
             emoji: '🕵️',
-            title: 'مفيش نتائج لـ "$_query"',
+            title: tr('home.noResults', vars: {'query': _query}),
             body: 'ممكن نجيبها لك؟ اطلب من الدعم أو دوّر بكلمة تانية.',
             actionLabel: 'الأقسام',
             onAction: () => state.selectTab(1),

@@ -276,6 +276,61 @@ const Map<String, List<String>> kStrings = {
     'From your mobile wallet',
     'Depuis votre portefeuille mobile',
   ],
+  // ── orders ───────────────────────────────────────────────────────────────
+  'orders.title': ['طلباتي', 'My orders', 'Mes commandes'],
+  'orders.subtitleEmpty': ['تابع طلبك خطوة بخطوة', 'Follow your order step by step', 'Suivez votre commande étape par étape'],
+  'orders.subtitleActive': [
+    'عندك {count} طلب شغّال',
+    'You have {count} orders in progress',
+    'Vous avez {count} commandes en cours',
+  ],
+  'orders.emptyPastTitle': ['مفيش طلبات سابقة', 'No past orders', 'Aucune commande passée'],
+  'orders.emptyNowTitle': ['مفيش طلبات جارية', 'No orders in progress', 'Aucune commande en cours'],
+  'orders.emptyPastBody': [
+    'أول ما تخلص أول طلب، هتلاقيه هنا مع كل التفاصيل.',
+    'Your first finished order will be here with every detail.',
+    'Votre première commande terminée apparaîtra ici avec tous les détails.',
+  ],
+  'orders.emptyNowBody': [
+    'اختار اللي نفسك فيه من الأقسام، وطلبك هيظهر هنا لحظة بلحظة.',
+    'Pick what you like from the categories and your order appears here, moment by moment.',
+    'Choisissez ce qui vous plaît dans les catégories et votre commande apparaîtra ici, au fur et à mesure.',
+  ],
+  'orders.orderNow': ['اطلب دلوقتي', 'Order now', 'Commander'],
+  'orders.startShopping': ['ابدأ التسوق', 'Start shopping', 'Commencer les achats'],
+  'orders.unsent': [
+    '{count} طلب لسه ما وصلش للمتجر',
+    '{count} orders have not reached the shop yet',
+    '{count} commandes ne sont pas encore arrivées à la boutique',
+  ],
+  'orders.protected': [
+    'الدفع محمي: مش بيتخصم غير بعد تأكيد المتجر.',
+    'Payment protected: nothing is charged before the shop confirms.',
+    'Paiement protégé : rien nest débité avant la confirmation de la boutique.',
+  ],
+  'orders.synced': ['تم المزامنة', 'Synced', 'Synchronisé'],
+  'orders.chat': ['محادثة الطلب', 'Order chat', 'Discussion de la commande'],
+  'orders.chatFor': ['محادثة طلب {code}', 'Chat for order {code}', 'Discussion de la commande {code}'],
+  'orders.items': ['{count} منتج', '{count} items', '{count} articles'],
+  'orders.showPast': ['السابقة', 'Past', 'Passées'],
+  'orders.showNow': ['الجارية', 'In progress', 'En cours'],
+  // ── home ─────────────────────────────────────────────────────────────────
+  'home.locate': ['تحديد', 'Locate', 'Localiser'],
+  'home.locating': ['بندور...', 'Locating…', 'Localisation…'],
+  'home.searchResults': [
+    'نتائج البحث ({count})',
+    'Search results ({count})',
+    'Résultats de recherche ({count})',
+  ],
+  'home.noResults': [
+    'مفيش نتائج لـ "{query}"',
+    'No results for "{query}"',
+    'Aucun résultat pour « {query} »',
+  ],
+  // ── shared bits of a card ────────────────────────────────────────────────
+  'ui.discount': ['خصم {percent}%', '{percent}% off', '-{percent}%'],
+  'ui.minutes': ['{count} دقيقة', '{count} min', '{count} min'],
+  'ui.km': ['{count} كم', '{count} km', '{count} km'],
 };
 
 

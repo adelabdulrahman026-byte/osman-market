@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/config.dart';
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -62,7 +63,9 @@ class _OrdersPageState extends State<OrdersPage> {
     if (type != 'substitution' && type != 'substitute_offer') return;
     final state = AppScope.of(context, listen: false);
     final order = state.orders.where((o) => o.id == orderId).firstOrNull;
-    final title = order == null ? 'محادثة الطلب' : 'محادثة طلب ${order.code}';
+    final title = order == null
+        ? tr('orders.chat')
+        : tr('orders.chatFor', vars: {'code': order.code});
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => OrderChatPage(
@@ -110,10 +113,11 @@ class _OrdersPageState extends State<OrdersPage> {
           slivers: [
             SliverToBoxAdapter(
               child: AppPageHeader(
-                title: 'طلباتي',
+                title: tr('orders.title'),
                 subtitle: state.activeOrders.isEmpty
-                    ? 'تابع طلبك خطوة بخطوة'
-                    : 'عندك ${state.activeOrders.length} طلب شغّال',
+                    ? tr('orders.subtitleEmpty')
+                    : tr('orders.subtitleActive',
+                        vars: {'count': state.activeOrders.length}),
                 showBack: false,
                 actions: [
                   CircleIconButton(
@@ -140,11 +144,15 @@ class _OrdersPageState extends State<OrdersPage> {
                   padding: const EdgeInsets.only(top: 26),
                   child: EmptyState(
                     emoji: _showPast ? '🧾' : '🛍️',
-                    title: _showPast ? 'مفيش طلبات سابقة' : 'مفيش طلبات جارية',
+                    title: _showPast
+                        ? tr('orders.emptyPastTitle')
+                        : tr('orders.emptyNowTitle'),
                     body: _showPast
-                        ? 'أول ما تخلص أول طلب، هتلاقيه هنا مع كل التفاصيل.'
-                        : 'اختار اللي نفسك فيه من الأقسام، وطلبك هيظهر هنا لحظة بلحظة.',
-                    actionLabel: _showPast ? 'اطلب دلوقتي' : 'ابدأ التسوق',
+                        ? tr('orders.emptyPastBody')
+                        : tr('orders.emptyNowBody'),
+                    actionLabel: _showPast
+                        ? tr('orders.orderNow')
+                        : tr('orders.startShopping'),
                     onAction: () => state.selectTab(0),
                   ),
                 ),
@@ -203,7 +211,8 @@ class _OrdersPageState extends State<OrdersPage> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${state.unsentOrders.length} طلب لسه ما وصلش للمتجر',
+                  tr('orders.unsent',
+                      vars: {'count': state.unsentOrders.length}),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -311,7 +320,7 @@ class _OrdersPageState extends State<OrdersPage> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'الدفع محمي: مش بيتخصم غير بعد تأكيد المتجر.',
+                    tr('orders.protected'),
                     maxLines: 2,
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: .72),
@@ -583,7 +592,7 @@ class _OrderCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    '${order.itemCount} منتج',
+                    tr('orders.items', vars: {'count': order.itemCount}),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 9.5, color: kMuted),
