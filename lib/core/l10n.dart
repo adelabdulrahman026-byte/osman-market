@@ -1301,6 +1301,91 @@ const Map<String, List<String>> kStrings = {
     'Keep shopping',
     'Continuer les achats'
   ],
+  // ── the order page ───────────────────────────────────────────────────────
+  'order.notFound': ['الطلب مش موجود', 'The order is not here', 'Commande introuvable'],
+  'order.notFoundBody': [
+    'ممكن يكون اتشال أو حصلت مشكلة في تحميله. ارجع لطلباتك وجرب تاني.',
+    'It may have been removed or failed to load. Go back to your orders and try again.',
+    'Elle a peut-être été retirée ou n\'a pas pu se charger. Revenez à vos commandes.',
+  ],
+  'order.details': ['تفاصيل الطلب', 'Order details', 'Détails de la commande'],
+  'order.itemsCount': ['{count} منتج', '{count} items', '{count} articles'],
+  'order.vatIncluded': [
+    'الضريبة مشمولة في الأسعار',
+    'VAT is included in the prices',
+    'La TVA est incluse dans les prix',
+  ],
+  'order.vatAdded': [
+    'المضاف للإجمالي: {amount}',
+    'Added to the total: {amount}',
+    'Ajoutée au total : {amount}',
+  ],
+  'order.orderCode': ['طلب {code}', 'Order {code}', 'Commande {code}'],
+  'order.swapped': ['اتبدل بموافقتك', 'Swapped with your approval', 'Remplacé avec votre accord'],
+  'order.removed': ['اتشال من الطلب', 'Removed from the order', 'Retiré de la commande'],
+  'order.weightMore': [' زيادة', ' more', ' de plus'],
+  'order.weightLess': [' أقل', ' less', ' de moins'],
+  'order.shopSuggestsCount': [
+    'المتجر بيقترح {count} بدائل',
+    'The shop suggests {count} alternatives',
+    'La boutique propose {count} alternatives',
+  ],
+  'order.shopSuggestsOne': [
+    'المتجر بيقترح بديل',
+    'The shop suggests an alternative',
+    'La boutique propose une alternative',
+  ],
+  'order.substituteOne': [
+    '«{name}» مش متوفر. البديل المقترح: «{substitute}» بسعر {price}.',
+    '«{name}» is not available. The suggested alternative is «{substitute}» at {price}.',
+    '«{name}» est indisponible. Alternative proposée : «{substitute}» à {price}.',
+  ],
+  'order.substituteChoose': [
+    '«{name}» مش متوفر. اختار البديل اللي يناسبك:',
+    '«{name}» is not available. Pick the alternative you want:',
+    '«{name}» est indisponible. Choisissez une alternative :',
+  ],
+  'order.acceptSubstitute': ['وافق على البديل', 'Accept the alternative', 'Accepter l\'alternative'],
+  'order.reject': ['ارفض', 'Reject', 'Refuser'],
+  'order.rejectAll': ['ارفض كل البدائل', 'Reject every alternative', 'Refuser toutes'],
+  'order.acceptThis': ['وافق على ده', 'Accept this one', 'Accepter celui-ci'],
+  'order.acceptedChosen': [
+    'وافقت على البديل المختار ✅',
+    'You accepted the chosen alternative ✅',
+    'Vous avez accepté l\'alternative choisie ✅',
+  ],
+  'order.acceptedOne': [
+    'وافقت على البديل ✅',
+    'You accepted the alternative ✅',
+    'Vous avez accepté l\'alternative ✅',
+  ],
+  'order.rejectedLine': [
+    'رفضت البديل واتشال من الطلب',
+    'You rejected the alternative and it was removed from the order',
+    'Vous avez refusé l\'alternative, elle a été retirée',
+  ],
+  'order.somethingWrong': [
+    'حصلت مشكلة — جرّب تاني',
+    'Something went wrong — try again',
+    'Un problème est survenu — réessayez',
+  ],
+  'order.rejectAllQuestion': [
+    'رفض كل البدائل؟',
+    'Reject every alternative?',
+    'Refuser toutes les alternatives ?',
+  ],
+  'order.rejectQuestion': ['رفض البديل؟', 'Reject the alternative?', 'Refuser l\'alternative ?'],
+  'order.rejectAllBody': [
+    '«{name}» هيتشال من طلبك وكل بدائله هتترفض. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.',
+    '«{name}» is removed from your order and every alternative is rejected. If you reject every item the order is cancelled and any held amount comes back to you.',
+    '«{name}» est retiré et toutes les alternatives sont refusées. Si vous refusez tout, la commande est annulée et le montant retenu vous revient.',
+  ],
+  'order.rejectBody': [
+    '«{name}» هيترفض وهيتشال من طلبك. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.',
+    '«{name}» is rejected and removed from your order. If you reject every item the order is cancelled and any held amount comes back to you.',
+    '«{name}» est refusé et retiré. Si vous refusez tout, la commande est annulée et le montant retenu vous revient.',
+  ],
+  'order.rejectSubstitute': ['ارفض البديل', 'Reject the alternative', 'Refuser l\'alternative'],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',

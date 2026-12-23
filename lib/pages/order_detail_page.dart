@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../chat/chat_page.dart';
 import '../core/cancel_rules.dart';
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/payment_copy.dart';
 import '../core/weight.dart';
 import '../core/theme.dart';
@@ -62,11 +63,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             ),
           ),
         ),
-        body: const EmptyState(
+        body: EmptyState(
           emoji: '🧾',
-          title: 'الطلب مش موجود',
-          body:
-              'ممكن يكون اتشال أو حصلت مشكلة في تحميله. ارجع لطلباتك وجرب تاني.',
+          title: tr('order.notFound'),
+          body: tr('order.notFoundBody'),
         ),
       );
     }
@@ -123,7 +123,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-              child: _sectionTitle('تفاصيل الطلب', '${order.itemCount} منتج'),
+              child: _sectionTitle(
+                  tr('order.details'),
+                  tr('order.itemsCount',
+                      vars: {'count': trNum(order.itemCount)})),
             ),
           ),
           SliverToBoxAdapter(
@@ -137,37 +140,38 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       (line) => _lineEntry(context, state, order, line),
                     ),
                     const SoftDivider(),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     InfoRow(
-                        label: 'المجموع الفرعي', value: egp(order.subtotal)),
+                        label: tr('cart.subtotal'), value: egp(order.subtotal)),
                     InfoRow(
-                        label: 'ضريبة القيمة المضافة',
-                        value: egp(order.vatAmount)),
+                        label: tr('checkout.vat'), value: egp(order.vatAmount)),
                     if (order.vatAmount > 0)
                       Text(
                           order.vatAdded == 0
-                              ? 'الضريبة مشمولة في الأسعار'
-                              : 'المضاف للإجمالي: ${egp(order.vatAdded)}',
+                              ? tr('order.vatIncluded')
+                              : tr('order.vatAdded',
+                                  vars: {'amount': egp(order.vatAdded)}),
                           style: const TextStyle(fontSize: 10, color: kMuted)),
                     if (order.discount > 0)
                       InfoRow(
-                        label: 'خصم ${order.promoCode ?? ''}',
+                        label: tr('cart.discount',
+                            vars: {'code': order.promoCode ?? ''}),
                         value: '- ${egp(order.discount)}',
                         valueColor: kMint,
                       ),
                     InfoRow(
-                      label: 'التوصيل',
+                      label: tr('cart.delivery'),
                       value: order.deliveryFee == 0
-                          ? 'مجاني'
+                          ? tr('cart.free')
                           : egp(order.deliveryFee),
                       valueColor: order.deliveryFee == 0 ? kMint : kInk,
                     ),
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: 6),
                       child: SoftDivider(),
                     ),
                     InfoRow(
-                      label: 'الإجمالي',
+                      label: tr('cart.total'),
                       value: egp(order.total),
                       valueColor: kBlue,
                       bold: true,
@@ -180,7 +184,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-              child: _sectionTitle('عنوان التوصيل', order.zoneName),
+              child:
+                  _sectionTitle(tr('checkout.deliveryAddress'), order.zoneName),
             ),
           ),
           SliverToBoxAdapter(
@@ -335,10 +340,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
                 onTap: () => Navigator.of(context).maybePop(),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'طلب ${order.code}',
+                  tr('order.orderCode', vars: {'code': order.code}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -507,24 +512,24 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                               removed ? TextDecoration.lineThrough : null,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      SizedBox(height: 2),
                       Text(
                         '${line.product.unit} • ${egp(line.product.price)}',
                         style: const TextStyle(fontSize: 9.5, color: kMuted),
                       ),
                       if (line.lineStatus == 'substituted')
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(top: 3),
                           child: _LineChip(
-                            label: 'اتبدل بموافقتك',
+                            label: tr('order.swapped'),
                             color: kMint,
                           ),
                         )
                       else if (removed)
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.only(top: 3),
                           child: _LineChip(
-                            label: 'اتشال من الطلب',
+                            label: tr('order.removed'),
                             color: kRose,
                           ),
                         ),
@@ -538,7 +543,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     Text(
                       line.isWeighed
                           ? weightLabel(line.quantity)
-                          : '× ${line.quantity.toInt()}',
+                          : '× ${trNum(line.quantity.toInt())}',
                       style: const TextStyle(
                         fontSize: 10,
                         fontWeight: FontWeight.w700,
@@ -548,7 +553,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     if (line.wasWeighed && line.weightDifference != 0)
                       Text(
                         '${line.weightDifference > 0 ? '+' : ''}${weightLabel(line.weightDifference.abs())}'
-                        '${line.weightDifference > 0 ? ' زيادة' : ' أقل'}',
+                        '${line.weightDifference > 0 ? tr('order.weightMore') : tr('order.weightLess')}',
                         style: const TextStyle(
                           fontSize: 8.5,
                           fontWeight: FontWeight.w800,
@@ -597,13 +602,14 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.swap_horiz_rounded, size: 16, color: kAmber),
-              const SizedBox(width: 6),
+              Icon(Icons.swap_horiz_rounded, size: 16, color: kAmber),
+              SizedBox(width: 6),
               Expanded(
                 child: Text(
                   choices
-                      ? 'المتجر بيقترح ${options.length} بدائل'
-                      : 'المتجر بيقترح بديل',
+                      ? tr('order.shopSuggestsCount',
+                          vars: {'count': trNum(options.length)})
+                      : tr('order.shopSuggestsOne'),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -613,15 +619,19 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           if (!choices)
             Text(
-              '«${line.product.name}» مش متوفر. البديل المقترح: «${line.substituteName}» بسعر ${egp(line.substitutePrice ?? line.product.price)}.',
+              tr('order.substituteOne', vars: {
+                'name': line.product.name,
+                'substitute': line.substituteName ?? '',
+                'price': egp(line.substitutePrice ?? line.product.price),
+              }),
               style: const TextStyle(fontSize: 11, color: kMuted, height: 1.5),
             )
           else ...[
             Text(
-              '«${line.product.name}» مش متوفر. اختار البديل اللي يناسبك:',
+              tr('order.substituteChoose', vars: {'name': line.product.name}),
               style: const TextStyle(fontSize: 11, color: kMuted, height: 1.5),
             ),
             const SizedBox(height: 10),
@@ -639,13 +649,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
               ),
           ],
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           if (!choices)
             Row(
               children: [
                 Expanded(
                   child: PrimaryButton(
-                    label: 'وافق على البديل',
+                    label: tr('order.acceptSubstitute'),
                     height: 38,
                     onTap: () => _respondSubstitution(
                       context,
@@ -656,10 +666,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: SoftButton(
-                    label: 'ارفض',
+                    label: tr('order.reject'),
                     color: kRose,
                     expand: true,
                     height: 38,
@@ -675,7 +685,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             )
           else
             SoftButton(
-              label: 'ارفض كل البدائل',
+              label: tr('order.rejectAll'),
               color: kRose,
               expand: true,
               height: 38,
@@ -737,9 +747,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           SoftButton(
-            label: 'وافق على ده',
+            label: tr('order.acceptThis'),
             color: kBlue,
             height: 34,
             onTap: () => _respondSubstitution(
@@ -777,10 +787,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           ok
               ? accept
                   ? line.hasSubstituteChoices
-                      ? 'وافقت على البديل المختار ✅'
-                      : 'وافقت على البديل ✅'
-                  : 'رفضت البديل واتشال من الطلب'
-              : state.paymentError ?? 'حصلت مشكلة — جرّب تاني',
+                      ? tr('order.acceptedChosen')
+                      : tr('order.acceptedOne')
+                  : tr('order.rejectedLine')
+              : state.paymentError ?? tr('order.somethingWrong'),
         ),
       ),
     );
@@ -796,21 +806,23 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          line.hasSubstituteChoices ? 'رفض كل البدائل؟' : 'رفض البديل؟',
+          line.hasSubstituteChoices
+              ? tr('order.rejectAllQuestion')
+              : tr('order.rejectQuestion'),
         ),
         content: Text(
           line.hasSubstituteChoices
-              ? '«${line.product.name}» هيتشال من طلبك وكل بدائله هتترفض. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.'
-              : '«${line.product.name}» هيترفض وهيتشال من طلبك. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.',
+              ? tr('order.rejectAllBody', vars: {'name': line.product.name})
+              : tr('order.rejectBody', vars: {'name': line.product.name}),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('رجوع'),
+            child: Text(tr('common.back')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('ارفض البديل'),
+            child: Text(tr('order.rejectSubstitute')),
           ),
         ],
       ),
@@ -954,72 +966,78 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final online = order.paymentMethod.isOnline;
     // Charged mode has no hold to show: the card was taken at checkout, so a
     // payment still marked authorized reads as paid instead of as a hold.
-    final paidState = order.paymentState == PaymentState.authorized &&
-            cardChargedAtCheckout
-        ? PaymentState.captured
-        : order.paymentState;
+    final paidState =
+        order.paymentState == PaymentState.authorized && cardChargedAtCheckout
+            ? PaymentState.captured
+            : order.paymentState;
     // The money landed after the order died. Neither "paid" nor "cancelled" is
     // the truth on its own, so this line overrides both until it is settled.
-    final (Color color, IconData icon, String title, String body) =
-        order.needsReview
-            ? (
+    final (
+      Color color,
+      IconData icon,
+      String title,
+      String body
+    ) = order.needsReview
+        ? (
+            kRose,
+            Icons.report_gmailerrorred_rounded,
+            'الدفع اتأكد بعد إلغاء الطلب',
+            'الفلوس اتخصمت والطلب ملغي. بنراجعه ونرجّعلك المبلغ.',
+          )
+        : switch (paidState) {
+            PaymentState.authorized => (
+                kAmber,
+                Icons.lock_clock_rounded,
+                PaymentCopy.authorizedTitle,
+                PaymentCopy.authorizedBody(
+                  egp(order.total),
+                  order.paymentMethod.label,
+                ),
+              ),
+            PaymentState.captured => (
+                kMint,
+                Icons.verified_rounded,
+                PaymentCopy.paidTitle,
+                PaymentCopy.paidBody(
+                  egp(order.total),
+                  order.capturedAt == null
+                      ? null
+                      : clockTime(order.capturedAt!),
+                ),
+              ),
+            PaymentState.cashOnDelivery => (
+                kBlue,
+                Icons.payments_rounded,
+                'الدفع عند الاستلام',
+                'جهّز ${egp(order.total)} كاش للمندوب. مفيش أي خصم من حسابك.',
+              ),
+            PaymentState.refunded => (
+                kMuted,
+                Icons.undo_rounded,
+                PaymentCopy.refundedTitle,
+                PaymentCopy.refundedBody,
+              ),
+            PaymentState.failed => (
                 kRose,
-                Icons.report_gmailerrorred_rounded,
-                'الدفع اتأكد بعد إلغاء الطلب',
-                'الفلوس اتخصمت والطلب ملغي. بنراجعه ونرجّعلك المبلغ.',
-              )
-            : switch (paidState) {
-      PaymentState.authorized => (
-          kAmber,
-          Icons.lock_clock_rounded,
-          PaymentCopy.authorizedTitle,
-          PaymentCopy.authorizedBody(
-            egp(order.total),
-            order.paymentMethod.label,
-          ),
-        ),
-      PaymentState.captured => (
-          kMint,
-          Icons.verified_rounded,
-          PaymentCopy.paidTitle,
-          PaymentCopy.paidBody(
-            egp(order.total),
-            order.capturedAt == null ? null : clockTime(order.capturedAt!),
-          ),
-        ),
-      PaymentState.cashOnDelivery => (
-          kBlue,
-          Icons.payments_rounded,
-          'الدفع عند الاستلام',
-          'جهّز ${egp(order.total)} كاش للمندوب. مفيش أي خصم من حسابك.',
-        ),
-      PaymentState.refunded => (
-          kMuted,
-          Icons.undo_rounded,
-          PaymentCopy.refundedTitle,
-          PaymentCopy.refundedBody,
-        ),
-      PaymentState.failed => (
-          kRose,
-          Icons.error_outline_rounded,
-          'العملية فشلت',
-          'حصلت مشكلة في الدفع. جرّب طريقة تانية.',
-        ),
-      PaymentState.none => order.status == OrderStatus.awaitingPayment
-          ? (
-              kAmber,
-              Icons.credit_card_rounded,
-              'بانتظار الدفع',
-              'طلبك لسه موصلش للمتجر. لو مكملتش الدفع، هيتلغي لوحده ومش '
-                  'هيوصل للمتجر خالص.',
-            )
-          : (
-              const Color(0xFF3D4C68),
-              Icons.info_outline_rounded,
-              'لم يتم الدفع',
-              online ? 'مفيش عملية دفع مسجلة.' : 'الدفع عند الاستلام.',
-            ),
-    };
+                Icons.error_outline_rounded,
+                'العملية فشلت',
+                'حصلت مشكلة في الدفع. جرّب طريقة تانية.',
+              ),
+            PaymentState.none => order.status == OrderStatus.awaitingPayment
+                ? (
+                    kAmber,
+                    Icons.credit_card_rounded,
+                    'بانتظار الدفع',
+                    'طلبك لسه موصلش للمتجر. لو مكملتش الدفع، هيتلغي لوحده ومش '
+                        'هيوصل للمتجر خالص.',
+                  )
+                : (
+                    const Color(0xFF3D4C68),
+                    Icons.info_outline_rounded,
+                    'لم يتم الدفع',
+                    online ? 'مفيش عملية دفع مسجلة.' : 'الدفع عند الاستلام.',
+                  ),
+          };
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1154,7 +1172,11 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final current = order.timelineStep;
     final steps = <(String, String, IconData)>[
       ('استلام الطلب', 'طلبك وصل للمتجر', Icons.receipt_long_rounded),
-      ('تأكيد المتجر', PaymentCopy.trackerConfirmStep, Icons.storefront_rounded),
+      (
+        'تأكيد المتجر',
+        PaymentCopy.trackerConfirmStep,
+        Icons.storefront_rounded
+      ),
       ('التجهيز', 'بنجهز طلبك بأسرع وقت', Icons.inventory_2_rounded),
       ('في الطريق', 'الكابتن في الطريق ليك', Icons.delivery_dining_rounded),
       ('التسليم', 'بالهنا والشفا', Icons.check_circle_rounded),
