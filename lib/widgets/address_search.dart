@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../core/l10n.dart';
 import '../models.dart';
 import '../services/route_service.dart';
 import 'ui.dart';
@@ -59,14 +60,14 @@ class _AddressSearchState extends State<AddressSearchSheet> {
     setState(() {
       _busy = false;
       _results = results;
-      if (results.isEmpty) _error = 'مفيش نتايج. جرّب تكتب اسم الشارع أو المنطقة.';
+      if (results.isEmpty) _error = tr('addrSearch.noResults');
     });
   }
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: SafeArea(
           top: false,
           child: Padding(
@@ -88,7 +89,7 @@ class _AddressSearchState extends State<AddressSearchSheet> {
                 onChanged: _onChanged,
                 onSubmitted: _run,
                 decoration: InputDecoration(
-                  hintText: 'اكتب اسم الشارع أو المنطقة',
+                  hintText: tr('addrSearch.hint'),
                   prefixIcon: const Icon(Icons.search, color: kMuted),
                   suffixIcon: _busy
                       ? const Padding(
@@ -163,23 +164,24 @@ Future<bool> confirmUnmappedPin(
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('تأكيد مكان البيت'),
+      title: Text(tr('addrSearch.confirmTitle')),
       content: Text(
         check.formatted.isEmpty
-            ? 'النقطة دي بعيدة عن أي شارع معروف. لو ده مكان البيت فعلًا كمّل، '
-                'وإلا ارجع وحرّك الدبوس.'
-            : 'أقرب عنوان معروف على بعد ${check.distanceM.round()} متر '
-                '(${check.formatted}). لو ده مكان البيت فعلًا كمّل.',
+            ? tr('addrSearch.far')
+            : tr('addrSearch.near', vars: {
+                'd': trNum(check.distanceM.round()),
+                'a': check.formatted
+              }),
         style: const TextStyle(fontSize: 13, height: 1.5),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('هرجع أظبط الدبوس'),
+          child: Text(tr('addrSearch.adjust')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('أيوه، ده مكان البيت'),
+          child: Text(tr('addrSearch.yes')),
         ),
       ],
     ),

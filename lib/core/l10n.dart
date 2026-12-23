@@ -134,6 +134,141 @@ IconData backArrow(BuildContext context) =>
 /// [AppLang]. A key with an empty entry is not done yet, and the test beside
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
+  // ── address on the map ───────────────────────────────────────────────────
+  'map.title': [
+    'حدد عنوانك على الخريطة',
+    'Set your address on the map',
+    'Placez votre adresse sur la carte'
+  ],
+  'map.gpsHint': [
+    'موقعك من الـ GPS، أو اضغط على الخريطة',
+    'Your GPS position, or tap the map',
+    'Votre position GPS, ou touchez la carte'
+  ],
+  'map.searchByName': ['ابحث بالاسم', 'Search by name', 'Chercher par nom'],
+  'map.locating': [
+    'بنحدد موقعك',
+    'Finding your location',
+    'Localisation en cours'
+  ],
+  'map.myLocation': [
+    'حدد مكاني الحالي',
+    'Use my current place',
+    'Utiliser ma position'
+  ],
+  'map.exactPoint': [
+    'النقطة بالظبط: {p}',
+    'The exact point: {p}',
+    'Le point exact : {p}'
+  ],
+  'map.noPoint': [
+    'لسه محددتش مكان الاستلام',
+    'You have not picked the pickup place yet',
+    "Vous n'avez pas encore choisi le lieu de retrait"
+  ],
+  'map.outOfZone': [
+    'المكان خارج نطاق التوصيل حاليًا',
+    'This place is outside the delivery area right now',
+    "Ce lieu est hors de la zone de livraison pour l'instant"
+  ],
+  'map.zoneLine': [
+    '{z} • التوصيل {f} • {m} دقيقة',
+    '{z} • Delivery {f} • {m} min',
+    '{z} • Livraison {f} • {m} min'
+  ],
+  'map.confirm': ['تأكيد المكان', 'Confirm the place', 'Confirmer le lieu'],
+  // ── address search and the home-pin check ────────────────────────────────
+  'addrSearch.noResults': [
+    'مفيش نتايج. جرّب تكتب اسم الشارع أو المنطقة.',
+    'No results. Try the street or area name.',
+    "Aucun résultat. Essayez le nom de la rue ou du quartier."
+  ],
+  'addrSearch.hint': [
+    'اكتب اسم الشارع أو المنطقة',
+    'Type the street or area name',
+    'Saisissez la rue ou le quartier'
+  ],
+  'addrSearch.confirmTitle': [
+    'تأكيد مكان البيت',
+    'Confirm the home place',
+    'Confirmer le lieu du domicile'
+  ],
+  'addrSearch.far': [
+    'النقطة دي بعيدة عن أي شارع معروف. لو ده مكان البيت فعلًا كمّل، وإلا ارجع وحرّك الدبوس.',
+    'This point is far from any known street. If this really is the home, go on; otherwise go back and move the pin.',
+    "Ce point est loin de toute rue connue. Si c'est vraiment le domicile, continuez ; sinon revenez et déplacez le repère."
+  ],
+  'addrSearch.near': [
+    'أقرب عنوان معروف على بعد {d} متر ({a}). لو ده مكان البيت فعلًا كمّل.',
+    'The nearest known address is {d} m away ({a}). If this really is the home, go on.',
+    "L'adresse connue la plus proche est à {d} m ({a}). Si c'est vraiment le domicile, continuez."
+  ],
+  'addrSearch.adjust': [
+    'هرجع أظبط الدبوس',
+    'I will adjust the pin',
+    'Je vais ajuster le repère'
+  ],
+  'addrSearch.yes': [
+    'أيوه، ده مكان البيت',
+    'Yes, this is the home',
+    "Oui, c'est le domicile"
+  ],
+  // ── notifications ────────────────────────────────────────────────────────
+  'notif.title': ['الإشعارات', 'Notifications', 'Notifications'],
+  'notif.subNew': [
+    'عندك {n} إشعار جديد',
+    'You have {n} new notifications',
+    'Vous avez {n} nouvelles notifications'
+  ],
+  'notif.subAll': [
+    'كل حاجة متابعة أول بأول',
+    'Everything follows along as it happens',
+    'Tout suit au fur et à mesure'
+  ],
+  'notif.markAll': ['تعليم الكل', 'Mark all', 'Tout marquer'],
+  'notif.fAll': ['الكل', 'All', 'Tout'],
+  'notif.fOrders': ['الطلبات', 'Orders', 'Commandes'],
+  'notif.fPay': ['الدفع', 'Payment', 'Paiement'],
+  'notif.fOffers': ['العروض', 'Offers', 'Offres'],
+  'notif.fAccount': ['الحساب', 'Account', 'Compte'],
+  'notif.fZone': ['الزون', 'Zone', 'Zone'],
+  'notif.empty': [
+    'مفيش إشعارات هنا',
+    'No notifications here',
+    'Aucune notification ici'
+  ],
+  'notif.emptyBody': [
+    'هنبلغك أول ما يحصل جديد في طلباتك أو عروضنا أو منطقتك.',
+    'We will tell you as soon as something new happens with your orders, our offers or your zone.',
+    'Nous vous préviendrons dès que du nouveau arrive sur vos commandes, nos offres ou votre zone.'
+  ],
+  // ── عثمان, the assistant ─────────────────────────────────────────────────
+  'assist.intro': [
+    'أهلاً بيك. أنا عثمان، مساعدك في عثمان ماركت. اسألني عن طلبك، التوصيل، العروض، أو أي منتج بتدور عليه.',
+    'Welcome. I am Osman, your assistant at Osman Market. Ask me about your order, delivery, the offers, or any product you are looking for.',
+    'Bienvenue. Je suis Osman, votre assistant chez Osman Market. Posez-moi une question sur votre commande, la livraison, les offres ou un produit que vous cherchez.'
+  ],
+  'assist.openOrders': [
+    'افتح طلباتي',
+    'Open my orders',
+    'Ouvrir mes commandes'
+  ],
+  'assist.openCart': ['افتح السلة', 'Open the cart', 'Ouvrir le panier'],
+  'assist.openOffers': ['شوف العروض', 'See the offers', 'Voir les offres'],
+  'assist.openSupport': [
+    'الدعم والشكاوى',
+    'Support and complaints',
+    'Aide et réclamations'
+  ],
+  'assist.open': ['افتح', 'Open', 'Ouvrir'],
+  'assist.initial': ['ع', 'O', 'O'],
+  'assist.name': ['عثمان', 'Osman', 'Osman'],
+  'assist.role': [
+    'مساعدك في الماركت',
+    'Your assistant in the market',
+    'Votre assistant au marché'
+  ],
+  'assist.hint': ['اسأل عثمان…', 'Ask Osman…', 'Demandez à Osman…'],
   // ── the bar ──────────────────────────────────────────────────────────────
   'account.ordersWord': ['طلب', 'Orders', 'Commandes'],
   'account.pointsWord': ['نقطة', 'Points', 'Points'],
@@ -2522,8 +2657,16 @@ const Map<String, List<String>> kStrings = {
     'We cannot name your area, try updating the location',
     'Impossible de nommer votre quartier, actualisez la position',
   ],
-  'zone.locating': ['بنحدد موقعك...', 'Finding your location…', 'Localisation…'],
-  'zone.outOfRange': ['خارج نطاق التوصيل', 'Outside the delivery zone', 'Hors zone de livraison'],
+  'zone.locating': [
+    'بنحدد موقعك...',
+    'Finding your location…',
+    'Localisation…'
+  ],
+  'zone.outOfRange': [
+    'خارج نطاق التوصيل',
+    'Outside the delivery zone',
+    'Hors zone de livraison'
+  ],
   'zone.availableIn': [
     'التوصيل متاح • {minutes} دقيقة',
     'Delivery available • {minutes} min',
@@ -2538,9 +2681,17 @@ const Map<String, List<String>> kStrings = {
     'Everything you need in one place',
     'Tout ce qu\'il vous faut au même endroit',
   ],
-  'sections.searchHint': ['دوّر داخل الأقسام...', 'Search the sections…', 'Chercher dans les rayons…'],
+  'sections.searchHint': [
+    'دوّر داخل الأقسام...',
+    'Search the sections…',
+    'Chercher dans les rayons…'
+  ],
   'sections.allProducts': ['كل المنتجات', 'All products', 'Tous les produits'],
-  'sections.results': ['نتائج "{query}"', 'Results for "{query}"', 'Résultats pour « {query} »'],
+  'sections.results': [
+    'نتائج "{query}"',
+    'Results for "{query}"',
+    'Résultats pour « {query} »'
+  ],
   'sections.cheapest': ['الأقل سعرًا', 'Lowest price', 'Prix le plus bas'],
   'sections.emptyTitle': [
     'القسم ده فاضي دلوقتي',
@@ -2559,20 +2710,36 @@ const Map<String, List<String>> kStrings = {
     'Pick the brand and see all its products',
     'Choisissez la marque et ses produits',
   ],
-  'brands.comingSoon': ['الماركات لسه بتتنزل', 'The brands are still arriving', 'Les marques arrivent'],
+  'brands.comingSoon': [
+    'الماركات لسه بتتنزل',
+    'The brands are still arriving',
+    'Les marques arrivent'
+  ],
   'brands.comingSoonBody': [
     'أول ما تتوفر ماركات الشركات هتلاقيها هنا.',
     'As soon as brand names are available you will find them here.',
     'Dès que les marques seront disponibles, vous les trouverez ici.',
   ],
-  'brands.productsOf': ['منتجات الماركة', 'Brand products', 'Produits de la marque'],
+  'brands.productsOf': [
+    'منتجات الماركة',
+    'Brand products',
+    'Produits de la marque'
+  ],
   'brands.productsOfCount': [
     'منتجات الماركة · {count}',
     'Brand products · {count}',
     'Produits de la marque · {count}',
   ],
-  'brands.none': ['مفيش منتجات للماركة دي', 'No products for this brand', 'Aucun produit'],
-  'ui.searchHint': ['دوّر على منتج أو متجر...', 'Search a product or a shop…', 'Chercher un produit ou une boutique…'],
+  'brands.none': [
+    'مفيش منتجات للماركة دي',
+    'No products for this brand',
+    'Aucun produit'
+  ],
+  'ui.searchHint': [
+    'دوّر على منتج أو متجر...',
+    'Search a product or a shop…',
+    'Chercher un produit ou une boutique…'
+  ],
   'ui.outOfStock': ['غير متوفر', 'Not available', 'Indisponible'],
   'ui.featured': ['مميز', 'Featured', 'En vedette'],
   'ui.productWord': ['منتج', 'Product', 'Produit'],

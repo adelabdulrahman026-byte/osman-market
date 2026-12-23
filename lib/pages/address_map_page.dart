@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/theme.dart';
+import '../core/l10n.dart';
 import '../models.dart';
 import '../services/address_point.dart';
 import '../services/location_service.dart';
@@ -65,9 +66,7 @@ class _AddressMapState extends State<AddressMapPage> {
           fillColor: '#1F5EFF',
           fillOpacity: 0.10));
       await c.addLine(LineOptions(
-          geometry: lineGeometry(pts),
-          lineColor: '#1F5EFF',
-          lineWidth: 2.5));
+          geometry: lineGeometry(pts), lineColor: '#1F5EFF', lineWidth: 2.5));
     }
     await _drawPin();
   }
@@ -134,8 +133,8 @@ class _AddressMapState extends State<AddressMapPage> {
     });
     final p = _point;
     if (p != null) {
-      await _map?.animateCamera(
-          CameraUpdate.newLatLngZoom(LatLng(p.lat, p.lng), 17));
+      await _map
+          ?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(p.lat, p.lng), 17));
       await _drawPin();
     }
   }
@@ -150,18 +149,18 @@ class _AddressMapState extends State<AddressMapPage> {
     final zone = _zone;
     final decision = _decision;
     return Scaffold(
-      appBar: AppBar(title: const Text('حدد عنوانك على الخريطة')),
+      appBar: AppBar(title: Text(tr('map.title'))),
       body: Column(children: [
         Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
             child: Row(children: [
-              const Expanded(
-                  child: Text('موقعك من الـ GPS، أو اضغط على الخريطة',
-                      style: TextStyle(fontSize: 12))),
+              Expanded(
+                  child: Text(tr('map.gpsHint'),
+                      style: const TextStyle(fontSize: 12))),
               TextButton.icon(
                   onPressed: _openSearch,
                   icon: const Icon(Icons.search),
-                  label: const Text('ابحث بالاسم')),
+                  label: Text(tr('map.searchByName'))),
             ])),
         Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -170,7 +169,8 @@ class _AddressMapState extends State<AddressMapPage> {
               child: ElevatedButton.icon(
                 onPressed: _locating ? null : _gps,
                 icon: const Icon(Icons.my_location),
-                label: Text(_locating ? 'بنحدد موقعك' : 'حدد مكاني الحالي'),
+                label:
+                    Text(_locating ? tr('map.locating') : tr('map.myLocation')),
               ),
             )),
         Expanded(
@@ -205,11 +205,11 @@ class _AddressMapState extends State<AddressMapPage> {
                   if (decision != null)
                     Padding(
                         padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                            decision.message,
+                        child: Text(decision.message,
                             style: TextStyle(
                                 fontSize: 11,
-                                color: decision.status == AddressPointStatus.good
+                                color: decision.status ==
+                                        AddressPointStatus.good
                                     ? kInk
                                     : decision.status == AddressPointStatus.weak
                                         ? kAmber
@@ -219,22 +219,28 @@ class _AddressMapState extends State<AddressMapPage> {
                     Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: Text(
-                            'النقطة بالظبط: ${exactPointLabel(_point!.lat, _point!.lng)}',
+                            tr('map.exactPoint', vars: {
+                              'p': exactPointLabel(_point!.lat, _point!.lng)
+                            }),
                             style: const TextStyle(fontSize: 11, color: kMuted),
                             textAlign: TextAlign.center)),
                   Text(
                       _error ??
                           (_point == null
-                              ? 'لسه محددتش مكان الاستلام'
+                              ? tr('map.noPoint')
                               : zone == null
-                                  ? 'المكان خارج نطاق التوصيل حاليًا'
-                                  : '${zone.name} • التوصيل ${zone.deliveryFee} ج.م • ${zone.etaMinutes} دقيقة'),
+                                  ? tr('map.outOfZone')
+                                  : tr('map.zoneLine', vars: {
+                                      'z': zone.name,
+                                      'f': money(zone.deliveryFee),
+                                      'm': trNum(zone.etaMinutes)
+                                    })),
                       style: TextStyle(
                           fontSize: 12, color: zone == null ? kRose : kInk),
                       textAlign: TextAlign.center),
                   const SizedBox(height: 10),
                   PrimaryButton(
-                      label: 'تأكيد المكان',
+                      label: tr('map.confirm'),
                       onTap: () async {
                         if (_point == null || zone == null) return;
                         // Warn, never block: a pin the map has not caught up
@@ -242,7 +248,8 @@ class _AddressMapState extends State<AddressMapPage> {
                         final check =
                             await RouteService.instance.checkPoint(_point!);
                         if (!mounted) return;
-                        if (!await confirmUnmappedPin(context, check, _point!)) {
+                        if (!await confirmUnmappedPin(
+                            context, check, _point!)) {
                           return;
                         }
                         if (mounted) Navigator.pop(context, _point);

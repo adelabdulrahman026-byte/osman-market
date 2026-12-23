@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -22,9 +23,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final state = AppScope.of(context);
     final items = _filter == null
         ? state.notifications
-        : state.notifications
-              .where((item) => item.kind == _filter)
-              .toList();
+        : state.notifications.where((item) => item.kind == _filter).toList();
 
     return Scaffold(
       backgroundColor: kBg,
@@ -33,16 +32,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
         child: Column(
           children: [
             AppPageHeader(
-              title: 'الإشعارات',
+              title: tr('notif.title'),
               subtitle: state.unreadNotifications > 0
-                  ? 'عندك ${state.unreadNotifications} إشعار جديد'
-                  : 'كل حاجة متابعة أول بأول',
+                  ? tr('notif.subNew',
+                      vars: {'n': trNum(state.unreadNotifications)})
+                  : tr('notif.subAll'),
               actions: [
                 if (state.unreadNotifications > 0)
                   TextButton(
                     onPressed: state.markAllNotificationsRead,
-                    child: const Text(
-                      'تعليم الكل',
+                    child: Text(
+                      tr('notif.markAll'),
                       style: TextStyle(fontSize: 11),
                     ),
                   ),
@@ -55,36 +55,36 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 children: [
                   _FilterChip(
-                    label: 'الكل',
+                    label: tr('notif.fAll'),
                     selected: _filter == null,
                     onTap: () => setState(() => _filter = null),
                   ),
                   _FilterChip(
-                    label: 'الطلبات',
+                    label: tr('notif.fOrders'),
                     selected: _filter == NotificationKind.order,
                     onTap: () =>
                         setState(() => _filter = NotificationKind.order),
                   ),
                   _FilterChip(
-                    label: 'الدفع',
+                    label: tr('notif.fPay'),
                     selected: _filter == NotificationKind.payment,
                     onTap: () =>
                         setState(() => _filter = NotificationKind.payment),
                   ),
                   _FilterChip(
-                    label: 'العروض',
+                    label: tr('notif.fOffers'),
                     selected: _filter == NotificationKind.offer,
                     onTap: () =>
                         setState(() => _filter = NotificationKind.offer),
                   ),
                   _FilterChip(
-                    label: 'الحساب',
+                    label: tr('notif.fAccount'),
                     selected: _filter == NotificationKind.account,
                     onTap: () =>
                         setState(() => _filter = NotificationKind.account),
                   ),
                   _FilterChip(
-                    label: 'الزون',
+                    label: tr('notif.fZone'),
                     selected: _filter == NotificationKind.zone,
                     onTap: () =>
                         setState(() => _filter = NotificationKind.zone),
@@ -95,11 +95,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
             const SizedBox(height: 8),
             Expanded(
               child: items.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       emoji: '🔔',
-                      title: 'مفيش إشعارات هنا',
-                      body:
-                          'هنبلغك أول ما يحصل جديد في طلباتك أو عروضنا أو منطقتك.',
+                      title: tr('notif.empty'),
+                      body: tr('notif.emptyBody'),
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(20, 8, 20, 130),

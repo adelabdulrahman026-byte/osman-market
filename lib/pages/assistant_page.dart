@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/assistant_service.dart';
 import '../state/app_scope.dart';
@@ -37,8 +38,7 @@ class _AssistantPageState extends State<AssistantPage> {
   void initState() {
     super.initState();
     _messages.add(_Bubble(
-      'أهلاً بيك. أنا عثمان، مساعدك في عثمان ماركت. '
-      'اسألني عن طلبك، التوصيل، العروض، أو أي منتج بتدور عليه.',
+      tr('assist.intro'),
       mine: false,
     ));
   }
@@ -97,11 +97,11 @@ class _AssistantPageState extends State<AssistantPage> {
   }
 
   String _actionLabel(String action) => switch (action) {
-        'orders' => 'افتح طلباتي',
-        'cart' => 'افتح السلة',
-        'offers' => 'شوف العروض',
-        'support' => 'الدعم والشكاوى',
-        _ => 'افتح',
+        'orders' => tr('assist.openOrders'),
+        'cart' => tr('assist.openCart'),
+        'offers' => tr('assist.openOffers'),
+        'support' => tr('assist.openSupport'),
+        _ => tr('assist.open'),
       };
 
   @override
@@ -127,8 +127,8 @@ class _AssistantPageState extends State<AssistantPage> {
                 ),
               ),
               alignment: Alignment.center,
-              child: const Text(
-                'ع',
+              child: Text(
+                tr('assist.initial'),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 17,
@@ -137,11 +137,11 @@ class _AssistantPageState extends State<AssistantPage> {
               ),
             ),
             const SizedBox(width: 10),
-            const Column(
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'عثمان',
+                  tr('assist.name'),
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
@@ -149,7 +149,7 @@ class _AssistantPageState extends State<AssistantPage> {
                   ),
                 ),
                 Text(
-                  'مساعدك في الماركت',
+                  tr('assist.role'),
                   style: TextStyle(fontSize: 10, color: kMuted),
                 ),
               ],
@@ -282,8 +282,8 @@ class _AssistantPageState extends State<AssistantPage> {
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
                       style: const TextStyle(fontSize: 13, color: kInk),
-                      decoration: const InputDecoration(
-                        hintText: 'اسأل عثمان…',
+                      decoration: InputDecoration(
+                        hintText: tr('assist.hint'),
                       ),
                     ),
                   ),
