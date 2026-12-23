@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/config.dart';
+import '../core/payment_copy.dart';
 import '../core/format.dart';
 import '../core/weight.dart';
 import '../core/theme.dart';
@@ -147,8 +148,7 @@ class _CartPageState extends State<CartPage> {
                           child: Text(
                             state.cart.isEmpty
                                 ? ''
-                                : 'فلوسك بأمان: في الدفع أونلاين بنحجز المبلغ فقط، '
-                                      'ومش بيتخصم غير بعد ما المتجر يأكد طلبك.',
+                                : PaymentCopy.cartNote,
                             style: const TextStyle(
                               fontSize: 10,
                               color: Color(0xFF087A5A),

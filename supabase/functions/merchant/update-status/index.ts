@@ -38,7 +38,7 @@ Deno.serve(async (req) => {
       user_id: order.user_id,
       title: "طلبك جهز 🎉",
       body:
-        `طلب ${order.code} جاهز وتكلفته ${total} ج.م — هنبدأ خصم المبلغ المحجوز دلوقتي.`,
+        `طلب ${order.code} جاهز وتكلفته ${total} ج.م.`,
       kind: "payment",
       order_id: order.id,
     });

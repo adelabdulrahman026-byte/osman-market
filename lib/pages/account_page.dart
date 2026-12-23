@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../core/config.dart';
+import '../core/payment_copy.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../models.dart';
@@ -108,7 +109,7 @@ class AccountPage extends StatelessWidget {
                           icon: Icons.shield_rounded,
                           color: kMint,
                           title: 'حماية الدفع على مرحلتين',
-                          subtitle: 'حجز المبلغ ثم خصمه بعد تأكيد المتجر',
+                          subtitle: PaymentCopy.accountRow,
                           onTap: () => _paymentProtection(context),
                         ),
                       ],
@@ -1010,12 +1011,12 @@ Future<void> _paymentProtection(BuildContext context) {
           Text('حماية الدفع'),
         ],
       ),
-      content: const Text(
+      content: Text(
         '١. بتأكد العملية بالبصمة أو Face ID أو رقمك السري.\n\n'
-        '٢. في الدفع أونلاين بنحجز المبلغ فقط — مش بنخصمه.\n\n'
+        '${PaymentCopy.helpChargeLine}\n\n'
         '٣. المتجر بيراجع الطلب ويأكد التوفر.\n\n'
-        '٤. بعد تأكيد المتجر بس، بيتم خصم المبلغ.\n\n'
-        '٥. لو الطلب اتلغى أو المتجر رفض، الحجز بيتحرر تلقائيًا ومش هتتدفع حاجة.',
+        '${PaymentCopy.helpMerchantLine}\n\n'
+        '${PaymentCopy.helpRefundLine}',
         style: TextStyle(fontSize: 12, height: 1.8, color: kInkSoft),
       ),
       actions: [
@@ -1065,10 +1066,10 @@ Future<void> _about(BuildContext context) {
               title: 'تسجيل بواتساب',
               body: 'كود OTP على واتساب لتأكيد رقمك.',
             ),
-            const _AboutRow(
+            _AboutRow(
               icon: Icons.shield_rounded,
               title: 'دفع على مرحلتين',
-              body: 'حجز المبلغ ثم خصمه بعد تأكيد المتجر.',
+              body: PaymentCopy.accountRow,
             ),
             const _AboutRow(
               icon: Icons.my_location_rounded,
