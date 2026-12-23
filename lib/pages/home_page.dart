@@ -319,7 +319,13 @@ class _HomePageState extends State<HomePage> {
             ..._searchSlivers(state, results)
           else
             ..._feedSlivers(state),
-          const SliverToBoxAdapter(child: SizedBox(height: 28)),
+          // The bar floats over the feed. This is the one gap that clears it:
+          // the last row ends where the bar begins, with no empty band between.
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 12 + MediaQuery.paddingOf(context).bottom,
+            ),
+          ),
         ],
       ),
     );
@@ -862,11 +868,9 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ],
-      // Room for the offers bar that sits above the tab bar, so the last card
-      // on the home screen is never hidden behind it.
-      SliverToBoxAdapter(
-        child: SizedBox(height: state.activeOffers.isEmpty ? 0 : 60),
-      ),
+      // No extra spacer here: the bar draws itself inside the bottom area and
+      // the one trailing gap in build() already clears it. Two gaps stacked
+      // was the wide empty band under the last card.
     ];
   }
 

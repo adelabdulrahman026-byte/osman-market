@@ -36,6 +36,10 @@ extension AppLangX on AppLang {
 /// The stored key. A value here always wins over the phone's language.
 const String kLanguageKey = 'app_language';
 
+/// The department that holds Hany's grill counter. Everything in it comes
+/// from his kitchen, so the product page says so on every item there.
+const String kHanyDepartment = 'pos-cat-baladi';
+
 class LanguageController extends ChangeNotifier {
   LanguageController._();
 
@@ -1428,6 +1432,11 @@ const Map<String, List<String>> kStrings = {
     'Avis des clients'
   ],
   'product.about': ['عن المنتج', 'About the product', 'À propos du produit'],
+  'product.hanySource': [
+    'من مشويات هاني',
+    "From Hany's grills",
+    'Des grillades de Hany'
+  ],
   'product.unit': ['الوحدة', 'Unit', 'Unité'],
   'product.price': ['السعر', 'Price', 'Prix'],
   'product.addedToCart': [

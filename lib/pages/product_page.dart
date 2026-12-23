@@ -579,6 +579,10 @@ class _ProductPageState extends State<ProductPage> {
   List<Widget> _aboutBlock(String? category) {
     final written = product.description.trim();
     final facts = <String>[
+      // Everything in this department is Hany's, so the line is the same for
+      // every item in it and reads in the customer's own language.
+      if (product.effectiveCategoryId == kHanyDepartment)
+        tr('product.hanySource'),
       if (category != null && category.isNotEmpty)
         tr('product.category', vars: {'c': category}),
     ];
@@ -595,7 +599,7 @@ class _ProductPageState extends State<ProductPage> {
       ),
       const SizedBox(height: 8),
       Text(
-        written.isNotEmpty ? written : facts.join('\n'),
+        [if (written.isNotEmpty) written, ...facts].join('\n'),
         style: const TextStyle(
           fontSize: 11.5,
           color: kMuted,

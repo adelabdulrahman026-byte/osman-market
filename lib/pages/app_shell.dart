@@ -223,6 +223,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       child: Scaffold(
         backgroundColor: kBg,
         resizeToAvoidBottomInset: false,
+        // The bar floats over the page rather than standing on a slab of its
+        // own, so the feed keeps painting behind it and there is no dead band
+        // between the last row and the bar.
+        extendBody: true,
         // No connection is a page of its own, not a shop with empty shelves:
         // every tab gives way to it, and it comes back by itself.
         body: AbsorbPointer(
@@ -529,15 +533,12 @@ class _BottomArea extends StatelessWidget {
     // The owner's call on Dec 22: no floating cart bar over the screen. The
     // cart lives in the raised disc of the bar, with its count on the
     // shoulder, and the order total belongs inside the cart page itself.
-    return Container(
-      color: kBg,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _OfferBar(state: state),
-          _NavBar(state: state),
-        ],
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _OfferBar(state: state),
+        _NavBar(state: state),
+      ],
     );
   }
 }
@@ -762,58 +763,48 @@ class _NavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 6),
-      child: SizedBox(
-        height: 88,
-        child: Stack(
-          clipBehavior: Clip.none,
-          alignment: Alignment.bottomCenter,
-          children: [
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 0,
-              child: Container(
-                height: 62,
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: kLine),
-                  boxShadow: [
-                    BoxShadow(
-                      color: kInk.withValues(alpha: .08),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
+    // One bar, flush with the bottom edge, not a pill floating over a strip of
+    // empty colour. The screen ends where the bar begins, so there is no band
+    // between the last row of the page and the bar.
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        border: const Border(top: BorderSide(color: kLine)),
+        boxShadow: [
+          BoxShadow(
+            color: kInk.withValues(alpha: .08),
+            blurRadius: 24,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 4),
+        child: SizedBox(
+          height: 62,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Row(
+              children: [
+                Expanded(child: _slot(1)),
+                Expanded(child: _slot(2)),
+                Expanded(child: _slot(3)),
+                Expanded(child: _slot(4)),
+                // السلة as the raised disc, between عثمان باي and المزيد where
+                // the owner put it on Dec 23: he wants the cart to come after
+                // his pay tab and before «المزيد».
+                Expanded(
+                  child: KeyedSubtree(
+                    key: const Key('nav-cart'),
+                    child: _cartDisc(),
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(child: _slot(1)),
-                    Expanded(child: _slot(2)),
-                    Expanded(child: _slot(3)),
-                    Expanded(child: _slot(4)),
-                    // السلة as the raised disc, between عثمان باي and المزيد
-                    // where the owner put it on Dec 23: he wants the cart to
-                    // come after his pay tab and before «المزيد».
-                    Expanded(
-                      child: KeyedSubtree(
-                        key: const Key('nav-cart'),
-                        child: _cartDisc(),
-                      ),
-                    ),
-                    Expanded(child: _slot(5)),
-                  ],
-                ),
-              ),
+                Expanded(child: _slot(5)),
+              ],
             ),
-            // السلة sits in its own column between عثمان باي and المزيد; the
-            // disc is centred in that column, so the halo stays inside the
-            // bar's height.
-          ],
+          ),
         ),
       ),
     );
