@@ -792,10 +792,13 @@ class _NavBar extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
+                    // السلة as the raised disc, inside the bar's own right
+                    // end: the halo fits the bar's height, so the end reads
+                    // finished instead of sliced.
                     Expanded(
                       child: KeyedSubtree(
                         key: const Key('nav-cart'),
-                        child: _slot(0),
+                        child: _cartDisc(),
                       ),
                     ),
                     Expanded(child: _slot(1)),
@@ -812,6 +815,76 @@ class _NavBar extends StatelessWidget {
             // halo is 70 wide: the right offset keeps the whole halo inside
             // the bar instead of hanging off the screen edge.
           ],
+        ),
+      ),
+    );
+  }
+
+  /// السلة as a round disc at the right end of the bar. It opens the cart the
+  /// same way the sticky bar does, and re-reads the prices behind it.
+  Widget _cartDisc() {
+    return PressableScale(
+      onTap: () => _openCart(state),
+      scale: .94,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 3),
+          child: SizedBox(
+            width: 46,
+            height: 46,
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: kHeroGradient,
+                    boxShadow: [
+                      BoxShadow(
+                        color: kBlue.withValues(alpha: .28),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.shopping_bag_rounded,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                if (state.cartCount > 0)
+                  Positioned(
+                    top: -3,
+                    right: -3,
+                    child: Container(
+                      constraints:
+                          const BoxConstraints(minWidth: 17, minHeight: 17),
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
+                        color: kRose,
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: Center(
+                        child: Text(
+                          state.cartCount > 9 ? '٩+' : trNum(state.cartCount),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            height: 1.1,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ),
     );
