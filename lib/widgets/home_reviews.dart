@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/review_service.dart';
 import '../state/app_scope.dart';
@@ -62,8 +63,8 @@ class _HomeReviewsStripState extends State<HomeReviewsStrip> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
-              const Text(
-                'آراء عملائنا',
+              Text(
+                tr('review.shopTitle'),
                 style: TextStyle(
                   fontSize: 17,
                   fontWeight: FontWeight.w900,
@@ -74,9 +75,9 @@ class _HomeReviewsStripState extends State<HomeReviewsStrip> {
               if (has)
                 TextButton.icon(
                   onPressed: _openComposer,
-                  icon: const Icon(Icons.rate_review_outlined, size: 16),
-                  label: const Text(
-                    'اكتب تقييمك',
+                  icon: Icon(Icons.rate_review_outlined, size: 16),
+                  label: Text(
+                    tr('review.write'),
                     style:
                         TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
                   ),
@@ -101,10 +102,13 @@ class _HomeReviewsStripState extends State<HomeReviewsStrip> {
                     color: kAmber,
                   );
                 }),
-                const SizedBox(width: 6),
+                SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    '${_average.toStringAsFixed(1)} • ${_reviews.length} تقييم',
+                    tr('review.summary', vars: {
+                      'average': _average.toStringAsFixed(1),
+                      'count': trNum(_reviews.length)
+                    }),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -157,15 +161,15 @@ class _InviteCard extends StatelessWidget {
                   color: kAmber.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: const Icon(Icons.star_rounded, color: kAmber, size: 22),
+                child: Icon(Icons.star_rounded, color: kAmber, size: 22),
               ),
-              const SizedBox(width: 12),
-              const Expanded(
+              SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'قولنا رأيك في عثمان ماركت',
+                      tr('review.tellUsShop'),
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w900,
@@ -174,7 +178,7 @@ class _InviteCard extends StatelessWidget {
                     ),
                     SizedBox(height: 3),
                     Text(
-                      'اكتب تجربتك مع الطلب والتوصيل، وتقييمك بيظهر هنا.',
+                      tr('review.shopBody'),
                       style: TextStyle(
                         fontSize: 11.5,
                         color: kInkSoft,
@@ -186,9 +190,9 @@ class _InviteCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
           PrimaryButton(
-            label: 'اكتب تقييمك',
+            label: tr('review.write'),
             icon: Icons.edit_outlined,
             onTap: onTap,
           ),
@@ -205,12 +209,13 @@ class _ReviewCard extends StatelessWidget {
 
   static String _when(DateTime at) {
     final days = DateTime.now().difference(at).inDays;
-    if (days <= 0) return 'النهاردة';
-    if (days == 1) return 'امبارح';
-    if (days < 30) return 'قبل $days يوم';
+    if (days <= 0) return tr('review.today');
+    if (days == 1) return tr('review.yesterday');
+    if (days < 30) return tr('review.daysAgo', vars: {'count': trNum(days)});
     final months = (days / 30).floor();
-    if (months < 12) return 'قبل $months شهر';
-    return 'قبل ${(months / 12).floor()} سنة';
+    if (months < 12)
+      return tr('review.monthsAgo', vars: {'count': trNum(months)});
+    return tr('review.yearsAgo', vars: {'count': trNum((months / 12).floor())});
   }
 
   @override
@@ -248,8 +253,8 @@ class _ReviewCard extends StatelessWidget {
                   ),
                 ),
                 if (review.mine)
-                  const Text(
-                    'تقييمك',
+                  Text(
+                    tr('review.yours'),
                     style: TextStyle(
                       fontSize: 9.5,
                       color: kBlue,
@@ -326,26 +331,26 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                     curve: Curves.elasticOut,
                     builder: (context, value, child) =>
                         Transform.scale(scale: value, child: child),
-                    child: const Icon(Icons.favorite_rounded,
+                    child: Icon(Icons.favorite_rounded,
                         color: Color(0xFF12A150), size: 44),
                   ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'شكراً على تقييمك',
+                  SizedBox(height: 10),
+                  Text(
+                    tr('review.thanks'),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
                       color: kInk,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'تقييمك بقى ظاهر في آراء عملائنا.',
+                  SizedBox(height: 6),
+                  Text(
+                    tr('review.yoursShown'),
                     style: TextStyle(fontSize: 12, color: kInkSoft),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   PrimaryButton(
-                    label: 'تمام',
+                    label: tr('review.ok'),
                     onTap: () => Navigator.pop(sheetContext),
                   ),
                 ],
@@ -354,8 +359,8 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'قيّم تجربتك مع عثمان ماركت',
+                  Text(
+                    tr('review.rateExperience'),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
@@ -378,14 +383,14 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   TextField(
                     controller: text,
                     minLines: 3,
                     maxLines: 4,
                     style: const TextStyle(fontSize: 13, color: kInk),
-                    decoration: const InputDecoration(
-                      hintText: 'اكتب رأيك في الخدمة والطلب والتوصيل',
+                    decoration: InputDecoration(
+                      hintText: tr('review.shopHint'),
                     ),
                   ),
                   if (reviewError != null) ...[
@@ -400,9 +405,9 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   PrimaryButton(
-                    label: 'انشر التقييم',
+                    label: tr('review.publish'),
                     icon: Icons.send_rounded,
                     loading: sending,
                     onTap: () async {
@@ -420,8 +425,7 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                         sending = false;
                         done = saved.saved;
                         if (!saved.saved) {
-                          reviewError = saved.error ??
-                              'التقييم ماطلعش للسيرفر. جرّب تاني.';
+                          reviewError = saved.error ?? tr('review.notSaved');
                         }
                       });
                     },

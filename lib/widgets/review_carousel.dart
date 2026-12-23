@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/review_service.dart';
 import '../state/app_scope.dart';
@@ -71,8 +72,8 @@ class _ReviewCarouselState extends State<ReviewCarousel> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
-              const Text(
-                'تقييمات العملاء',
+              Text(
+                tr('review.productTitle'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w900,
@@ -83,9 +84,9 @@ class _ReviewCarouselState extends State<ReviewCarousel> {
               if (has)
                 TextButton.icon(
                   onPressed: () => _openComposer(context),
-                  icon: const Icon(Icons.rate_review_outlined, size: 16),
-                  label: const Text(
-                    'اكتب تقييمك',
+                  icon: Icon(Icons.rate_review_outlined, size: 16),
+                  label: Text(
+                    tr('review.write'),
                     style:
                         TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
                   ),
@@ -110,10 +111,13 @@ class _ReviewCarouselState extends State<ReviewCarousel> {
                     color: kAmber,
                   );
                 }),
-                const SizedBox(width: 6),
+                SizedBox(width: 6),
                 Flexible(
                   child: Text(
-                    '${_average.toStringAsFixed(1)} • ${_reviews.length} تقييم',
+                    tr('review.summary', vars: {
+                      'average': _average.toStringAsFixed(1),
+                      'count': trNum(_reviews.length)
+                    }),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -170,12 +174,13 @@ class _ReviewCard extends StatelessWidget {
   static String _when(DateTime at) {
     final now = DateTime.now();
     final days = now.difference(at).inDays;
-    if (days <= 0) return 'النهاردة';
-    if (days == 1) return 'امبارح';
-    if (days < 30) return 'قبل $days يوم';
+    if (days <= 0) return tr('review.today');
+    if (days == 1) return tr('review.yesterday');
+    if (days < 30) return tr('review.daysAgo', vars: {'count': trNum(days)});
     final months = (days / 30).floor();
-    if (months < 12) return 'قبل $months شهر';
-    return 'قبل ${(months / 12).floor()} سنة';
+    if (months < 12)
+      return tr('review.monthsAgo', vars: {'count': trNum(months)});
+    return tr('review.yearsAgo', vars: {'count': trNum((months / 12).floor())});
   }
 
   @override
@@ -213,8 +218,8 @@ class _ReviewCard extends StatelessWidget {
                   ),
                 ),
                 if (review.mine)
-                  const Text(
-                    'تقييمك',
+                  Text(
+                    tr('review.yours'),
                     style: TextStyle(
                       fontSize: 9.5,
                       color: kBlue,
@@ -304,12 +309,12 @@ class _ComposerCardState extends State<_ComposerCard> {
       // Nothing is cleared: his words stay in the box so he can send them again.
       ThanksToast.show(
         context,
-        saved.error ?? 'التقييم ماطلعش للسيرفر. جرّب تاني.',
+        saved.error ?? tr('review.notSaved'),
       );
       return;
     }
     setState(() => _text.clear());
-    ThanksToast.show(context, 'شكراً على تقييمك. ظهر مع تقييمات المنتج.');
+    ThanksToast.show(context, tr('review.thanksShown'));
     await widget.onPosted();
   }
 
@@ -329,12 +334,12 @@ class _ComposerCardState extends State<_ComposerCard> {
                   color: kAmber.withValues(alpha: .12),
                   borderRadius: BorderRadius.circular(11),
                 ),
-                child: const Icon(Icons.star_rounded, color: kAmber, size: 19),
+                child: Icon(Icons.star_rounded, color: kAmber, size: 19),
               ),
-              const SizedBox(width: 10),
-              const Expanded(
+              SizedBox(width: 10),
+              Expanded(
                 child: Text(
-                  'لسه مفيش تقييمات. قيّم المنتج وكن أول واحد.',
+                  tr('review.none'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -364,7 +369,7 @@ class _ComposerCardState extends State<_ComposerCard> {
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           TextField(
             controller: _text,
             minLines: 1,
@@ -372,14 +377,14 @@ class _ComposerCardState extends State<_ComposerCard> {
             textInputAction: TextInputAction.done,
             style: const TextStyle(fontSize: 12.5, color: kInk),
             decoration: InputDecoration(
-              hintText: 'قولنا رأيك في ${widget.productName}',
+              hintText: tr('review.tellUs', vars: {'name': widget.productName}),
               hintStyle: const TextStyle(fontSize: 12, color: kMuted),
               isDense: true,
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           PrimaryButton(
-            label: 'انشر التقييم',
+            label: tr('review.publish'),
             loading: _sending,
             onTap: _post,
           ),
@@ -428,21 +433,21 @@ Future<void> showReviewSheet(
                     curve: Curves.elasticOut,
                     builder: (context, value, child) =>
                         Transform.scale(scale: value, child: child),
-                    child: const Icon(Icons.favorite_rounded,
+                    child: Icon(Icons.favorite_rounded,
                         color: Color(0xFF12A150), size: 44),
                   ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'شكراً على تقييمك',
+                  SizedBox(height: 10),
+                  Text(
+                    tr('review.thanks'),
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
                       color: kInk,
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   PrimaryButton(
-                    label: 'تمام',
+                    label: tr('review.ok'),
                     onTap: () => Navigator.pop(sheetContext),
                   ),
                 ],
@@ -452,7 +457,7 @@ Future<void> showReviewSheet(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'قيّم $productName',
+                    tr('review.rate', vars: {'name': productName}),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
@@ -475,14 +480,14 @@ Future<void> showReviewSheet(
                       ),
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   TextField(
                     controller: text,
                     minLines: 3,
                     maxLines: 4,
                     style: const TextStyle(fontSize: 13, color: kInk),
-                    decoration: const InputDecoration(
-                      hintText: 'قولنا رأيك في المنتج',
+                    decoration: InputDecoration(
+                      hintText: tr('review.tellUsProduct'),
                     ),
                   ),
                   if (error != null) ...[
@@ -497,9 +502,9 @@ Future<void> showReviewSheet(
                       ),
                     ),
                   ],
-                  const SizedBox(height: 14),
+                  SizedBox(height: 14),
                   PrimaryButton(
-                    label: 'انشر التقييم',
+                    label: tr('review.publish'),
                     icon: Icons.send_rounded,
                     loading: sending,
                     onTap: () async {
@@ -517,8 +522,7 @@ Future<void> showReviewSheet(
                         sending = false;
                         done = saved.saved;
                         if (!saved.saved) {
-                          error = saved.error ??
-                              'التقييم ماطلعش للسيرفر. جرّب تاني.';
+                          error = saved.error ?? tr('review.notSaved');
                         }
                       });
                     },
