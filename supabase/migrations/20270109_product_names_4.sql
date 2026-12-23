@@ -65,7 +65,9 @@ update public.products set name_en = 'Dove spray 150 ml, original', name_fr = 'S
 update public.products set name_en = 'Abu El Sayed herring roe, super', name_fr = 'Œufs de hareng Abu El Sayed, super' where id = 'pos-12637' and name_en is null;
 update public.products set name_en = 'Fun Day pizza sticks 40 g', name_fr = 'Bâtonnets pizza Fun Day 40 g' where id = 'pos-12642' and name_en is null;
 update public.products set name_en = 'Shaheen special coffee, plain light 200 g', name_fr = 'Café Shaheen spécial, nature clair 200 g' where id = 'pos-12663' and name_en is null;
-update public.products set name_en = 'Shaheen roasted coffee 50 g', name_fr = 'Café torréfié Shaheen 50 g' where id = 'pos-12664' and name_en is null;
+-- pos-12664 is «بن محوج», spiced coffee, not roasted; this line also corrects the value
+-- if an earlier run of this file already wrote the wrong translation.
+update public.products set name_en = 'Shaheen spiced coffee 50 g', name_fr = 'Café épicé Shaheen 50 g' where id = 'pos-12664' and (name_en is null or name_en = 'Shaheen roasted coffee 50 g');
 update public.products set name_en = 'Delancy corn flakes drops 250 g', name_fr = 'Corn flakes Delancy drops 250 g' where id = 'pos-12685' and name_en is null;
 update public.products set name_en = 'Delancy plain corn flakes 250 g', name_fr = 'Corn flakes Delancy nature 250 g' where id = 'pos-12687' and name_en is null;
 update public.products set name_en = 'Dina Farms triangles, 8 pieces', name_fr = 'Triangles Dina Farms, 8 pièces' where id = 'pos-12697' and name_en is null;
