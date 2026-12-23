@@ -18,6 +18,7 @@ import '../core/theme.dart';
 import '../data/demo_data.dart';
 import '../data/server_catalog.dart';
 import '../models.dart';
+import '../core/unpaid_orders.dart';
 import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/push_service.dart';
@@ -264,6 +265,9 @@ class MerchantState extends ChangeNotifier {
         for (final o in (data['orders'] as List? ?? const []))
           Order.fromJson(Map<String, dynamic>.from(o), products),
       ];
+      incoming.removeWhere(
+        (o) => merchantVisibleOrders([o]).isEmpty,
+      );
       if (since == null) {
         orders = incoming;
       } else if (incoming.isNotEmpty) {
@@ -688,7 +692,7 @@ class MerchantState extends ChangeNotifier {
           orders = [
             for (final o in (data['orders'] as List? ?? const []))
               Order.fromJson(Map<String, dynamic>.from(o), products),
-          ];
+          ]..removeWhere((o) => merchantVisibleOrders([o]).isEmpty);
           lastOrdersSyncAt = DateTime.now();
           _ringNewOrders();
         }

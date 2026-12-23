@@ -12,6 +12,7 @@ import '../core/order_reconcile.dart';
 import '../core/config.dart';
 import '../core/format.dart';
 import '../core/search_query.dart';
+import '../core/unpaid_orders.dart';
 import '../core/weight.dart';
 import '../data/demo_data.dart';
 import '../data/server_catalog.dart';
@@ -3501,7 +3502,11 @@ class AppState extends ChangeNotifier {
       total: orderTotal,
       paymentMethod: method,
       paymentState: PaymentState.none,
-      status: OrderStatus.awaitingMerchant,
+      // A card order is not a live order yet: the market must not see it until
+      // the gateway confirms the money, so it sits in its own state until then.
+      status: method == PaymentMethod.cash
+          ? OrderStatus.awaitingMerchant
+          : OrderStatus.awaitingPayment,
       createdAt: DateTime.now(),
       address: orderAddress,
       zoneName: zone?.name ?? address.zoneName,
@@ -3597,6 +3602,17 @@ class AppState extends ChangeNotifier {
       paymentReference: authorization.reference,
       fawryCode: authorization.fawryCode,
       paymentPageUrl: authorization.paymentPageUrl,
+    );
+    // A hosted page means the customer still has to pay, so the order keeps
+    // waiting for the webhook; a simulated payment is already paid and goes to
+    // the market now. refreshOrderFromServer follows the webhook either way.
+    order = order.copyWith(
+      status: cardOrderStatusAfterAuthorize(
+        current: order.status,
+        paymentState: order.paymentState,
+        paymentPageUrl: authorization.paymentPageUrl,
+        simulated: authorization.simulated,
+      ),
     );
     if (rowLanded && order.paymentState != PaymentState.none) {
       // The row was created before the payment step, so the hold has to be
@@ -3732,6 +3748,7 @@ class AppState extends ChangeNotifier {
     if (index < 0) return null;
     final order = orders[index];
     final next = switch (order.status) {
+      OrderStatus.awaitingPayment => OrderStatus.awaitingPayment,
       OrderStatus.awaitingMerchant => OrderStatus.awaitingMerchant,
       OrderStatus.confirmed => OrderStatus.preparing,
       OrderStatus.preparing => OrderStatus.onTheWay,

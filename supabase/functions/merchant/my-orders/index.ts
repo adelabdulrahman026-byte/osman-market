@@ -13,10 +13,20 @@ Deno.serve(async (req) => {
 
   const admin = adminClient();
 
+  // A card order whose money has not landed is not the market's business: it
+  // stays out of this list until the payment webhook confirms it. Expire the
+  // ones the customer walked away from first, so an unpaid order never shows
+  // up here even if the scheduler is down.
+  await admin.rpc("expire_unpaid_orders", { p_minutes: 15 }).then(
+    () => {},
+    () => {},
+  );
+
   const { data: orders, error } = await admin
     .from("orders")
     .select("*")
     .gte("created_at", new Date(Date.now() - 366 * 86400000).toISOString())
+    .neq("status", "awaitingPayment")
     .order("created_at", { ascending: false });
 
   if (error) return json({ ok: false, error: error.message }, 400);

@@ -950,8 +950,17 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _paymentCard(Order order) {
     final online = order.paymentMethod.isOnline;
+    // The money landed after the order died. Neither "paid" nor "cancelled" is
+    // the truth on its own, so this line overrides both until it is settled.
     final (Color color, IconData icon, String title, String body) =
-        switch (order.paymentState) {
+        order.needsReview
+            ? (
+                kRose,
+                Icons.report_gmailerrorred_rounded,
+                'الدفع اتأكد بعد إلغاء الطلب',
+                'الفلوس اتخصمت والطلب ملغي. بنراجعه ونرجّعلك المبلغ.',
+              )
+            : switch (order.paymentState) {
       PaymentState.authorized => (
           kAmber,
           Icons.lock_clock_rounded,
@@ -985,12 +994,20 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           'العملية فشلت',
           'حصلت مشكلة في الدفع. جرّب طريقة تانية.',
         ),
-      PaymentState.none => (
-          const Color(0xFF3D4C68),
-          Icons.info_outline_rounded,
-          'لم يتم الدفع',
-          online ? 'مفيش عملية دفع مسجلة.' : 'الدفع عند الاستلام.',
-        ),
+      PaymentState.none => order.status == OrderStatus.awaitingPayment
+          ? (
+              kAmber,
+              Icons.credit_card_rounded,
+              'بانتظار الدفع',
+              'طلبك لسه موصلش للمتجر. لو مكملتش الدفع، هيتلغي لوحده ومش '
+                  'هيوصل للمتجر خالص.',
+            )
+          : (
+              const Color(0xFF3D4C68),
+              Icons.info_outline_rounded,
+              'لم يتم الدفع',
+              online ? 'مفيش عملية دفع مسجلة.' : 'الدفع عند الاستلام.',
+            ),
     };
 
     return Container(

@@ -473,6 +473,7 @@ class _OrderCard extends StatelessWidget {
   final int unreadChat;
 
   Color get _statusColor => switch (order.status) {
+        OrderStatus.awaitingPayment => kMuted,
         OrderStatus.awaitingMerchant => kAmber,
         OrderStatus.confirmed => kBlue,
         OrderStatus.preparing => kViolet,

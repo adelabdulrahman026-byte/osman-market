@@ -288,6 +288,37 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
   }
 
   @override
+  /// Money landed on an order that had already been cancelled: the market has
+  /// to reconcile it or refund it, so it is said at the top of the order.
+  Widget _reviewBanner(Order order) => Container(
+        margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: kRose.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: kRose.withValues(alpha: .35)),
+        ),
+        child: const Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.report_gmailerrorred_rounded, color: kRose, size: 20),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'دفع بعد إلغاء الطلب — الفلوس اتخصمت والطلب ملغي. '
+                'راجعه وارجّع المبلغ.',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.6,
+                  fontWeight: FontWeight.w700,
+                  color: kRose,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: MerchantState.instance,
@@ -305,6 +336,8 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                   title: Text('طلب ${order.code}',
                       style: const TextStyle(
                           color: Colors.white, fontWeight: FontWeight.w800))),
+              if (order.needsReview)
+                SliverToBoxAdapter(child: _reviewBanner(order)),
               SliverToBoxAdapter(child: _metaCard(order)),
               // The split across drivers: shown on every order so the merchant
               // sees the loads as they stand, and can edit them before

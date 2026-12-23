@@ -757,6 +757,10 @@ extension PaymentStateX on PaymentState {
 // ─────────────────────────────  Orders  ─────────────────────────────
 
 enum OrderStatus {
+  /// A card order whose money has not landed yet. The market never sees it:
+  /// the server keeps it out of the merchant's list until the payment webhook
+  /// confirms, and cancels it by itself if the customer walks away.
+  awaitingPayment,
   awaitingMerchant,
   confirmed,
   preparing,
@@ -767,6 +771,7 @@ enum OrderStatus {
 
 extension OrderStatusX on OrderStatus {
   String get label => switch (this) {
+        OrderStatus.awaitingPayment => 'بانتظار الدفع',
         OrderStatus.awaitingMerchant => 'بانتظار تأكيد المتجر',
         OrderStatus.confirmed => 'تم تأكيد الطلب',
         OrderStatus.preparing => 'جاري التجهيز',
@@ -776,6 +781,8 @@ extension OrderStatusX on OrderStatus {
       };
 
   String get hint => switch (this) {
+        OrderStatus.awaitingPayment =>
+          'الطلب لسه موصلش للمتجر. كمّل الدفع وطلبك يروح على طول.',
         OrderStatus.awaitingMerchant =>
           'فلوسك محجوزة فقط، ومش هتتخصم غير لما المتجر يأكد الطلب.',
         OrderStatus.confirmed => 'المتجر وافق على طلبك وبدأ التجهيز.',
@@ -786,6 +793,7 @@ extension OrderStatusX on OrderStatus {
       };
 
   int get step => switch (this) {
+        OrderStatus.awaitingPayment => 0,
         OrderStatus.awaitingMerchant => 0,
         OrderStatus.confirmed => 1,
         OrderStatus.preparing => 2,
@@ -795,6 +803,7 @@ extension OrderStatusX on OrderStatus {
       };
 
   IconData get icon => switch (this) {
+        OrderStatus.awaitingPayment => Icons.credit_card_rounded,
         OrderStatus.awaitingMerchant => Icons.hourglass_top_rounded,
         OrderStatus.confirmed => Icons.verified_rounded,
         OrderStatus.preparing => Icons.inventory_2_rounded,
@@ -843,6 +852,8 @@ class Order {
     this.customerName = '',
     this.customerPhone = '',
     this.isTestPayment = false,
+    this.needsReview = false,
+    this.reviewReason = '',
   });
 
   final String id;
@@ -890,6 +901,12 @@ class Order {
   /// creation and never recomputed, so turning the switch off later cannot
   /// turn a test order into a real one.
   final bool isTestPayment;
+
+  /// Money landed on an order that was already cancelled. It is neither
+  /// fulfilled nor written off by itself: someone has to reconcile or refund
+  /// it, so both sides see it flagged.
+  final bool needsReview;
+  final String reviewReason;
 
   final String? fawryCode;
   final String? promoCode;
@@ -941,6 +958,8 @@ class Order {
 
   Order copyWith({
     bool? isTestPayment,
+    bool? needsReview,
+    String? reviewReason,
     PaymentState? paymentState,
     OrderStatus? status,
     bool? merchantConfirmed,
@@ -986,6 +1005,8 @@ class Order {
         etaMinutes: etaMinutes ?? this.etaMinutes,
         paymentReference: paymentReference ?? this.paymentReference,
         isTestPayment: isTestPayment ?? this.isTestPayment,
+        needsReview: needsReview ?? this.needsReview,
+        reviewReason: reviewReason ?? this.reviewReason,
         fawryCode: fawryCode ?? this.fawryCode,
         promoCode: promoCode ?? this.promoCode,
         note: note,
@@ -1036,6 +1057,7 @@ class Order {
   int get timelineStep {
     if (claimedNotDispatched) return 2;
     return switch (status) {
+      OrderStatus.awaitingPayment => 0,
       OrderStatus.awaitingMerchant => 0,
       OrderStatus.confirmed => 1,
       OrderStatus.preparing => 2,
@@ -1174,6 +1196,8 @@ class Order {
       etaMinutes: (json['eta_minutes'] as num?)?.toInt() ?? 25,
       paymentReference: json['payment_reference'] as String?,
       isTestPayment: json['is_test_payment'] as bool? ?? false,
+      needsReview: json['needs_review'] as bool? ?? false,
+      reviewReason: json['review_reason'] as String? ?? '',
       fawryCode: json['fawry_code'] as String?,
       promoCode: json['promo_code'] as String?,
       note: json['note'] as String? ?? '',
