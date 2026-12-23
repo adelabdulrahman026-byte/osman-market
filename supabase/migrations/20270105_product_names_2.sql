@@ -12,7 +12,7 @@
 -- Safe to re-run.
 
 update public.products set name_en = 'Farida hand wash 520 ml, Nasim El Shark', name_fr = 'Savon pour les mains Farida 520 ml, Nasim El Shark' where id = 'pos-10055' and name_en is null;
-update public.products set name_en = 'Pumpkin seeds, herbs and spices', name_fr = 'Graines de courge, épices' where id = 'pos-10089' and name_en is null;
+update public.products set name_en = 'Pumpkin seeds', name_fr = 'Graines de courge' where id = 'pos-10089' and name_en is null;
 update public.products set name_en = 'Baby Joy size 1, 60 nappies', name_fr = 'Baby Joy taille 1, 60 couches' where id = 'pos-10130' and name_en is null;
 update public.products set name_en = 'Baby Joy size 2, 60 nappies', name_fr = 'Baby Joy taille 2, 60 couches' where id = 'pos-10131' and name_en is null;
 update public.products set name_en = 'Avocado, El Karma', name_fr = 'Avocat, El Karma' where id = 'pos-10145' and name_en is null;

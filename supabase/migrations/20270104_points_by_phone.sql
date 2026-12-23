@@ -27,20 +27,42 @@ declare
   v_name text;
   v_total integer;
   v_digits text;
+  v_role text;
 begin
-  -- Same phone, however it was written: with or without +20, spaces, dashes.
+  -- One phone, however it was written. Strip everything that is not a digit,
+  -- drop a leading 00, then land every form on the international one: a local
+  -- «01093139047» becomes «201093139047», and a stored «+201093139047» or
+  -- «201093139047» stays as it is.
   v_digits := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
-  if length(v_digits) < 8 then
+  if v_digits like '00%' then
+    v_digits := substr(v_digits, 3);
+  end if;
+  if v_digits not like '20%' and v_digits like '0%' then
+    v_digits := '20' || substr(v_digits, 2);
+  end if;
+  if length(v_digits) < 10 then
     raise exception 'the scanned code did not carry a phone number';
   end if;
 
-  select p.id, p.name into v_customer, v_name
+  -- The same canonical form on the stored side, so the two compare.
+  select p.id, p.name, p.role into v_customer, v_name, v_role
     from public.profiles p
-   where regexp_replace(coalesce(p.phone, ''), '[^0-9]', '', 'g') = v_digits
+   where case
+           when regexp_replace(coalesce(p.phone, ''), '[^0-9]', '', 'g') like '00%'
+             then substr(regexp_replace(coalesce(p.phone, ''), '[^0-9]', '', 'g'), 3)
+           when regexp_replace(coalesce(p.phone, ''), '[^0-9]', '', 'g') like '0%'
+             then '20' || substr(regexp_replace(coalesce(p.phone, ''), '[^0-9]', '', 'g'), 2)
+           else regexp_replace(coalesce(p.phone, ''), '[^0-9]', '', 'g')
+         end = v_digits
    limit 1;
 
   if v_customer is null then
     raise exception 'no customer with this code';
+  end if;
+  -- Points are for customers. A shop or staff account is not a customer, and
+  -- crediting one would let the counter top up its own phone.
+  if v_role is distinct from 'customer' then
+    raise exception 'this code belongs to a shop account, not a customer';
   end if;
 
   select t.points_total into v_total
