@@ -198,6 +198,7 @@ const Map<String, List<String>> kStrings = {
   ],
   'offers.orderNow': ['اطلب الان', 'Order now', 'Commander'],
   'offers.newOffer': ['عرض جديد', 'New offer', 'Nouvelle offre'],
+  'offers.code': ['كود الخصم: {code}', 'Code: {code}', 'Code : {code}'],
   'offline.semantics': [
     'لا يوجد اتصال بالإنترنت. يرجى التحقق من اتصالك بالإنترنت وحاول مرة أخرى.',
     'There is no internet connection. Please check your connection and try again.',

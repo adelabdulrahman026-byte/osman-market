@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/format.dart';
+import '../core/save_error.dart';
+
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/supabase_service.dart';
@@ -101,7 +103,7 @@ class CatalogEditApi {
           ? (res['error']?.toString() ?? 'مقدرناش نحفظ')
           : 'مقدرناش نحفظ';
     } catch (error) {
-      return 'مقدرناش نحفظ: ${_clean(error)}';
+      return saveFailedText(error: error, action: 'نحفظ');
     }
   }
 
@@ -120,7 +122,7 @@ class CatalogEditApi {
           ? (res['error']?.toString() ?? 'مقدرناش نحفظ')
           : 'مقدرناش نحفظ';
     } catch (error) {
-      return 'مقدرناش نحفظ: ${_clean(error)}';
+      return saveFailedText(error: error, action: 'نحفظ');
     }
   }
 }

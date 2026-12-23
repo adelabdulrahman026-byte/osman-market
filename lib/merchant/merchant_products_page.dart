@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../core/format.dart';
+import '../core/save_error.dart';
+
 import '../core/theme.dart';
 import '../models.dart';
 import '../widgets/ui.dart';
@@ -271,7 +273,9 @@ class _ProductsPageState extends State<MerchantProductsPage> {
     final error = await MerchantState.instance.upsertProducts(products);
     if (mounted) {
       _toast(
-        error == null ? 'تم رفع ${products.length} منتج 🎉' : 'حدث خطأ: $error',
+        error == null
+            ? 'تم رفع ${products.length} منتج 🎉'
+            : saveFailedText(error: error, action: 'نرفع المنتجات'),
       );
     }
   }
@@ -296,7 +300,7 @@ class _ProductsPageState extends State<MerchantProductsPage> {
       await file.saveTo(location.path);
       _toast('تم حفظ القالب — املأه في إكسيل وارجع ارفعه 📄');
     } catch (error) {
-      _toast('مقدرناش نحفظ القالب: $error');
+      _toast(saveFailedText(error: error, action: 'نحفظ القالب'));
     }
   }
 

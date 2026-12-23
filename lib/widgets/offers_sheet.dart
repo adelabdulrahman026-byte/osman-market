@@ -149,6 +149,8 @@ class _OfferPage extends StatelessWidget {
     final title = offer['title']?.toString() ?? tr('offers.newOffer');
     final body = offer['body']?.toString() ?? '';
     final emoji = offer['emoji']?.toString() ?? '🎁';
+    final eyebrow = offer['eyebrow']?.toString().trim() ?? '';
+    final code = offer['promo_code']?.toString().trim() ?? '';
     final url = offer['image_url']?.toString();
     final image = (url != null && url.isNotEmpty) ? remoteImage(url) : null;
     return Padding(
@@ -174,6 +176,21 @@ class _OfferPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          if (eyebrow.isNotEmpty) ...[
+            Text(
+              eyebrow,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: .6,
+                color: kBlue,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           Text(
             title,
             maxLines: 2,
@@ -194,6 +211,24 @@ class _OfferPage extends StatelessWidget {
               textAlign: TextAlign.center,
               style:
                   const TextStyle(fontSize: 12, color: kInkSoft, height: 1.5),
+            ),
+          ],
+          if (code.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: kBlue.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                tr('offers.code', vars: {'code': code}),
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: kBlue,
+                ),
+              ),
             ),
           ],
         ],

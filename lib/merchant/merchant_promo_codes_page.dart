@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
+import '../core/save_error.dart';
+
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/othman_logo.dart';
@@ -264,7 +266,7 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
       _toast(existing == null ? 'الكوبون اتعمل' : 'التعديل اتحفظ');
       await _load();
     } catch (e) {
-      if (mounted) _toast('مقدرناش نحفظ: $e');
+      if (mounted) _toast(saveFailedText(error: e, action: 'نحفظ'));
     }
   }
 
@@ -281,7 +283,7 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
           .update({'active': !promo.active}).eq('id', promo.id);
       await _load();
     } catch (e) {
-      if (mounted) _toast('مقدرناش نغيّر الحالة: $e');
+      if (mounted) _toast(saveFailedText(error: e, action: 'نغيّر الحالة'));
     }
   }
 
@@ -309,7 +311,7 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
           .eq('id', promo.id);
       await _load();
     } catch (e) {
-      if (mounted) _toast('مقدرناش نمسح: $e');
+      if (mounted) _toast(saveFailedText(error: e, action: 'نمسح'));
     }
   }
 

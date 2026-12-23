@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import '../core/config.dart';
 import '../core/format.dart';
+import '../core/save_error.dart';
 import '../core/weight.dart';
 import '../core/theme.dart';
 import '../data/demo_data.dart';
@@ -870,7 +871,11 @@ class MerchantState extends ChangeNotifier {
         ? await supabase.insert(table, payload)
         : await supabase.upsert(table, {...payload, 'id': id});
     if (!ok) {
-      return 'مقدرناش نحفظ: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+      return saveFailedText(
+        serverMessage: supabase.lastServerMessage,
+        serverCode: supabase.lastServerCode,
+        action: 'نحفظ',
+      );
     }
     await refresh();
     return null;
@@ -888,7 +893,11 @@ class MerchantState extends ChangeNotifier {
     }
     final ok = await supabase.deleteRows(table, eqColumn: 'id', eqValue: id);
     if (!ok) {
-      return 'مقدرناش نمسح: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+      return saveFailedText(
+        serverMessage: supabase.lastServerMessage,
+        serverCode: supabase.lastServerCode,
+        action: 'نمسح',
+      );
     }
     await refresh();
     return null;
@@ -919,7 +928,7 @@ class MerchantState extends ChangeNotifier {
     try {
       await client.from(table).update(values).eq('id', id);
     } catch (error) {
-      return 'مقدرناش نحفظ: $error';
+      return saveFailedText(error: error, action: 'نحفظ');
     }
     await _loadContent(supabase);
     notifyListeners();
@@ -996,7 +1005,7 @@ class MerchantState extends ChangeNotifier {
         return 'السيرفر رفض مسح التقييم — صلاحية المسح للتاجر لسه مش مفعّلة';
       }
     } catch (error) {
-      return 'مقدرناش نمسح التقييم: $error';
+      return saveFailedText(error: error, action: 'نمسح التقييم');
     }
     reviews.removeWhere((row) => row['id']?.toString() == id);
     notifyListeners();
