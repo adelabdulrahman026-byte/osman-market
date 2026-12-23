@@ -105,8 +105,8 @@ void main() {
     // The unit words come from the product, not from the card.
     expect(find.text('قطعة'), findsOneWidget);
     expect(find.text('كرتونة'), findsOneWidget);
-    expect(find.text('9 ج.م'), findsOneWidget);
-    expect(find.text('195 ج.م'), findsOneWidget);
+    expect(find.text('٩ ج.م'), findsOneWidget);
+    expect(find.text('١٩٥ ج.م'), findsOneWidget);
   });
 
   testWidgets('the stored unit word is the one shown', (tester) async {

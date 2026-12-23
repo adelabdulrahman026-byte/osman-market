@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../core/l10n.dart';
 
 /// Vector-only character art: no image downloads or animation packages.
 class LoginCharacter extends StatefulWidget {
@@ -32,7 +33,7 @@ class _LoginCharacterState extends State<LoginCharacter>
 
   @override
   Widget build(BuildContext context) => Semantics(
-      label: 'شعار عثمان ماركت',
+      label: tr('common.logoLabel'),
       image: true,
       child: SizedBox(
           height: widget.height,

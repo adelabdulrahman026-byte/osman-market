@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../core/l10n.dart';
 
 /// Clean confirm card for signing out, shared by all three apps.
 Future<bool> confirmLogout(BuildContext context,
@@ -39,7 +40,8 @@ Future<bool> confirmLogout(BuildContext context,
           const SizedBox(height: 8),
           Text(body,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: kInkSoft, height: 1.6)),
+              style:
+                  const TextStyle(fontSize: 13, color: kInkSoft, height: 1.6)),
           const SizedBox(height: 20),
           Row(children: [
             Expanded(
@@ -51,9 +53,9 @@ Future<bool> confirmLogout(BuildContext context,
                           borderRadius: BorderRadius.circular(16)),
                       side: const BorderSide(color: Color(0xFFD5DCEB))),
                   onPressed: () => Navigator.pop(sheet, false),
-                  child: const Text('رجوع',
-                      style: TextStyle(
-                          color: kInk, fontWeight: FontWeight.w800)),
+                  child: Text(tr('common.back'),
+                      style:
+                          TextStyle(color: kInk, fontWeight: FontWeight.w800)),
                 ),
               ),
             ),
@@ -67,8 +69,8 @@ Future<bool> confirmLogout(BuildContext context,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16))),
                   onPressed: () => Navigator.pop(sheet, true),
-                  child: const Text('تسجيل الخروج',
-                      style: TextStyle(fontWeight: FontWeight.w900)),
+                  child: Text(tr('account.logout'),
+                      style: const TextStyle(fontWeight: FontWeight.w900)),
                 ),
               ),
             ),

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../core/l10n.dart';
 import 'othman_logo.dart';
 
 /// The launch screen: a hand-built 1.6 s motion graphic.
@@ -121,7 +122,7 @@ class _SplashIntroState extends State<SplashIntro>
                         child: Transform.translate(
                           offset: Offset(0, 12 * (1 - _tag.value)),
                           child: Text(
-                            'كل احتياجاتك في مكان واحد',
+                            tr('splash.tagline'),
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: .78),
                               fontSize: 15,

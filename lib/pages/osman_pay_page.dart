@@ -1262,7 +1262,7 @@ class _PayRow extends StatelessWidget {
     final subtitle = [
       if (entry.items > 0) _itemsLabel(entry.items),
       if (entry.note.isNotEmpty) entry.note,
-      '${entry.at.day} $month، ${clockTime(entry.at)}',
+      tr('pay.dateLine', vars: {'d': trNum(entry.at.day), 'm': month, 't': clockTime(entry.at)}),
     ].join(' · ');
 
     return Container(

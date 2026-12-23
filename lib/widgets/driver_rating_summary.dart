@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../core/theme.dart';
+import '../core/l10n.dart';
 import '../services/supabase_service.dart';
 
 class DriverRatingSummary extends StatefulWidget {
@@ -33,8 +34,11 @@ class _SummaryState extends State<DriverRatingSummary> {
           Flexible(
               child: Text(
                   average != null && count > 0
-                      ? '${average.toStringAsFixed(1)} من 5 • $count تقييم'
-                      : 'لسه مفيش متوسط تقييم متاح',
+                      ? tr('rate.summary', vars: {
+                          'a': average.toStringAsFixed(1),
+                          'n': trNum(count)
+                        })
+                      : tr('rate.summaryNone'),
                   style: const TextStyle(fontSize: 11, color: kInkSoft)))
         ]);
       });

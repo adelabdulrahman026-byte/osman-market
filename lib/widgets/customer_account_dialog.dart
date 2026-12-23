@@ -522,7 +522,7 @@ class _SignupOptions extends StatelessWidget {
         _PillButton(
           label: tr('signup.continueGoogle'),
           leading: const _GoogleMark(),
-          onTap: () => _notReady(context, 'جوجل'),
+          onTap: () => _notReady(context, tr('provider.google')),
         ),
         const SizedBox(height: 10),
         _PillButton(
@@ -533,7 +533,7 @@ class _SignupOptions extends StatelessWidget {
             child: Icon(Icons.facebook_rounded,
                 size: 20, color: Color(0xFF1877F2)),
           ),
-          onTap: () => _notReady(context, 'فيسبوك'),
+          onTap: () => _notReady(context, tr('provider.facebook')),
         ),
       ],
     );

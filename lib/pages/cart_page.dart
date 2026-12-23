@@ -35,7 +35,7 @@ class _CartPageState extends State<CartPage> {
     // customer can swap it before paying rather than after.
     final gone = state.outOfStockLines;
     if (gone.isNotEmpty) {
-      final names = gone.map((line) => line.product.name).join('، ');
+      final names = gone.map((line) => line.product.name).join(listSep());
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
@@ -545,7 +545,7 @@ class _CartPageState extends State<CartPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                tr('cart.unavailable', vars: {'names': unavailable.join('، ')}),
+                tr('cart.unavailable', vars: {'names': unavailable.join(listSep())}),
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -557,7 +557,7 @@ class _CartPageState extends State<CartPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                tr('cart.unchecked', vars: {'names': unchecked.join('، ')}),
+                tr('cart.unchecked', vars: {'names': unchecked.join(listSep())}),
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,

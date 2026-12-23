@@ -115,7 +115,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     // Last gate before money: nothing in the cart may be out of stock.
     final gone = AppScope.of(context, listen: false).outOfStockLines;
     if (gone.isNotEmpty) {
-      final names = gone.map((line) => line.product.name).join('، ');
+      final names = gone.map((line) => line.product.name).join(listSep());
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
@@ -1438,7 +1438,7 @@ class _UnverifiedPriceSheet extends StatelessWidget {
               ),
               child: Text(
                 tr('checkout.pricesUnknownBody',
-                    vars: {'names': names.join('، ')}),
+                    vars: {'names': names.join(listSep())}),
                 style: const TextStyle(
                   fontSize: 11.5,
                   height: 1.6,

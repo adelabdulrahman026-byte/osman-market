@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/config.dart';
 import '../core/theme.dart';
+import '../core/l10n.dart';
 import '../services/supabase_service.dart';
 import '../services/storage_service.dart';
 import 'ui.dart';
@@ -65,7 +66,7 @@ class _DriverRatingState extends State<DriverRatingCard> {
       if (mounted)
         setState(() {
           _loading = false;
-          _error = 'مقدرناش نحمّل التقييم. جرّب تفتح الطلب تاني';
+          _error = tr('rate.loadError');
         });
     }
   }
@@ -93,9 +94,7 @@ class _DriverRatingState extends State<DriverRatingCard> {
         if (_saved && AppConfig.isDemo) widget.onSaved?.call();
       }
     } catch (_) {
-      if (mounted)
-        setState(() => _error =
-            'التقييم متحفظش. لازم الطلب يكون متسلّم ومتسجل عليه كابتن');
+      if (mounted) setState(() => _error = tr('rate.saveError'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -108,7 +107,7 @@ class _DriverRatingState extends State<DriverRatingCard> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_saved ? 'شكرًا على تقييمك' : 'قيّم تجربة التوصيل',
+            Text(_saved ? tr('rate.thanks') : tr('rate.prompt'),
                 style: const TextStyle(
                     fontSize: 15, fontWeight: FontWeight.bold, color: kInk)),
             if (widget.driverName.isNotEmpty)
@@ -124,7 +123,7 @@ class _DriverRatingState extends State<DriverRatingCard> {
                       children: [
                         for (var i = 1; i <= 5; i++)
                           IconButton(
-                              tooltip: '$i من 5',
+                              tooltip: tr('rate.starOf', vars: {'i': trNum(i), 'n': trNum(5)}),
                               onPressed: _saved || _busy
                                   ? null
                                   : () => setState(() => _stars = i),
@@ -140,18 +139,17 @@ class _DriverRatingState extends State<DriverRatingCard> {
                     controller: _comment,
                     maxLength: 500,
                     maxLines: 2,
-                    decoration:
-                        const InputDecoration(labelText: 'تعليق اختياري')),
+                    decoration: InputDecoration(labelText: tr('rate.comment'))),
                 PrimaryButton(
-                    label: 'إرسال التقييم', loading: _busy, onTap: _save),
+                    label: tr('rate.send'), loading: _busy, onTap: _save),
               ],
               if (AppConfig.isDemo)
-                const Text('تقييم تجريبي محفوظ على الجهاز فقط',
+                Text(tr('rate.demoNote'),
                     style: TextStyle(fontSize: 10, color: kMuted)),
               if (_error != null)
                 TextButton(
                     onPressed: _busy ? null : _load,
-                    child: const Text('إعادة تحميل التقييم')),
+                    child: Text(tr('rate.reload'))),
               if (_error != null)
                 Text(_error!,
                     style: const TextStyle(fontSize: 11, color: kRose)),

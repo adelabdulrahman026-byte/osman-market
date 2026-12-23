@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../services/location_service.dart';
 import 'motion.dart';
 
@@ -29,7 +30,8 @@ class _CurrentPlaceBannerState extends State<CurrentPlaceBanner> {
     });
     final r = await LocationService.instance.getCurrentPosition();
     String? name;
-    if (r.point != null) name = await LocationService.instance.placeName(r.point!);
+    if (r.point != null)
+      name = await LocationService.instance.placeName(r.point!);
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -41,10 +43,10 @@ class _CurrentPlaceBannerState extends State<CurrentPlaceBanner> {
   @override
   Widget build(BuildContext context) {
     final text = _loading
-        ? 'بنحدد موقعك...'
+        ? tr('place.locating')
         : _place != null
-            ? 'أنت في $_place'
-            : 'فعّل الموقع علشان نعرف أنت فين';
+            ? tr('place.youAreIn', vars: {'p': '$_place'})
+            : tr('place.turnOn');
     return FadeSlideIn(
         offset: const Offset(0, -14),
         child: Material(

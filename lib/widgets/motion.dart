@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../core/l10n.dart';
 import 'package:flutter/services.dart';
 
 /// Small motion kit used across the customer app. Everything here is plain
@@ -308,7 +309,7 @@ class _OtpBoxesState extends State<OtpBoxes>
                 minimumSize: const Size(0, 34),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            child: const Text('لو الكيبورد مش ظاهرة، اضغط هنا',
+            child: Text(tr('common.keyboardHint'),
                 style: TextStyle(
                     fontSize: 12,
                     color: Color(0xFF0061E9),
@@ -429,8 +430,11 @@ class _ConfettiBurstState extends State<ConfettiBurst>
   final _rnd = math.Random(7);
   late final List<_Dot> _dots = List.generate(
       36,
-      (_) => _Dot(_rnd.nextDouble() * math.pi * 2, .35 + _rnd.nextDouble() * .65,
-          3 + _rnd.nextDouble() * 4, _rnd.nextInt(5)));
+      (_) => _Dot(
+          _rnd.nextDouble() * math.pi * 2,
+          .35 + _rnd.nextDouble() * .65,
+          3 + _rnd.nextDouble() * 4,
+          _rnd.nextInt(5)));
   @override
   void dispose() {
     _c.dispose();
@@ -444,8 +448,8 @@ class _ConfettiBurstState extends State<ConfettiBurst>
           height: widget.size,
           child: AnimatedBuilder(
               animation: _c,
-              builder: (_, __) => CustomPaint(
-                  painter: _ConfettiPainter(_dots, _c.value)))));
+              builder: (_, __) =>
+                  CustomPaint(painter: _ConfettiPainter(_dots, _c.value)))));
 }
 
 class _Dot {
@@ -472,7 +476,8 @@ class _ConfettiPainter extends CustomPainter {
     for (final d in dots) {
       final dist = e * d.speed * size.width / 2 + 9 * t * t * size.width / 10;
       final p = c +
-          Offset(math.cos(d.angle) * dist, math.sin(d.angle) * dist + 30 * t * t);
+          Offset(
+              math.cos(d.angle) * dist, math.sin(d.angle) * dist + 30 * t * t);
       canvas.drawCircle(p, d.radius * (1 - t * .5),
           Paint()..color = colors[d.color].withValues(alpha: 1 - t * t));
     }
@@ -493,9 +498,9 @@ class SlowZoom extends StatefulWidget {
 
 class _SlowZoomState extends State<SlowZoom>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(seconds: 9))
-    ..repeat(reverse: true);
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(seconds: 9))
+        ..repeat(reverse: true);
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();

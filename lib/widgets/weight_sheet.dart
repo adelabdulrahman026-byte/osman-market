@@ -280,7 +280,7 @@ class _WeightSheetState extends State<_WeightSheet> {
                 controller: _amount,
                 onChanged: _onAmountTyped,
                 suffix: tr('weight.currency'),
-                hint: '٣٠',
+                hint: trNum(30),
               ),
               if (amountError != null)
                 Padding(

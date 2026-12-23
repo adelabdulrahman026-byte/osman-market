@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/theme.dart';
+import '../core/l10n.dart';
 
 /// The whole page when the market cannot be reached.
 ///
@@ -167,8 +168,7 @@ class _OfflineViewState extends State<OfflineView>
           final words = place(OfflineView.wordsRect);
 
           return Semantics(
-            label: 'لا يوجد اتصال بالإنترنت. يرجى التحقق من اتصالك '
-                'بالإنترنت وحاول مرة أخرى.',
+            label: tr('offline.semantics'),
             child: Stack(
               children: [
                 Positioned.fill(
@@ -205,10 +205,9 @@ class _OfflineViewState extends State<OfflineView>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      _block('لا يوجد اتصال\nبالإنترنت', 100 * scale, kBlueDeep),
+                      _block(tr('offline.title'), 100 * scale, kBlueDeep),
                       SizedBox(height: 30 * scale),
-                      _block('يرجى التحقق من اتصالك بالإنترنت\nوحاول مرة أخرى',
-                          47 * scale, kMuted,
+                      _block(tr('offline.body'), 47 * scale, kMuted,
                           weight: FontWeight.w700),
                     ],
                   ),
@@ -218,7 +217,7 @@ class _OfflineViewState extends State<OfflineView>
                   rect: button,
                   child: Semantics(
                     button: true,
-                    label: 'إعادة المحاولة',
+                    label: tr('offline.retry'),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(button.height / 2),
@@ -262,7 +261,7 @@ class _OfflineViewState extends State<OfflineView>
                                       textDirection: TextDirection.ltr,
                                       children: [
                                         Text(
-                                          'إعادة المحاولة',
+                                          tr('offline.retry'),
                                           style: TextStyle(
                                             fontSize: button.height * 0.36,
                                             fontWeight: FontWeight.w800,

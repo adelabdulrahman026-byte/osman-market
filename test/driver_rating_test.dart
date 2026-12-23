@@ -18,7 +18,7 @@ void main() {
     await tester.tap(find.text('إرسال التقييم'));
     await tester.settleFor();
     expect(StorageService.read('rating.test'), isNull);
-    await tester.tap(find.byTooltip('4 من 5'));
+    await tester.tap(find.byTooltip('٤ من ٥'));
     await tester.pump();
     await tester.ensureVisible(find.text('إرسال التقييم'));
     await tester.tap(find.text('إرسال التقييم'));

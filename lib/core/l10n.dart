@@ -108,6 +108,10 @@ String trNum(Object value) {
   return toArabicDigits(text);
 }
 
+/// The comma that joins a list of names in the customer's language.
+String listSep() =>
+    LanguageController.instance.lang == AppLang.ar ? '، ' : ', ';
+
 /// Money as the customer's language writes it: Arabic-Indic digits with the
 /// currency after the amount in Arabic, Western digits in English and French.
 /// Use this rather than [egp] on any screen the customer reads.
@@ -134,6 +138,104 @@ IconData backArrow(BuildContext context) =>
 /// [AppLang]. A key with an empty entry is not done yet, and the test beside
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
+  // ── small shared words ───────────────────────────────────────────────────
+  'common.ninePlus': ['٩+', '9+', '9+'],
+  'common.close': ['إغلاق', 'Close', 'Fermer'],
+  'common.logoLabel': [
+    'شعار عثمان ماركت',
+    'Osman Market logo',
+    'Logo Osman Market'
+  ],
+  'common.initial': ['ع', 'O', 'O'],
+  'common.keyboardHint': [
+    'لو الكيبورد مش ظاهرة، اضغط هنا',
+    "If the keyboard isn't showing, tap here",
+    "Si le clavier n'apparaît pas, touchez ici"
+  ],
+  'provider.google': ['جوجل', 'Google', 'Google'],
+  'provider.facebook': ['فيسبوك', 'Facebook', 'Facebook'],
+  'place.locating': [
+    'بنحدد موقعك...',
+    'Finding your place…',
+    'Localisation en cours…'
+  ],
+  'place.youAreIn': ['أنت في {p}', 'You are in {p}', 'Vous êtes à {p}'],
+  'place.turnOn': [
+    'فعّل الموقع علشان نعرف أنت فين',
+    'Turn on location so we know where you are',
+    'Activez la localisation pour que nous sachions où vous êtes'
+  ],
+  'offers.orderNow': ['اطلب الان', 'Order now', 'Commander'],
+  'offers.newOffer': ['عرض جديد', 'New offer', 'Nouvelle offre'],
+  'offline.semantics': [
+    'لا يوجد اتصال بالإنترنت. يرجى التحقق من اتصالك بالإنترنت وحاول مرة أخرى.',
+    'There is no internet connection. Please check your connection and try again.',
+    "Il n'y a pas de connexion internet. Vérifiez votre connexion et réessayez."
+  ],
+  'offline.title': [
+    'لا يوجد اتصال\nبالإنترنت',
+    'No internet\nconnection',
+    'Pas de connexion\ninternet'
+  ],
+  'offline.body': [
+    'يرجى التحقق من اتصالك بالإنترنت\nوحاول مرة أخرى',
+    'Please check your connection\nand try again',
+    'Vérifiez votre connexion\net réessayez'
+  ],
+  'offline.retry': ['إعادة المحاولة', 'Try again', 'Réessayer'],
+  'splash.tagline': [
+    'كل احتياجاتك في مكان واحد',
+    'Everything you need in one place',
+    'Tout ce qu’il vous faut au même endroit'
+  ],
+  'rate.loadError': [
+    'مقدرناش نحمّل التقييم. جرّب تفتح الطلب تاني',
+    "We couldn't load the rating. Try opening the order again.",
+    "Impossible de charger l'évaluation. Rouvrez la commande."
+  ],
+  'rate.saveError': [
+    'التقييم متحفظش. لازم الطلب يكون متسلّم ومتسجل عليه كابتن',
+    "The rating was not saved. The order has to be delivered and have a driver on it.",
+    "L'évaluation n'a pas été enregistrée. La commande doit être livrée et avoir un chauffeur."
+  ],
+  'rate.thanks': [
+    'شكرًا على تقييمك',
+    'Thank you for your rating',
+    'Merci pour votre évaluation'
+  ],
+  'rate.prompt': [
+    'قيّم تجربة التوصيل',
+    'Rate the delivery',
+    'Évaluez la livraison'
+  ],
+  'rate.starOf': ['{i} من {n}', '{i} of {n}', '{i} sur {n}'],
+  'rate.comment': [
+    'تعليق اختياري',
+    'Comment (optional)',
+    'Commentaire (facultatif)'
+  ],
+  'rate.send': ['إرسال التقييم', 'Send the rating', "Envoyer l'évaluation"],
+  'rate.demoNote': [
+    'تقييم تجريبي محفوظ على الجهاز فقط',
+    'A demo rating kept on this phone only',
+    'Une évaluation de démo gardée sur ce téléphone seulement'
+  ],
+  'rate.reload': [
+    'إعادة تحميل التقييم',
+    'Reload the rating',
+    "Recharger l'évaluation"
+  ],
+  'rate.summary': [
+    '{a} من 5 • {n} تقييم',
+    '{a} of 5 • {n} ratings',
+    '{a} sur 5 • {n} évaluations'
+  ],
+  'rate.summaryNone': [
+    'لسه مفيش متوسط تقييم متاح',
+    'No average rating yet',
+    "Pas encore de note moyenne"
+  ],
+  'pay.dateLine': ['{d} {m}، {t}', '{d} {m}, {t}', '{d} {m}, {t}'],
   // ── the lock screen ──────────────────────────────────────────────────────
   'lock.reason': [
     'افتح عثمان ماركت ببصمة إصبعك',

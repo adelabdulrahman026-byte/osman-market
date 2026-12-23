@@ -163,8 +163,8 @@ class _OfferMapState extends State<OrderOfferMap> {
       maxLng = p.lng > maxLng ? p.lng : maxLng;
     }
     if ((maxLat - minLat).abs() < 0.0002 && (maxLng - minLng).abs() < 0.0002) {
-      await c.moveCamera(CameraUpdate.newLatLngZoom(
-          LatLng(minLat, minLng), 15));
+      await c
+          .moveCamera(CameraUpdate.newLatLngZoom(LatLng(minLat, minLng), 15));
       return;
     }
     await c.moveCamera(CameraUpdate.newLatLngBounds(
@@ -248,8 +248,7 @@ class _OfferMapState extends State<OrderOfferMap> {
               left: 6,
               top: 6,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                     color: const Color(0xE6FFFFFF),
                     borderRadius: BorderRadius.circular(10)),

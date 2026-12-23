@@ -1117,7 +1117,7 @@ class ProductCard extends StatelessWidget {
             else
               const Spacer(),
             Text(
-              '${_price(price)} ج.م',
+              money(price),
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w900,
@@ -1239,7 +1239,7 @@ class ProductCard extends StatelessWidget {
                         child: Row(
                           children: [
                             Text(
-                              '${_price(product.price)} ج.م',
+                              money(product.price),
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,
@@ -1895,7 +1895,7 @@ class AvatarCircle extends StatelessWidget {
         .take(2)
         .map((part) => part.characters.first)
         .join();
-    return letters.isEmpty ? 'ع' : letters;
+    return letters.isEmpty ? tr('common.initial') : letters;
   }
 }
 

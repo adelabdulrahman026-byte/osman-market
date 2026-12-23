@@ -871,7 +871,7 @@ class _NavBar extends StatelessWidget {
                       ),
                       child: Center(
                         child: Text(
-                          state.cartCount > 9 ? '٩+' : trNum(state.cartCount),
+                          state.cartCount > 9 ? tr('common.ninePlus') : trNum(state.cartCount),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 9,

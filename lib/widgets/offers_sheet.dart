@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../core/l10n.dart';
 import 'remote_image.dart';
 
 /// The market's offers, as a white sheet that slides up over the home screen.
@@ -78,7 +79,7 @@ class _OffersSheetState extends State<OffersSheet> {
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close_rounded, size: 22),
                 color: kInkSoft,
-                tooltip: 'إغلاق',
+                tooltip: tr('common.close'),
               ),
             ),
           ),
@@ -104,7 +105,8 @@ class _OffersSheetState extends State<OffersSheet> {
                       height: 6,
                       margin: const EdgeInsets.symmetric(horizontal: 3),
                       decoration: BoxDecoration(
-                        color: i == _page ? kBlue : kBlue.withValues(alpha: .18),
+                        color:
+                            i == _page ? kBlue : kBlue.withValues(alpha: .18),
                         borderRadius: BorderRadius.circular(3),
                       ),
                     ),
@@ -124,8 +126,8 @@ class _OffersSheetState extends State<OffersSheet> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                child: const Text(
-                  'اطلب الان',
+                child: Text(
+                  tr('offers.orderNow'),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                 ),
               ),
@@ -144,7 +146,7 @@ class _OfferPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = offer['title']?.toString() ?? 'عرض جديد';
+    final title = offer['title']?.toString() ?? tr('offers.newOffer');
     final body = offer['body']?.toString() ?? '';
     final emoji = offer['emoji']?.toString() ?? '🎁';
     final url = offer['image_url']?.toString();
@@ -162,8 +164,8 @@ class _OfferPage extends StatelessWidget {
                       width: double.infinity,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Center(
-                        child: Text(emoji,
-                            style: const TextStyle(fontSize: 64)),
+                        child:
+                            Text(emoji, style: const TextStyle(fontSize: 64)),
                       ),
                     )
                   : Center(
@@ -190,7 +192,8 @@ class _OfferPage extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: kInkSoft, height: 1.5),
+              style:
+                  const TextStyle(fontSize: 12, color: kInkSoft, height: 1.5),
             ),
           ],
         ],

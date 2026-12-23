@@ -719,7 +719,7 @@ class _OrderCard extends StatelessWidget {
                   border: Border.all(color: Colors.white, width: 1.5),
                 ),
                 child: Text(
-                  unreadChat > 9 ? '٩+' : trNum(unreadChat),
+                  unreadChat > 9 ? tr('common.ninePlus') : trNum(unreadChat),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 9.5,

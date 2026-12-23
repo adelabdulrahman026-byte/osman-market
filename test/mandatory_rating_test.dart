@@ -44,7 +44,7 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.settleFor();
     expect(find.byType(Dialog), findsOneWidget);
-    await tester.tap(find.byTooltip('5 من 5'));
+    await tester.tap(find.byTooltip('٥ من ٥'));
     await tester.pump();
     await tester.ensureVisible(find.text('إرسال التقييم'));
     await tester.tap(find.widgetWithText(PrimaryButton, 'إرسال التقييم'));
