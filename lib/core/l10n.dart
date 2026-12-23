@@ -134,6 +134,105 @@ IconData backArrow(BuildContext context) =>
 /// [AppLang]. A key with an empty entry is not done yet, and the test beside
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
+  // ── the account page, its sheets and its forms ───────────────────────────
+  'account.favTitle': ['المفضلة', 'Favourites', 'Favoris'],
+  'account.favEmpty': [
+    'مفيش مفضلة لسه',
+    'No favourites yet',
+    'Pas encore de favoris'
+  ],
+  'account.favEmptyBody': [
+    'دوس على القلب في أي منتج وهتلاقيه هنا.',
+    'Tap the heart on any product and you will find it here.',
+    'Touchez le cœur sur un produit et vous le trouverez ici.'
+  ],
+  'account.payProtection': [
+    'حماية الدفع',
+    'Payment protection',
+    'Protection du paiement'
+  ],
+  'account.payProtectionBody': [
+    '١. بتأكد العملية بالبصمة أو Face ID أو رقمك السري.\n\n{charge}\n\n٣. المتجر بيراجع الطلب ويأكد التوفر.\n\n{merchant}\n\n{refund}',
+    '1. You confirm the payment with your fingerprint, Face ID or your PIN.\n\n{charge}\n\n3. The shop reviews the order and confirms it is available.\n\n{merchant}\n\n{refund}',
+    "1. Vous confirmez le paiement par empreinte, Face ID ou votre code.\n\n{charge}\n\n3. La boutique vérifie la commande et confirme la disponibilité.\n\n{merchant}\n\n{refund}"
+  ],
+  'account.aboutTagline': [
+    'تسوق أسرع، دفع أأمن، وتوصيل لحد باب البيت.',
+    'Faster shopping, safer payment, delivery to your door.',
+    'Des courses plus rapides, un paiement plus sûr, la livraison à votre porte.'
+  ],
+  'account.whatsappSignup': [
+    'تسجيل بواتساب',
+    'Sign up with WhatsApp',
+    "S'inscrire avec WhatsApp"
+  ],
+  'account.zonesGpsBody': [
+    'تحديد منطقتك تلقائيًا والتصويت للمناطق الجديدة.',
+    'Your zone found for you, and a vote for new areas.',
+    'Votre zone trouvée automatiquement et un vote pour les nouveaux quartiers.'
+  ],
+  'account.logoutTitle': ['تسجيل الخروج؟', 'Sign out?', 'Se déconnecter ?'],
+  'account.logoutBody': [
+    'هتخرج من حسابك، والسلة والطلبات المحلية هتتمسح من الجهاز.',
+    'You will leave your account, and the cart and local orders will be cleared from this phone.',
+    'Vous quitterez votre compte, et le panier et les commandes locales seront effacés de ce téléphone.'
+  ],
+  'account.pinWrongCurrent': [
+    'الرقم السري الحالي غلط',
+    'The current PIN is wrong',
+    'Le code actuel est faux'
+  ],
+  'account.pinMismatch': [
+    'الرقمين مش متطابقين',
+    'The two PINs do not match',
+    'Les deux codes ne correspondent pas'
+  ],
+  'account.pinChangeTitle': [
+    'تغيير الرقم السري',
+    'Change the PIN',
+    'Changer le code'
+  ],
+  'account.pinChangeSub': [
+    '٤ أرقام تستخدمها في تأكيد الدفع',
+    '4 digits you use to confirm a payment',
+    '4 chiffres que vous utilisez pour confirmer un paiement'
+  ],
+  'account.pinCurrent': ['الرقم الحالي', 'Current PIN', 'Code actuel'],
+  'account.pinNew': ['الرقم الجديد', 'New PIN', 'Nouveau code'],
+  'account.pinConfirm': [
+    'تأكيد الرقم الجديد',
+    'Confirm the new PIN',
+    'Confirmer le nouveau code'
+  ],
+  'account.pinSave': ['حفظ الرقم السري', 'Save the PIN', 'Enregistrer le code'],
+  'account.addrTitle': [
+    'عنوان التوصيل',
+    'Delivery address',
+    'Adresse de livraison'
+  ],
+  'account.addrZone': ['الزون: {z}', 'Zone: {z}', 'Zone : {z}'],
+  'account.addrReceiver': [
+    'اسم المستلم',
+    'Receiver name',
+    'Nom du destinataire'
+  ],
+  'account.addrPhone': ['رقم الموبايل', 'Mobile number', 'Numéro de mobile'],
+  'account.addrLabel': [
+    'اسم العنوان (البيت / الشغل)',
+    'Address name (home / work)',
+    "Nom de l'adresse (maison / travail)"
+  ],
+  'account.addrDetails': [
+    'تفاصيل العنوان',
+    "The address's details",
+    "Détails de l'adresse"
+  ],
+  'account.addrSave': [
+    'حفظ العنوان',
+    "Save the address",
+    "Enregistrer l'adresse"
+  ],
+  'account.addrHome': ['البيت', 'Home', 'Maison'],
   // ── عثمان باي, the wallet ────────────────────────────────────────────────
   'pay.brand': ['عثمان باي', 'Osman Pay', 'Osman Pay'],
   'pay.customerDefault': ['عميل عثمان', 'Osman customer', 'Client Osman'],

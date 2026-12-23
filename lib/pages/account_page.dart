@@ -956,7 +956,7 @@ Future<void> _favorites(
           mainAxisSize: MainAxisSize.min,
           children: [
             SheetHeader(
-              title: 'المفضلة',
+              title: tr('account.favTitle'),
               subtitle: favorites.isEmpty
                   ? tr('account.favouritesEmpty')
                   : tr('account.favouritesCount',
@@ -965,10 +965,10 @@ Future<void> _favorites(
             ),
             const SizedBox(height: 10),
             if (favorites.isEmpty)
-              const EmptyState(
+              EmptyState(
                 emoji: '❤️',
-                title: 'مفيش مفضلة لسه',
-                body: 'دوس على القلب في أي منتج وهتلاقيه هنا.',
+                title: tr('account.favEmpty'),
+                body: tr('account.favEmptyBody'),
               )
             else
               Flexible(
@@ -1051,25 +1051,25 @@ Future<void> _paymentProtection(BuildContext context) {
     context: context,
     builder: (dialogContext) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: const Row(
+      title: Row(
         children: [
-          Icon(Icons.shield_rounded, color: kMint, size: 22),
-          SizedBox(width: 8),
-          Text('حماية الدفع'),
+          const Icon(Icons.shield_rounded, color: kMint, size: 22),
+          const SizedBox(width: 8),
+          Text(tr('account.payProtection')),
         ],
       ),
       content: Text(
-        '١. بتأكد العملية بالبصمة أو Face ID أو رقمك السري.\n\n'
-        '${PaymentCopy.helpChargeLine}\n\n'
-        '٣. المتجر بيراجع الطلب ويأكد التوفر.\n\n'
-        '${PaymentCopy.helpMerchantLine}\n\n'
-        '${PaymentCopy.helpRefundLine}',
+        tr('account.payProtectionBody', vars: {
+          'charge': PaymentCopy.helpChargeLine,
+          'merchant': PaymentCopy.helpMerchantLine,
+          'refund': PaymentCopy.helpRefundLine,
+        }),
         style: TextStyle(fontSize: 12, height: 1.8, color: kInkSoft),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('تمام'),
+          child: Text(tr('common.ok')),
         ),
       ],
     ),
@@ -1225,14 +1225,14 @@ Future<void> _about(BuildContext context) {
               ),
               const SizedBox(height: 12),
               Text(
-                'تسوق أسرع، دفع أأمن، وتوصيل لحد باب البيت.',
+                tr('account.aboutTagline'),
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
               ),
               SizedBox(height: 16),
               _AboutRow(
                 icon: Icons.chat_rounded,
-                title: 'تسجيل بواتساب',
+                title: tr('account.whatsappSignup'),
                 body: tr('account.whatsappOtp'),
               ),
               _AboutRow(
@@ -1243,7 +1243,7 @@ Future<void> _about(BuildContext context) {
               _AboutRow(
                 icon: Icons.my_location_rounded,
                 title: tr('account.zonesGps'),
-                body: 'تحديد منطقتك تلقائيًا والتصويت للمناطق الجديدة.',
+                body: tr('account.zonesGpsBody'),
               ),
               _AboutRow(
                 icon: Icons.notifications_active_rounded,
@@ -1359,8 +1359,7 @@ IconData _socialIcon(String id) {
 
 Future<void> _logout(BuildContext context, AppState state) async {
   final confirmed = await confirmLogout(context,
-      title: 'تسجيل الخروج؟',
-      body: 'هتخرج من حسابك، والسلة والطلبات المحلية هتتمسح من الجهاز.');
+      title: tr('account.logoutTitle'), body: tr('account.logoutBody'));
   if (confirmed) await state.logout();
 }
 
@@ -1400,7 +1399,7 @@ class _ChangePinSheetState extends State<_ChangePinSheet> {
       _current.text,
       state.profile?.pinHash,
     )) {
-      setState(() => _error = 'الرقم السري الحالي غلط');
+      setState(() => _error = tr('account.pinWrongCurrent'));
       return;
     }
     final validation = validatePin(_next.text);
@@ -1409,7 +1408,7 @@ class _ChangePinSheetState extends State<_ChangePinSheet> {
       return;
     }
     if (_next.text != _confirm.text) {
-      setState(() => _error = 'الرقمين مش متطابقين');
+      setState(() => _error = tr('account.pinMismatch'));
       return;
     }
     state.savePin(_next.text);
@@ -1425,17 +1424,17 @@ class _ChangePinSheetState extends State<_ChangePinSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SheetHeader(
-              title: 'تغيير الرقم السري',
-              subtitle: '٤ أرقام تستخدمها في تأكيد الدفع',
+              title: tr('account.pinChangeTitle'),
+              subtitle: tr('account.pinChangeSub'),
               icon: Icons.password_rounded,
               onClose: () => Navigator.pop(context),
             ),
             const SizedBox(height: 16),
-            _PinField(controller: _current, label: 'الرقم الحالي'),
+            _PinField(controller: _current, label: tr('account.pinCurrent')),
             const SizedBox(height: 10),
-            _PinField(controller: _next, label: 'الرقم الجديد'),
+            _PinField(controller: _next, label: tr('account.pinNew')),
             const SizedBox(height: 10),
-            _PinField(controller: _confirm, label: 'تأكيد الرقم الجديد'),
+            _PinField(controller: _confirm, label: tr('account.pinConfirm')),
             if (_error != null) ...[
               const SizedBox(height: 10),
               Text(
@@ -1449,7 +1448,7 @@ class _ChangePinSheetState extends State<_ChangePinSheet> {
             ],
             const SizedBox(height: 18),
             PrimaryButton(
-              label: 'حفظ الرقم السري',
+              label: tr('account.pinSave'),
               icon: Icons.check_rounded,
               onTap: _save,
             ),
@@ -1555,8 +1554,8 @@ class _AddressSheetState extends State<_AddressSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SheetHeader(
-              title: 'عنوان التوصيل',
-              subtitle: 'الزون: ${widget.zoneName}',
+              title: tr('account.addrTitle'),
+              subtitle: tr('account.addrZone', vars: {'z': widget.zoneName}),
               icon: Icons.location_on_rounded,
               onClose: () => Navigator.pop(context),
             ),
@@ -1564,8 +1563,8 @@ class _AddressSheetState extends State<_AddressSheet> {
             TextField(
               controller: _receiver,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'اسم المستلم',
+              decoration: InputDecoration(
+                labelText: tr('account.addrReceiver'),
                 prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
               ),
             ),
@@ -1578,8 +1577,8 @@ class _AddressSheetState extends State<_AddressSheet> {
                 LengthLimitingTextInputFormatter(11),
               ],
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'رقم الموبايل',
+              decoration: InputDecoration(
+                labelText: tr('account.addrPhone'),
                 prefixIcon: Icon(Icons.phone_outlined, size: 19),
               ),
             ),
@@ -1587,8 +1586,8 @@ class _AddressSheetState extends State<_AddressSheet> {
             TextField(
               controller: _label,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'اسم العنوان (البيت / الشغل)',
+              decoration: InputDecoration(
+                labelText: tr('account.addrLabel'),
                 prefixIcon: Icon(Icons.bookmark_border_rounded, size: 19),
               ),
             ),
@@ -1597,8 +1596,8 @@ class _AddressSheetState extends State<_AddressSheet> {
               controller: _details,
               maxLines: 2,
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(
-                labelText: 'تفاصيل العنوان',
+              decoration: InputDecoration(
+                labelText: tr('account.addrDetails'),
                 prefixIcon: Icon(Icons.location_on_outlined, size: 19),
               ),
             ),
@@ -1624,7 +1623,7 @@ class _AddressSheetState extends State<_AddressSheet> {
             ],
             const SizedBox(height: 18),
             PrimaryButton(
-              label: 'حفظ العنوان',
+              label: tr('account.addrSave'),
               icon: Icons.check_rounded,
               onTap: () {
                 final problem = validateReceiverPhone(
@@ -1639,7 +1638,7 @@ class _AddressSheetState extends State<_AddressSheet> {
                   context,
                   Address(
                     label: _label.text.trim().isEmpty
-                        ? 'البيت'
+                        ? tr('account.addrHome')
                         : _label.text.trim(),
                     details: _details.text.trim(),
                     zoneName: widget.address.zoneName,
