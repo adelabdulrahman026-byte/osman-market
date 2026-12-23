@@ -1367,11 +1367,31 @@ class _CategoryPagerState extends State<_CategoryPager> {
         ),
         if (dots)
           Padding(
-            padding: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.only(top: 10, left: 20, right: 20),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (var i = 0; i < _pages; i++)
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        'أقسام تانية، اسحب وشوف',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: kBlue.withValues(alpha: .55),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var i = 0; i < _pages; i++)
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     width: i == _page ? 16 : 6,
@@ -1379,9 +1399,11 @@ class _CategoryPagerState extends State<_CategoryPager> {
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
                       color: i == _page ? kBlue : kBlue.withValues(alpha: .18),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
