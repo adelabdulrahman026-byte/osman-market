@@ -402,7 +402,7 @@ class AccountPage extends StatelessWidget {
                 ),
                 _StatDivider(),
                 _ProfileStat(
-                  value: egp(state.totalSaved),
+                  value: money(state.totalSaved),
                   label: tr('account.savedWord'),
                 ),
               ],
@@ -479,7 +479,9 @@ class AccountPage extends StatelessWidget {
                       fontSize: 16,
                       fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
-              Text(tr('account.points', vars: {'points': profile?.points ?? 0}),
+              Text(
+                  tr('account.points',
+                      vars: {'points': trNum(profile?.points ?? 0)}),
                   style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ]),
           ),

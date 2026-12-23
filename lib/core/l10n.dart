@@ -108,6 +108,12 @@ String trNum(Object value) {
   return toArabicDigits(text);
 }
 
+/// Money as the customer's language writes it: Arabic-Indic digits with the
+/// currency after the amount in Arabic, Western digits in English and French.
+/// Use this rather than [egp] on any screen the customer reads.
+String money(num value) =>
+    LanguageController.instance.lang == AppLang.ar ? egpAr(value) : egp(value);
+
 /// The arrow that means "go on" in the language the customer picked: it points
 /// left in Arabic and right in English and French, so a button never points
 /// backwards.
@@ -2333,6 +2339,143 @@ const Map<String, List<String>> kStrings = {
     'Turn on location for delivery',
     'Activez la position'
   ],
+  // ── the account page ─────────────────────────────────────────────────────
+  'account.changePin': [
+    'تغيير الرقم السري',
+    'Change the PIN',
+    'Changer le code'
+  ],
+  'account.changePinSub': [
+    '٤ أرقام لتأكيد الدفع وفتح الحساب',
+    '4 digits to confirm payments and open the account',
+    '4 chiffres pour confirmer et ouvrir le compte',
+  ],
+  'account.twoStepTitle': [
+    'حماية الدفع على مرحلتين',
+    'Two-step payment protection',
+    'Protection en deux étapes',
+  ],
+  'account.askOthman': ['اسأل عثمان', 'Ask Othman', 'Demandez à Othman'],
+  'account.askOthmanSub': [
+    'مساعدك في الماركت، بيجاوب من طلبك وسلتك',
+    'Your assistant in the market, answering from your order and cart',
+    'Votre assistant, il répond depuis votre commande et votre panier',
+  ],
+  'account.supportTitle': [
+    'الدعم والشكاوى',
+    'Support and complaints',
+    'Support et réclamations'
+  ],
+  'account.supportSub': [
+    'كلمنا وابعت شكوى من جوه التطبيق',
+    'Talk to us and send a complaint from inside the app',
+    'Parlez-nous et envoyez une réclamation',
+  ],
+  'account.callUs': ['اتصل بينا', 'Call us', 'Appelez-nous'],
+  'account.phoneCopied': [
+    'تم نسخ رقم الدعم',
+    'The support number is copied',
+    'Le numéro est copié'
+  ],
+  'account.logout': ['تسجيل الخروج', 'Sign out', 'Se déconnecter'],
+  'account.guest': [
+    'أنت بتتفرج كزائر',
+    'You are browsing as a guest',
+    'Vous naviguez en invité'
+  ],
+  'account.guestSub': [
+    'سجّل دخولك علشان تتابع طلباتك ونقطك',
+    'Sign in to follow your orders and your points',
+    'Connectez-vous pour suivre vos commandes et vos points',
+  ],
+  'account.signInOrCreate': [
+    'سجّل دخولك أو اعمل حساب جديد',
+    'Sign in or create a new account',
+    'Connectez-vous ou créez un compte',
+  ],
+  'account.verifiedWhatsapp': [
+    'موثّق واتساب',
+    'WhatsApp verified',
+    'WhatsApp vérifié'
+  ],
+  'account.edit': ['تعديل', 'Edit', 'Modifier'],
+  'account.membershipCard': [
+    'بطاقة العضوية',
+    'Membership card',
+    'Carte de membre'
+  ],
+  'account.membershipShort': [
+    'بطاقة عضوية عثمان',
+    'Your Osman membership card',
+    'Votre carte Osman'
+  ],
+  'account.membershipHint': [
+    'وري الكود للكاشير في المحل عشان يضيف نقطك',
+    'Show the code to the cashier so he adds your points',
+    'Montrez le code au caissier pour vos points',
+  ],
+  'account.addresses': ['العناوين', 'Addresses', 'Adresses'],
+  'account.favourites': ['المفضلة', 'Favourites', 'Favoris'],
+  'account.noFavourites': [
+    'لسه مفيش مفضلة',
+    'No favourites yet',
+    'Aucun favori'
+  ],
+  'account.productsCount': [
+    '{count} منتج',
+    '{count} products',
+    '{count} produits'
+  ],
+  'account.myZone': ['منطقتي', 'My zone', 'Ma zone'],
+  'account.fingerprintLock': [
+    'قفل البصمة',
+    'Fingerprint lock',
+    'Verrouillage par empreinte'
+  ],
+  'account.fingerprintOn': [
+    'التطبيق مقفول بالبصمة. افتحه بلمسة واحدة.',
+    'The app is locked with the fingerprint. Open it with one touch.',
+    'L\'application est verrouillée. Ouvrez d\'une touche.',
+  ],
+  'account.fingerprintOff': [
+    'فعّل البصمة وقفل التطبيق على حسابك وطلباتك.',
+    'Turn on the fingerprint and lock the app on your account and orders.',
+    'Activez l\'empreinte et verrouillez l\'application.',
+  ],
+  'account.fingerprintLockedToast': [
+    'قفلنا البصمة. الرقم السري شغال.',
+    'The fingerprint is off. The PIN still works.',
+    'Empreinte désactivée. Le code fonctionne.',
+  ],
+  'account.fingerprintUnavailable': [
+    'البصمة مش متاحة على الجهاز ده. الرقم السري هو البديل.',
+    'The fingerprint is not available here. The PIN is the fallback.',
+    'Empreinte indisponible. Le code est le repli.',
+  ],
+  'account.fingerprintReason': [
+    'فعّل البصمة لحماية حسابك',
+    'Turn on the fingerprint to protect your account',
+    'Activez l\'empreinte pour protéger votre compte',
+  ],
+  'account.fingerprintOnToast': [
+    'البصمة اتفعّلت ✅',
+    'The fingerprint is on ✅',
+    'Empreinte activée ✅',
+  ],
+  'account.fingerprintFailed': [
+    'مقدرناش نفعّل البصمة. جرّب تاني.',
+    'We could not turn the fingerprint on. Try again.',
+    'Impossible d\'activer l\'empreinte. Réessayez.',
+  ],
+  'account.pinChanged': [
+    'تم تغيير الرقم السري ✅',
+    'The PIN is changed ✅',
+    'Code modifié ✅',
+  ],
+  'account.editName': ['تعديل الاسم', 'Edit the name', 'Modifier le nom'],
+  'account.yourName': ['اسمك', 'Your name', 'Votre nom'],
+  'account.cancel': ['إلغاء', 'Cancel', 'Annuler'],
+  'account.save': ['حفظ', 'Save', 'Enregistrer'],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',
