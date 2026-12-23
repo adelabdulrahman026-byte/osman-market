@@ -1349,7 +1349,7 @@ class _PayRow extends StatelessWidget {
 String _itemsLabel(int count) {
   if (count == 1) return 'منتج واحد';
   if (count == 2) return 'منتجين';
-  return '$count منتجات';
+  return '${trNum(count)} منتجات';
 }
 
 /// Four small drawn dots, the mask on a saved card.
