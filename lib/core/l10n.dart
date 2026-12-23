@@ -1847,23 +1847,40 @@ const Map<String, List<String>> kStrings = {
   'home.allCategories': ['كل الأقسام', 'All sections', 'Tous les rayons'],
   'home.allItem': ['الكل', 'All', 'Tout'],
   'home.allBrands': ['كل الماركات', 'All brands', 'Toutes les marques'],
+  'home.offersNote': ['{count} عرض', '{count} offers', '{count} offres'],
   'home.todayOffers': ['عروض النهاردة', 'Today\'s offers', 'Offres du jour'],
   // ── support and complaints ───────────────────────────────────────────────
-  'support.reasonLate': ['الأوردر اتأخر', 'The order is late', 'Commande en retard'],
+  'support.reasonLate': [
+    'الأوردر اتأخر',
+    'The order is late',
+    'Commande en retard'
+  ],
   'support.reasonMissing': [
     'منتج ناقص أو مختلف',
     'An item is missing or different',
     'Un article manque ou diffère',
   ],
-  'support.reasonQuality': ['جودة المنتج', 'The quality of a product', 'La qualité d\'un produit'],
+  'support.reasonQuality': [
+    'جودة المنتج',
+    'The quality of a product',
+    'La qualité d\'un produit'
+  ],
   'support.reasonDriver': [
     'تعامل المندوب',
     'The driver\'s conduct',
     'Le comportement du livreur',
   ],
-  'support.reasonPayment': ['مشكلة في الدفع', 'A payment problem', 'Un problème de paiement'],
+  'support.reasonPayment': [
+    'مشكلة في الدفع',
+    'A payment problem',
+    'Un problème de paiement'
+  ],
   'support.reasonOther': ['حاجة تانية', 'Something else', 'Autre chose'],
-  'support.received': ['وصلتنا شكوتك', 'We have your complaint', 'Nous avons votre réclamation'],
+  'support.received': [
+    'وصلتنا شكوتك',
+    'We have your complaint',
+    'Nous avons votre réclamation'
+  ],
   'support.willReview': [
     'هنراجعها ونرد عليك من هنا في أقرب وقت.',
     'We will review it and answer you here as soon as we can.',
@@ -1875,7 +1892,11 @@ const Map<String, List<String>> kStrings = {
     'Votre réclamation sur la commande {code} est enregistrée.',
   ],
   'support.ok': ['تمام', 'OK', 'D\'accord'],
-  'support.newComplaint': ['شكوى جديدة', 'A new complaint', 'Une nouvelle réclamation'],
+  'support.newComplaint': [
+    'شكوى جديدة',
+    'A new complaint',
+    'Une nouvelle réclamation'
+  ],
   'support.complaintOn': [
     'شكوى على الأوردر {code}',
     'A complaint on order {code}',
@@ -1891,7 +1912,11 @@ const Map<String, List<String>> kStrings = {
     'Tell us what happened in detail',
     'Décrivez ce qui s\'est passé',
   ],
-  'support.sendComplaint': ['ابعت الشكوى', 'Send the complaint', 'Envoyer la réclamation'],
+  'support.sendComplaint': [
+    'ابعت الشكوى',
+    'Send the complaint',
+    'Envoyer la réclamation'
+  ],
   'support.savedOffline': [
     'رسالتك محفوظة على الموبايل وهتتبعت أول ما النت يرجع',
     'Your message is saved on the phone and goes out when the connection is back',
@@ -1902,7 +1927,11 @@ const Map<String, List<String>> kStrings = {
     'We have your message. We answer as soon as we can.',
     'Nous avons votre message. Nous répondons au plus vite.',
   ],
-  'support.title': ['الدعم والشكاوى', 'Support and complaints', 'Support et réclamations'],
+  'support.title': [
+    'الدعم والشكاوى',
+    'Support and complaints',
+    'Support et réclamations'
+  ],
   'support.myComplaints': ['شكاويّ', 'My complaints', 'Mes réclamations'],
   'support.registered': ['اتسجلت', 'Recorded', 'Enregistrée'],
   'support.willBeSent': ['هتتبعت', 'Will be sent', 'Sera envoyée'],
@@ -1912,20 +1941,40 @@ const Map<String, List<String>> kStrings = {
     'Write your problem or question and we answer on the same screen, no WhatsApp and no calls.',
     'Écrivez votre problème, nous répondons sur le même écran, sans WhatsApp ni appels.',
   ],
-  'support.messageHint': ['اكتب رسالتك', 'Write your message', 'Écrivez votre message'],
-  'support.haveComplaint': ['عندي شكوى', 'I have a complaint', 'J\'ai une réclamation'],
+  'support.messageHint': [
+    'اكتب رسالتك',
+    'Write your message',
+    'Écrivez votre message'
+  ],
+  'support.haveComplaint': [
+    'عندي شكوى',
+    'I have a complaint',
+    'J\'ai une réclamation'
+  ],
   // ── the orders list ──────────────────────────────────────────────────────
   'orders.notSent': [
     'الطلب متسجل على جهازك بس، ومش موجود عند المتجر. جرّب ترسله تاني.',
     'The order is only on your phone, it did not reach the shop. Try sending it again.',
     'La commande est seulement sur votre téléphone, envoyez-la à nouveau.',
   ],
-  'orders.line': ['طلب {code} • {total}', 'Order {code} • {total}', 'Commande {code} • {total}'],
+  'orders.line': [
+    'طلب {code} • {total}',
+    'Order {code} • {total}',
+    'Commande {code} • {total}'
+  ],
   'orders.codeOnly': ['طلب {code}', 'Order {code}', 'Commande {code}'],
   'orders.send': ['إرسال', 'Send', 'Envoyer'],
   'orders.tryAgain': ['حاول تاني', 'Try again', 'Réessayer'],
-  'orders.allDelivered': ['كل طلباتك وصلت 🎉', 'All your orders arrived 🎉', 'Toutes vos commandes sont livrées 🎉'],
-  'orders.safe': ['طلبك في أيد أمينة', 'Your order is in good hands', 'Votre commande est entre de bonnes mains'],
+  'orders.allDelivered': [
+    'كل طلباتك وصلت 🎉',
+    'All your orders arrived 🎉',
+    'Toutes vos commandes sont livrées 🎉'
+  ],
+  'orders.safe': [
+    'طلبك في أيد أمينة',
+    'Your order is in good hands',
+    'Votre commande est entre de bonnes mains'
+  ],
   'orders.orderWord': ['طلب', 'Order', 'Commande'],
   'orders.current': ['الجارية', 'Current', 'En cours'],
   'orders.past': ['السابقة', 'Past', 'Passées'],
@@ -1938,7 +1987,11 @@ const Map<String, List<String>> kStrings = {
     'Do you have a complaint about the order?',
     'Une réclamation sur la commande ?',
   ],
-  'orders.stepShop': ['بانتظار المتجر', 'Waiting for the shop', 'En attente de la boutique'],
+  'orders.stepShop': [
+    'بانتظار المتجر',
+    'Waiting for the shop',
+    'En attente de la boutique'
+  ],
   'orders.stepConfirmed': ['تم التأكيد', 'Confirmed', 'Confirmée'],
   'orders.stepOnTheWay': ['في الطريق', 'On the way', 'En route'],
   'orders.stepDelivered': ['التسليم', 'Delivered', 'Livrée'],
@@ -1980,7 +2033,11 @@ const Map<String, List<String>> kStrings = {
     'The arrival estimate is based on the last known point',
     'L\'arrivée estimée se base sur le dernier point connu',
   ],
-  'track.stopped': ['الكابتن وقف مشاركة موقعه', 'The driver stopped sharing', 'Le livreur a cessé le partage'],
+  'track.stopped': [
+    'الكابتن وقف مشاركة موقعه',
+    'The driver stopped sharing',
+    'Le livreur a cessé le partage'
+  ],
   'track.atShop': [
     'الكابتن في المتجر لسه — هيظهر موقعه هنا أول ما يخرج بالطلب',
     'The driver is still at the shop — his position shows here once he leaves with the order',
@@ -2004,15 +2061,31 @@ const Map<String, List<String>> kStrings = {
     'The position last updated {age} {word} ago',
     'Position mise à jour il y a {age} {word}',
   ],
-  'track.callDriver': ['اتصل بالكابتن', 'Call the driver', 'Appeler le livreur'],
-  'weight.quarter': ['زوّد أو قلل ربع كيلو', 'Add or drop a quarter kilo', 'Ajouter ou retirer un quart'],
+  'track.callDriver': [
+    'اتصل بالكابتن',
+    'Call the driver',
+    'Appeler le livreur'
+  ],
+  'weight.quarter': [
+    'زوّد أو قلل ربع كيلو',
+    'Add or drop a quarter kilo',
+    'Ajouter ou retirer un quart'
+  ],
   'weight.between': [
     'اكتب مبلغ بين {min} و{max}',
     'Write an amount between {min} and {max}',
     'Écrivez un montant entre {min} et {max}',
   ],
-  'weight.min': ['أقل مبلغ {min}', 'The least amount is {min}', 'Le montant minimal est {min}'],
-  'weight.max': ['أقصى مبلغ {max}', 'The most amount is {max}', 'Le montant maximal est {max}'],
+  'weight.min': [
+    'أقل مبلغ {min}',
+    'The least amount is {min}',
+    'Le montant minimal est {min}'
+  ],
+  'weight.max': [
+    'أقصى مبلغ {max}',
+    'The most amount is {max}',
+    'Le montant maximal est {max}'
+  ],
   'weight.perKilo': ['{price} للكيلو', '{price} per kilo', '{price} le kilo'],
   'weight.orAmount': [
     'أو اكتب المبلغ اللي عايزه',
@@ -2020,8 +2093,16 @@ const Map<String, List<String>> kStrings = {
     'Ou écrivez le montant voulu',
   ],
   'weight.currency': ['ج.م', 'EGP', 'EGP'],
-  'weight.forAmount': ['{weight} مقابل {amount}', '{weight} for {amount}', '{weight} pour {amount}'],
-  'weight.times': ['{weight} × {price}', '{weight} × {price}', '{weight} × {price}'],
+  'weight.forAmount': [
+    '{weight} مقابل {amount}',
+    '{weight} for {amount}',
+    '{weight} pour {amount}'
+  ],
+  'weight.times': [
+    '{weight} × {price}',
+    '{weight} × {price}',
+    '{weight} × {price}'
+  ],
   'weight.added': [
     'تمت إضافة {weight} من {name}',
     '{weight} of {name} was added',

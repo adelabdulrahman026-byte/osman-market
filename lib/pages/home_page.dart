@@ -965,7 +965,7 @@ class _HomePageState extends State<HomePage> {
         _QuickCard(
           icon: Icons.local_offer_rounded,
           label: tr('home.todayOffers'),
-          note: '${trNum(offers)} عرض',
+          note: tr('home.offersNote', vars: {'count': trNum(offers)}),
           color: kBlue,
           onTap: () => state.selectTab(5),
         ),
