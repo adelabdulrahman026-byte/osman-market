@@ -266,6 +266,72 @@ create table if not exists public.notifications (
 -- Every order status change creates an in-app notification. A database
 -- webhook / edge function can read this table and fan out to FCM using
 -- profiles.push_token (see NotificationService.registerPushToken in the app).
+-- The merchant «طلب جديد» push. Its trigger is created by
+-- migrations/20261224_unpaid_card_orders.sql, which makes it fire only once the
+-- order's money has landed. Lives here too so a from-scratch build matches the
+-- live project.
+create extension if not exists pg_net;
+
+create or replace function public.push_new_order()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, extensions, net, vault
+as $$
+declare
+  v_key text;
+  v_url text := 'https://jswandwvasileehciyyt.supabase.co/functions/v1/send-push';
+  v_body text;
+  v_title text := 'طلب جديد 🛒';
+  v_row record;
+begin
+  begin
+    v_body := 'طلب ' || coalesce(new.code, '') || ' بقيمة ' ||
+      coalesce(to_char(new.total, 'FM999999990.00'), '') || ' ج.م';
+
+    select decrypted_secret into v_key
+    from vault.decrypted_secrets
+    where name = 'send_push_service_key'
+    limit 1;
+
+    for v_row in
+      insert into public.notifications (user_id, title, body, kind, order_id)
+      select p.id, v_title, v_body, 'order', new.id
+      from public.profiles p
+      where p.role = 'merchant' and p.phone is not null
+      returning id, user_id
+    loop
+      if v_key is not null then
+        perform net.http_post(
+          url := v_url,
+          headers := jsonb_build_object(
+            'Content-Type', 'application/json',
+            'Authorization', 'Bearer ' || v_key
+          ),
+          body := jsonb_build_object(
+            'app', 'merchant',
+            'user_ids', jsonb_build_array(v_row.user_id),
+            'title', v_title,
+            'body', v_body,
+            'channel_id', 'osman_alerts_v4',
+            'notification_id', v_row.id,
+            'data', jsonb_build_object(
+              'type', 'new_order',
+              'order_id', new.id
+            )
+          ),
+          timeout_milliseconds := 5000
+        );
+      end if;
+    end loop;
+  exception when others then
+    raise warning 'push_new_order skipped for order %: %', new.id, sqlerrm;
+  end;
+
+  return new;
+end;
+$$;
+
 create or replace function public.notify_order_change()
 returns trigger
 language plpgsql
