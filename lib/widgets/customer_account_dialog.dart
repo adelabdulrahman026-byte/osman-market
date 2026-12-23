@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import '../core/config.dart';
+import '../core/l10n.dart';
 import '../core/legal_text.dart';
 import '../pages/legal_page.dart';
 import '../services/customer_password_service.dart';
@@ -52,8 +53,9 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
     });
   }
 
-  String _msg(Object e) =>
-      e is FormatException ? e.message : e.toString().replaceFirst('Exception: ', '');
+  String _msg(Object e) => e is FormatException
+      ? e.message
+      : e.toString().replaceFirst('Exception: ', '');
 
   /// Signup asks for the terms once, at the moment the account is made. The
   /// version accepted is stored, so a later change can ask again.
@@ -69,10 +71,10 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
       final purpose = widget.reset ? 'reset' : 'signup';
       if (!sent) {
         if (password.text.length < 6 || password.text.length > 128) {
-          throw const FormatException('كلمة المرور من ٦ إلى ١٢٨ حرف أو رقم');
+          throw FormatException(tr('signup.passwordRule'));
         }
         if (!widget.reset && name.text.trim().length < 3) {
-          throw const FormatException('اكتب اسمك الكامل');
+          throw FormatException(tr('signup.nameRequired'));
         }
         await CustomerPasswordService.instance.request(phone.text, purpose);
         if (mounted) {
@@ -81,7 +83,7 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
         }
       } else {
         if (!widget.reset && !accepted) {
-          throw const FormatException('وافق على الشروط والأحكام الأول');
+          throw FormatException(tr('signup.acceptTermsFirst'));
         }
         await CustomerPasswordService.instance.confirm(
             phone: phone.text,
@@ -136,8 +138,7 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
         // Light page background: the content card used to end mid-screen and
         // leave a big empty blue area under it.
         backgroundColor: const Color(0xFFF5F8FF),
-        body: SafeArea(
-            child: LayoutBuilder(builder: (context, size) {
+        body: SafeArea(child: LayoutBuilder(builder: (context, size) {
           final width = size.maxWidth > 520 ? 520.0 : size.maxWidth;
           // The artwork carries «عثمان ماركت» near its bottom edge, so it keeps
           // its own aspect ratio instead of being cropped to a quarter screen.
@@ -160,20 +161,18 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                                   top: 6,
                                   start: 6,
                                   child: IconButton.filledTonal(
-                                      tooltip: 'رجوع',
+                                      tooltip: tr('common.back'),
                                       onPressed: busy
                                           ? null
                                           : () => Navigator.pop(context),
-                                      icon: const Icon(
-                                          Icons.arrow_forward_rounded))),
+                                      icon: Icon(backArrow(context)))),
                             ]),
                             Padding(
                                 padding: EdgeInsets.symmetric(
                                     horizontal: width < 360 ? 22 : 38,
                                     vertical: 6),
                                 child: AnimatedSize(
-                                    duration:
-                                        const Duration(milliseconds: 280),
+                                    duration: const Duration(milliseconds: 280),
                                     curve: Curves.easeOutCubic,
                                     alignment: Alignment.topCenter,
                                     child: AnimatedSwitcher(
@@ -184,9 +183,8 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                                                 opacity: a,
                                                 child: SlideTransition(
                                                     position: Tween(
-                                                            begin:
-                                                                const Offset(
-                                                                    -.12, 0),
+                                                            begin: const Offset(
+                                                                -.12, 0),
                                                             end: Offset.zero)
                                                         .animate(a),
                                                     child: c)),
@@ -195,8 +193,8 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                                             : _detailsStep()))),
                             if (error != null)
                               Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                      24, 6, 24, 0),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(24, 6, 24, 0),
                                   child: Text(error!,
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
@@ -222,41 +220,46 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
 
   Widget _detailsStep() => Column(key: const ValueKey('details'), children: [
         FadeSlideIn(
-            child: _title(widget.reset ? 'استرجاع كلمة المرور' : 'إنشاء حساب جديد',
+            child: _title(
                 widget.reset
-                    ? 'اكتب رقمك وكلمة المرور الجديدة، وبعدها أكد التغيير بكود واتساب'
-                    : 'اكتب بياناتك وكلمة المرور، وهنبعتلك كود تأكيد على رقمك')),
+                    ? tr('signup.resetTitle')
+                    : tr('signup.createTitle'),
+                widget.reset ? tr('signup.resetSub') : tr('signup.createSub'))),
         if (!widget.reset) ...[
           FadeSlideIn(
               delay: const Duration(milliseconds: 80),
-              child: _field(name, 'الاسم الكامل', Icons.person_outline_rounded)),
+              child: _field(
+                  name, tr('signup.fullName'), Icons.person_outline_rounded)),
           const SizedBox(height: 10),
         ],
         FadeSlideIn(
             delay: const Duration(milliseconds: 150),
-            child: _field(phone, 'رقم الموبايل', Icons.phone_android_rounded,
+            child: _field(
+                phone, tr('auth.phoneNumber'), Icons.phone_android_rounded,
                 keyboard: TextInputType.phone)),
         const SizedBox(height: 10),
         FadeSlideIn(
             delay: const Duration(milliseconds: 220),
-            child: _field(password, 'كلمة المرور', Icons.lock_outline_rounded,
-                secret: true, helper: 'من ٦ إلى ١٢٨ حرف أو رقم')),
+            child: _field(
+                password, tr('signup.password'), Icons.lock_outline_rounded,
+                secret: true, helper: tr('signup.passwordHelper'))),
         if (!widget.reset) ...[
           const SizedBox(height: 12),
           FadeSlideIn(
-              delay: const Duration(milliseconds: 270),
-              child: _termsRow()),
+              delay: const Duration(milliseconds: 270), child: _termsRow()),
         ],
         const SizedBox(height: 16),
         FadeSlideIn(
             delay: const Duration(milliseconds: 300),
             child: _gradientButton(
-                widget.reset ? 'أرسل كود التأكيد' : 'إنشاء الحساب',
-                Icons.arrow_back_rounded)),
+                widget.reset
+                    ? tr('signup.sendCode')
+                    : tr('signup.createAccount'),
+                continueArrow(context))),
         const SizedBox(height: 4),
         TextButton(
             onPressed: busy ? null : () => Navigator.pop(context),
-            child: const Text('إلغاء')),
+            child: Text(tr('common.cancel'))),
         if (!widget.reset) ...[
           const SizedBox(height: 14),
           _SignupOptions(onPhone: submit),
@@ -272,10 +275,8 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                     height: 64,
                     decoration: const BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: LinearGradient(colors: [
-                          Color(0xFF19C5F3),
-                          Color(0xFF0061E9)
-                        ])),
+                        gradient: LinearGradient(
+                            colors: [Color(0xFF19C5F3), Color(0xFF0061E9)])),
                     child: Icon(
                         success
                             ? Icons.verified_rounded
@@ -285,15 +286,18 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
         const SizedBox(height: 10),
         FadeSlideIn(
             delay: const Duration(milliseconds: 80),
-            child: _title(success ? 'تم تأكيد حسابك' : 'اكتب كود التأكيد',
-                success ? 'جاري تجهيز تسجيل الدخول' : 'هنبعتلك كود من ٦ أرقام على ${phone.text}')),
+            child: _title(
+                success ? tr('signup.confirmed') : tr('signup.enterCode'),
+                success
+                    ? tr('signup.preparing')
+                    : tr('signup.codeSentTo', vars: {'phone': phone.text}))),
         if (AppConfig.isDemo && !success)
           Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: Text('عرض تجريبي فقط. الكود 123456، لا يتم إرسال واتساب',
+              child: Text(tr('signup.demoOnly'),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 12, color: Color(0xFF4B5870)))),
+                  style:
+                      const TextStyle(fontSize: 12, color: Color(0xFF4B5870)))),
         Stack(alignment: Alignment.center, children: [
           OtpBoxes(
               controller: code,
@@ -317,17 +321,23 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                     backgroundColor: const Color(0xFFDCE8FF))),
             const SizedBox(width: 10),
             _left > 0
-                ? Flexible(child: Text(
-                    'إعادة الإرسال بعد ${_left ~/ 60}:${(_left % 60).toString().padLeft(2, '0')}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Color(0xFF4B5870))))
-                : Flexible(child: TextButton(
-                    onPressed: resend, child: const Text('مستلمتش كود؟ ابعت تاني'))),
+                ? Flexible(
+                    child: Text(
+                        tr('signup.resendIn', vars: {
+                          'time':
+                              '${_left ~/ 60}:${(_left % 60).toString().padLeft(2, '0')}'
+                        }),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFF4B5870))))
+                : Flexible(
+                    child: TextButton(
+                        onPressed: resend,
+                        child: Text(tr('signup.resendNow')))),
           ]),
         const SizedBox(height: 10),
         if (!success)
-          _gradientButton('تأكيد وحفظ', Icons.check_rounded),
+          _gradientButton(tr('signup.confirmSave'), Icons.check_rounded),
         if (!success)
           TextButton(
               onPressed: busy
@@ -338,7 +348,7 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                         code.clear();
                         _timer?.cancel();
                       }),
-              child: const Text('تعديل البيانات')),
+              child: Text(tr('signup.editDetails'))),
       ]);
 
   /// One line, one box: the terms are agreed to here, and read from here.
@@ -350,8 +360,9 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
           height: 26,
           child: Checkbox(
             value: accepted,
-            onChanged: busy ? null : (value) =>
-                setState(() => accepted = value == true),
+            onChanged: busy
+                ? null
+                : (value) => setState(() => accepted = value == true),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(7),
             ),
@@ -364,9 +375,9 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
           child: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              const Text(
-                'أوافق على ',
-                style: TextStyle(fontSize: 12, color: Color(0xFF4B5870)),
+              Text(
+                tr('signup.iAgree'),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF4B5870)),
               ),
               GestureDetector(
                 onTap: () => Navigator.of(context).push(
@@ -374,8 +385,8 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                     builder: (_) => LegalPage(doc: termsFor(LegalLang.ar)),
                   ),
                 ),
-                child: const Text(
-                  'الشروط والأحكام',
+                child: Text(
+                  tr('account.terms'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -409,20 +420,16 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                   filled: true,
                   fillColor: const Color(0xFFEAF0FF),
                   helperText: helper,
-                  helperStyle: const TextStyle(
-                      fontSize: 10.5, color: Color(0xFF5D6677)),
+                  helperStyle:
+                      const TextStyle(fontSize: 10.5, color: Color(0xFF5D6677)),
                   helperMaxLines: 1,
                   prefixIcon:
                       Icon(icon, size: 22, color: const Color(0xFF162E4A)),
                   suffixIcon: secret
                       ? IconButton(
                           onPressed: () => setState(() => _hidden = !_hidden),
-                          icon: Icon(
-                              _hidden
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                              size: 20,
-                              color: const Color(0xFF687280)))
+                          icon: Icon(_hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                              size: 20, color: const Color(0xFF687280)))
                       : null,
                   border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(28),
@@ -432,8 +439,7 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                       borderSide: const BorderSide(color: Color(0xFFB1B9CB))),
                   focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(28),
-                      borderSide: const BorderSide(
-                          color: Color(0xFF0061E9), width: 2)))));
+                      borderSide: const BorderSide(color: Color(0xFF0061E9), width: 2)))));
 
   Widget _gradientButton(String label, IconData icon) => Pressable(
       onTap: busy ? null : submit,
@@ -458,14 +464,16 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                     offset: Offset(0, 5))
               ]),
           child: Center(
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Flexible(child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900))),
+              child:
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Flexible(
+                child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900))),
             const SizedBox(width: 10),
             CircleAvatar(
                 radius: 14,
@@ -489,11 +497,14 @@ class _SignupOptions extends StatelessWidget {
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF162E4A),
-        content: Text('الدخول ب$provider لسه مش متاح، استخدم رقم موبايلك',
+        content: Text(
+            tr('signup.providerNotReady', vars: {'provider': provider}),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-                color: Colors.white, fontSize: 13, fontWeight: FontWeight.w700)),
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w700)),
       ));
   }
 
@@ -503,19 +514,19 @@ class _SignupOptions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PillButton(
-          label: 'متابعة برقم الموبايل',
+          label: tr('signup.continuePhone'),
           leading: const _PhoneMark(),
           onTap: onPhone,
         ),
         const SizedBox(height: 10),
         _PillButton(
-          label: 'متابعة بجوجل',
+          label: tr('signup.continueGoogle'),
           leading: const _GoogleMark(),
           onTap: () => _notReady(context, 'جوجل'),
         ),
         const SizedBox(height: 10),
         _PillButton(
-          label: 'متابعة بفيسبوك',
+          label: tr('signup.continueFacebook'),
           leading: const SizedBox(
             width: 20,
             height: 20,
@@ -613,10 +624,14 @@ class _GooglePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke;
 
-    canvas.drawArc(rect, -140 * deg, 100 * deg, false, arc(const Color(0xFFEA4335)));
-    canvas.drawArc(rect, 140 * deg, 60 * deg, false, arc(const Color(0xFFFBBC05)));
-    canvas.drawArc(rect, 52 * deg, 88 * deg, false, arc(const Color(0xFF34A853)));
-    canvas.drawArc(rect, -40 * deg, 92 * deg, false, arc(const Color(0xFF4285F4)));
+    canvas.drawArc(
+        rect, -140 * deg, 100 * deg, false, arc(const Color(0xFFEA4335)));
+    canvas.drawArc(
+        rect, 140 * deg, 60 * deg, false, arc(const Color(0xFFFBBC05)));
+    canvas.drawArc(
+        rect, 52 * deg, 88 * deg, false, arc(const Color(0xFF34A853)));
+    canvas.drawArc(
+        rect, -40 * deg, 92 * deg, false, arc(const Color(0xFF4285F4)));
     canvas.drawRect(
       Rect.fromLTWH(c.dx - 0.5, c.dy - stroke / 2, r + 0.5, stroke),
       Paint()..color = const Color(0xFF4285F4),
@@ -626,4 +641,3 @@ class _GooglePainter extends CustomPainter {
   @override
   bool shouldRepaint(_GooglePainter old) => false;
 }
-

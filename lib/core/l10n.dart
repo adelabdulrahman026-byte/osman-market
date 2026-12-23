@@ -1,6 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
 import '../services/storage_service.dart';
 import 'format.dart';
@@ -107,6 +107,20 @@ String trNum(Object value) {
   if (LanguageController.instance.lang != AppLang.ar) return text;
   return toArabicDigits(text);
 }
+
+/// The arrow that means "go on" in the language the customer picked: it points
+/// left in Arabic and right in English and French, so a button never points
+/// backwards.
+IconData continueArrow(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl
+        ? Icons.arrow_back_rounded
+        : Icons.arrow_forward_rounded;
+
+/// The arrow that means "back", the other way round.
+IconData backArrow(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl
+        ? Icons.arrow_forward_rounded
+        : Icons.arrow_back_rounded;
 
 /// Every string the customer app shows, in the three languages, in one table.
 ///
@@ -514,6 +528,202 @@ const Map<String, List<String>> kStrings = {
     'دخول سريع للتجربة',
     'Quick demo login',
     'Connexion démo rapide'
+  ],
+  // ── signing up ───────────────────────────────────────────────────────────
+  'auth.welcomeTitle': ['أهلاً بيك', 'Welcome', 'Bienvenue'],
+  'auth.phoneSub': [
+    'سجّل برقم موبايلك، وهنبعتلك كود تأكيد على رقمك.',
+    'Sign up with your mobile number and we will send a confirmation code to it.',
+    'Inscrivez-vous avec votre numéro de mobile et nous vous enverrons un code de confirmation.',
+  ],
+  'auth.yourName': ['اسمك', 'Your name', 'Votre nom'],
+  'auth.nameHint': [
+    'مثال: محمد أحمد',
+    'e.g. Mohamed Ahmed',
+    'ex. Mohamed Ahmed'
+  ],
+  'auth.phoneNumber': ['رقم الموبايل', 'Mobile number', 'Numéro de mobile'],
+  'auth.codeToNumber': [
+    'الكود بيوصلك على رقمك خلال ثواني',
+    'The code reaches your number in seconds',
+    'Le code arrive sur votre numéro en quelques secondes',
+  ],
+  'auth.sendCode': ['أرسل كود التحقق', 'Send the code', 'Envoyer le code'],
+  'auth.agreeTerms': [
+    'بالمتابعة أنت موافق على الشروط وسياسة الخصوصية.',
+    'By continuing you agree to the terms and the privacy policy.',
+    'En continuant, vous acceptez les conditions et la politique de confidentialité.',
+  ],
+  'auth.orOtherAccount': [
+    'أو سجّل بحساب تاني',
+    'Or sign up with another account',
+    'Ou inscrivez-vous avec un autre compte',
+  ],
+  'auth.google': ['جوجل (Gmail)', 'Google (Gmail)', 'Google (Gmail)'],
+  'auth.facebook': ['فيسبوك', 'Facebook', 'Facebook'],
+  'auth.apple': ['آي كلاود (Apple)', 'iCloud (Apple)', 'iCloud (Apple)'],
+  'auth.ready': ['متاح', 'Ready', 'Disponible'],
+  'auth.notReady': ['محتاج إعداد', 'Needs setup', 'À configurer'],
+  'auth.codeTitle': [
+    'كود التأكيد',
+    'Confirmation code',
+    'Code de confirmation'
+  ],
+  'auth.sentWhatsapp': [
+    'بعتنالك الكود على واتساب رقم {phone}.',
+    'We sent the code to your WhatsApp, {phone}.',
+    'Nous avons envoyé le code sur votre WhatsApp, {phone}.',
+  ],
+  'auth.sentToNumber': [
+    'بعتنالك كود على رقم {phone}.',
+    'We sent a code to {phone}.',
+    'Nous avons envoyé un code au {phone}.',
+  ],
+  'auth.demoCode': [
+    'وضع التجربة: كود التأكيد {code}',
+    'Demo mode: the confirmation code is {code}',
+    'Mode démo : le code est {code}',
+  ],
+  'auth.confirmAccount': [
+    'تأكيد الحساب',
+    'Confirm the account',
+    'Confirmer le compte'
+  ],
+  'auth.noCode': ['مستلمتش كود؟', 'Did not get a code?', 'Pas de code ?'],
+  'auth.sendOnWhatsappBody': [
+    'نبعتلك نفس الكود على واتساب بدل الرسالة.',
+    'We can send the same code on WhatsApp instead of the message.',
+    'Nous pouvons envoyer le même code sur WhatsApp au lieu du message.',
+  ],
+  'auth.sendOnWhatsapp': [
+    'ابعتلي واتساب',
+    'Send it on WhatsApp',
+    'Envoyer sur WhatsApp'
+  ],
+  'auth.codeNotArrived': [
+    'الكود موصلش؟',
+    'Code not arrived?',
+    'Le code n\'arrive pas ?'
+  ],
+  'auth.resend': ['أرسله تاني', 'Send it again', 'Renvoyer'],
+  // ── the sign-up sheet ────────────────────────────────────────────────────
+  'signup.createTitle': [
+    'إنشاء حساب جديد',
+    'Create a new account',
+    'Créer un compte'
+  ],
+  'signup.resetTitle': [
+    'استرجاع كلمة المرور',
+    'Recover your password',
+    'Récupérer votre mot de passe',
+  ],
+  'signup.createSub': [
+    'اكتب بياناتك وكلمة المرور، وهنبعتلك كود تأكيد على رقمك',
+    'Enter your details and a password, and we will send a confirmation code to your number',
+    'Entrez vos informations et un mot de passe, et nous enverrons un code de confirmation à votre numéro',
+  ],
+  'signup.resetSub': [
+    'اكتب رقمك وكلمة المرور الجديدة، وبعدها أكد التغيير بكود واتساب',
+    'Enter your number and a new password, then confirm the change with a WhatsApp code',
+    'Entrez votre numéro et un nouveau mot de passe, puis confirmez avec un code WhatsApp',
+  ],
+  'signup.fullName': ['الاسم الكامل', 'Full name', 'Nom complet'],
+  'signup.password': ['كلمة المرور', 'Password', 'Mot de passe'],
+  'signup.passwordHelper': [
+    'من ٦ إلى ١٢٨ حرف أو رقم',
+    '6 to 128 letters or digits',
+    'De 6 à 128 lettres ou chiffres',
+  ],
+  'signup.createAccount': [
+    'إنشاء الحساب',
+    'Create the account',
+    'Créer le compte'
+  ],
+  'signup.sendCode': [
+    'أرسل كود التأكيد',
+    'Send the confirmation code',
+    'Envoyer le code de confirmation',
+  ],
+  'signup.enterCode': [
+    'اكتب كود التأكيد',
+    'Enter the confirmation code',
+    'Entrez le code de confirmation',
+  ],
+  'signup.confirmed': [
+    'تم تأكيد حسابك',
+    'Your account is confirmed',
+    'Votre compte est confirmé'
+  ],
+  'signup.preparing': [
+    'جاري تجهيز تسجيل الدخول',
+    'Signing you in',
+    'Connexion en cours',
+  ],
+  'signup.codeSentTo': [
+    'هنبعتلك كود من ٦ أرقام على {phone}',
+    'We will send a 6-digit code to {phone}',
+    'Nous enverrons un code à 6 chiffres au {phone}',
+  ],
+  'signup.demoOnly': [
+    'عرض تجريبي فقط. الكود 123456، لا يتم إرسال واتساب',
+    'Demo only. The code is 123456, nothing is sent on WhatsApp',
+    'Démo uniquement. Le code est 123456, rien n\'est envoyé sur WhatsApp',
+  ],
+  'signup.resendIn': [
+    'إعادة الإرسال بعد {time}',
+    'Resend in {time}',
+    'Renvoyer dans {time}',
+  ],
+  'signup.resendNow': [
+    'مستلمتش كود؟ ابعت تاني',
+    'No code? Send it again',
+    'Pas de code ? Renvoyer',
+  ],
+  'signup.confirmSave': [
+    'تأكيد وحفظ',
+    'Confirm and save',
+    'Confirmer et enregistrer'
+  ],
+  'signup.editDetails': [
+    'تعديل البيانات',
+    'Edit the details',
+    'Modifier les informations'
+  ],
+  'signup.iAgree': ['أوافق على ', 'I agree to ', 'J\'accepte '],
+  'signup.nameRequired': [
+    'اكتب اسمك الكامل',
+    'Enter your full name',
+    'Entrez votre nom complet'
+  ],
+  'signup.acceptTermsFirst': [
+    'وافق على الشروط والأحكام الأول',
+    'Accept the terms first',
+    'Acceptez d\'abord les conditions',
+  ],
+  'signup.passwordRule': [
+    'كلمة المرور من ٦ إلى ١٢٨ حرف أو رقم',
+    'The password is 6 to 128 letters or digits',
+    'Le mot de passe fait de 6 à 128 lettres ou chiffres',
+  ],
+  'signup.providerNotReady': [
+    'الدخول ب{provider} لسه مش متاح، استخدم رقم موبايلك',
+    'Signing in with {provider} is not available yet, use your mobile number',
+    'La connexion avec {provider} n\'est pas encore disponible, utilisez votre numéro',
+  ],
+  'signup.continuePhone': [
+    'متابعة برقم الموبايل',
+    'Continue with the mobile number',
+    'Continuer avec le numéro de mobile',
+  ],
+  'signup.continueGoogle': [
+    'متابعة بجوجل',
+    'Continue with Google',
+    'Continuer avec Google'
+  ],
+  'signup.continueFacebook': [
+    'متابعة بفيسبوك',
+    'Continue with Facebook',
+    'Continuer avec Facebook',
   ],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',

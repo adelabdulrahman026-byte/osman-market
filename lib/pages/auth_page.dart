@@ -391,7 +391,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         const SizedBox(height: 28),
         PrimaryButton(
           label: tr('auth.startShopping'),
-          icon: Icons.arrow_back_rounded,
+          icon: continueArrow(context),
           onTap: () => setState(() => _step = 1),
         ),
         const SizedBox(height: 12),
@@ -495,21 +495,21 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'أهلاً بيك',
-          style: TextStyle(
+        Text(
+          tr('auth.welcomeTitle'),
+          style: const TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w900,
             color: kInk,
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'سجّل برقم موبايلك، وهنبعتلك كود تأكيد على رقمك.',
-          style: TextStyle(fontSize: 12, color: kMuted, height: 1.6),
+        Text(
+          tr('auth.phoneSub'),
+          style: const TextStyle(fontSize: 12, color: kMuted, height: 1.6),
         ),
         const SizedBox(height: 24),
-        _fieldLabel('اسمك'),
+        _fieldLabel(tr('auth.yourName')),
         const SizedBox(height: 8),
         TextField(
           controller: _name,
@@ -519,13 +519,13 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             fontWeight: FontWeight.w700,
             color: kInk,
           ),
-          decoration: const InputDecoration(
-            hintText: 'مثال: محمد أحمد',
+          decoration: InputDecoration(
+            hintText: tr('auth.nameHint'),
             prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
           ),
         ),
         const SizedBox(height: 16),
-        _fieldLabel('رقم الموبايل'),
+        _fieldLabel(tr('auth.phoneNumber')),
         const SizedBox(height: 8),
         TextField(
           controller: _phone,
@@ -582,17 +582,17 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(width: 7),
-            const Expanded(
+            Expanded(
               child: Text(
-                'الكود بيوصلك على رقمك خلال ثواني',
-                style: TextStyle(fontSize: 10.5, color: kMuted),
+                tr('auth.codeToNumber'),
+                style: const TextStyle(fontSize: 10.5, color: kMuted),
               ),
             ),
           ],
         ),
         const SizedBox(height: 26),
         PrimaryButton(
-          label: 'أرسل كود التحقق',
+          label: tr('auth.sendCode'),
           icon: Icons.send_rounded,
           loading: _loading,
           onTap: _sendOtp,
@@ -600,10 +600,10 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         const SizedBox(height: 18),
         _socialSection(),
         const SizedBox(height: 12),
-        const Text(
-          'بالمتابعة أنت موافق على الشروط وسياسة الخصوصية.',
+        Text(
+          tr('auth.agreeTerms'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 9.5, color: kMuted, height: 1.6),
+          style: const TextStyle(fontSize: 9.5, color: kMuted, height: 1.6),
         ),
         if (AppConfig.isDemo) ...[
           const SizedBox(height: 14),
@@ -623,7 +623,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'وضع التجربة: كود التأكيد ${AppConfig.demoOtpCode}',
+                    tr('auth.demoCode', vars: {'code': AppConfig.demoOtpCode}),
                     style: const TextStyle(
                       fontSize: 10.5,
                       color: kBlue,
@@ -644,9 +644,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'كود التأكيد',
-          style: TextStyle(
+        Text(
+          tr('auth.codeTitle'),
+          style: const TextStyle(
             fontSize: 26,
             fontWeight: FontWeight.w900,
             color: kInk,
@@ -655,8 +655,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         const SizedBox(height: 6),
         Text(
           _channel == 'whatsapp'
-              ? 'بعتنالك الكود على واتساب رقم ${maskPhone(_phone.text)}.'
-              : 'بعتنالك كود على رقم ${maskPhone(_phone.text)}.',
+              ? tr('auth.sentWhatsapp', vars: {'phone': maskPhone(_phone.text)})
+              : tr('auth.sentToNumber',
+                  vars: {'phone': maskPhone(_phone.text)}),
           style: const TextStyle(fontSize: 12, color: kMuted, height: 1.6),
         ),
         const SizedBox(height: 20),
@@ -675,7 +676,8 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'وضع التجربة: كود التأكيد ${challenge?.debugCode}',
+                    tr('auth.demoCode',
+                        vars: {'code': challenge?.debugCode ?? ''}),
                     style: const TextStyle(
                       fontSize: 11,
                       color: kBlue,
@@ -694,7 +696,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             autofocus: true),
         const SizedBox(height: 18),
         PrimaryButton(
-          label: 'تأكيد الحساب',
+          label: tr('auth.confirmAccount'),
           icon: Icons.verified_rounded,
           loading: _loading,
           onTap: _verify,
@@ -713,9 +715,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'مستلمتش كود؟',
-                  style: TextStyle(
+                Text(
+                  tr('auth.noCode'),
+                  style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w900,
                     color: kInk,
@@ -724,10 +726,10 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'نبعتلك نفس الكود على واتساب بدل الرسالة.',
-                        style: TextStyle(fontSize: 11, color: kMuted),
+                        tr('auth.sendOnWhatsappBody'),
+                        style: const TextStyle(fontSize: 11, color: kMuted),
                       ),
                     ),
                     TextButton.icon(
@@ -738,9 +740,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                         size: 15,
                         color: Color(0xFF1DA851),
                       ),
-                      label: const Text(
-                        'ابعتلي واتساب',
-                        style: TextStyle(
+                      label: Text(
+                        tr('auth.sendOnWhatsapp'),
+                        style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -756,15 +758,16 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Text(
-              'الكود موصلش؟',
-              style: TextStyle(fontSize: 11, color: kMuted),
+            Text(
+              tr('auth.codeNotArrived'),
+              style: const TextStyle(fontSize: 11, color: kMuted),
             ),
             TextButton(
               onPressed: _loading ? null : _sendOtp,
-              child: const Text(
-                'أرسله تاني',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+              child: Text(
+                tr('auth.resend'),
+                style:
+                    const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
               ),
             ),
           ],
@@ -783,7 +786,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text(
-                'أو سجّل بحساب تاني',
+                tr('auth.orOtherAccount'),
                 style: TextStyle(fontSize: 10.5, color: kMuted),
               ),
             ),
@@ -792,7 +795,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 12),
         _socialRow(
-          label: 'جوجل (Gmail)',
+          label: tr('auth.google'),
           icon: Icons.g_mobiledata_rounded,
           color: const Color(0xFFDB4437),
           ready: AppConfig.googleSignInReady,
@@ -800,7 +803,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 8),
         _socialRow(
-          label: 'فيسبوك',
+          label: tr('auth.facebook'),
           icon: Icons.facebook_rounded,
           color: const Color(0xFF1877F2),
           ready: AppConfig.facebookSignInReady,
@@ -808,7 +811,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 8),
         _socialRow(
-          label: 'آي كلاود (Apple)',
+          label: tr('auth.apple'),
           icon: Icons.apple_rounded,
           color: kInk,
           ready: false,
@@ -850,7 +853,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
               ),
             ),
             Text(
-              ready ? 'متاح' : 'محتاج إعداد',
+              ready ? tr('auth.ready') : tr('auth.notReady'),
               style: TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
