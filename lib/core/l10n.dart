@@ -3,6 +3,7 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/widgets.dart';
 
 import '../services/storage_service.dart';
+import 'format.dart';
 
 /// The three languages the customer app speaks.
 ///
@@ -95,6 +96,18 @@ String tr(String key, {Map<String, Object>? vars}) {
   return text;
 }
 
+/// A number as the customer's language writes it: Arabic-Indic digits in
+/// Arabic, Western digits in English and French.
+///
+/// Use it for counts, limits and versions, so a screen never mixes «٣» with
+/// «3». Never use it for a phone number, a card's last four digits or an order
+/// code: those read the same in every language.
+String trNum(Object value) {
+  final text = '$value';
+  if (LanguageController.instance.lang != AppLang.ar) return text;
+  return toArabicDigits(text);
+}
+
 /// Every string the customer app shows, in the three languages, in one table.
 ///
 /// The order inside each entry is Arabic, English, French — the same order as
@@ -117,31 +130,29 @@ const Map<String, List<String>> kStrings = {
 
   // ── عثمان باي ────────────────────────────────────────────────────────────
   'pay.cards': ['كروتك', 'Your cards', 'Vos cartes'],
+  // The count on its own. The limit is not a second fact to read here: it
+  // lives with the add button, where it explains why the button is off.
   'pay.noCards': [
-    'مفيش كروت محفوظة · أقصى عدد 3',
-    'No saved cards · up to 3',
-    'Aucune carte enregistrée · 3 au maximum',
+    'مفيش كروت محفوظة',
+    'No saved cards',
+    'Aucune carte enregistrée'
   ],
-  'pay.oneCard': [
-    'كارت واحد محفوظ · أقصى عدد 3',
-    'One saved card · up to 3',
-    'Une carte enregistrée · 3 au maximum',
-  ],
+  'pay.oneCard': ['كارت واحد محفوظ', 'One saved card', 'Une carte enregistrée'],
   'pay.twoCards': [
-    'كرتين محفوظين · أقصى عدد 3',
-    'Two saved cards · up to 3',
-    'Deux cartes enregistrées · 3 au maximum',
+    'كرتين محفوظين',
+    'Two saved cards',
+    'Deux cartes enregistrées'
   ],
   'pay.cardsCount': [
-    '{count} كروت محفوظة · أقصى عدد 3',
-    '{count} saved cards · up to 3',
-    '{count} cartes enregistrées · 3 au maximum',
+    '{count} كروت محفوظة',
+    '{count} saved cards',
+    '{count} cartes enregistrées',
   ],
   'pay.delete': ['امسح', 'Delete', 'Supprimer'],
   'pay.makePrimary': ['خليه أساسي', 'Make primary', 'Définir par défaut'],
   'pay.addCard': ['أضف كارت', 'Add card', 'Ajouter une carte'],
   'pay.limit': [
-    'وصلت للحد الأقصى — 3 كروت. امسح كارت عشان تضيف جديد.',
+    'وصلت للحد الأقصى — ٣ كروت. امسح كارت عشان تضيف جديد.',
     'You have reached the limit of 3 cards. Delete one to add another.',
     'Vous avez atteint la limite de 3 cartes. Supprimez-en une pour en ajouter une autre.',
   ],
@@ -203,9 +214,21 @@ const Map<String, List<String>> kStrings = {
   'common.ok': ['تمام', 'OK', 'D\'accord'],
 
   // ── order status ─────────────────────────────────────────────────────────
-  'status.awaitingPayment': ['بانتظار الدفع', 'Awaiting payment', 'En attente de paiement'],
-  'status.awaitingMerchant': ['بانتظار تأكيد المتجر', 'Awaiting the shop', 'En attente de la boutique'],
-  'status.confirmed': ['تم تأكيد الطلب', 'Order confirmed', 'Commande confirmée'],
+  'status.awaitingPayment': [
+    'بانتظار الدفع',
+    'Awaiting payment',
+    'En attente de paiement'
+  ],
+  'status.awaitingMerchant': [
+    'بانتظار تأكيد المتجر',
+    'Awaiting the shop',
+    'En attente de la boutique'
+  ],
+  'status.confirmed': [
+    'تم تأكيد الطلب',
+    'Order confirmed',
+    'Commande confirmée'
+  ],
   'status.preparing': ['جاري التجهيز', 'Being prepared', 'En préparation'],
   'status.onTheWay': ['في الطريق إليك', 'On the way', 'En route'],
   'status.delivered': ['تم التوصيل', 'Delivered', 'Livrée'],
@@ -251,12 +274,20 @@ const Map<String, List<String>> kStrings = {
   'payState.none': ['لم يتم الدفع', 'Not paid', 'Non payé'],
   'payState.authorized': ['المبلغ محجوز', 'Amount held', 'Montant réservé'],
   'payState.captured': ['تم الخصم', 'Charged', 'Débité'],
-  'payState.cashOnDelivery': ['كاش عند الاستلام', 'Cash on delivery', 'Paiement à la livraison'],
+  'payState.cashOnDelivery': [
+    'كاش عند الاستلام',
+    'Cash on delivery',
+    'Paiement à la livraison'
+  ],
   'payState.failed': ['فشلت العملية', 'Payment failed', 'Paiement échoué'],
   'payState.refunded': ['تم الاسترجاع', 'Refunded', 'Remboursé'],
 
   // ── how the customer pays ────────────────────────────────────────────────
-  'method.cash': ['الدفع عند الاستلام', 'Cash on delivery', 'Paiement à la livraison'],
+  'method.cash': [
+    'الدفع عند الاستلام',
+    'Cash on delivery',
+    'Paiement à la livraison'
+  ],
   'method.card': ['بطاقة بنكية', 'Bank card', 'Carte bancaire'],
   'method.fawry': ['فوري', 'Fawry', 'Fawry'],
   'method.wallet': ['محفظة إلكترونية', 'Mobile wallet', 'Portefeuille mobile'],
@@ -265,7 +296,11 @@ const Map<String, List<String>> kStrings = {
     'Pay the captain in cash after the order is confirmed',
     'Payez le livreur en espèces après confirmation',
   ],
-  'method.cardSub': ['فيزا / ماستركارد', 'Visa / Mastercard', 'Visa / Mastercard'],
+  'method.cardSub': [
+    'فيزا / ماستركارد',
+    'Visa / Mastercard',
+    'Visa / Mastercard'
+  ],
   'method.fawrySub': [
     'كود دفع من أي منفذ فوري',
     'A payment code from any Fawry outlet',
@@ -278,14 +313,26 @@ const Map<String, List<String>> kStrings = {
   ],
   // ── orders ───────────────────────────────────────────────────────────────
   'orders.title': ['طلباتي', 'My orders', 'Mes commandes'],
-  'orders.subtitleEmpty': ['تابع طلبك خطوة بخطوة', 'Follow your order step by step', 'Suivez votre commande étape par étape'],
+  'orders.subtitleEmpty': [
+    'تابع طلبك خطوة بخطوة',
+    'Follow your order step by step',
+    'Suivez votre commande étape par étape'
+  ],
   'orders.subtitleActive': [
     'عندك {count} طلب شغّال',
     'You have {count} orders in progress',
     'Vous avez {count} commandes en cours',
   ],
-  'orders.emptyPastTitle': ['مفيش طلبات سابقة', 'No past orders', 'Aucune commande passée'],
-  'orders.emptyNowTitle': ['مفيش طلبات جارية', 'No orders in progress', 'Aucune commande en cours'],
+  'orders.emptyPastTitle': [
+    'مفيش طلبات سابقة',
+    'No past orders',
+    'Aucune commande passée'
+  ],
+  'orders.emptyNowTitle': [
+    'مفيش طلبات جارية',
+    'No orders in progress',
+    'Aucune commande en cours'
+  ],
   'orders.emptyPastBody': [
     'أول ما تخلص أول طلب، هتلاقيه هنا مع كل التفاصيل.',
     'Your first finished order will be here with every detail.',
@@ -297,7 +344,11 @@ const Map<String, List<String>> kStrings = {
     'Choisissez ce qui vous plaît dans les catégories et votre commande apparaîtra ici, au fur et à mesure.',
   ],
   'orders.orderNow': ['اطلب دلوقتي', 'Order now', 'Commander'],
-  'orders.startShopping': ['ابدأ التسوق', 'Start shopping', 'Commencer les achats'],
+  'orders.startShopping': [
+    'ابدأ التسوق',
+    'Start shopping',
+    'Commencer les achats'
+  ],
   'orders.unsent': [
     '{count} طلب لسه ما وصلش للمتجر',
     '{count} orders have not reached the shop yet',
@@ -310,7 +361,11 @@ const Map<String, List<String>> kStrings = {
   ],
   'orders.synced': ['تم المزامنة', 'Synced', 'Synchronisé'],
   'orders.chat': ['محادثة الطلب', 'Order chat', 'Discussion de la commande'],
-  'orders.chatFor': ['محادثة طلب {code}', 'Chat for order {code}', 'Discussion de la commande {code}'],
+  'orders.chatFor': [
+    'محادثة طلب {code}',
+    'Chat for order {code}',
+    'Discussion de la commande {code}'
+  ],
   'orders.items': ['{count} منتج', '{count} items', '{count} articles'],
   'orders.showPast': ['السابقة', 'Past', 'Passées'],
   'orders.showNow': ['الجارية', 'In progress', 'En cours'],
@@ -333,10 +388,22 @@ const Map<String, List<String>> kStrings = {
   'ui.km': ['{count} كم', '{count} km', '{count} km'],
   // ── account ──────────────────────────────────────────────────────────────
   'account.title': ['حسابي', 'My account', 'Mon compte'],
-  'account.subtitle': ['كل حاجة عنك في مكان واحد', 'Everything about you in one place', 'Tout sur vous au même endroit'],
-  'account.security': ['الأمان والخصوصية', 'Security and privacy', 'Sécurité et confidentialité'],
+  'account.subtitle': [
+    'كل حاجة عنك في مكان واحد',
+    'Everything about you in one place',
+    'Tout sur vous au même endroit'
+  ],
+  'account.security': [
+    'الأمان والخصوصية',
+    'Security and privacy',
+    'Sécurité et confidentialité'
+  ],
   'account.help': ['المساعدة', 'Help', 'Aide'],
-  'account.version': ['الإصدار {version}', 'Version {version}', 'Version {version}'],
+  'account.version': [
+    'الإصدار {version}',
+    'Version {version}',
+    'Version {version}'
+  ],
   'account.points': [
     '{points} نقطة • اضغط لتكبير الكود',
     '{points} points • tap to enlarge the code',
@@ -344,16 +411,36 @@ const Map<String, List<String>> kStrings = {
   ],
   'account.biometricsOn': ['مفعّلة', 'On', 'Activée'],
   'account.biometricsOff': ['مقفولة', 'Off', 'Désactivée'],
-  'account.biometricsLock': ['اقفل البصمة', 'Lock with biometrics', 'Verrouiller par biométrie'],
-  'account.biometricsEnable': ['فعّل البصمة', 'Turn on biometrics', 'Activer la biométrie'],
-  'account.about': ['عن التطبيق', 'About the app', 'À propos de l\'application'],
-  'account.terms': ['الشروط والأحكام', 'Terms and conditions', 'Conditions générales'],
+  'account.biometricsLock': [
+    'اقفل البصمة',
+    'Lock with biometrics',
+    'Verrouiller par biométrie'
+  ],
+  'account.biometricsEnable': [
+    'فعّل البصمة',
+    'Turn on biometrics',
+    'Activer la biométrie'
+  ],
+  'account.about': [
+    'عن التطبيق',
+    'About the app',
+    'À propos de l\'application'
+  ],
+  'account.terms': [
+    'الشروط والأحكام',
+    'Terms and conditions',
+    'Conditions générales'
+  ],
   'account.termsSub': [
     'الدفع، الوزن، التوصيل، الإلغاء والشكاوى',
     'Payment, weights, delivery, cancellation and complaints',
     'Paiement, poids, livraison, annulation et réclamations',
   ],
-  'account.privacy': ['سياسة الخصوصية', 'Privacy policy', 'Politique de confidentialité'],
+  'account.privacy': [
+    'سياسة الخصوصية',
+    'Privacy policy',
+    'Politique de confidentialité'
+  ],
   'account.privacySub': [
     'اللي بنجمعه واللي مش بنجمعه',
     'What we collect and what we do not',
@@ -370,13 +457,21 @@ const Map<String, List<String>> kStrings = {
     'Un code OTP sur WhatsApp pour confirmer votre numéro.',
   ],
   'account.zonesGps': ['زونات و GPS', 'Zones and GPS', 'Zones et GPS'],
-  'account.pushAll': ['إشعارات فورية', 'Instant notifications', 'Notifications instantanées'],
+  'account.pushAll': [
+    'إشعارات فورية',
+    'Instant notifications',
+    'Notifications instantanées'
+  ],
   'account.pushAllBody': [
     'جوه التطبيق وبره التطبيق لكل تحديث.',
     'In the app and outside it, for every update.',
     'Dans l\'application et en dehors, pour chaque mise à jour.',
   ],
-  'account.twoStep': ['دفع على مرحلتين', 'Two-step payment', 'Paiement en deux étapes'],
+  'account.twoStep': [
+    'دفع على مرحلتين',
+    'Two-step payment',
+    'Paiement en deux étapes'
+  ],
   'pay.fraudWarning': [
     'عثمان ماركت عمره ما هيتصل بيك يطلب بيانات الكارت. أي حد يطلبها منك مش من عندنا — اقفل وكلّمنا.',
     'Osman Market never calls you asking for card details. Anyone who does is not us: hang up and reach us in the app.',
@@ -393,7 +488,6 @@ const Map<String, List<String>> kStrings = {
     'Tout autre compte n\'est pas le nôtre.',
   ],
 };
-
 
 /// The language the app should open in, from a phone's language code.
 /// `ar`, `ar-EG`, `fr`, `fr-CA` — the region never matters, the language does,

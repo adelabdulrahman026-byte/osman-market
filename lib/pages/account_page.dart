@@ -31,7 +31,7 @@ import 'zone_page.dart';
 /// tests and previews where no platform channel exists).
 final Future<String> _appVersion = PackageInfo.fromPlatform()
     .then((info) => info.version)
-    .catchError((_) => '1.5.25');
+    .catchError((_) => '1.5.140');
 
 class AccountPage extends StatelessWidget {
   const AccountPage({super.key});
@@ -191,9 +191,11 @@ class AccountPage extends StatelessWidget {
                           icon: Icons.info_outline_rounded,
                           color: kMuted,
                           title: tr('account.about'),
-                          subtitle: '${tr('account.version', vars: {
-                                'version': snap.data ?? '…'
-                              })} • عثمان ماركت',
+                          subtitle: snap.hasData
+                              ? '${tr('account.version', vars: {
+                                      'version': trNum(snap.data!)
+                                    })} • عثمان ماركت'
+                              : 'عثمان ماركت',
                           onTap: () => _about(context),
                         ),
                       ),
@@ -1135,7 +1137,10 @@ Future<void> _about(BuildContext context) {
                 future: _appVersion,
                 builder: (context, snap) => SheetHeader(
                   title: 'عثمان ماركت',
-                  subtitle: 'الإصدار ${snap.data ?? '…'}',
+                  subtitle: snap.hasData
+                      ? tr('account.version',
+                          vars: {'version': trNum(snap.data!)})
+                      : '',
                   onClose: () => Navigator.pop(ctx),
                 ),
               ),

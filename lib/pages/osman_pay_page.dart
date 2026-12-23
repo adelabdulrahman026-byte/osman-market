@@ -234,7 +234,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(message, style: const TextStyle(fontWeight: FontWeight.w700)),
+        content:
+            Text(message, style: const TextStyle(fontWeight: FontWeight.w700)),
         behavior: SnackBarBehavior.floating,
         backgroundColor: kBlueDeep,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -243,8 +244,14 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
 
   List<PayEntry> get _filteredEntries {
     return switch (_filter) {
-      1 => [for (final e in _ledger) if (e.kind == PayKind.paid) e],
-      2 => [for (final e in _ledger) if (e.kind == PayKind.refunded) e],
+      1 => [
+          for (final e in _ledger)
+            if (e.kind == PayKind.paid) e
+        ],
+      2 => [
+          for (final e in _ledger)
+            if (e.kind == PayKind.refunded) e
+        ],
       3 => [
           for (final e in _ledger)
             if (e.kind == PayKind.priceUp || e.kind == PayKind.priceDown) e,
@@ -465,7 +472,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
     if (count == 0) return tr('pay.noCards');
     if (count == 1) return tr('pay.oneCard');
     if (count == 2) return tr('pay.twoCards');
-    return tr('pay.cardsCount', vars: {'count': count});
+    return tr('pay.cardsCount', vars: {'count': trNum(count)});
   }
 
   Widget _emptyCards() {
@@ -485,7 +492,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               color: kBlue.withValues(alpha: .08),
               borderRadius: BorderRadius.circular(18),
             ),
-            child: const Icon(Icons.credit_card_rounded, color: kBlue, size: 26),
+            child:
+                const Icon(Icons.credit_card_rounded, color: kBlue, size: 26),
           ),
           const SizedBox(height: 12),
           Text(
@@ -723,7 +731,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
 
@@ -1312,7 +1321,8 @@ class _PayRow extends StatelessWidget {
       PayKind.priceDown => (kMint, Icons.arrow_downward_rounded),
     };
     // egp() already carries «ج.م», and the sign goes outside the number.
-    final amountText = '${entry.incoming ? '+' : '-'}${egp(entry.amount.abs())}';
+    final amountText =
+        '${entry.incoming ? '+' : '-'}${egp(entry.amount.abs())}';
     final month = payMonthLabel(entry.at).split(' ').first;
     final subtitle = [
       if (entry.items > 0) _itemsLabel(entry.items),
