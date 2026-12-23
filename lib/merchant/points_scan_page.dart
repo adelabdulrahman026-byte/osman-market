@@ -80,7 +80,8 @@ class _PointsScanPageState extends State<PointsScanPage> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (result == null) {
-      setState(() => _error = 'مقدرناش نضيف النقاط. اتأكد إن الكود لعميل مسجل.');
+      setState(
+          () => _error = 'مقدرناش نضيف النقاط. اتأكد إن الكود لعميل مسجل.');
       return;
     }
     await showDialog<void>(
@@ -110,136 +111,155 @@ class _PointsScanPageState extends State<PointsScanPage> {
     return Scaffold(
       backgroundColor: kBg,
       appBar: AppBar(
-        title: const Text('نقاط بالكود'),
+        title: const Text(
+          'نقاط بالكود',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
         backgroundColor: kBlueDeep,
         foregroundColor: Colors.white,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          AppCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'امسح كود العميل',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: kInk,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            AppCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'امسح كود العميل',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'الكود اللي على كارت العضوية في تطبيق العميل. النقاط بتتسجل '
-                  'على السيرفر فورًا، وبتظهرله في المحفظة.',
-                  style: TextStyle(fontSize: 11, color: kMuted),
-                ),
-                const SizedBox(height: 12),
-                SoftButton(
-                  label: _phone.isEmpty ? 'افتح الكاميرا' : 'امسح كود تاني',
-                  icon: Icons.qr_code_scanner_rounded,
-                  color: kBlue,
-                  expand: true,
-                  onTap: _busy ? null : _scan,
-                ),
-                if (_phone.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      const Icon(Icons.check_circle_rounded,
-                          size: 18, color: kMint),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'كود مقروء: ${trNum(_phone)}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: kInk,
+                  const SizedBox(height: 4),
+                  const Text(
+                    'الكود اللي على كارت العضوية في تطبيق العميل. النقاط بتتسجل '
+                    'على السيرفر فورًا، وبتظهرله في المحفظة.',
+                    style: TextStyle(fontSize: 11, color: kMuted),
+                  ),
+                  const SizedBox(height: 12),
+                  SoftButton(
+                    label: _phone.isEmpty ? 'افتح الكاميرا' : 'امسح كود تاني',
+                    icon: Icons.qr_code_scanner_rounded,
+                    color: kBlue,
+                    expand: true,
+                    onTap: _busy ? null : _scan,
+                  ),
+                  if (_phone.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded,
+                            size: 18, color: kMint),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'كود مقروء: ${trNum(_phone)}',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: kInk,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          AppCard(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'كام نقطة؟',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: kInk,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _points,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  onChanged: (_) => setState(() {}),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: 'النقاط',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final n in const [50, 100, 200, 500])
-                      ActionChip(
-                        label: Text(trNum(n)),
-                        onPressed: () {
-                          _points.text = '$n';
-                          setState(() {});
-                        },
-                      ),
+                      ],
+                    ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'بسعر النهاردة (${trNum(rate)} نقطة = ${trNum(1)} جنيه) '
-                  'يعني ${egpAr(value)} في المحفظة لما يحوّلهم.',
-                  style: const TextStyle(fontSize: 11, color: kMuted),
-                ),
-              ],
-            ),
-          ),
-          if (_error.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              _error,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: kRose,
+                ],
               ),
             ),
+            const SizedBox(height: 12),
+            AppCard(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'كام نقطة؟',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _points,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (_) => setState(() {}),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                    ),
+                    decoration: const InputDecoration(
+                      labelText: 'النقاط',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final n in const [50, 100, 200, 500])
+                        ChoiceChip(
+                          label: Text(trNum(n)),
+                          selected: _pointsValue == n,
+                          showCheckmark: false,
+                          selectedColor: kMint,
+                          labelStyle: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: _pointsValue == n ? Colors.white : kInk,
+                          ),
+                          onSelected: (_) {
+                            _points.text = '$n';
+                            setState(() {});
+                          },
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'بسعر النهاردة (${trNum(rate)} نقطة = ${trNum(1)} جنيه) '
+                    'يعني ${egpAr(value)} في المحفظة لما يحوّلهم.',
+                    style: const TextStyle(fontSize: 11, color: kMuted),
+                  ),
+                ],
+              ),
+            ),
+            if (_error.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: kRose,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            SoftButton(
+              label: _busy ? 'بنسجل…' : 'سجّل النقاط',
+              icon: Icons.stars_rounded,
+              color: kMint,
+              expand: true,
+              height: 52,
+              onTap: _busy ? null : _give,
+            ),
+            // Room to scroll the button clear of an open keyboard on a short
+            // phone.
+            const SizedBox(height: 120),
           ],
-          const SizedBox(height: 16),
-          SoftButton(
-            label: _busy ? 'بنسجل…' : 'سجّل النقاط',
-            icon: Icons.stars_rounded,
-            color: kMint,
-            expand: true,
-            height: 52,
-            onTap: _busy ? null : _give,
-          ),
-        ],
+        ),
       ),
     );
   }
