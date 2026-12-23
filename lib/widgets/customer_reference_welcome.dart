@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import 'motion.dart';
 
 /// Native controls over the supplied artwork. Authentication is wired separately.
@@ -57,12 +58,12 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                         child: Column(children: [
                           FadeSlideIn(
                               delay: const Duration(milliseconds: 150),
-                              child: _field('رقم الموبايل',
+                              child: _field(tr('auth.phoneNumber'),
                                   Icons.phone_android_rounded, false)),
-                          const SizedBox(height: 10),
+                          SizedBox(height: 10),
                           FadeSlideIn(
                               delay: const Duration(milliseconds: 250),
-                              child: _field('كلمة المرور',
+                              child: _field(tr('signup.password'),
                                   Icons.lock_outline_rounded, true)),
                           Wrap(
                               alignment: WrapAlignment.spaceBetween,
@@ -80,7 +81,7 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                                             widget.onRememberChanged
                                                 ?.call(_remember);
                                           })),
-                                  const Text('تذكرني',
+                                  Text(tr('login.remember'),
                                       style: TextStyle(
                                           fontSize: 12,
                                           color: Color(0xFF162E4A),
@@ -89,7 +90,7 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                                 TextButton(
                                     onPressed:
                                         widget.onForgot ?? widget.onContinue,
-                                    child: const Text('هل نسيت كلمة المرور؟',
+                                    child: Text(tr('login.forgot'),
                                         style: TextStyle(
                                             decoration:
                                                 TextDecoration.underline,
@@ -120,14 +121,14 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                                       onTap: widget.loading
                                           ? null
                                           : widget.onContinue,
-                                      child: const Center(
+                                      child: Center(
                                           child: FittedBox(
                                               fit: BoxFit.scaleDown,
                                               child: Row(
                                                   mainAxisAlignment:
                                                       MainAxisAlignment.center,
                                                   children: [
-                                                    Text('تسجيل الدخول',
+                                                    Text(tr('login.signIn'),
                                                         style: TextStyle(
                                                             color: Colors.white,
                                                             fontSize: 21,
@@ -157,13 +158,13 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                                       side: const BorderSide(
                                           color: Color(0xFF17527F)),
                                       shape: const StadiumBorder()),
-                                  child: const FittedBox(
+                                  child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
                                           children: [
-                                            Text('إنشاء حساب جديد',
+                                            Text(tr('login.createAccount'),
                                                 style: TextStyle(
                                                     fontSize: 18,
                                                     fontWeight: FontWeight.w900,
@@ -177,22 +178,22 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                     if (widget.onBiometric != null)
                       TextButton.icon(
                           onPressed: widget.onBiometric,
-                          icon: const Icon(Icons.fingerprint),
-                          label: const Text('دخول بالبصمة أو Face ID')),
+                          icon: Icon(Icons.fingerprint),
+                          label: Text(tr('login.biometric'))),
                     if (widget.loading) const LinearProgressIndicator(),
                     if (widget.error != null)
                       Padding(
                           padding: const EdgeInsets.all(10),
                           child: Text(widget.error!,
                               style: const TextStyle(color: Colors.red))),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     if (widget.onDemo != null)
                       TextButton(
                           onPressed: widget.onDemo,
                           style: TextButton.styleFrom(
                               foregroundColor: const Color(0xFF0053B5),
                               minimumSize: const Size(160, 40)),
-                          child: const Text('دخول سريع للتجربة',
+                          child: Text(tr('login.quickDemo'),
                               style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,

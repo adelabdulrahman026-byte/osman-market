@@ -10,7 +10,9 @@ import 'package:osman_market/services/storage_service.dart';
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    // The app opens in the phone's language. This test is about which app
+    // opens, not which language, so it pins Arabic to keep its own words.
+    SharedPreferences.setMockInitialValues({'app_language': 'ar'});
     StorageService.resetForTests();
   });
   testWidgets('default entry opens customer welcome, not staff login',

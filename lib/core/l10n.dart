@@ -129,6 +129,28 @@ IconData backArrow(BuildContext context) =>
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
   // ── the bar ──────────────────────────────────────────────────────────────
+  'login.remember': ['تذكرني', 'Remember me', 'Se souvenir de moi'],
+  'login.forgot': [
+    'هل نسيت كلمة المرور؟',
+    'Forgot the password?',
+    'Mot de passe oublié ?'
+  ],
+  'login.signIn': ['تسجيل الدخول', 'Sign in', 'Se connecter'],
+  'login.createAccount': [
+    'إنشاء حساب جديد',
+    'Create a new account',
+    'Créer un compte'
+  ],
+  'login.biometric': [
+    'دخول بالبصمة أو Face ID',
+    'Sign in with the fingerprint or Face ID',
+    'Connexion par empreinte ou Face ID'
+  ],
+  'login.quickDemo': [
+    'دخول سريع للتجربة',
+    'Quick demo login',
+    'Connexion démo rapide'
+  ],
   'shop.name': ['عثمان ماركت', 'Osman Market', 'Osman Market'],
   'nav.home': ['الرئيسية', 'Home', 'Accueil'],
   'nav.categories': ['الفئات', 'Categories', 'Catégories'],
