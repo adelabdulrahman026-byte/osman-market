@@ -6,8 +6,8 @@ class DeliveryAuthPage extends StatelessWidget {
   const DeliveryAuthPage({super.key});
   @override
   Widget build(BuildContext context) => StaffLoginPage(
-    driver: true,
-    onSignedIn: () => DeliveryState.instance.completeLogin(),
-    onDemo: () => DeliveryState.instance.quickDemoLogin(),
-  );
+        driver: true,
+        onSignedIn: () => DeliveryState.instance.completeLogin(),
+        onDemo: () => DeliveryState.instance.quickDemoLogin(),
+      );
 }

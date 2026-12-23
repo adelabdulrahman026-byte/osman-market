@@ -78,7 +78,8 @@ class AppConfig {
   /// Filled in only when the store has created its own OAuth apps. Empty means
   /// the sign-up screen explains what is missing instead of showing a button
   /// that cannot work.
-  static const String googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
+  static const String googleClientId =
+      String.fromEnvironment('GOOGLE_CLIENT_ID');
   static const String facebookAppId = String.fromEnvironment('FACEBOOK_APP_ID');
 
   static bool get googleSignInReady => googleClientId.trim().isNotEmpty;

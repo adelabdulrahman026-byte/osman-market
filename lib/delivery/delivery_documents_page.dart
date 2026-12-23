@@ -72,6 +72,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
   String _error = '';
   String _busyKind = '';
   final Map<String, _Doc> _docs = {};
+
   /// The picked picture, kept with its own path so a retry sends the same file
   /// with the extension it actually had. A PNG retried as jpg would be stored
   /// with the wrong name and the wrong content type, and it would be the kind of
@@ -129,7 +130,8 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
           // Private bucket: a signed link, good for an hour, is the only way
           // to show it. A /object/public/ string would 400 on this bucket.
           try {
-            url = await client.storage.from(_bucket).createSignedUrl(path, 3600);
+            url =
+                await client.storage.from(_bucket).createSignedUrl(path, 3600);
           } catch (_) {
             url = null;
           }
@@ -182,7 +184,8 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
     try {
       final file = await ImagePicker().pickImage(
         source: camera ? ImageSource.camera : ImageSource.gallery,
-        preferredCameraDevice: kind == 'photo' ? CameraDevice.front : CameraDevice.rear,
+        preferredCameraDevice:
+            kind == 'photo' ? CameraDevice.front : CameraDevice.rear,
         maxWidth: 1600,
         imageQuality: 80,
       );
@@ -207,7 +210,8 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
     final client = SupabaseService.instance.client;
     final uid = _uid;
     if (client == null || uid == null) {
-      setState(() => _error = 'السيرفر مش متصل. الصورة معاك، جرّب ترفعها تاني.');
+      setState(
+          () => _error = 'السيرفر مش متصل. الصورة معاك، جرّب ترفعها تاني.');
       return;
     }
     final ext = _extension(pickedPath);
@@ -432,7 +436,8 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
             ClipRRect(
               borderRadius: BorderRadius.circular(12),
               child: Image.network(doc!.url!,
-                  height: 130, fit: BoxFit.cover,
+                  height: 130,
+                  fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             ),
           ],
@@ -445,9 +450,8 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
             if (kept != null)
               Expanded(
                 child: OutlinedButton(
-                  onPressed: busy
-                      ? null
-                      : () => _upload(kind, kept.bytes, kept.path),
+                  onPressed:
+                      busy ? null : () => _upload(kind, kept.bytes, kept.path),
                   style: OutlinedButton.styleFrom(
                       foregroundColor: kBlue,
                       side: const BorderSide(color: kBlue),

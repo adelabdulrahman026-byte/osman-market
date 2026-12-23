@@ -65,9 +65,9 @@ class _DriverShiftsTabState extends State<DriverShiftsTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('تقفل الشيفت؟'),
-        content: Text(
-            '${row['name']} فاتح شيفت من ${_when(row['open_since'])}. '
-            'لو قافله من هنا، الوقت بيتحسب لحد دلوقتي.'),
+        content:
+            Text('${row['name']} فاتح شيفت من ${_when(row['open_since'])}. '
+                'لو قافله من هنا، الوقت بيتحسب لحد دلوقتي.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -87,8 +87,8 @@ class _DriverShiftsTabState extends State<DriverShiftsTab> {
       await _load();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('مقدرناش نقفل الشيفت')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('مقدرناش نقفل الشيفت')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -188,8 +188,8 @@ class _DriverShiftsTabState extends State<DriverShiftsTab> {
                       if (row['open_since'] != null) ...[
                         const SizedBox(height: 8),
                         Text('مفتوح من ${_when(row['open_since'])}',
-                            style: const TextStyle(
-                                fontSize: 11, color: kAmber)),
+                            style:
+                                const TextStyle(fontSize: 11, color: kAmber)),
                         const SizedBox(height: 6),
                         SoftButton(
                           label: 'اقفل الشيفت',
@@ -211,8 +211,7 @@ class _DriverShiftsTabState extends State<DriverShiftsTab> {
           Text(value,
               style: const TextStyle(
                   fontSize: 15, fontWeight: FontWeight.w900, color: kInk)),
-          Text(label,
-              style: const TextStyle(fontSize: 10.5, color: kMuted)),
+          Text(label, style: const TextStyle(fontSize: 10.5, color: kMuted)),
         ]),
       );
 }

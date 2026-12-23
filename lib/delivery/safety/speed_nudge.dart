@@ -120,8 +120,9 @@ class SpeedFix {
         lng: p.longitude,
         at: p.timestamp,
         speedKmh: p.speed.isFinite && p.speed >= 0 ? p.speed * 3.6 : null,
-        speedErrorMps:
-            p.speedAccuracy.isFinite && p.speedAccuracy > 0 ? p.speedAccuracy : null,
+        speedErrorMps: p.speedAccuracy.isFinite && p.speedAccuracy > 0
+            ? p.speedAccuracy
+            : null,
         accuracyM: p.accuracy.isFinite && p.accuracy >= 0 ? p.accuracy : null,
       );
 }
@@ -485,8 +486,8 @@ class SpeedNudge with WidgetsBindingObserver {
       _accel = userAccelerometerEventStream(
         samplingPeriod: const Duration(milliseconds: 500),
       ).listen((event) {
-        final magnitude =
-            math.sqrt(event.x * event.x + event.y * event.y + event.z * event.z);
+        final magnitude = math
+            .sqrt(event.x * event.x + event.y * event.y + event.z * event.z);
         core.addAccel(magnitude, DateTime.now());
       }, onError: (Object error) {
         debugPrint('Nudge accelerometer stopped: $error');
@@ -502,7 +503,8 @@ class SpeedNudge with WidgetsBindingObserver {
     HapticFeedback.lightImpact();
     // The card is the visual; this is the sound, on its own channel.
     unawaited(NotificationService.instance.showNudge(
-      title: event.kind == NudgeKind.hardBrake ? 'فرملت فجأة' : 'سرعتك كانت عالية',
+      title:
+          event.kind == NudgeKind.hardBrake ? 'فرملت فجأة' : 'سرعتك كانت عالية',
       body: event.kind == NudgeKind.hardBrake
           ? 'الطلب اللي معاك ممكن يتقلب، خد بالك'
           : 'لسلامتك وعشان تتجنب المخالفات، متعملهاش تاني',

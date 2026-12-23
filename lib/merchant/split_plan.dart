@@ -67,9 +67,8 @@ class SplitSettings {
       capacityGrams: capacity.isEmpty
           ? Map<String, int>.from(defaults.capacityGrams)
           : capacity,
-      defaultVehicle: defaultVehicle.isEmpty
-          ? defaults.defaultVehicle
-          : defaultVehicle,
+      defaultVehicle:
+          defaultVehicle.isEmpty ? defaults.defaultVehicle : defaultVehicle,
       minShareGrams: _asInt(raw['min_share_grams']) ?? defaults.minShareGrams,
       fallbackItemGrams:
           _asInt(raw['fallback_item_grams']) ?? defaults.fallbackItemGrams,
@@ -399,7 +398,8 @@ OrderSplit? splitFromPlan(
 /// Stamps the server's verdict onto the order's lines. When the plan carries
 /// no uncertainty field (an older deployment) the lines are returned untouched
 /// and the local calculation stays in charge.
-List<SplitLine> applyServerUncertainty(List<SplitLine> lines, OrderSplit? plan) {
+List<SplitLine> applyServerUncertainty(
+    List<SplitLine> lines, OrderSplit? plan) {
   if (plan == null || !plan.hasUncertaintyField) return lines;
   return [
     for (final line in lines)
@@ -419,9 +419,9 @@ List<SplitLoad> loadsFromRows(List<SplitLine> lines) {
     for (final entry in bySlot.entries)
       SplitLoad(
         slot: entry.key,
-        driverId: entry.value
-            .map((line) => line.driverId)
-            .firstWhere((id) => id != null && id.isNotEmpty, orElse: () => null),
+        driverId: entry.value.map((line) => line.driverId).firstWhere(
+            (id) => id != null && id.isNotEmpty,
+            orElse: () => null),
         lines: entry.value,
       ),
   ];
@@ -442,8 +442,7 @@ List<SplitLoad> normaliseLoads(List<SplitLoad> loads) {
       if (load.lines.isNotEmpty) load,
   ]..sort((a, b) => a.slot.compareTo(b.slot));
   return [
-    for (var i = 0; i < kept.length; i++)
-      kept[i].copyWith(slot: i + 1),
+    for (var i = 0; i < kept.length; i++) kept[i].copyWith(slot: i + 1),
   ];
 }
 
@@ -523,8 +522,7 @@ List<SplitLoad> removeLoad(List<SplitLoad> loads, int slot, {int? moveToSlot}) {
         driverId: host.driverId,
         lines: [
           ...host.lines,
-          for (final line in target.first.lines)
-            line.copyWith(slot: host.slot),
+          for (final line in target.first.lines) line.copyWith(slot: host.slot),
         ],
       );
     }

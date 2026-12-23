@@ -97,17 +97,15 @@ class _DoneState extends State<DeliveryDonePage> {
             Container(
               width: 116,
               height: 116,
-              decoration: const BoxDecoration(
-                  color: kMint, shape: BoxShape.circle),
+              decoration:
+                  const BoxDecoration(color: kMint, shape: BoxShape.circle),
               child: const Icon(Icons.check_rounded,
                   color: Colors.white, size: 62),
             ),
             const SizedBox(height: 18),
             const Text('التوصيلة خلصت',
                 style: TextStyle(
-                    color: kInk,
-                    fontSize: 23,
-                    fontWeight: FontWeight.w800)),
+                    color: kInk, fontSize: 23, fontWeight: FontWeight.w800)),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Text(job.code,
@@ -148,8 +146,8 @@ class _DoneState extends State<DeliveryDonePage> {
                       borderRadius: BorderRadius.circular(16)),
                 ),
                 child: const Text('تمام',
-                    style: TextStyle(
-                        fontSize: 17, fontWeight: FontWeight.w800)),
+                    style:
+                        TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
               ),
             ),
           ]),
@@ -164,9 +162,7 @@ class _DoneState extends State<DeliveryDonePage> {
           borderRadius: BorderRadius.circular(22),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x14101828),
-                blurRadius: 26,
-                offset: Offset(0, 12))
+                color: Color(0x14101828), blurRadius: 26, offset: Offset(0, 12))
           ],
         ),
         padding: const EdgeInsets.all(12),
@@ -214,20 +210,22 @@ class _DoneState extends State<DeliveryDonePage> {
           const SizedBox(height: 12),
           Row(children: [
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('التوصيلة اتقفلت',
-                    style: TextStyle(
-                        color: kMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
-                const SizedBox(height: 3),
-                Text(widget.job.code,
-                    style: const TextStyle(
-                        color: kInk,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: .5)),
-              ]),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('التوصيلة اتقفلت',
+                        style: TextStyle(
+                            color: kMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 3),
+                    Text(widget.job.code,
+                        style: const TextStyle(
+                            color: kInk,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .5)),
+                  ]),
             ),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               const Text('الكاش اللي اتحصل',
@@ -238,9 +236,7 @@ class _DoneState extends State<DeliveryDonePage> {
               const SizedBox(height: 3),
               Text(cash > 0 ? '${_money(cash)} ج.م' : 'مدفوع أونلاين',
                   style: const TextStyle(
-                      color: kInk,
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800)),
+                      color: kInk, fontSize: 19, fontWeight: FontWeight.w800)),
             ]),
           ]),
           const SizedBox(height: 4),

@@ -168,8 +168,9 @@ class _StoreMapPageState extends State<StoreMapPage> {
   Widget build(BuildContext context) {
     final store = MerchantState.instance.store;
     final pin = _pin;
-    final warning =
-        pin == null ? null : StorePoint.distanceWarning(pin.latitude, pin.longitude);
+    final warning = pin == null
+        ? null
+        : StorePoint.distanceWarning(pin.latitude, pin.longitude);
     final openAt = _openAt;
     // Opening on his own zones is worth saying: it explains why the map is
     // where it is, and that he still has to find the shop.

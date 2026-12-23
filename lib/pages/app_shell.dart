@@ -648,7 +648,7 @@ class _OfferBarMarker extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_left_rounded, size: 20, color: Colors.white),
+          Icon(forwardChevron(context), size: 20, color: Colors.white),
           const SizedBox(width: 6),
         ],
       ),
@@ -871,7 +871,9 @@ class _NavBar extends StatelessWidget {
                       ),
                       child: Center(
                         child: Text(
-                          state.cartCount > 9 ? tr('common.ninePlus') : trNum(state.cartCount),
+                          state.cartCount > 9
+                              ? tr('common.ninePlus')
+                              : trNum(state.cartCount),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 9,

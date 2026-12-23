@@ -183,4 +183,9 @@ String payMonthLabel(DateTime date) =>
 
 /// The rows of one month, in the order they should be drawn.
 List<PayEntry> filterPayEntries(List<PayEntry> entries, PayKind? kind) =>
-    kind == null ? entries : [for (final e in entries) if (e.kind == kind) e];
+    kind == null
+        ? entries
+        : [
+            for (final e in entries)
+              if (e.kind == kind) e
+          ];

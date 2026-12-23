@@ -57,8 +57,6 @@ class DeliveryAccountPage extends StatelessWidget {
   final VoidCallback? onTrips;
   final VoidCallback? onEarnings;
 
-
-
   /// His own name, from his own profile row when the app has it, and from the
   /// parameter when it does not (a render with fixtures).
   String get _ownName {
@@ -239,8 +237,7 @@ class DeliveryAccountPage extends StatelessWidget {
         child: Row(children: [
           if (hasPlate)
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                   border: Border.all(color: kLine, width: 1.4),
                   borderRadius: BorderRadius.circular(10)),
@@ -322,7 +319,11 @@ class DeliveryAccountPage extends StatelessWidget {
     } else if (days <= 30) {
       bg = const Color(0xFFFCF0DA);
       fg = const Color(0xFF8A5A12);
-      text = days == 1 ? 'فاضل يوم' : days == 2 ? 'فاضل يومين' : 'فاضل $days يوم';
+      text = days == 1
+          ? 'فاضل يوم'
+          : days == 2
+              ? 'فاضل يومين'
+              : 'فاضل $days يوم';
     } else {
       bg = const Color(0xFFDDF4E8);
       fg = const Color(0xFF0B6B4F);
@@ -331,11 +332,11 @@ class DeliveryAccountPage extends StatelessWidget {
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-          color: bg, borderRadius: BorderRadius.circular(20)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
       child: Text(text,
-          style: TextStyle(
-              color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
+          style:
+              TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
     );
   }
 
@@ -380,28 +381,30 @@ class DeliveryAccountPage extends StatelessWidget {
                 color: const Color(0xFFEAF1FF),
                 shape: const CircleBorder(),
                 child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onCallSupport,
-                    child: const SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: Icon(Icons.call_outlined, color: kBlue, size: 21)),
+                  customBorder: const CircleBorder(),
+                  onTap: onCallSupport,
+                  child: const SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(Icons.call_outlined, color: kBlue, size: 21)),
                 ),
               ),
               const Spacer(),
-              const Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('لو حصلت مشكلة',
-                      style: TextStyle(
-                          color: kInk,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w700)),
-                SizedBox(height: 2),
-                Text('كلم الدعم، متاح 24 ساعة',
-                      style: TextStyle(
-                          color: kMuted,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600)),
-              ]),
+              const Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('لو حصلت مشكلة',
+                        style: TextStyle(
+                            color: kInk,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700)),
+                    SizedBox(height: 2),
+                    Text('كلم الدعم، متاح 24 ساعة',
+                        style: TextStyle(
+                            color: kMuted,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600)),
+                  ]),
             ]),
           ),
         ],
@@ -420,19 +423,21 @@ class DeliveryAccountPage extends StatelessWidget {
             child: Row(children: [
               const Icon(Icons.folder_open_rounded, color: kBlue, size: 20),
               const Spacer(),
-              const Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text('مستنداتي',
-                    style: TextStyle(
-                        color: kInk,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800)),
-                SizedBox(height: 2),
-                Text('صورتك ورخصك والتأمين',
-                    style: TextStyle(
-                        color: kMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500)),
-              ]),
+              const Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('مستنداتي',
+                        style: TextStyle(
+                            color: kInk,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800)),
+                    SizedBox(height: 2),
+                    Text('صورتك ورخصك والتأمين',
+                        style: TextStyle(
+                            color: kMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500)),
+                  ]),
             ]),
           ),
         ]),

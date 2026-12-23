@@ -112,10 +112,14 @@ class RoadLimits {
   void _index(_Segment segment) {
     final index = _segments.length;
     _segments.add(segment);
-    final latFrom = _cell(segment.lat1 < segment.lat2 ? segment.lat1 : segment.lat2);
-    final latTo = _cell(segment.lat1 < segment.lat2 ? segment.lat2 : segment.lat1);
-    final lngFrom = _cell(segment.lng1 < segment.lng2 ? segment.lng1 : segment.lng2);
-    final lngTo = _cell(segment.lng1 < segment.lng2 ? segment.lng2 : segment.lng1);
+    final latFrom =
+        _cell(segment.lat1 < segment.lat2 ? segment.lat1 : segment.lat2);
+    final latTo =
+        _cell(segment.lat1 < segment.lat2 ? segment.lat2 : segment.lat1);
+    final lngFrom =
+        _cell(segment.lng1 < segment.lng2 ? segment.lng1 : segment.lng2);
+    final lngTo =
+        _cell(segment.lng1 < segment.lng2 ? segment.lng2 : segment.lng1);
     for (var latCell = latFrom; latCell <= latTo; latCell++) {
       for (var lngCell = lngFrom; lngCell <= lngTo; lngCell++) {
         _grid.putIfAbsent(_key(latCell, lngCell), () => <int>[]).add(index);

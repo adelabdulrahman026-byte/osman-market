@@ -6,10 +6,7 @@ import 'package:excel/excel.dart';
 import 'package:flutter/foundation.dart' hide Category;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show
-        FileOptions,
-        PostgresChangeEvent,
-        RealtimeChannel;
+    show FileOptions, PostgresChangeEvent, RealtimeChannel;
 
 import '../core/config.dart';
 import '../core/format.dart';
@@ -250,7 +247,8 @@ class MerchantState extends ChangeNotifier {
 
   /// Re-read only the orders — products and categories are left alone — and
   /// merge them in. Returns quietly when a sync is already running.
-  Future<void> refreshOrders({bool reportError = false, bool full = false}) async {
+  Future<void> refreshOrders(
+      {bool reportError = false, bool full = false}) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady || _ordersSyncInFlight) return;
     _ordersSyncInFlight = true;
@@ -340,8 +338,9 @@ class MerchantState extends ChangeNotifier {
         if (_ringingOrders.contains(order.id)) order,
     ];
     final codes = [for (final order in ringing) order.code];
-    final title =
-        ringing.length == 1 ? 'طلب جديد 🔔' : '${ringing.length} طلبات جديدة 🔔';
+    final title = ringing.length == 1
+        ? 'طلب جديد 🔔'
+        : '${ringing.length} طلبات جديدة 🔔';
     final body = ringing.length == 1
         ? 'طلب ${codes.first} — ${ringing.first.lines.length} صنف بانتظار التأكيد'
         : '${codes.join('، ')} — بانتظار التأكيد';
@@ -446,7 +445,9 @@ class MerchantState extends ChangeNotifier {
         if (batch.length < 300) break;
       }
       if (rows.isNotEmpty) {
-        categoryRaw = {for (final row in rows) row['id']?.toString() ?? '': row};
+        categoryRaw = {
+          for (final row in rows) row['id']?.toString() ?? '': row
+        };
         categories = [for (final row in rows) categoryFromRow(row)];
       }
     } else {
@@ -561,7 +562,10 @@ class MerchantState extends ChangeNotifier {
     } else {
       // Demo: the order lives in memory and in the saved category list.
       final byId = {for (final c in categories) c.id: c};
-      final ordered = [for (final id in ids) if (byId[id] != null) byId[id]!];
+      final ordered = [
+        for (final id in ids)
+          if (byId[id] != null) byId[id]!
+      ];
       if (table == 'categories' && ordered.isNotEmpty) {
         categories = [
           ...ordered,
@@ -596,7 +600,6 @@ class MerchantState extends ChangeNotifier {
     await refreshCategories();
     return null;
   }
-
 
   Future<bool> _hasRole(String role) async {
     final c = SupabaseService.instance.client;
@@ -984,8 +987,11 @@ class MerchantState extends ChangeNotifier {
     final client = supabase.client;
     if (!supabase.isReady || client == null) return 'السيرفر مش متصل';
     try {
-      final removed =
-          await client.from('product_reviews').delete().eq('id', id).select('id');
+      final removed = await client
+          .from('product_reviews')
+          .delete()
+          .eq('id', id)
+          .select('id');
       if ((removed as List).isEmpty) {
         return 'السيرفر رفض مسح التقييم — صلاحية المسح للتاجر لسه مش مفعّلة';
       }
@@ -1278,13 +1284,13 @@ class MerchantState extends ChangeNotifier {
       if (target < 0) return 'السطر مش موجود في الطلب';
       lines[target].actualQuantity = weight;
       lines[target].quantity = weight;
-      final subtotal = roundMoney(
-          lines.fold<double>(0, (sum, line) => sum + line.total));
+      final subtotal =
+          roundMoney(lines.fold<double>(0, (sum, line) => sum + line.total));
       orders[index] = order.copyWith(
         lines: lines,
         subtotal: subtotal,
-        total: roundMoney(subtotal + order.vatAdded + order.deliveryFee -
-            order.discount),
+        total: roundMoney(
+            subtotal + order.vatAdded + order.deliveryFee - order.discount),
       );
     }
     await refresh();

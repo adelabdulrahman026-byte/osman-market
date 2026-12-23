@@ -88,13 +88,15 @@ class DeliveryBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.viewPaddingOf(context).bottom),
       decoration: const BoxDecoration(
         color: Colors.white,
         border: Border(top: BorderSide(color: kLine)),
       ),
       child: Row(children: [
-        _tab(context, 'حساب', Icons.person_outline_rounded, DeliveryTab.account),
+        _tab(
+            context, 'حساب', Icons.person_outline_rounded, DeliveryTab.account),
         _tab(context, 'الأرباح', Icons.account_balance_wallet_outlined,
             DeliveryTab.earnings),
         _tab(context, 'التوصيلات', Icons.route_outlined, DeliveryTab.trips),
@@ -102,7 +104,8 @@ class DeliveryBottomBar extends StatelessWidget {
     );
   }
 
-  Widget _tab(BuildContext context, String label, IconData icon, DeliveryTab tab) {
+  Widget _tab(
+      BuildContext context, String label, IconData icon, DeliveryTab tab) {
     final active = tab == current;
     return Expanded(
       child: InkWell(

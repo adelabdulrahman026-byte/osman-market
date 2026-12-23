@@ -188,8 +188,7 @@ class _MerchantReorderPageState extends State<MerchantReorderPage> {
                           focusedBorder: InputBorder.none,
                           contentPadding: EdgeInsets.zero,
                           hintText: 'دوّر بالاسم',
-                          hintStyle:
-                              TextStyle(fontSize: 12.5, color: kMuted),
+                          hintStyle: TextStyle(fontSize: 12.5, color: kMuted),
                         ),
                       ),
                     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/legal_text.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
 
@@ -40,7 +41,7 @@ class LegalPage extends StatelessWidget {
                   final section = doc.sections[index];
                   final warn = section.warn;
                   final facts = section.facts
-                      ? businessFactsFor(0)
+                      ? businessFactsFor(LanguageController.instance.lang.index)
                       : const <MapEntry<String, String>>[];
                   return Container(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),

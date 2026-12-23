@@ -56,9 +56,8 @@ class MerchantSafetyEvent {
       };
 
   /// Short title for the row: what happened, on which order.
-  String get title => orderCode.isEmpty
-      ? triggerLabel
-      : 'طلب $orderCode — $triggerLabel';
+  String get title =>
+      orderCode.isEmpty ? triggerLabel : 'طلب $orderCode — $triggerLabel';
 }
 
 /// The market's side of driver safety: the rows the delivery app writes to

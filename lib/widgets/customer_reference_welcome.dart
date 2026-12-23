@@ -138,12 +138,12 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                                                     SizedBox(width: 14),
                                                     CircleAvatar(
                                                         radius: 15,
-                                                        backgroundColor:
-                                                            Colors.white,
+                                                        backgroundColor: Colors
+                                                            .white,
                                                         child: Icon(
-                                                            Icons
-                                                                .arrow_back_rounded,
-                                                            color: Color(
+                                                            continueArrow(
+                                                                context),
+                                                            color: const Color(
                                                                 0xFF0055BB),
                                                             size: 23))
                                                   ])))))),

@@ -287,7 +287,8 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
                           onTap: () => widget.onCallSupervisor(),
                         ),
                       ),
-                    if (service.supervisorPhone != null) const SizedBox(width: 8),
+                    if (service.supervisorPhone != null)
+                      const SizedBox(width: 8),
                     Expanded(
                       child: SoftButton(
                         label: 'حاول تاني',
@@ -367,7 +368,8 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
                       label: 'تعرضتُ لحادث، لكني بخير',
                       icon: Icons.health_and_safety_rounded,
                       color: kAmber,
-                      onTap: () => widget.onAnswer(SafetyAnswer.accidentButFine),
+                      onTap: () =>
+                          widget.onAnswer(SafetyAnswer.accidentButFine),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -376,7 +378,8 @@ class _SafetyCheckInSheetState extends State<SafetyCheckInSheet> {
                       label: 'لم يحدث شيء',
                       icon: Icons.check_circle_rounded,
                       color: kMint,
-                      onTap: () => widget.onAnswer(SafetyAnswer.nothingHappened),
+                      onTap: () =>
+                          widget.onAnswer(SafetyAnswer.nothingHappened),
                     ),
                   ),
                 ],

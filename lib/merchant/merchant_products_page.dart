@@ -116,7 +116,8 @@ class _ProductsPageState extends State<MerchantProductsPage> {
       return;
     }
     final price = double.tryParse(_price.text);
-    final stock = double.tryParse(normalizeDigits(_stock.text.trim()).replaceAll(',', '.'));
+    final stock = double.tryParse(
+        normalizeDigits(_stock.text.trim()).replaceAll(',', '.'));
     if (price == null ||
         !price.isFinite ||
         price <= 0 ||

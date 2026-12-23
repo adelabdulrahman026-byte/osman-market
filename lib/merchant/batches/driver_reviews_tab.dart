@@ -28,10 +28,10 @@ Map<String, dynamic> driverReviewParams({
 final _client = SupabaseService.instance;
 
 String _status(Object? status) => switch (status) {
-  'approved' => 'معتمد',
-  'rejected' => 'مرفوض',
-  _ => 'مستني المراجعة',
-};
+      'approved' => 'معتمد',
+      'rejected' => 'مرفوض',
+      _ => 'مستني المراجعة',
+    };
 
 String _name(Object? value) {
   final name = value?.toString().trim() ?? '';
@@ -68,54 +68,59 @@ class _DriverReviewsTabState extends State<DriverReviewsTab> {
   @override
   Widget build(
     BuildContext context,
-  ) => FutureBuilder<List<Map<String, dynamic>>>(
-    future: _drivers,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return Center(
-          child: TextButton(
-            onPressed: _reload,
-            child: const Text('مش قادرين نحمّل الحسابات. جرّب تاني.'),
-          ),
-        );
-      }
-      final rows = snapshot.data;
-      if (rows == null) return const Center(child: CircularProgressIndicator());
-      return RefreshIndicator(
-        onRefresh: () async {
-          _reload();
-          try {
-            await _drivers;
-          } catch (_) {}
-        },
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            if (rows.isEmpty) const ListTile(title: Text('مفيش حسابات كباتن.')),
-            for (final row in rows)
-              ListTile(
-                title: Text(_name(row['name'])),
-                subtitle: Text(
-                  row['suspended'] == true ? 'موقوف' : _status(row['status']),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  await Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => _DriverReviewPage(
-                        driverId: row['driver_id'] as String,
-                        loadReview: widget.loadReview,
-                      ),
-                    ),
-                  );
-                  if (mounted) _reload();
-                },
+  ) =>
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: _drivers,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: TextButton(
+                onPressed: _reload,
+                child: const Text('مش قادرين نحمّل الحسابات. جرّب تاني.'),
               ),
-          ],
-        ),
+            );
+          }
+          final rows = snapshot.data;
+          if (rows == null)
+            return const Center(child: CircularProgressIndicator());
+          return RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+              try {
+                await _drivers;
+              } catch (_) {}
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                if (rows.isEmpty)
+                  const ListTile(title: Text('مفيش حسابات كباتن.')),
+                for (final row in rows)
+                  ListTile(
+                    title: Text(_name(row['name'])),
+                    subtitle: Text(
+                      row['suspended'] == true
+                          ? 'موقوف'
+                          : _status(row['status']),
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => _DriverReviewPage(
+                            driverId: row['driver_id'] as String,
+                            loadReview: widget.loadReview,
+                          ),
+                        ),
+                      );
+                      if (mounted) _reload();
+                    },
+                  ),
+              ],
+            ),
+          );
+        },
       );
-    },
-  );
 }
 
 class _DriverReviewPage extends StatefulWidget {
@@ -148,12 +153,10 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
     try {
       final raw = widget.loadReview != null
           ? await widget.loadReview!(widget.driverId)
-          : await _client.client!
-                .rpc(
-                  'merchant_driver_account',
-                  params: {'p_driver_id': widget.driverId},
-                )
-                .timeout(const Duration(seconds: 15));
+          : await _client.client!.rpc(
+              'merchant_driver_account',
+              params: {'p_driver_id': widget.driverId},
+            ).timeout(const Duration(seconds: 15));
       if (!mounted) return;
       setState(() {
         _review = Map<String, dynamic>.from(raw as Map);
@@ -173,10 +176,12 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
   }
 
   Map<String, Map> get _papers => {
-    for (final row in (_review?['documents'] as List? ?? const []))
-      if (row is Map && row['kind'] is String && row['storage_path'] is String)
-        row['kind'] as String: row,
-  };
+        for (final row in (_review?['documents'] as List? ?? const []))
+          if (row is Map &&
+              row['kind'] is String &&
+              row['storage_path'] is String)
+            row['kind'] as String: row,
+      };
 
   int? get _version {
     final value = _review?['papers_version'];
@@ -282,9 +287,9 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
       final codes = [e.hint, e.code, e.message, '${e.details}'];
       await _showDecisionError(
         known.cast<String?>().firstWhere(
-          (code) => codes.any((value) => value?.contains(code!) == true),
-          orElse: () => null,
-        ),
+              (code) => codes.any((value) => value?.contains(code!) == true),
+              orElse: () => null,
+            ),
       );
     } catch (_) {
       await _showDecisionError(null);
@@ -324,101 +329,103 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _failed || review == null
-          ? Center(
-              child: TextButton(
-                onPressed: _load,
-                child: const Text('مش قادرين نقرأ الحساب. جرّب تاني.'),
-              ),
-            )
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text(
-                  _name(driver?['name']),
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                Text('الحساب: ${_status(driver?['status'])}'),
-                if (driver?['suspended'] == true)
-                  const Text('الكابتن موقوف عن الشغل.'),
-                Text('رقم الموبايل: ${_value(driver?['phone'])}'),
-                Text(
-                  'المركبة: ${switch (vehicle?['vehicle_type']) {
-                    'motorcycle' => 'موتوسيكل',
-                    'bicycle' => 'عجلة',
-                    'foot' => 'على رجليه',
-                    _ => 'مش مسجلة',
-                  }}',
-                ),
-                if (vehicle != null) ...[
-                  Text('الموديل: ${_value(vehicle['model'])}'),
-                  Text('اللوحة: ${_value(vehicle['plate_number'])}'),
-                  Text('رقم الشاسيه: ${_value(vehicle['chassis_number'])}'),
-                ],
-                Text(
-                  'انتهاء رخصة القيادة: ${_value(papers?['licence_expiry'])}',
-                ),
-                Text(
-                  'انتهاء رخصة الموتوسيكل: ${_value(papers?['moto_licence_expiry'])}',
-                ),
-                Text('انتهاء التأمين: ${_value(papers?['insurance_expiry'])}'),
-                if (driver?['status_reason'] != null)
-                  Text('سبب الرفض: ${driver?['status_reason']}'),
-                const Divider(),
-                for (final entry in _kinds.entries)
-                  ListTile(
-                    title: Text(entry.value),
-                    subtitle: Text(
-                      _checked.contains(entry.key)
-                          ? 'تمت المراجعة'
-                          : _papers.containsKey(entry.key)
-                          ? 'افتح الصورة وراجعها'
-                          : 'لسه ما اترفعتش',
+              ? Center(
+                  child: TextButton(
+                    onPressed: _load,
+                    child: const Text('مش قادرين نقرأ الحساب. جرّب تاني.'),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text(
+                      _name(driver?['name']),
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
-                    enabled:
-                        _papers.containsKey(entry.key) && !_busy && !_photoOpen,
-                    onTap:
-                        _papers.containsKey(entry.key) && !_busy && !_photoOpen
-                        ? () => _openPaper(
-                            entry.key,
-                            _papers[entry.key]!['storage_path'] as String,
-                          )
-                        : null,
-                  ),
-                if (_error != null)
-                  Text(
-                    _error!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                    Text('الحساب: ${_status(driver?['status'])}'),
+                    if (driver?['suspended'] == true)
+                      const Text('الكابتن موقوف عن الشغل.'),
+                    Text('رقم الموبايل: ${_value(driver?['phone'])}'),
+                    Text(
+                      'المركبة: ${switch (vehicle?['vehicle_type']) {
+                        'motorcycle' => 'موتوسيكل',
+                        'bicycle' => 'عجلة',
+                        'foot' => 'على رجليه',
+                        _ => 'مش مسجلة',
+                      }}',
                     ),
-                  ),
-                if (!_kinds.keys.every(_checked.contains))
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 8),
-                    child: Text('راجع الصور الأربع قبل ما تعتمد الحساب.'),
-                  ),
-                if (_busy || _photoOpen) const LinearProgressIndicator(),
-                FilledButton(
-                  onPressed:
-                      _busy ||
-                          _photoOpen ||
-                          _version == null ||
-                          !_kinds.keys.every(_checked.contains)
-                      ? null
-                      : () => _decide('approved'),
-                  child: const Text('اعتمد الحساب'),
+                    if (vehicle != null) ...[
+                      Text('الموديل: ${_value(vehicle['model'])}'),
+                      Text('اللوحة: ${_value(vehicle['plate_number'])}'),
+                      Text('رقم الشاسيه: ${_value(vehicle['chassis_number'])}'),
+                    ],
+                    Text(
+                      'انتهاء رخصة القيادة: ${_value(papers?['licence_expiry'])}',
+                    ),
+                    Text(
+                      'انتهاء رخصة الموتوسيكل: ${_value(papers?['moto_licence_expiry'])}',
+                    ),
+                    Text(
+                        'انتهاء التأمين: ${_value(papers?['insurance_expiry'])}'),
+                    if (driver?['status_reason'] != null)
+                      Text('سبب الرفض: ${driver?['status_reason']}'),
+                    const Divider(),
+                    for (final entry in _kinds.entries)
+                      ListTile(
+                        title: Text(entry.value),
+                        subtitle: Text(
+                          _checked.contains(entry.key)
+                              ? 'تمت المراجعة'
+                              : _papers.containsKey(entry.key)
+                                  ? 'افتح الصورة وراجعها'
+                                  : 'لسه ما اترفعتش',
+                        ),
+                        enabled: _papers.containsKey(entry.key) &&
+                            !_busy &&
+                            !_photoOpen,
+                        onTap: _papers.containsKey(entry.key) &&
+                                !_busy &&
+                                !_photoOpen
+                            ? () => _openPaper(
+                                  entry.key,
+                                  _papers[entry.key]!['storage_path'] as String,
+                                )
+                            : null,
+                      ),
+                    if (_error != null)
+                      Text(
+                        _error!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    if (!_kinds.keys.every(_checked.contains))
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 8),
+                        child: Text('راجع الصور الأربع قبل ما تعتمد الحساب.'),
+                      ),
+                    if (_busy || _photoOpen) const LinearProgressIndicator(),
+                    FilledButton(
+                      onPressed: _busy ||
+                              _photoOpen ||
+                              _version == null ||
+                              !_kinds.keys.every(_checked.contains)
+                          ? null
+                          : () => _decide('approved'),
+                      child: const Text('اعتمد الحساب'),
+                    ),
+                    OutlinedButton(
+                      onPressed: _busy || _photoOpen || _version == null
+                          ? null
+                          : () => _decide('rejected'),
+                      child: const Text('ارفض الحساب بسبب'),
+                    ),
+                    TextButton(
+                      onPressed: _busy || _photoOpen ? null : _load,
+                      child: const Text('حدّث البيانات'),
+                    ),
+                  ],
                 ),
-                OutlinedButton(
-                  onPressed: _busy || _photoOpen || _version == null
-                      ? null
-                      : () => _decide('rejected'),
-                  child: const Text('ارفض الحساب بسبب'),
-                ),
-                TextButton(
-                  onPressed: _busy || _photoOpen ? null : _load,
-                  child: const Text('حدّث البيانات'),
-                ),
-              ],
-            ),
     );
   }
 }
@@ -434,27 +441,28 @@ class _ReviewConfirmState extends State<_ReviewConfirm> {
   String _reason = '';
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.approve ? 'تأكيد اعتماد الحساب' : 'سبب رفض الحساب'),
-    content: widget.approve
-        ? const Text('بعد الاعتماد الكابتن يقدر يبدأ الشغل ويستلم طلبات.')
-        : TextField(
-            maxLength: 500,
-            maxLines: 3,
-            autofocus: true,
-            onChanged: (text) => setState(() => _reason = text.trim()),
-            decoration: const InputDecoration(hintText: 'السبب هيظهر للكابتن'),
+        title: Text(widget.approve ? 'تأكيد اعتماد الحساب' : 'سبب رفض الحساب'),
+        content: widget.approve
+            ? const Text('بعد الاعتماد الكابتن يقدر يبدأ الشغل ويستلم طلبات.')
+            : TextField(
+                maxLength: 500,
+                maxLines: 3,
+                autofocus: true,
+                onChanged: (text) => setState(() => _reason = text.trim()),
+                decoration:
+                    const InputDecoration(hintText: 'السبب هيظهر للكابتن'),
+              ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
           ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('إلغاء'),
-      ),
-      FilledButton(
-        onPressed: widget.approve || _reason.isNotEmpty
-            ? () => Navigator.pop(context, _reason)
-            : null,
-        child: Text(widget.approve ? 'تأكيد الاعتماد' : 'تأكيد الرفض'),
-      ),
-    ],
-  );
+          FilledButton(
+            onPressed: widget.approve || _reason.isNotEmpty
+                ? () => Navigator.pop(context, _reason)
+                : null,
+            child: Text(widget.approve ? 'تأكيد الاعتماد' : 'تأكيد الرفض'),
+          ),
+        ],
+      );
 }

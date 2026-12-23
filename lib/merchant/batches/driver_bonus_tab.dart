@@ -64,7 +64,8 @@ class _DriverBonusTabState extends State<DriverBonusTab> {
                 .map((e) => Map<String, dynamic>.from(e))
                 .toList()
             : [];
-        _report = reportRaw is Map ? Map<String, dynamic>.from(reportRaw) : null;
+        _report =
+            reportRaw is Map ? Map<String, dynamic>.from(reportRaw) : null;
       });
     } catch (_) {
       if (mounted) {
@@ -82,8 +83,8 @@ class _DriverBonusTabState extends State<DriverBonusTab> {
       await _load();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('مقدرناش نحفظ البونص')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('مقدرناش نحفظ البونص')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -294,8 +295,7 @@ class _DriverBonusTabState extends State<DriverBonusTab> {
                       Text(
                         '${(r['state'] as Map?)?['value'] ?? 0} من ${(r['state'] as Map?)?['target'] ?? 0}'
                         ' • ${r['reward_egp']} ج.م',
-                        style:
-                            const TextStyle(fontSize: 10.5, color: kMuted),
+                        style: const TextStyle(fontSize: 10.5, color: kMuted),
                       ),
                     ]),
               ),
@@ -327,8 +327,7 @@ class _BonusEditorState extends State<_BonusEditor> {
     _title = TextEditingController(text: r['title']?.toString() ?? '');
     _threshold =
         TextEditingController(text: r['threshold']?.toString() ?? '100');
-    _reward =
-        TextEditingController(text: r['reward_egp']?.toString() ?? '300');
+    _reward = TextEditingController(text: r['reward_egp']?.toString() ?? '300');
     _metric = r['metric']?.toString() ?? 'orders_count';
     _period = r['period']?.toString() ?? 'week';
     _active = r['active'] != false;
@@ -389,8 +388,8 @@ class _BonusEditorState extends State<_BonusEditor> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('الحد (${_bonusMetrics[_metric]?[1] ?? ''})',
-                              style: const TextStyle(
-                                  fontSize: 12, color: kMuted)),
+                              style:
+                                  const TextStyle(fontSize: 12, color: kMuted)),
                           TextField(
                             controller: _threshold,
                             keyboardType: const TextInputType.numberWithOptions(
@@ -408,8 +407,7 @@ class _BonusEditorState extends State<_BonusEditor> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text('المكافأة (ج.م)',
-                              style:
-                                  TextStyle(fontSize: 12, color: kMuted)),
+                              style: TextStyle(fontSize: 12, color: kMuted)),
                           TextField(
                             controller: _reward,
                             keyboardType: const TextInputType.numberWithOptions(

@@ -268,6 +268,7 @@ class NotificationService {
     required String title,
     required String body,
     String? payload,
+
     /// A push may name its own channel; otherwise this variant's channel wins.
     String? channelId,
     String? channelName,
@@ -337,8 +338,8 @@ class NotificationService {
           android: AndroidNotificationDetails(
             named?.id ?? _updatesChannel,
             named?.name ?? 'تحديثات عثمان ماركت',
-            channelDescription: named?.description ??
-                'تحديثات الطلبات والعروض والزون',
+            channelDescription:
+                named?.description ?? 'تحديثات الطلبات والعروض والزون',
             importance: named?.importance ?? Importance.max,
             priority: Priority.high,
             icon: '@mipmap/ic_launcher',
@@ -403,23 +404,25 @@ class NotificationService {
                       'order_confirmed'),
                 )
               : AndroidNotificationDetails(
-            _alertChannel,
-            'تنبيهات عثمان ماركت المهمة',
-            channelDescription: 'طلبات جديدة وأحداث دفع وتبديل — بصوت متكرر',
-            importance: Importance.max,
-            priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
-            color: const Color(0xFF1F5EFF),
-            sound: const RawResourceAndroidNotificationSound('order_alert'),
-            // Alarm stream: loud on the phone speaker and still audible when
-            // the ringer is on vibrate, which a shop taking orders needs.
-            audioAttributesUsage: AudioAttributesUsage.alarm,
-            enableVibration: true,
-            vibrationPattern: Int64List.fromList([0, 500, 180, 500]),
-            additionalFlags: Int32List.fromList([
-              4, // FLAG_INSISTENT — loop the sound until dismissed
-            ]),
-          ),
+                  _alertChannel,
+                  'تنبيهات عثمان ماركت المهمة',
+                  channelDescription:
+                      'طلبات جديدة وأحداث دفع وتبديل — بصوت متكرر',
+                  importance: Importance.max,
+                  priority: Priority.high,
+                  icon: '@mipmap/ic_launcher',
+                  color: const Color(0xFF1F5EFF),
+                  sound:
+                      const RawResourceAndroidNotificationSound('order_alert'),
+                  // Alarm stream: loud on the phone speaker and still audible when
+                  // the ringer is on vibrate, which a shop taking orders needs.
+                  audioAttributesUsage: AudioAttributesUsage.alarm,
+                  enableVibration: true,
+                  vibrationPattern: Int64List.fromList([0, 500, 180, 500]),
+                  additionalFlags: Int32List.fromList([
+                    4, // FLAG_INSISTENT — loop the sound until dismissed
+                  ]),
+                ),
           iOS: const DarwinNotificationDetails(
             presentAlert: true,
             presentBadge: true,

@@ -79,7 +79,7 @@ class _PhotoGalleryPageState extends State<PhotoGalleryPage> {
               child: Row(
                 children: [
                   CircleIconButton(
-                    icon: Icons.arrow_forward_rounded,
+                    icon: backArrow(context),
                     size: 38,
                     onTap: () => Navigator.of(context).maybePop(),
                   ),

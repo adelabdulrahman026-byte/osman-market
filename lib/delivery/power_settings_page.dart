@@ -99,12 +99,16 @@ class _PowerSettingsPageState extends State<PowerSettingsPage> {
   /// The steps for this phone, or null when we do not know them for certain.
   /// Null means the screen says so rather than inventing a menu that is not there.
   String? _stepsFor(String brand) {
-    if (brand.contains('xiaomi') || brand.contains('redmi') || brand.contains('poco')) {
+    if (brand.contains('xiaomi') ||
+        brand.contains('redmi') ||
+        brand.contains('poco')) {
       return '١. الإعدادات ← التطبيقات ← إدارة التطبيقات ← عثمان ماركت.\n'
           '٢. فعّل «التشغيل التلقائي».\n'
           '٣. من «توفير البطارية» اختار «بدون قيود».';
     }
-    if (brand.contains('oppo') || brand.contains('realme') || brand.contains('oneplus')) {
+    if (brand.contains('oppo') ||
+        brand.contains('realme') ||
+        brand.contains('oneplus')) {
       return '١. الإعدادات ← التطبيقات ← عثمان ماركت.\n'
           '٢. فعّل «التشغيل التلقائي» (Auto launch).\n'
           '٣. فعّل «النشاط في الخلفية» (Background activity).';
@@ -137,7 +141,9 @@ class _PowerSettingsPageState extends State<PowerSettingsPage> {
         foregroundColor: Colors.white,
         title: const Text('استمرار المشاركة في الخلفية',
             style: TextStyle(
-                fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white)),
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: Colors.white)),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -164,7 +170,9 @@ class _PowerSettingsPageState extends State<PowerSettingsPage> {
               children: [
                 const Text('حالة المشاركة دلوقتي',
                     style: TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w900, color: kInk)),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: kInk)),
                 const SizedBox(height: 10),
                 _statusRow('الموقع مفتوح على الموبايل', _gps),
                 _statusRow('إشعار «توصيل نشط» مسموح', _notifications),
@@ -188,7 +196,8 @@ class _PowerSettingsPageState extends State<PowerSettingsPage> {
                       'إحنا مش متأكدين من المسار بالظبط على الموبايل ده، ومش هنألف '
                           'خطوات مش موجودة. جرّب: الإعدادات ← التطبيقات ← عثمان ماركت، '
                           'وفعّل أي حاجة اسمها «تشغيل تلقائي» أو «بدون قيود على البطارية».',
-                  style: const TextStyle(fontSize: 12.5, height: 1.7, color: kInk),
+                  style:
+                      const TextStyle(fontSize: 12.5, height: 1.7, color: kInk),
                 ),
                 const SizedBox(height: 12),
                 PrimaryButton(

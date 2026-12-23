@@ -97,40 +97,40 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
   final textTheme = base.textTheme
       .apply(bodyColor: kInk, displayColor: kInk)
       .copyWith(
-          displaySmall: const TextStyle(
-            fontSize: 30,
-            fontWeight: FontWeight.w900,
-            height: 1.2,
-            letterSpacing: -.5,
-          ),
-          headlineMedium: const TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w900,
-            height: 1.2,
-            letterSpacing: -.4,
-          ),
-          headlineSmall: const TextStyle(
-            fontSize: 21,
-            fontWeight: FontWeight.w900,
-            height: 1.25,
-          ),
-          titleLarge: const TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
-            height: 1.3,
-          ),
-          titleMedium: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            height: 1.35,
-          ),
-          bodyMedium: const TextStyle(fontSize: 13.5, height: 1.55),
-          bodySmall: const TextStyle(fontSize: 11.5, color: kMuted),
-          labelLarge: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-          ),
-        )
+        displaySmall: const TextStyle(
+          fontSize: 30,
+          fontWeight: FontWeight.w900,
+          height: 1.2,
+          letterSpacing: -.5,
+        ),
+        headlineMedium: const TextStyle(
+          fontSize: 25,
+          fontWeight: FontWeight.w900,
+          height: 1.2,
+          letterSpacing: -.4,
+        ),
+        headlineSmall: const TextStyle(
+          fontSize: 21,
+          fontWeight: FontWeight.w900,
+          height: 1.25,
+        ),
+        titleLarge: const TextStyle(
+          fontSize: 18,
+          fontWeight: FontWeight.w900,
+          height: 1.3,
+        ),
+        titleMedium: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+          height: 1.35,
+        ),
+        bodyMedium: const TextStyle(fontSize: 13.5, height: 1.55),
+        bodySmall: const TextStyle(fontSize: 11.5, color: kMuted),
+        labelLarge: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+        ),
+      )
       .apply(fontFamily: 'Tajawal')
       // copyWith above installs plain TextStyles with no colour, which threw
       // away the colours the first apply set. Without this second pass the
@@ -201,8 +201,8 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: kBlue,
-        textStyle: const TextStyle(
-            fontFamily: 'Tajawal', fontWeight: FontWeight.w800),
+        textStyle:
+            const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800),
       ),
     ),
     snackBarTheme: SnackBarThemeData(

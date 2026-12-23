@@ -239,7 +239,8 @@ class DriverSafetyMonitor {
   /// Seconds left to answer, or null when no check-in is waiting.
   int? get answerSecondsLeft {
     final asked = _askedAt;
-    if (_stage != SafetyStage.asking || asked == null || _now == null) return null;
+    if (_stage != SafetyStage.asking || asked == null || _now == null)
+      return null;
     final left = config.answerWindow - _now!.difference(asked);
     return left.isNegative ? 0 : left.inSeconds;
   }
@@ -319,7 +320,8 @@ class DriverSafetyMonitor {
     _updateNearDestination(fix);
     if (!_armed) {
       final from = _dispatchFix!;
-      if (_distance(fix.lat, fix.lng, from.lat, from.lng) >= config.armAfterMeters) {
+      if (_distance(fix.lat, fix.lng, from.lat, from.lng) >=
+          config.armAfterMeters) {
         _armed = true;
         _stillSince = fix.at;
         _pathStart = fix;
@@ -333,9 +335,8 @@ class DriverSafetyMonitor {
       _pathMeters += _distance(previous.lat, previous.lng, fix.lat, fix.lng);
     }
     final start = _pathStart;
-    final net = start == null
-        ? 0.0
-        : _distance(start.lat, start.lng, fix.lat, fix.lng);
+    final net =
+        start == null ? 0.0 : _distance(start.lat, start.lng, fix.lat, fix.lng);
     if (start == null ||
         net > config.progressNetMeters ||
         _pathMeters > config.progressPathMeters) {
@@ -477,12 +478,15 @@ class DriverSafetyMonitor {
     if (cooldown != null && at.isBefore(cooldown)) return false;
     final speed = _lastSpeedKmh;
     final speedAt = _lastSpeedAt;
-    if (speed != null && speedAt != null && at.difference(speedAt) <= config.speedFreshFor) {
+    if (speed != null &&
+        speedAt != null &&
+        at.difference(speedAt) <= config.speedFreshFor) {
       return speed >= config.impactMinSpeedKmh;
     }
     // No fresh GPS speed: accept recent sensor motion instead, but never the
     // spike we are looking at.
-    return motionBefore != null && at.difference(motionBefore) <= config.motionFreshFor;
+    return motionBefore != null &&
+        at.difference(motionBefore) <= config.motionFreshFor;
   }
 
   void _updateNearDestination(SafetyFix fix) {

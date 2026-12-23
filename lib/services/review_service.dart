@@ -60,7 +60,8 @@ class ReviewService {
   /// number itself is never sent to the reviews table.
   static String authorHash(String phone) {
     final digits = phone.replaceAll(RegExp(r'[^0-9]'), '');
-    final tail = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+    final tail =
+        digits.length > 10 ? digits.substring(digits.length - 10) : digits;
     return sha256.convert(utf8.encode('$_salt:$tail')).toString();
   }
 

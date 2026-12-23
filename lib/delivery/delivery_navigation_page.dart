@@ -89,8 +89,8 @@ class _NavigationState extends State<DeliveryNavigationPage> {
                 : MapLibreMap(
                     styleString: _style!,
                     initialCameraPosition: CameraPosition(
-                        target: LatLng(widget.destination.lat,
-                            widget.destination.lng),
+                        target: LatLng(
+                            widget.destination.lat, widget.destination.lng),
                         zoom: 16),
                     minMaxZoomPreference: const MinMaxZoomPreference(4, 19),
                     compassEnabled: false,

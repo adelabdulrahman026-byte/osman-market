@@ -72,7 +72,8 @@ class ComplaintTicket {
         'sent': sent,
       };
 
-  factory ComplaintTicket.fromJson(Map<String, dynamic> json) => ComplaintTicket(
+  factory ComplaintTicket.fromJson(Map<String, dynamic> json) =>
+      ComplaintTicket(
         id: json['id']?.toString() ?? '',
         kind: json['kind']?.toString() ?? 'general',
         reason: json['reason']?.toString() ?? '',
@@ -114,8 +115,8 @@ class SupportService {
           .map(SupportMessage.fromJson));
     _tickets
       ..clear()
-      ..addAll(
-          _decode(StorageService.read(_kTickets)).map(ComplaintTicket.fromJson));
+      ..addAll(_decode(StorageService.read(_kTickets))
+          .map(ComplaintTicket.fromJson));
   }
 
   List<Map<String, dynamic>> _decode(String? raw) {
@@ -123,7 +124,10 @@ class SupportService {
     try {
       final data = jsonDecode(raw);
       if (data is List) {
-        return data.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+        return data
+            .whereType<Map>()
+            .map((e) => e.cast<String, dynamic>())
+            .toList();
       }
     } catch (_) {}
     return const [];

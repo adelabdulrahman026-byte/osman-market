@@ -55,9 +55,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         backgroundColor: kBg,
         appBar: AppBar(
           leading: Padding(
-            padding: const EdgeInsets.only(right: 10),
+            padding: const EdgeInsetsDirectional.only(start: 10),
             child: CircleIconButton(
-              icon: Icons.arrow_forward_rounded,
+              icon: backArrow(context),
               size: 40,
               onTap: () => Navigator.of(context).maybePop(),
             ),
@@ -331,7 +331,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           Row(
             children: [
               CircleIconButton(
-                icon: Icons.arrow_forward_rounded,
+                icon: backArrow(context),
                 background: Colors.white.withValues(alpha: .14),
                 foreground: Colors.white,
                 shadow: false,

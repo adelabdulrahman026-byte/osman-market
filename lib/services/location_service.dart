@@ -39,7 +39,6 @@ class LocationService {
 
   static final LocationService instance = LocationService._();
 
-
   String? _placeCache;
   GeoPoint? _placeFor;
 

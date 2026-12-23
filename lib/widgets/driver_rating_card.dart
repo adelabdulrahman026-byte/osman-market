@@ -123,7 +123,8 @@ class _DriverRatingState extends State<DriverRatingCard> {
                       children: [
                         for (var i = 1; i <= 5; i++)
                           IconButton(
-                              tooltip: tr('rate.starOf', vars: {'i': trNum(i), 'n': trNum(5)}),
+                              tooltip: tr('rate.starOf',
+                                  vars: {'i': trNum(i), 'n': trNum(5)}),
                               onPressed: _saved || _busy
                                   ? null
                                   : () => setState(() => _stars = i),

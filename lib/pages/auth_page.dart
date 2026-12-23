@@ -216,9 +216,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 position: Tween(begin: const Offset(0, .06), end: Offset.zero)
                     .animate(
                         CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
-                child: Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: CustomerAccountDialog(reset: reset))))));
+                child: CustomerAccountDialog(reset: reset)))));
     if (!mounted || phone == null) return;
     setState(() {
       _phone.text = phone;
@@ -289,7 +287,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         children: [
           if (_step > 0)
             CircleIconButton(
-              icon: Icons.arrow_forward_rounded,
+              icon: backArrow(context),
               size: 38,
               background: Colors.white.withValues(alpha: .14),
               foreground: Colors.white,

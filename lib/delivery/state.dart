@@ -259,7 +259,8 @@ class OrderSplit {
   }
 }
 
-class DeliveryLine {  DeliveryLine({
+class DeliveryLine {
+  DeliveryLine({
     this.imageUrl = '',
     required this.id,
     required this.name,
@@ -339,6 +340,7 @@ class DeliveryState extends ChangeNotifier {
 
   /// The offer waiting for an answer, if any. One at a time.
   DriverOffer? offer;
+
   /// Today's earnings as the server reports them: the captain's own day, and
   /// the three cash states the branch can put a collection in. Zero until the
   /// first refresh answers, and the day the numbers belong to is kept so a
@@ -390,7 +392,8 @@ class DeliveryState extends ChangeNotifier {
       if (raw is! Map) throw StateError('Missing work status');
       workApprovalMessage = approvalMessageFor(raw);
       final shift = replies[1];
-      if (shift is! Map || shift['on_shift'] is! bool) throw StateError('Missing shift status');
+      if (shift is! Map || shift['on_shift'] is! bool)
+        throw StateError('Missing shift status');
       _serverOnShift = shift['on_shift'] == true;
       isOnline = workApprovalMessage == null && _serverOnShift == true;
     } catch (_) {
@@ -420,7 +423,8 @@ class DeliveryState extends ChangeNotifier {
       }
       final client = SupabaseService.instance.client;
       if (client == null) return 'السيرفر مش متصل';
-      await client.rpc(value ? 'driver_shift_start' : 'driver_shift_end')
+      await client
+          .rpc(value ? 'driver_shift_start' : 'driver_shift_end')
           .timeout(const Duration(seconds: 12));
       await _refreshWorkStatus();
       if (_serverOnShift != value || (value && !isOnline)) {
@@ -464,7 +468,6 @@ class DeliveryState extends ChangeNotifier {
     _pollTimer?.cancel();
     _pollTimer = null;
   }
-
 
   Future<bool> _hasRole(String role) async {
     final c = SupabaseService.instance.client;
@@ -579,7 +582,8 @@ class DeliveryState extends ChangeNotifier {
     ];
     // The offered order comes next to `mine`, never inside it: it is not his
     // until he accepts it, and a row in that list would draw it as his.
-    final offeredRow = workApprovalMessage == null ? result['offer_order'] : null;
+    final offeredRow =
+        workApprovalMessage == null ? result['offer_order'] : null;
     offeredJob = offeredRow is Map
         ? DeliveryJob.fromRow(Map<String, dynamic>.from(offeredRow))
         : null;
@@ -717,8 +721,7 @@ class DeliveryState extends ChangeNotifier {
       return DriverOffer(
         id: row['id'] as String,
         orderId: orderId,
-        expiresAt:
-            DateTime.parse(row['expires_at'] as String).toLocal(),
+        expiresAt: DateTime.parse(row['expires_at'] as String).toLocal(),
         job: job,
       );
     } catch (_) {
@@ -944,13 +947,16 @@ class DeliveryState extends ChangeNotifier {
   /// screen or an old build.
   static String claimRefusal(String? raw) {
     final text = (raw ?? '').toLowerCase();
-    if (text.contains('driver_account_unapproved') || text.contains('مش معتمد')) {
+    if (text.contains('driver_account_unapproved') ||
+        text.contains('مش معتمد')) {
       return driverPendingApprovalMessage;
     }
     if (text.contains('offer') || text.contains('معروض')) {
       return 'الطلب ده مش معروض عليك. الطلبات بتيجي لك كعرض في الكارت، وتقبله أو ترفضه.';
     }
-    if (text.contains('driver') || text.contains('already') || text.contains('claimed')) {
+    if (text.contains('driver') ||
+        text.contains('already') ||
+        text.contains('claimed')) {
       return 'الطلب اتاخد من كابتن تاني قبل كده. حدّث القايمة.';
     }
     return 'مقدرناش نستلم الطلب. حدّث القايمة وجرّب تاني.';

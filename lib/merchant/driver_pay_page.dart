@@ -49,10 +49,10 @@ class _DriverPayViewState extends State<DriverPayView> {
   }
 
   Future<void> _editTier(DriverPayRule rule, {DriverPayTier? tier}) async {
-    final fromController =
-        TextEditingController(text: tier == null ? '' : '${tier.minOrderValue}');
-    final amountController = TextEditingController(
-        text: tier == null ? '' : _egp(tier.amountEgp));
+    final fromController = TextEditingController(
+        text: tier == null ? '' : '${tier.minOrderValue}');
+    final amountController =
+        TextEditingController(text: tier == null ? '' : _egp(tier.amountEgp));
     final result = await showDialog<Object>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -144,7 +144,9 @@ class _DriverPayViewState extends State<DriverPayView> {
 
   static String _egp(num value) {
     final rounded = value.roundToDouble();
-    return value == rounded ? rounded.toStringAsFixed(0) : value.toStringAsFixed(2);
+    return value == rounded
+        ? rounded.toStringAsFixed(0)
+        : value.toStringAsFixed(2);
   }
 
   @override
@@ -181,7 +183,8 @@ class _DriverPayViewState extends State<DriverPayView> {
                         value: rule.enabled,
                         onChanged: (value) => _save(
                           rule.copyWith(enabled: value),
-                          done: value ? 'أجر الكابتن مفعّل' : 'أجر الكابتن متوقف',
+                          done:
+                              value ? 'أجر الكابتن مفعّل' : 'أجر الكابتن متوقف',
                         ),
                       ),
                     ],
@@ -310,7 +313,8 @@ class _DriverPayViewState extends State<DriverPayView> {
                   const SizedBox(height: 10),
                   Text(
                     _splitExample(rule),
-                    style: const TextStyle(fontSize: 12, color: kInk, height: 1.6),
+                    style:
+                        const TextStyle(fontSize: 12, color: kInk, height: 1.6),
                   ),
                 ],
               ),

@@ -89,7 +89,9 @@ class DeliveryTripSheet extends StatelessWidget {
               child: Text('+ ${moreItems(rest)}',
                   textAlign: TextAlign.right,
                   style: const TextStyle(
-                      color: kMuted, fontSize: 13, fontWeight: FontWeight.w600)),
+                      color: kMuted,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600)),
             ),
           if (job.cashToCollect > 0) ...[
             const SizedBox(height: 14),
@@ -127,8 +129,8 @@ class DeliveryTripSheet extends StatelessWidget {
             Container(
                 width: 8,
                 height: 8,
-                decoration: const BoxDecoration(
-                    color: kMint, shape: BoxShape.circle)),
+                decoration:
+                    const BoxDecoration(color: kMint, shape: BoxShape.circle)),
             const SizedBox(width: 6),
             Text(statusLabel,
                 style: const TextStyle(
@@ -349,12 +351,13 @@ class TripRoutePill extends StatelessWidget {
       parts.add(const Padding(
         padding: EdgeInsets.symmetric(horizontal: 8),
         child: Text('•',
-            style: TextStyle(
-                color: Color(0xFFB9C2D2), fontSize: 16, height: 1)),
+            style:
+                TextStyle(color: Color(0xFFB9C2D2), fontSize: 16, height: 1)),
       ));
     }
     if (km != null) {
-      parts.add(Text(km == km!.roundToDouble()
+      parts.add(Text(
+          km == km!.roundToDouble()
               ? '${km!.toStringAsFixed(0)} كم'
               : '${km!.toStringAsFixed(1)} كم',
           style: const TextStyle(
@@ -536,8 +539,8 @@ class _ProblemChipsState extends State<_ProblemChips> {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, color: locked ? const Color(0xFFB9C2D2) : kMuted,
-                    size: 15),
+                Icon(icon,
+                    color: locked ? const Color(0xFFB9C2D2) : kMuted, size: 15),
                 const SizedBox(width: 5),
                 Text(label,
                     maxLines: 1,

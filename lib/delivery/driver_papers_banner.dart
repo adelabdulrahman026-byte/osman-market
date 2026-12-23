@@ -39,14 +39,11 @@ class DriverPapersBanner extends StatelessWidget {
     for (final p in papers) {
       final d = p.$2;
       if (d == null) continue;
-      final days =
-          DateTime(d.year, d.month, d.day).difference(start).inDays;
+      final days = DateTime(d.year, d.month, d.day).difference(start).inDays;
       if (days > _soonDays) continue;
       // An expired paper always outranks one that is about to expire, and
       // between two of the same kind the longer overdue one wins.
-      if (worst == null ||
-          days < worst.$2 ||
-          (days < 0 && worst.$2 >= 0)) {
+      if (worst == null || days < worst.$2 || (days < 0 && worst.$2 >= 0)) {
         worst = (p.$1, days);
       }
     }
@@ -60,9 +57,7 @@ class DriverPapersBanner extends StatelessWidget {
         : days == 0
             ? '$name بينتهي النهاردة'
             : '$name بينتهي كمان ${_ahead(days)}';
-    final sub = expired
-        ? 'متكملش شغل قبل ما تجدده'
-        : 'جدده قبل ما ينتهي';
+    final sub = expired ? 'متكملش شغل قبل ما تجدده' : 'جدده قبل ما ينتهي';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),

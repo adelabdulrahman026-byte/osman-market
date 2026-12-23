@@ -116,9 +116,7 @@ class DeliveryEarningsPage extends StatelessWidget {
           borderRadius: BorderRadius.circular(22),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x10101828),
-                blurRadius: 22,
-                offset: Offset(0, 10))
+                color: Color(0x10101828), blurRadius: 22, offset: Offset(0, 10))
           ],
         ),
         child: Column(children: [
@@ -156,7 +154,9 @@ class DeliveryEarningsPage extends StatelessWidget {
               else
                 Text('${_money(todayTotal)} ج.م',
                     style: const TextStyle(
-                        color: kInk, fontSize: 30, fontWeight: FontWeight.w800)),
+                        color: kInk,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800)),
             ]),
           ]),
           const SizedBox(height: 12),
@@ -176,7 +176,15 @@ class DeliveryEarningsPage extends StatelessWidget {
       );
 
   Widget _bars() {
-    const labels = ['الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد', 'الاتنين'];
+    const labels = [
+      'الثلاثاء',
+      'الأربعاء',
+      'الخميس',
+      'الجمعة',
+      'السبت',
+      'الأحد',
+      'الاتنين'
+    ];
     final values = bars.isEmpty ? List<double>.filled(7, 0) : bars;
     final top = values.fold<double>(1, (a, b) => b > a ? b : a);
     return Row(
@@ -189,9 +197,8 @@ class DeliveryEarningsPage extends StatelessWidget {
               Container(
                 height: 6 + 62 * (values[i] / top),
                 decoration: BoxDecoration(
-                  color: i == values.length - 1
-                      ? kBlue
-                      : const Color(0xFFD8E1F7),
+                  color:
+                      i == values.length - 1 ? kBlue : const Color(0xFFD8E1F7),
                   borderRadius: BorderRadius.circular(6),
                 ),
               ),
@@ -281,9 +288,7 @@ class DeliveryEarningsPage extends StatelessWidget {
                       : const Color(0xFFF7E3BE),
                   shape: BoxShape.circle),
               child: Icon(
-                  confirmed
-                      ? Icons.check_rounded
-                      : Icons.schedule_rounded,
+                  confirmed ? Icons.check_rounded : Icons.schedule_rounded,
                   size: 19,
                   color: confirmed
                       ? const Color(0xFF0B6B4F)
@@ -291,8 +296,7 @@ class DeliveryEarningsPage extends StatelessWidget {
             )
           else
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                   color: const Color(0xFF2A2110),
                   borderRadius: BorderRadius.circular(14)),
@@ -369,8 +373,8 @@ class DeliveryEarningsPage extends StatelessWidget {
                     borderRadius: BorderRadius.circular(15)),
               ),
               child: const Text('سلّمت الكاش للفرع',
-                  style: TextStyle(
-                      fontSize: 15.5, fontWeight: FontWeight.w800)),
+                  style:
+                      TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
             ),
           ),
         ],
@@ -390,9 +394,7 @@ class DeliveryEarningsPage extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text('الكل',
                   style: TextStyle(
-                      color: kBlue,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700)),
+                      color: kBlue, fontSize: 13, fontWeight: FontWeight.w700)),
               Icon(Icons.chevron_left_rounded, color: kBlue, size: 18),
             ]),
           ),
@@ -416,15 +418,13 @@ class DeliveryEarningsPage extends StatelessWidget {
           width: 32,
           height: 32,
           decoration: BoxDecoration(
-              color: waiting
-                  ? const Color(0xFFF7E3BE)
-                  : const Color(0xFFDDF4E8),
+              color:
+                  waiting ? const Color(0xFFF7E3BE) : const Color(0xFFDDF4E8),
               shape: BoxShape.circle),
           child: Icon(waiting ? Icons.schedule_rounded : Icons.check_rounded,
               size: 18,
-              color: waiting
-                  ? const Color(0xFF8A5A12)
-                  : const Color(0xFF0B6B4F)),
+              color:
+                  waiting ? const Color(0xFF8A5A12) : const Color(0xFF0B6B4F)),
         ),
         const SizedBox(width: 10),
         Text('${_money(s.amount)} ج.م',

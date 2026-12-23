@@ -94,8 +94,8 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(error ?? 'اتسحب العرض — الطلب رجع عادي ✅')));
+      ..showSnackBar(
+          SnackBar(content: Text(error ?? 'اتسحب العرض — الطلب رجع عادي ✅')));
   }
 
   /// Pick one or more catalog products as substitute offers for a line.
@@ -166,8 +166,8 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                       final visible = needle.isEmpty
                           ? products
                           : products
-                              .where((p) =>
-                                  p.name.toLowerCase().contains(needle))
+                              .where(
+                                  (p) => p.name.toLowerCase().contains(needle))
                               .toList(growable: false);
                       if (visible.isEmpty) {
                         return const Center(
@@ -179,42 +179,42 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                         );
                       }
                       return ListView.builder(
-                      itemCount: visible.length,
-                      itemBuilder: (_, i) {
-                        final product = visible[i];
-                        final on = picked.contains(product.id);
-                        return CheckboxListTile(
-                          value: on,
-                          dense: true,
-                          activeColor: kViolet,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(
-                            product.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                        itemCount: visible.length,
+                        itemBuilder: (_, i) {
+                          final product = visible[i];
+                          final on = picked.contains(product.id);
+                          return CheckboxListTile(
+                            value: on,
+                            dense: true,
+                            activeColor: kViolet,
+                            controlAffinity: ListTileControlAffinity.leading,
+                            title: Text(
+                              product.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ),
-                          subtitle: Text(
-                            '${egp(product.price)} • المخزون ${product.stock}'
-                            '${product.unit.isEmpty ? '' : ' • ${product.unit}'}',
-                            style: const TextStyle(fontSize: 10),
-                          ),
-                          secondary: Text(
-                            product.emoji,
-                            style: const TextStyle(fontSize: 20),
-                          ),
-                          onChanged: (v) => setSheet(() {
-                            if (v == true) {
-                              picked.add(product.id);
-                            } else {
-                              picked.remove(product.id);
-                            }
-                          }),
-                        );
-                      },
+                            subtitle: Text(
+                              '${egp(product.price)} • المخزون ${product.stock}'
+                              '${product.unit.isEmpty ? '' : ' • ${product.unit}'}',
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                            secondary: Text(
+                              product.emoji,
+                              style: const TextStyle(fontSize: 20),
+                            ),
+                            onChanged: (v) => setSheet(() {
+                              if (v == true) {
+                                picked.add(product.id);
+                              } else {
+                                picked.remove(product.id);
+                              }
+                            }),
+                          );
+                        },
                       );
                     }),
                   ),
@@ -288,6 +288,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
   }
 
   @override
+
   /// Money landed on an order that had already been cancelled: the market has
   /// to reconcile it or refund it, so it is said at the top of the order.
   Widget _reviewBanner(Order order) => Container(
@@ -323,8 +324,8 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
     return AnimatedBuilder(
       animation: MerchantState.instance,
       builder: (_, __) {
-        final order = MerchantState.instance.orderOrNull(widget.order.id) ??
-            widget.order;
+        final order =
+            MerchantState.instance.orderOrNull(widget.order.id) ?? widget.order;
         return Scaffold(
           backgroundColor: kBg,
           body: CustomScrollView(
@@ -424,7 +425,8 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
   /// recomputed by the server and shown here as soon as it answers.
   Future<void> _enterWeight(Order order, CartLine line) async {
     final controller = TextEditingController(
-      text: weightInputValue(line.wasWeighed ? line.actualQuantity! : line.wantedQuantity),
+      text: weightInputValue(
+          line.wasWeighed ? line.actualQuantity! : line.wantedQuantity),
     );
     final value = await showDialog<double>(
       context: context,
@@ -443,7 +445,8 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
             TextField(
               controller: controller,
               autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: 'الوزن الفعلي بالكيلو',
                 suffixText: 'كجم',

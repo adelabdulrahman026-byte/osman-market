@@ -382,7 +382,7 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
               GestureDetector(
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => LegalPage(doc: termsFor(LegalLang.ar)),
+                    builder: (_) => LegalPage(doc: termsFor(legalLang())),
                   ),
                 ),
                 child: Text(

@@ -54,6 +54,7 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
 
   /// True while the Excel export is running, so a double tap cannot start two.
   bool _exporting = false;
+
   /// On a phone: list on top, the tapped order underneath, instead of
   /// sending the merchant to a second screen.
   bool _splitPhone = true;
@@ -121,7 +122,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
     if (twoPane) {
       setState(() => _selectedId = order.id);
       return;
-    }    Navigator.push(
+    }
+    Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => MerchantOrderDetailPage(order: order)),
     );
@@ -198,8 +200,7 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                               ),
                     onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                            builder: (_) =>
-                                const MerchantNotificationsPage())),
+                            builder: (_) => const MerchantNotificationsPage())),
                   );
                 },
               ),
@@ -273,8 +274,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                             if (orders.isEmpty) {
                               return _listPane(state, orders, wide: false);
                             }
-                            final listWidth =
-                                (constraints.maxWidth * .34).clamp(120.0, 300.0);
+                            final listWidth = (constraints.maxWidth * .34)
+                                .clamp(120.0, 300.0);
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -425,9 +426,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                   ),
                   IconButton(
                     tooltip: 'أكتر',
-                    onPressed: value < 120
-                        ? () => setLocal(() => value += 5)
-                        : null,
+                    onPressed:
+                        value < 120 ? () => setLocal(() => value += 5) : null,
                     icon: const Icon(Icons.add_circle_outline),
                   ),
                 ],
@@ -458,8 +458,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(error ?? 'وقت التجهيز بقى $result دقيقة')));
+      ..showSnackBar(
+          SnackBar(content: Text(error ?? 'وقت التجهيز بقى $result دقيقة')));
   }
 
   Widget _closedBar() => Container(
@@ -478,8 +478,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
             ),
             TextButton(
               onPressed: _toggleStore,
-              child: const Text('افتح المتجر',
-                  style: TextStyle(fontSize: 11.5)),
+              child:
+                  const Text('افتح المتجر', style: TextStyle(fontSize: 11.5)),
             ),
           ],
         ),
@@ -502,16 +502,14 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                     ? 'صوت تنبيه ${state.ringingCount} طلبات شغال'
                     : 'صوت تنبيه طلب جديد شغال',
                 style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: kInk),
+                    fontSize: 11.5, fontWeight: FontWeight.w800, color: kInk),
               ),
             ),
             TextButton.icon(
               onPressed: () => unawaited(state.stopAlertSound()),
               icon: const Icon(Icons.volume_off_rounded, size: 16),
-              label: const Text('إيقاف الصوت',
-                  style: TextStyle(fontSize: 11.5)),
+              label:
+                  const Text('إيقاف الصوت', style: TextStyle(fontSize: 11.5)),
               style: TextButton.styleFrom(foregroundColor: kRose),
             ),
           ],
@@ -530,8 +528,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
         // The chips stay on every layout, including the phone split, where
         // the list pane is thin: they shrink instead of disappearing.
         Padding(
-          padding: EdgeInsets.fromLTRB(split ? 6 : 16, split ? 8 : 12,
-              split ? 6 : 16, 4),
+          padding: EdgeInsets.fromLTRB(
+              split ? 6 : 16, split ? 8 : 12, split ? 6 : 16, 4),
           child: Row(
             children: [
               Expanded(
@@ -542,20 +540,24 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                     ChoiceChip(
                       label: Text('كل الطلبات (${state.orders.length})'),
                       labelStyle: TextStyle(fontSize: split ? 10 : 14),
-                      visualDensity:
-                          split ? VisualDensity.compact : VisualDensity.standard,
+                      visualDensity: split
+                          ? VisualDensity.compact
+                          : VisualDensity.standard,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       selected: !_onlyActive,
-                      onSelected: (_) => setState(() => OrdersListFilter.onlyActive = false),
+                      onSelected: (_) =>
+                          setState(() => OrdersListFilter.onlyActive = false),
                     ),
                     ChoiceChip(
                       label: Text('الشغال ($live)'),
                       labelStyle: TextStyle(fontSize: split ? 10 : 14),
-                      visualDensity:
-                          split ? VisualDensity.compact : VisualDensity.standard,
+                      visualDensity: split
+                          ? VisualDensity.compact
+                          : VisualDensity.standard,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       selected: _onlyActive,
-                      onSelected: (_) => setState(() => OrdersListFilter.onlyActive = true),
+                      onSelected: (_) =>
+                          setState(() => OrdersListFilter.onlyActive = true),
                     ),
                   ],
                 ),
@@ -668,8 +670,7 @@ class _SplitTile extends StatelessWidget {
           color: kCard,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-              color: selected ? kBlue : kLine,
-              width: selected ? 1.6 : 1),
+              color: selected ? kBlue : kLine, width: selected ? 1.6 : 1),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -783,9 +784,7 @@ class _StorePill extends StatelessWidget {
               Text(
                 open ? 'مفتوح' : 'مقفول',
                 style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
-                    color: color),
+                    fontSize: 10.5, fontWeight: FontWeight.w900, color: color),
               ),
             ]),
           ),
@@ -951,9 +950,7 @@ class _PrepClockBand extends StatelessWidget {
                   late ? 'متأخر $clock' : 'باقي $clock',
                   maxLines: 1,
                   style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: color),
+                      fontSize: 14, fontWeight: FontWeight.w900, color: color),
                 ),
               ],
             ),
@@ -986,8 +983,7 @@ class _OrderCard extends StatelessWidget {
           color: kCard,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-              color: selected ? kBlue : kLine,
-              width: selected ? 1.6 : 1),
+              color: selected ? kBlue : kLine, width: selected ? 1.6 : 1),
           boxShadow: kShadowSoft,
         ),
         child: Column(
@@ -1005,8 +1001,7 @@ class _OrderCard extends StatelessWidget {
                   ),
                 ),
                 StatusChip(
-                    label: order.status.label,
-                    color: isNew ? kRose : kBlue),
+                    label: order.status.label, color: isNew ? kRose : kBlue),
               ],
             ),
             const SizedBox(height: 8),
@@ -1034,8 +1029,7 @@ class _OrderCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.location_on_outlined,
-                    size: 15, color: kMuted),
+                const Icon(Icons.location_on_outlined, size: 15, color: kMuted),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
@@ -1150,7 +1144,8 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('الباركود ($scanned) مش مطابق لـ ${line.product.name}'),
+            content:
+                Text('الباركود ($scanned) مش مطابق لـ ${line.product.name}'),
           ),
         );
     }
@@ -1178,7 +1173,8 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('رفض الطلب؟'),
-        content: const Text('هتتلغي الأوردر ويتحرر أي مبلغ محجوز حسب حالة الدفع.'),
+        content:
+            const Text('هتتلغي الأوردر ويتحرر أي مبلغ محجوز حسب حالة الدفع.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
@@ -1247,15 +1243,12 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: kInk)),
+                      fontSize: 16, fontWeight: FontWeight.w900, color: kInk)),
               const SizedBox(height: 6),
               Row(
                 children: [
                   StatusChip(
-                      label: order.status.label,
-                      color: isNew ? kRose : kBlue),
+                      label: order.status.label, color: isNew ? kRose : kBlue),
                   const SizedBox(width: 8),
                   Text(clockTime(order.createdAt),
                       style: const TextStyle(fontSize: 11, color: kMuted)),
@@ -1272,8 +1265,7 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                             color: kInk)),
                   ),
                   StatusChip(
-                      label: order.status.label,
-                      color: isNew ? kRose : kBlue),
+                      label: order.status.label, color: isNew ? kRose : kBlue),
                   const SizedBox(width: 8),
                   Text(clockTime(order.createdAt),
                       style: const TextStyle(fontSize: 11, color: kMuted)),
@@ -1342,9 +1334,7 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
         children: [
           const Text('تفاصيل العميل',
               style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: kMuted)),
+                  fontSize: 12, fontWeight: FontWeight.w900, color: kMuted)),
           const SizedBox(height: 10),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1376,8 +1366,8 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                       )
                     else
                       Text(order.customerDisplayPhone,
-                          style: const TextStyle(
-                              fontSize: 11.5, color: kMuted)),
+                          style:
+                              const TextStyle(fontSize: 11.5, color: kMuted)),
                   ],
                 ),
               ),
@@ -1385,8 +1375,10 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
           ),
           const SizedBox(height: 4),
           Text('العنوان: ${order.address.fullDetails}', style: style),
-          Text('المنطقة: ${order.address.zoneName} • '
-              'التوصيل خلال ${order.etaMinutes} دقيقة', style: style),
+          Text(
+              'المنطقة: ${order.address.zoneName} • '
+              'التوصيل خلال ${order.etaMinutes} دقيقة',
+              style: style),
           if (order.note.trim().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -1471,8 +1463,8 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                     ),
                     if (line.substituteName.isNotEmpty)
                       Text('بديل: ${line.substituteName}',
-                          style: const TextStyle(
-                              fontSize: 10.5, color: kAmber)),
+                          style:
+                              const TextStyle(fontSize: 10.5, color: kAmber)),
                   ],
                 );
                 final trailing = <Widget>[
@@ -1534,15 +1526,13 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
               Text(label,
                   style: TextStyle(
                       fontSize: strong ? 13 : 11.5,
-                      fontWeight:
-                          strong ? FontWeight.w900 : FontWeight.w500,
+                      fontWeight: strong ? FontWeight.w900 : FontWeight.w500,
                       color: strong ? kInk : kMuted)),
               const Spacer(),
               Text(value,
                   style: TextStyle(
                       fontSize: strong ? 15 : 11.5,
-                      fontWeight:
-                          strong ? FontWeight.w900 : FontWeight.w600,
+                      fontWeight: strong ? FontWeight.w900 : FontWeight.w600,
                       color: strong ? kBlue : kInkSoft)),
             ],
           ),

@@ -74,7 +74,8 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
       loading = true;
       error = null;
     });
-    final data = await SupabaseService.instance.invoke('merchant/staff-list', {});
+    final data =
+        await SupabaseService.instance.invoke('merchant/staff-list', {});
     if (!mounted) return;
     setState(() {
       loading = false;
@@ -97,9 +98,8 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(ok
-            ? done
-            : (data?['error'] ?? 'مقدرناش ننفّذ الطلب').toString()),
+        content: Text(
+            ok ? done : (data?['error'] ?? 'مقدرناش ننفّذ الطلب').toString()),
       ));
     if (ok) await _load();
   }
@@ -123,7 +123,9 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
                 children: [
                   const Text('إضافة موظف',
                       style: TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w900, color: kInk)),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w900,
+                          color: kInk)),
                   const SizedBox(height: 4),
                   const Text(
                     'الموظف يعمل حساب في التطبيق الأول بنفس الرقم، وبعدها تضيفه هنا.',
@@ -155,15 +157,17 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
                   const SizedBox(height: 12),
                   const Text('الصلاحيات',
                       style: TextStyle(
-                          fontSize: 12, fontWeight: FontWeight.w900, color: kInk)),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: kInk)),
                   for (final perm in staffPermissions)
                     CheckboxListTile(
                       value: picked.contains(perm.$1),
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(perm.$2,
-                          style: const TextStyle(fontSize: 12)),
+                      title:
+                          Text(perm.$2, style: const TextStyle(fontSize: 12)),
                       onChanged: (v) => setSheet(() {
                         if (v == true) {
                           picked.add(perm.$1);
@@ -230,15 +234,16 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
                 const SizedBox(height: 12),
                 const Text('الصلاحيات',
                     style: TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w900, color: kInk)),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: kInk)),
                 for (final perm in staffPermissions)
                   CheckboxListTile(
                     value: picked[perm.$1] == true,
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
-                    title:
-                        Text(perm.$2, style: const TextStyle(fontSize: 12)),
+                    title: Text(perm.$2, style: const TextStyle(fontSize: 12)),
                     onChanged: (v) => setSheet(() {
                       picked[perm.$1] = v == true;
                     }),
@@ -387,7 +392,10 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
                                             color: kInk),
                                       ),
                                       Text(
-                                        '${member.phone} • ${staffRoles.firstWhere((r) => r.$1 == member.role, orElse: () => ('', member.role)).$2}',
+                                        '${member.phone} • ${staffRoles.firstWhere((r) => r.$1 == member.role, orElse: () => (
+                                              '',
+                                              member.role
+                                            )).$2}',
                                         style: const TextStyle(
                                             fontSize: 10, color: kMuted),
                                       ),

@@ -139,8 +139,8 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
       );
 
   /// Floating pill nav matching the customer app's bottom bar.
-  Widget _navBar(List<(IconData, IconData, String, String, Widget)> tabs,
-          int index) =>
+  Widget _navBar(
+          List<(IconData, IconData, String, String, Widget)> tabs, int index) =>
       SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 6),
@@ -421,7 +421,8 @@ class _MerchantStatsState extends State<MerchantStats> {
           );
         },
       );
-  Widget _demandGroup(String title, List<(String, double)> items, String rule) =>
+  Widget _demandGroup(
+          String title, List<(String, double)> items, String rule) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(title,
             style: const TextStyle(
@@ -548,8 +549,7 @@ class _AreasCardState extends State<_AreasCard> {
       final zone = order.zoneName.trim();
       if (zone.isEmpty) continue;
       final old = byZone[zone];
-      byZone[zone] =
-          ((old?.$1 ?? 0) + 1, (old?.$2 ?? 0) + order.total);
+      byZone[zone] = ((old?.$1 ?? 0) + 1, (old?.$2 ?? 0) + order.total);
     }
     final ranked = byZone.entries.toList()
       ..sort((a, b) => b.value.$1.compareTo(a.value.$1));
@@ -568,7 +568,8 @@ class _AreasCardState extends State<_AreasCard> {
                 name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
               ),
             ),
             Text('${value.$1} طلب',
@@ -648,7 +649,9 @@ class _AreasCardState extends State<_AreasCard> {
                 ),
                 Text('${zone['votes']} صوت',
                     style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w900, color: kRose)),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: kRose)),
               ]),
             ),
       ]),

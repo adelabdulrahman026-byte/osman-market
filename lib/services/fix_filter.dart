@@ -89,8 +89,8 @@ class FixFilter {
     // Weight the new point by how far it is, and by how coarse the fix says it
     // is: a 3 m wobble is mostly noise, an 80 m step is a real move and is
     // taken whole.
-    final alpha = (step / math.max(5, 2 * math.max(fix.accuracyM, 1)))
-        .clamp(0.25, 1.0);
+    final alpha =
+        (step / math.max(5, 2 * math.max(fix.accuracyM, 1))).clamp(0.25, 1.0);
     final lat = last.lat + (fix.lat - last.lat) * alpha;
     final lng = last.lng + (fix.lng - last.lng) * alpha;
     return _last = FilteredFix(

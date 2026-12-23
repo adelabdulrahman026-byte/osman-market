@@ -149,7 +149,8 @@ class DriverScore {
 }
 
 class DriverScoreCard extends StatelessWidget {
-  const DriverScoreCard({super.key, required this.score, this.unavailableReason});
+  const DriverScoreCard(
+      {super.key, required this.score, this.unavailableReason});
 
   final DriverScore? score;
 
@@ -187,9 +188,10 @@ class DriverScoreCard extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                   color: kInk)),
           const SizedBox(height: 8),
-          Text(unavailableReason == null
-              ? 'مفيش تقييم لسه، التقييم بيظهر بعد أول توصيلة'
-              : 'مش عارفين نقرأ تقييمك دلوقتي، جرّب تفتح الصفحة تاني',
+          Text(
+              unavailableReason == null
+                  ? 'مفيش تقييم لسه، التقييم بيظهر بعد أول توصيلة'
+                  : 'مش عارفين نقرأ تقييمك دلوقتي، جرّب تفتح الصفحة تاني',
               style: const TextStyle(
                   fontFamily: 'Tajawal',
                   fontSize: 13.5,
@@ -219,7 +221,8 @@ class DriverScoreCard extends StatelessWidget {
             const Spacer(),
             if ((s.tierLabel ?? '').isNotEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                     color: const Color(0xFFEAF1FF),
                     borderRadius: BorderRadius.circular(20)),
@@ -435,4 +438,3 @@ class BatchBonusCard extends StatelessWidget {
   static String _egp(double v) =>
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 }
-

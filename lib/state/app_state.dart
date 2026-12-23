@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import '../core/order_reconcile.dart';
 import '../core/config.dart';
+import '../core/l10n.dart';
 import '../core/payment_copy.dart';
 import '../core/format.dart';
 import '../core/search_query.dart';
@@ -470,7 +471,9 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    _pagedRows[categoryId] = [for (final row in rows) _productFromServerRow(row)];
+    _pagedRows[categoryId] = [
+      for (final row in rows) _productFromServerRow(row)
+    ];
     _pagedNextPage[categoryId] = 1;
     _pagedEnded[categoryId] = rows.length < _kProductPage;
     if (total != null) _pagedTotal[categoryId] = total;
@@ -1003,7 +1006,9 @@ class AppState extends ChangeNotifier {
           notifyListeners();
         } else if (firstPage.isNotEmpty) {
           _setOffline(false);
-          final fresh = [for (final row in firstPage) _productFromServerRow(row)];
+          final fresh = [
+            for (final row in firstPage) _productFromServerRow(row)
+          ];
           _serverProducts = fresh;
           _popularCache = null;
           catalogError = null;
@@ -1113,8 +1118,7 @@ class AppState extends ChangeNotifier {
           // as its carton must come back as that carton - same label, same
           // price, same pieces - not as the piece row the catalogue holds.
           if (product == null ||
-              (storedUnit.isNotEmpty &&
-                  product.unit.trim() != storedUnit)) {
+              (storedUnit.isNotEmpty && product.unit.trim() != storedUnit)) {
             product = _productFromCartRow(item) ?? product;
           }
           if (product != null && qty > 0) {
@@ -1681,12 +1685,19 @@ class AppState extends ChangeNotifier {
     );
     phase = AppPhase.ready;
     notifyListeners();
-    _persistProfile();
-    pushNotification(
-      title: 'أهلًا بيك في عثمان ماركت',
-      body: 'وضع التجربة شغال. كل الميزات متاحة للتجربة قبل الربط.',
-      kind: NotificationKind.account,
-    );
+    // A preview phone may have no working secure storage (a browser build, for
+    // one). The demo account still has to open: saving is a convenience here,
+    // never a condition.
+    try {
+      _persistProfile();
+    } catch (_) {}
+    try {
+      pushNotification(
+        title: tr('demo.welcomeTitle'),
+        body: tr('demo.welcomeBody'),
+        kind: NotificationKind.account,
+      );
+    } catch (_) {}
     unawaited(detectZone(silent: true));
   }
 
@@ -1826,8 +1837,8 @@ class AppState extends ChangeNotifier {
   // ─────────────────────────────  Cart  ─────────────────────────────
 
   /// Items in the cart badge: whole pieces plus one per weighed line.
-  int get cartCount =>
-      cart.fold(0, (sum, line) => sum + (line.isWeighed ? 1 : line.quantity.round()));
+  int get cartCount => cart.fold(
+      0, (sum, line) => sum + (line.isWeighed ? 1 : line.quantity.round()));
 
   bool get cartIsEmpty => cart.isEmpty;
 
@@ -2308,7 +2319,8 @@ class AppState extends ChangeNotifier {
 
   /// Lines the last check had to cut back because the shelf holds less than
   /// the cart asked for: the customer sees «متوفر ٢ بس».
-  List<({String name, double available, bool weighed})> cartStockCuts = const [];
+  List<({String name, double available, bool weighed})> cartStockCuts =
+      const [];
 
   @visibleForTesting
   void setCartStockCutsForTest(
@@ -2392,8 +2404,11 @@ class AppState extends ChangeNotifier {
         if (line.quantity > row.stock) {
           line.quantity = row.stock;
           if (line.isWeighed) line.requestedQuantity = row.stock;
-          stockCuts.add(
-              (name: line.product.name, available: row.stock, weighed: line.isWeighed));
+          stockCuts.add((
+            name: line.product.name,
+            available: row.stock,
+            weighed: line.isWeighed
+          ));
           changed = true;
         }
         // A carton line is priced by the till's unit-2 price, never by the
@@ -2402,8 +2417,9 @@ class AppState extends ChangeNotifier {
         final unit2Line = line.product.piecesPerUnit > 1 ||
             (row.unit2Label.trim().isNotEmpty &&
                 line.product.unit.trim() == row.unit2Label.trim());
-        final storedPrice =
-            unit2Line && (row.unit2Price ?? 0) > 0 ? row.unit2Price! : row.price;
+        final storedPrice = unit2Line && (row.unit2Price ?? 0) > 0
+            ? row.unit2Price!
+            : row.price;
         if ((storedPrice - line.product.price).abs() >= 0.005) {
           changes.add(PriceChange(
             productId: line.product.id,
@@ -2431,13 +2447,14 @@ class AppState extends ChangeNotifier {
   /// products table. Null when the read failed, so the caller can say
   /// "unchecked" instead of inventing a change.
   Future<
-      Map<String, ({
-        double price,
-        double stock,
-        String unit2Label,
-        double? unit2Price,
-      })>?> _storedPrices(
-      List<String> ids) async {
+      Map<
+          String,
+          ({
+            double price,
+            double stock,
+            String unit2Label,
+            double? unit2Price,
+          })>?> _storedPrices(List<String> ids) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return null;
     final wanted = <String>[];
@@ -2455,7 +2472,8 @@ class AppState extends ChangeNotifier {
       timeoutSeconds: 15,
     );
     if (rows == null) return null;
-    final out = <String, ({
+    final out = <String,
+        ({
       double price,
       double stock,
       String unit2Label,
@@ -2594,9 +2612,8 @@ class AppState extends ChangeNotifier {
         labels[item.id] = item.name;
         continue;
       }
-      labels[item.id] = (first[rest.first] ?? 0) <= 1
-          ? rest.first
-          : rest.take(2).join(' ');
+      labels[item.id] =
+          (first[rest.first] ?? 0) <= 1 ? rest.first : rest.take(2).join(' ');
     }
     return labels;
   }
@@ -2771,7 +2788,10 @@ class AppState extends ChangeNotifier {
       byKey.putIfAbsent(brandKey(brand.name), () => brand);
     }
     final ordered = <Brand>[];
-    final flagged = [for (final brand in live) if (brand.isFeatured) brand];
+    final flagged = [
+      for (final brand in live)
+        if (brand.isFeatured) brand
+    ];
     if (flagged.isNotEmpty) {
       flagged.sort((a, b) {
         final bySort = a.featuredSort.compareTo(b.featuredSort);
@@ -2840,7 +2860,8 @@ class AppState extends ChangeNotifier {
   /// in, so the grid is never blank while it loads.
   List<Product> productsForCategory(String categoryId) {
     final paged = _pagedRows[categoryId];
-    if (paged != null && paged.isNotEmpty) return List<Product>.unmodifiable(paged);
+    if (paged != null && paged.isNotEmpty)
+      return List<Product>.unmodifiable(paged);
     if (categoryId.startsWith('brand:')) {
       // Until the brand's first page lands, whatever of it is already in
       // memory stands in, so the page is never blank while it loads.
@@ -3439,8 +3460,6 @@ class AppState extends ChangeNotifier {
 
   // ─────────────────────────────  Orders & payment  ─────────────────────────────
 
-
-
   Future<Order?> placeOrder({
     required PaymentMethod method,
     required String note,
@@ -3671,12 +3690,11 @@ class AppState extends ChangeNotifier {
     // The order counts only once the server has it. Until then the cart stays
     // exactly as it was, so a failed write costs him a retry and nothing else.
     // The demo build has no server, so there the order is accepted locally.
-    final accepted =
-        AppConfig.isDemo
+    final accepted = AppConfig.isDemo
+        ? true
+        : rowLanded
             ? true
-            : rowLanded
-                ? true
-                : await _syncOrder(order, rejectable: true, allowInsert: true);
+            : await _syncOrder(order, rejectable: true, allowInsert: true);
     if (!AppConfig.isDemo) unawaited(_verifySplitPlan(order));
     if (!accepted) {
       final detail = SupabaseService.instance.lastServerMessage ??
@@ -3846,8 +3864,7 @@ class AppState extends ChangeNotifier {
         return null;
       }
       refunded = result.refunded;
-      paymentState = result.voided ||
-              refunded >= order.chargedAmount - 0.01
+      paymentState = result.voided || refunded >= order.chargedAmount - 0.01
           ? PaymentState.refunded
           : order.paymentState;
     } else if (order.paymentState == PaymentState.authorized) {
@@ -4202,7 +4219,8 @@ class AppState extends ChangeNotifier {
         ),
       );
       notifyListeners();
-      debugPrint('Order ${order.code} is gone from the server; dropped locally.');
+      debugPrint(
+          'Order ${order.code} is gone from the server; dropped locally.');
       return false;
     }
 
@@ -4515,7 +4533,8 @@ class AppState extends ChangeNotifier {
   }
 
   @visibleForTesting
-  void setPhotoGalleryForTest(List<Product> items, {int? total, bool ended = true}) {
+  void setPhotoGalleryForTest(List<Product> items,
+      {int? total, bool ended = true}) {
     _photoGallery = items;
     _photoGalleryTotal = total;
     _photoGalleryEnded = ended;

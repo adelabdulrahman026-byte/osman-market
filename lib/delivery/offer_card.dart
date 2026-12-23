@@ -195,7 +195,8 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
           bottom: Radius.circular(widget.bottomRadius),
         ),
         boxShadow: const [
-          BoxShadow(color: Color(0x1F0A1433), blurRadius: 24, offset: Offset(0, -6)),
+          BoxShadow(
+              color: Color(0x1F0A1433), blurRadius: 24, offset: Offset(0, -6)),
         ],
       ),
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
@@ -396,8 +397,8 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
               child: Container(
                 width: _trackHeight,
                 height: _trackHeight,
-                decoration: const BoxDecoration(
-                    color: kMint, shape: BoxShape.circle),
+                decoration:
+                    const BoxDecoration(color: kMint, shape: BoxShape.circle),
                 child: _busy
                     ? const Padding(
                         padding: EdgeInsets.all(16),

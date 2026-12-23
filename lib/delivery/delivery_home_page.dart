@@ -195,7 +195,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                           child: AppCard(
                             padding: const EdgeInsets.all(12),
                             child: Text(message,
-                              style: const TextStyle(color: kInk, height: 1.4)),
+                                style:
+                                    const TextStyle(color: kInk, height: 1.4)),
                           ),
                         ),
                       DriverPapersBanner(
@@ -216,8 +217,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                     if (s.offer != null) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                        child: DriverOfferCard(
-                            offer: s.offer!, bottomRadius: 28),
+                        child:
+                            DriverOfferCard(offer: s.offer!, bottomRadius: 28),
                       ),
                       // While he is deciding on an offer the trip he is already
                       // on gets one slim line, not a second full card: two full
@@ -247,7 +248,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
           boxShadow: const [
-            BoxShadow(color: Color(0x1A0A1433), blurRadius: 14, offset: Offset(0, 5))
+            BoxShadow(
+                color: Color(0x1A0A1433), blurRadius: 14, offset: Offset(0, 5))
           ],
         ),
         child: Row(
@@ -255,13 +257,15 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           children: [
             Switch(
               value: s.isOnline,
-              onChanged: s.changingDuty ? null : (value) async {
-                final error = await s.setOnline(value);
-                if (!mounted || error == null) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(error)),
-                );
-              },
+              onChanged: s.changingDuty
+                  ? null
+                  : (value) async {
+                      final error = await s.setOnline(value);
+                      if (!mounted || error == null) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(error)),
+                      );
+                    },
               activeThumbColor: Colors.white,
               activeTrackColor: kMint,
               inactiveThumbColor: Colors.white,
@@ -269,7 +273,12 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             const SizedBox(width: 2),
-            Text(s.isOnline ? 'متصل' : s.workApprovalMessage != null ? 'غير متاح' : 'مشغول',
+            Text(
+                s.isOnline
+                    ? 'متصل'
+                    : s.workApprovalMessage != null
+                        ? 'غير متاح'
+                        : 'مشغول',
                 style: const TextStyle(
                     fontFamily: 'Tajawal',
                     fontSize: 13,
@@ -285,7 +294,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           boxShadow: const [
-            BoxShadow(color: Color(0x1A0A1433), blurRadius: 14, offset: Offset(0, 5))
+            BoxShadow(
+                color: Color(0x1A0A1433), blurRadius: 14, offset: Offset(0, 5))
           ],
         ),
         child: Column(
@@ -314,7 +324,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: [
-            BoxShadow(color: Color(0x140A1433), blurRadius: 24, offset: Offset(0, -6))
+            BoxShadow(
+                color: Color(0x140A1433), blurRadius: 24, offset: Offset(0, -6))
           ],
         ),
         // No bottom inset: the nav bar under this sheet owns the bottom edge.
@@ -402,7 +413,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                                       builder: (_) => DeliveryTripScreen(
                                           job: job,
                                           onProblem: (problem) =>
-                                              _reportProblem(job.id, problem)))),
+                                              _reportProblem(
+                                                  job.id, problem)))),
                             ))),
                   child: Text(
                       current.dispatched ? 'افتح التوصيلة' : 'استلم من الفرع',
@@ -456,7 +468,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           color: Colors.white,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
           boxShadow: [
-            BoxShadow(color: Color(0x140A1433), blurRadius: 18, offset: Offset(0, -4))
+            BoxShadow(
+                color: Color(0x140A1433), blurRadius: 18, offset: Offset(0, -4))
           ],
         ),
         // No bottom inset: the nav bar under this bar owns the bottom edge.
@@ -487,14 +500,15 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                           color: kInkSoft)),
                   const Spacer(),
                   TextButton(
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => current.dispatched
-                            ? DeliveryTripScreen(
-                                job: current,
-                                onProblem: (problem) =>
-                                    _reportProblem(current.id, problem),
-                              )
-                            : DeliveryPickupPage(jobId: current.id))),
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => current.dispatched
+                                ? DeliveryTripScreen(
+                                    job: current,
+                                    onProblem: (problem) =>
+                                        _reportProblem(current.id, problem),
+                                  )
+                                : DeliveryPickupPage(jobId: current.id))),
                     style: TextButton.styleFrom(
                         foregroundColor: kBlue,
                         minimumSize: const Size(0, 30),
@@ -530,8 +544,8 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
     final done = [
       for (final j in s.mine)
         if (j.status == 'delivered' || j.deliveredAt != null) j
-    ]..sort((a, b) => (b.deliveredAt ?? b.createdAt)
-        .compareTo(a.deliveredAt ?? a.createdAt));
+    ]..sort((a, b) =>
+        (b.deliveredAt ?? b.createdAt).compareTo(a.deliveredAt ?? a.createdAt));
     final last = done.isEmpty ? null : done.first;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 22, 4, 10),
@@ -541,8 +555,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           height: 74,
           decoration: const BoxDecoration(
               color: Color(0xFFEAF1FF), shape: BoxShape.circle),
-          child: const Icon(Icons.inventory_2_outlined,
-              color: kBlue, size: 32),
+          child: const Icon(Icons.inventory_2_outlined, color: kBlue, size: 32),
         ),
         const SizedBox(height: 14),
         const Text('مفيش طلبات دلوقتي',

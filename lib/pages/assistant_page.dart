@@ -218,7 +218,7 @@ class _AssistantPageState extends State<AssistantPage> {
                           const SizedBox(height: 6),
                           SoftButton(
                             label: _actionLabel(bubble.action!),
-                            icon: Icons.arrow_back_rounded,
+                            icon: backArrow(context),
                             height: 36,
                             onTap: () => _open(bubble.action!),
                           ),

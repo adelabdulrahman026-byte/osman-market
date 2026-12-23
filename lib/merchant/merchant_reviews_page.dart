@@ -76,9 +76,7 @@ class _MerchantReviewsPageState extends State<MerchantReviewsPage> {
           title: const Text(
             'تقييمات العملاء',
             style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-                color: Colors.white),
+                fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
           ),
           centerTitle: true,
           actions: [
@@ -105,8 +103,8 @@ class _MerchantReviewsPageState extends State<MerchantReviewsPage> {
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (_, i) {
                       final row = state.reviews[i];
-                      final stars = ((row['stars'] as num?)?.toInt() ?? 5)
-                          .clamp(1, 5);
+                      final stars =
+                          ((row['stars'] as num?)?.toInt() ?? 5).clamp(1, 5);
                       final at = DateTime.tryParse(
                           row['created_at']?.toString() ?? '');
                       return AppCard(
@@ -118,7 +116,10 @@ class _MerchantReviewsPageState extends State<MerchantReviewsPage> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    (row['name'] ?? '').toString().trim().isEmpty
+                                    (row['name'] ?? '')
+                                            .toString()
+                                            .trim()
+                                            .isEmpty
                                         ? 'عميل عثمان'
                                         : row['name'].toString().trim(),
                                     style: const TextStyle(

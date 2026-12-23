@@ -84,8 +84,7 @@ class _DriverEarningsTabState extends State<DriverEarningsTab> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('تم دفع الحساب؟'),
-        content: Text(
-            'هيتسجل إنك دفعت ${egp(balance)} لـ ${row['name']}. '
+        content: Text('هيتسجل إنك دفعت ${egp(balance)} لـ ${row['name']}. '
             'الفلوس مش بتتحرك من التطبيق، ده إثبات إنك سلمتها.'),
         actions: [
           TextButton(
@@ -115,8 +114,8 @@ class _DriverEarningsTabState extends State<DriverEarningsTab> {
       await _load();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('مقدرناش نسجل الدفع')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('مقدرناش نسجل الدفع')));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -228,15 +227,14 @@ class _DriverEarningsTabState extends State<DriverEarningsTab> {
                                       fontWeight: FontWeight.w900,
                                       color: kMint)),
                               const Text('مستحق',
-                                  style: TextStyle(
-                                      fontSize: 10, color: kMuted)),
+                                  style:
+                                      TextStyle(fontSize: 10, color: kMuted)),
                             ]),
                       ]),
                       const SizedBox(height: 10),
                       Row(children: [
                         const Text('ميعاد الدفع:',
-                            style:
-                                TextStyle(fontSize: 11.5, color: kMuted)),
+                            style: TextStyle(fontSize: 11.5, color: kMuted)),
                         const SizedBox(width: 8),
                         for (final p in const ['weekly', 'monthly'])
                           Padding(
@@ -245,9 +243,8 @@ class _DriverEarningsTabState extends State<DriverEarningsTab> {
                               label: Text(p == 'weekly' ? 'أسبوعي' : 'شهري',
                                   style: const TextStyle(fontSize: 11)),
                               selected: (row['payout_period'] ?? 'weekly') == p,
-                              onSelected: _busy
-                                  ? null
-                                  : (_) => _setPeriod(row, p),
+                              onSelected:
+                                  _busy ? null : (_) => _setPeriod(row, p),
                             ),
                           ),
                       ]),
@@ -255,8 +252,7 @@ class _DriverEarningsTabState extends State<DriverEarningsTab> {
                       Text(
                         'اتدفع قبل كده: ${egp((row['paid_total_egp'] as num?) ?? 0)}'
                         '${row['last_payout_at'] != null ? ' • آخر دفعة ${_date(row['last_payout_at'])}' : ''}',
-                        style:
-                            const TextStyle(fontSize: 11, color: kMuted),
+                        style: const TextStyle(fontSize: 11, color: kMuted),
                       ),
                       const SizedBox(height: 10),
                       Row(children: [
@@ -314,8 +310,8 @@ class _EarningsSheetState extends State<_EarningsSheet> {
 
   Future<void> _load() async {
     try {
-      final raw =
-          await widget.rpc('merchant_driver_earnings', {'p_driver': widget.driverId});
+      final raw = await widget
+          .rpc('merchant_driver_earnings', {'p_driver': widget.driverId});
       if (!mounted) return;
       setState(
           () => _data = raw is Map ? Map<String, dynamic>.from(raw) : null);
@@ -409,13 +405,11 @@ class _EarningsSheetState extends State<_EarningsSheet> {
                             const Padding(
                               padding: EdgeInsets.only(left: 6),
                               child: Text('مدفوع',
-                                  style: TextStyle(
-                                      fontSize: 10, color: kMint)),
+                                  style: TextStyle(fontSize: 10, color: kMint)),
                             ),
                           Text(egp((e['amount_egp'] as num?) ?? 0),
                               style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800)),
+                                  fontSize: 12, fontWeight: FontWeight.w800)),
                         ]),
                       ),
                 ]),

@@ -44,7 +44,8 @@ class StorePoint {
     );
   }
 
-  StorePoint copyWith({double? lat, double? lng, String? address}) => StorePoint(
+  StorePoint copyWith({double? lat, double? lng, String? address}) =>
+      StorePoint(
         id: id,
         name: name,
         lat: lat ?? this.lat,
@@ -54,9 +55,8 @@ class StorePoint {
 
   /// The coordinate the merchant is about to save, worded so he can read it
   /// back: five decimals is about a metre, enough to see a wrong block.
-  String get coordinateLine => hasPin
-      ? 'خط العرض ${format(lat!)} • خط الطول ${format(lng!)}'
-      : '';
+  String get coordinateLine =>
+      hasPin ? 'خط العرض ${format(lat!)} • خط الطول ${format(lng!)}' : '';
 
   static String format(double value) => value.toStringAsFixed(5);
 

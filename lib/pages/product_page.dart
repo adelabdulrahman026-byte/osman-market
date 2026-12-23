@@ -243,7 +243,7 @@ class _ProductPageState extends State<ProductPage> {
       child: Row(
         children: [
           CircleIconButton(
-            icon: Icons.arrow_forward_rounded,
+            icon: backArrow(context),
             size: 38,
             onTap: () => Navigator.of(context).maybePop(),
           ),
@@ -517,7 +517,7 @@ class _ProductPageState extends State<ProductPage> {
               color: kBlue,
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, size: 18, color: kBlue),
+          Icon(forwardChevron(context), size: 18, color: kBlue),
         ],
       ),
     );
@@ -566,7 +566,7 @@ class _ProductPageState extends State<ProductPage> {
                 style: TextStyle(fontSize: 11, color: kMuted),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, size: 18, color: kMuted),
+            Icon(forwardChevron(context), size: 18, color: kMuted),
           ],
         ),
       ),

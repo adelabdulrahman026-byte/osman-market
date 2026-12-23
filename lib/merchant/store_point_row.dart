@@ -40,7 +40,8 @@ class _StorePointRowState extends State<StorePointRow> {
           child: AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             color: set ? kCard : const Color(0xFFFFF7E8),
-            border: Border.all(color: set ? kLine : kAmber.withValues(alpha: 0.5)),
+            border:
+                Border.all(color: set ? kLine : kAmber.withValues(alpha: 0.5)),
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const StoreMapPage()),

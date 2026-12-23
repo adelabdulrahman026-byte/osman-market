@@ -1629,12 +1629,12 @@ class _StepArrow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 7),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 7),
       child: Icon(
-        Icons.arrow_back_rounded,
+        continueArrow(context),
         size: 12,
-        color: Color(0xFFC9D5EA),
+        color: const Color(0xFFC9D5EA),
       ),
     );
   }

@@ -104,8 +104,8 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
         text: existing == null || existing.minOrder == 0
             ? ''
             : existing.minOrder.toStringAsFixed(0));
-    final limitCtrl = TextEditingController(
-        text: existing?.usageLimit?.toString() ?? '');
+    final limitCtrl =
+        TextEditingController(text: existing?.usageLimit?.toString() ?? '');
     var kind = existing?.kind ?? 'percent';
     var ends = existing?.endsAt;
 
@@ -148,8 +148,7 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
                   items: const [
                     DropdownMenuItem(
                         value: 'percent', child: Text('نسبة خصم %')),
-                    DropdownMenuItem(
-                        value: 'amount', child: Text('مبلغ ثابت')),
+                    DropdownMenuItem(value: 'amount', child: Text('مبلغ ثابت')),
                     DropdownMenuItem(
                         value: 'free_delivery', child: Text('توصيل مجاني')),
                   ],
@@ -197,10 +196,9 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
                       final picked = await showDatePicker(
                         context: sheetContext,
                         initialDate: ends ?? DateTime.now(),
-                        firstDate: DateTime.now()
-                            .subtract(const Duration(days: 1)),
-                        lastDate:
-                            DateTime.now().add(const Duration(days: 730)),
+                        firstDate:
+                            DateTime.now().subtract(const Duration(days: 1)),
+                        lastDate: DateTime.now().add(const Duration(days: 730)),
                       );
                       if (picked != null) setSheet(() => ends = picked);
                     },
@@ -364,7 +362,8 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
                   if (codes.isEmpty && error == null)
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 30),
-                      child: Text('مفيش كوبونات لسه. اضغط + فوق واعمل أول واحد.',
+                      child: Text(
+                          'مفيش كوبونات لسه. اضغط + فوق واعمل أول واحد.',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 12, color: kMuted)),
                     ),

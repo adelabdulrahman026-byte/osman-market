@@ -100,16 +100,16 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
       _selfiePath = path;
     }
 
-    final error = await state.dispatchOrder(
-        widget.jobId, _photoUrl!, _selfiePath!);
+    final error =
+        await state.dispatchOrder(widget.jobId, _photoUrl!, _selfiePath!);
     if (!mounted) return;
     if (error != null) {
       _fail(error);
       return;
     }
     setState(() => _busy = false);
-    final refreshed = state.mine.firstWhere((j) => j.id == widget.jobId,
-        orElse: () => job);
+    final refreshed =
+        state.mine.firstWhere((j) => j.id == widget.jobId, orElse: () => job);
     final next = widget.onDispatched;
     if (next != null) {
       next(refreshed);
@@ -148,9 +148,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
             body: const Center(
                 child: Text('التوصيلة دي مش موجودة في قائمتك',
                     style: TextStyle(
-                        fontFamily: 'Tajawal',
-                        fontSize: 13,
-                        color: kMuted))),
+                        fontFamily: 'Tajawal', fontSize: 13, color: kMuted))),
           );
         }
         final lines = job.lines;
@@ -200,7 +198,8 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                 height: 54,
                 child: FilledButton(
                   style: FilledButton.styleFrom(
-                    backgroundColor: allChecked ? kMint : const Color(0xFFCFE7DF),
+                    backgroundColor:
+                        allChecked ? kMint : const Color(0xFFCFE7DF),
                     disabledBackgroundColor: const Color(0xFFCFE7DF),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16)),
@@ -218,13 +217,16 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                         fontFamily: 'Tajawal',
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: allChecked ? Colors.white : const Color(0xFF8FB3A6)),
+                        color: allChecked
+                            ? Colors.white
+                            : const Color(0xFF8FB3A6)),
                   ),
                 ),
               ),
               const SizedBox(height: 8),
               const Center(
-                child: Text('بعد كده صور الطلب، وساعتها يبدأ عداد التوصيلة للعميل.',
+                child: Text(
+                    'بعد كده صور الطلب، وساعتها يبدأ عداد التوصيلة للعميل.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         fontFamily: 'Tajawal',
@@ -356,7 +358,8 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                     color: done ? kMint : const Color(0xFFCBD5E6), width: 1.5),
               ),
               child: done
-                  ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
+                  ? const Icon(Icons.check_rounded,
+                      size: 18, color: Colors.white)
                   : null,
             ),
             const SizedBox(width: 10),

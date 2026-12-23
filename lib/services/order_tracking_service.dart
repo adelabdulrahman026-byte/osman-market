@@ -142,7 +142,8 @@ class OrderTrackingService {
       // with nothing on screen to tell him and no way to stop it. Refuse
       // instead, loudly.
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        final settings = await FirebaseMessaging.instance.getNotificationSettings();
+        final settings =
+            await FirebaseMessaging.instance.getNotificationSettings();
         var status = settings.authorizationStatus;
         if (status == AuthorizationStatus.denied ||
             status == AuthorizationStatus.notDetermined) {
@@ -162,8 +163,7 @@ class OrderTrackingService {
       // GPS off, permission denied, no connection: the share never starts and
       // no stream exists, so nothing else would ever record it. Without this
       // row those states and "never opened the app" look identical from outside.
-      unawaited(_log(
-          orderId, e.toString().replaceFirst('Bad state: ', ''), 0,
+      unawaited(_log(orderId, e.toString().replaceFirst('Bad state: ', ''), 0,
           stage: 'start_failed'));
       rethrow;
     }
@@ -220,7 +220,8 @@ class OrderTrackingService {
           _sending ||
           (_lastSend != null &&
               DateTime.now().difference(_lastSend!).inSeconds < 5) ||
-          (_retryAfter != null && DateTime.now().isBefore(_retryAfter!))) return;
+          (_retryAfter != null && DateTime.now().isBefore(_retryAfter!)))
+        return;
       _sending = true;
       try {
         _pending = client
@@ -247,8 +248,8 @@ class OrderTrackingService {
           _retryAfter = DateTime.now().add(const Duration(seconds: 10));
           if (!_loggedNotYet) {
             _loggedNotYet = true;
-            unawaited(_log(orderId, reason, p.accuracy,
-                stage: 'share_not_yet'));
+            unawaited(
+                _log(orderId, reason, p.accuracy, stage: 'share_not_yet'));
           }
           return;
         }
@@ -299,8 +300,8 @@ class OrderTrackingService {
         .stream(primaryKey: ['id'])
         .eq('driver_id', driverId)
         .listen(_considerActive, onError: (Object e) {
-      debugPrint('order watch stopped: $e');
-    });
+          debugPrint('order watch stopped: $e');
+        });
   }
 
   Future<void> unwatchDriver() async {
@@ -363,7 +364,9 @@ class OrderTrackingService {
       if (text.contains(known)) return known;
     }
     final m = RegExp(r'message:\s*([^,)]+)').firstMatch(text);
-    return (m?.group(1) ?? text).replaceFirst(RegExp(r'^Exception: '), '').trim();
+    return (m?.group(1) ?? text)
+        .replaceFirst(RegExp(r'^Exception: '), '')
+        .trim();
   }
 
   /// Backoff between upload attempts after a failure: 5 s, 15 s, 30 s, then a
@@ -377,11 +380,12 @@ class OrderTrackingService {
   /// Every state change the app makes about sharing lands here: a start, a
   /// refusal, a failure the server never saw, a stop and why. A share that
   /// begins and a share that never begins must not look identical.
-  Future<void> _log(
-      String orderId, String message, double accuracy,
+  Future<void> _log(String orderId, String message, double accuracy,
       {String stage = 'upload_failed'}) async {
     try {
-      await SupabaseService.instance.client?.from('location_diagnostics').insert({
+      await SupabaseService.instance.client
+          ?.from('location_diagnostics')
+          .insert({
         'order_id': orderId,
         'driver_id': SupabaseService.instance.userId,
         'stage': stage,

@@ -61,8 +61,7 @@ class MerchantStockShortagePage extends StatefulWidget {
       MerchantStockShortagePageState();
 }
 
-class MerchantStockShortagePageState
-    extends State<MerchantStockShortagePage> {
+class MerchantStockShortagePageState extends State<MerchantStockShortagePage> {
   static const _pageSize = 60;
 
   final _search = TextEditingController();
@@ -104,8 +103,7 @@ class MerchantStockShortagePageState
 
   void _onScroll() {
     if (!_scroll.hasClients) return;
-    if (_scroll.position.pixels >=
-        _scroll.position.maxScrollExtent - 400) {
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 400) {
       _load();
     }
   }
@@ -179,8 +177,7 @@ class MerchantStockShortagePageState
 
   Future<void> _openProduct(Map<String, dynamic> row) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) =>
-            MerchantProductsPage(initialProduct: _product(row))));
+        builder: (_) => MerchantProductsPage(initialProduct: _product(row))));
     if (mounted) _load(reset: true);
   }
 
@@ -190,9 +187,8 @@ class MerchantStockShortagePageState
     final id = row['id'].toString();
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await client
-          .rpc('merchant_snooze_stock', params: {'p_id': id})
-          .timeout(const Duration(seconds: 15));
+      await client.rpc('merchant_snooze_stock',
+          params: {'p_id': id}).timeout(const Duration(seconds: 15));
       if (!mounted) return;
       setState(() => _rows.removeWhere((r) => r['id'].toString() == id));
       messenger
@@ -473,9 +469,7 @@ class _ShortageRow extends StatelessWidget {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      color: kInk)),
+                      fontSize: 13, fontWeight: FontWeight.w800, color: kInk)),
               const SizedBox(height: 4),
               Row(children: [
                 Container(

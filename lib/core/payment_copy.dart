@@ -39,9 +39,8 @@ class PaymentCopy {
           'ومش بيتخصم غير بعد ما المتجر يأكد طلبك.';
 
   /// Push notification straight after an online order.
-  static String orderedTitle(String amount) => cardChargedAtCheckout
-      ? 'تم خصم $amount بأمان'
-      : 'تم حجز $amount بأمان';
+  static String orderedTitle(String amount) =>
+      cardChargedAtCheckout ? 'تم خصم $amount بأمان' : 'تم حجز $amount بأمان';
 
   static String orderedBody(String amount, String methodLabel) =>
       cardChargedAtCheckout

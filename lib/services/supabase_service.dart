@@ -286,7 +286,6 @@ class SupabaseService {
     }
   }
 
-
   /// The shared filter set every read uses. Kept in one place so a new filter
   /// cannot be added to one read and forgotten in another.
   dynamic _filtered(
@@ -365,8 +364,9 @@ class SupabaseService {
         ilikePattern: ilikePattern,
         orFilter: orFilter,
       );
-      final response =
-          await query.count(CountOption.exact).timeout(Duration(seconds: timeoutSeconds));
+      final response = await query
+          .count(CountOption.exact)
+          .timeout(Duration(seconds: timeoutSeconds));
       return (response.count as num?)?.toInt();
     } catch (error) {
       failures++;
@@ -592,8 +592,7 @@ class SupabaseService {
       if (eqColumn != null && eqValue != null) {
         query = query.eq(eqColumn, eqValue);
       }
-      final rows =
-          await query.timeout(Duration(seconds: timeoutSeconds));
+      final rows = await query.timeout(Duration(seconds: timeoutSeconds));
       return (rows as List).length;
     } catch (error) {
       failures++;

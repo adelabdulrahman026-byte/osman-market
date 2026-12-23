@@ -203,7 +203,9 @@ String? _payLine(SplitLoad load) {
 
 String _egpValue(num value) {
   final rounded = value.roundToDouble();
-  return value == rounded ? rounded.toStringAsFixed(0) : value.toStringAsFixed(2);
+  return value == rounded
+      ? rounded.toStringAsFixed(0)
+      : value.toStringAsFixed(2);
 }
 
 String _kg(int grams) {
@@ -310,8 +312,7 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                   slot: load.slot,
                   driverId: load.driverId,
                   lines: [
-                    for (final line in load.lines)
-                      judgedById[line.id] ?? line,
+                    for (final line in load.lines) judgedById[line.id] ?? line,
                   ],
                 ),
             ],
@@ -579,9 +580,10 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
               SheetActionTile(
                 icon: Icons.merge_rounded,
                 title: 'ادمجها في لود ${other.slot}',
-                subtitle: '${_driverName(other.driverId)} • ${_kg(other.grams)}',
-                onTap: () => Navigator.of(sheetContext)
-                    .pop('merge:${other.slot}'),
+                subtitle:
+                    '${_driverName(other.driverId)} • ${_kg(other.grams)}',
+                onTap: () =>
+                    Navigator.of(sheetContext).pop('merge:${other.slot}'),
               ),
             SheetActionTile(
               icon: Icons.delete_outline_rounded,
@@ -831,7 +833,8 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                             InkWell(
                               onTap: () => _pickLineTarget(line),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 6),
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -899,7 +902,8 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                                       ),
                                       if (_payLine(load) != null)
                                         Padding(
-                                          padding: const EdgeInsets.only(top: 2),
+                                          padding:
+                                              const EdgeInsets.only(top: 2),
                                           child: Text(
                                             _payLine(load)!,
                                             style: const TextStyle(
@@ -923,9 +927,11 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                               ],
                             ),
                             InkWell(
-                              onTap: _locked ? null : () => _pickDriver(load.slot),
+                              onTap:
+                                  _locked ? null : () => _pickDriver(load.slot),
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 6),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 6),
                                 child: Row(
                                   children: [
                                     const Icon(Icons.person_rounded,
@@ -987,10 +993,8 @@ class _OrderSplitPageState extends State<OrderSplitPage> {
                                             ),
                                           ),
                                           const SizedBox(width: 4),
-                                          const Icon(
-                                              Icons.swap_horiz_rounded,
-                                              size: 15,
-                                              color: kBlue),
+                                          const Icon(Icons.swap_horiz_rounded,
+                                              size: 15, color: kBlue),
                                         ],
                                       ),
                                       Padding(

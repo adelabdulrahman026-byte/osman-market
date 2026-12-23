@@ -145,30 +145,30 @@ class _ProofState extends State<DeliveryProofPage> {
           child: _shot != null
               ? Image.memory(_shot!, fit: BoxFit.cover)
               : widget.preview ??
-              Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFF1B2028), Color(0xFF0B0E12)],
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF1B2028), Color(0xFF0B0E12)],
+                      ),
+                    ),
+                    child: const Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.photo_camera_outlined,
+                              color: Color(0xFF4A5364), size: 54),
+                          SizedBox(height: 10),
+                          Text('الكاميرا لسه ما فتحتش',
+                              style: TextStyle(
+                                  color: Color(0xFF6D7789),
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600)),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-                child: const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.photo_camera_outlined,
-                          color: Color(0xFF4A5364), size: 54),
-                      SizedBox(height: 10),
-                      Text('الكاميرا لسه ما فتحتش',
-                          style: TextStyle(
-                              color: Color(0xFF6D7789),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-              ),
         ),
         // A soft shade top and bottom so the white copy stays readable over a
         // bright photo of a bag in daylight.
@@ -229,34 +229,34 @@ class _ProofState extends State<DeliveryProofPage> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .38),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(widget.job.code,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: .5)),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8),
-                child: Text('•',
-                    style: TextStyle(
-                        color: Color(0xFF9AA4B6), fontSize: 15, height: 1)),
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: .38),
+                borderRadius: BorderRadius.circular(24),
               ),
-              Flexible(
-                child: Text(widget.job.customerName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(widget.job.code,
                     style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w700)),
-              ),
-            ]),
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: .5)),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Text('•',
+                      style: TextStyle(
+                          color: Color(0xFF9AA4B6), fontSize: 15, height: 1)),
+                ),
+                Flexible(
+                  child: Text(widget.job.customerName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700)),
+                ),
+              ]),
             ),
           ),
         ),
@@ -392,41 +392,43 @@ class ProofResultSheet extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
         clipBehavior: Clip.antiAlias,
         child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 54,
-            height: 54,
-            decoration: BoxDecoration(
-                color: ok ? const Color(0xFFE7F7EF) : const Color(0xFFFDECEA),
-                shape: BoxShape.circle),
-            child: Icon(ok ? Icons.check_rounded : Icons.priority_high_rounded,
-                color: ok ? kMint : const Color(0xFFD64545), size: 30),
-          ),
-          const SizedBox(height: 12),
-          Text(message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: kInk, fontSize: 16, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            height: 50,
-            child: ElevatedButton(
-              onPressed: onDone,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: ok ? kBlue : const Color(0xFFF1F4FA),
-                foregroundColor: ok ? Colors.white : kInk,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15)),
-              ),
-              child: Text(ok ? 'تمام' : 'حاول تاني',
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w800)),
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                  color: ok ? const Color(0xFFE7F7EF) : const Color(0xFFFDECEA),
+                  shape: BoxShape.circle),
+              child: Icon(
+                  ok ? Icons.check_rounded : Icons.priority_high_rounded,
+                  color: ok ? kMint : const Color(0xFFD64545),
+                  size: 30),
             ),
-          ),
-        ]),
-      ),
+            const SizedBox(height: 12),
+            Text(message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    color: kInk, fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                onPressed: onDone,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: ok ? kBlue : const Color(0xFFF1F4FA),
+                  foregroundColor: ok ? Colors.white : kInk,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15)),
+                ),
+                child: Text(ok ? 'تمام' : 'حاول تاني',
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ]),
+        ),
       );
 }

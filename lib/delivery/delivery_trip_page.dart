@@ -89,6 +89,7 @@ class _TripState extends State<DeliveryTripPage> {
   StreamSubscription<Position>? _fixes;
   Timer? _clock;
   DateTime? _lastReroute;
+
   /// The last time the route line, the driver dot and the camera were moved,
   /// and where he was when they were. A fix every few metres must not become a
   /// map write every few metres: at motorbike speed that is several a second
@@ -177,8 +178,8 @@ class _TripState extends State<DeliveryTripPage> {
 
   Future<void> _loadRoute(GeoPoint origin, {required bool first}) async {
     if (first) _firstAttempts++;
-    final plan =
-        await RouteService.instance.plan(origin, widget.destination, force: !first);
+    final plan = await RouteService.instance
+        .plan(origin, widget.destination, force: !first);
     if (!mounted) return;
     if (plan == null) {
       setState(() {
@@ -391,7 +392,9 @@ class _TripState extends State<DeliveryTripPage> {
         '(${(remainingM / 1000).toStringAsFixed(1)} كم)';
     // Rebuild only when something on the card would actually change, not once
     // per position fix.
-    if (title != _cardTitle || distance != _cardDistance || meta != _sheetMeta) {
+    if (title != _cardTitle ||
+        distance != _cardDistance ||
+        meta != _sheetMeta) {
       setState(() {
         _cardTitle = title;
         _cardDistance = distance;
@@ -646,9 +649,7 @@ class _TripState extends State<DeliveryTripPage> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: kInk),
+                        fontSize: 16, fontWeight: FontWeight.w900, color: kInk),
                   ),
                   if (_sheetMeta.isNotEmpty)
                     Padding(

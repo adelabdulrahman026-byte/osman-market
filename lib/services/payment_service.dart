@@ -275,7 +275,8 @@ class PaymentService {
     if (response == null) {
       return const PaymentCancel(
         ok: false,
-        error: 'مقدرناش نوصل للسيرفر، فمش هنلغي طلب مدفوع من غير ما نتأكد. جرّب تاني.',
+        error:
+            'مقدرناش نوصل للسيرفر، فمش هنلغي طلب مدفوع من غير ما نتأكد. جرّب تاني.',
       );
     }
     return PaymentCancel(

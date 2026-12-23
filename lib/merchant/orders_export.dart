@@ -177,11 +177,11 @@ List<int> buildOrdersWorkbook(OrdersExportData data) {
         DoubleCellValue(first ? money[1] : 0),
         DoubleCellValue(first ? money[2] : 0),
         DoubleCellValue(first ? money[3] : 0),
-        TextCellValue(first ? _paymentMethodLabel(order['payment_method']) : ''),
+        TextCellValue(
+            first ? _paymentMethodLabel(order['payment_method']) : ''),
         TextCellValue(first ? _paymentStateLabel(order['payment_state']) : ''),
         TextCellValue(first ? _orderStatusLabel(order['status']) : ''),
-        TextCellValue(
-            first ? '${order['driver_name'] ?? ''}'.trim() : ''),
+        TextCellValue(first ? '${order['driver_name'] ?? ''}'.trim() : ''),
       ]);
     }
   }
@@ -386,9 +386,8 @@ class _OrdersPeriodDialogState extends State<_OrdersPeriodDialog> {
           child: const Text('إلغاء'),
         ),
         FilledButton(
-          onPressed: range == null
-              ? null
-              : () => Navigator.of(context).pop(range),
+          onPressed:
+              range == null ? null : () => Navigator.of(context).pop(range),
           child: const Text('تصدير'),
         ),
       ],
@@ -401,19 +400,18 @@ double _num(Object? value) {
   return double.tryParse('$value') ?? 0;
 }
 
-String _date(DateTime value) =>
-    '${value.day.toString().padLeft(2, '0')}/'
+String _date(DateTime value) => '${value.day.toString().padLeft(2, '0')}/'
     '${value.month.toString().padLeft(2, '0')}/'
     '${value.year}';
 
-String _time(DateTime value) =>
-    '${value.hour.toString().padLeft(2, '0')}:'
+String _time(DateTime value) => '${value.hour.toString().padLeft(2, '0')}:'
     '${value.minute.toString().padLeft(2, '0')}';
 
 String _orderStatusLabel(Object? raw) {
   final name = '${raw ?? ''}';
   return OrderStatus.values
-      .firstWhere((s) => s.name == name, orElse: () => OrderStatus.awaitingMerchant)
+      .firstWhere((s) => s.name == name,
+          orElse: () => OrderStatus.awaitingMerchant)
       .label;
 }
 

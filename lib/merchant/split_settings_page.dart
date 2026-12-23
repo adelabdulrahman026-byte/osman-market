@@ -66,7 +66,8 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
   }
 
   static int? _gramsFromKg(String text) {
-    final value = double.tryParse(text.trim().replaceAll('٫', '.').replaceAll(',', '.'));
+    final value =
+        double.tryParse(text.trim().replaceAll('٫', '.').replaceAll(',', '.'));
     if (value == null || value <= 0) return null;
     return (value * 1000).round();
   }
@@ -79,8 +80,8 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
   }
 
   Future<void> _setEnabled(bool value) async {
-    final error = await MerchantState.instance
-        .saveSplitSettings(MerchantState.instance.splitSettings.copyWith(enabled: value));
+    final error = await MerchantState.instance.saveSplitSettings(
+        MerchantState.instance.splitSettings.copyWith(enabled: value));
     if (!mounted) return;
     if (error != null) {
       _toast(error);
@@ -218,7 +219,6 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
     );
     if (saved && mounted) setState(() {});
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -522,7 +522,8 @@ class _SplitSettingsViewState extends State<SplitSettingsView> {
                     'اللي اتدفع فعلاً على نسبة اللودز اللي اتشالت، مش رقم جديد '
                     'محتاج تحديث.\n'
                     '$refundNote',
-                    style: const TextStyle(fontSize: 11.5, color: kInk, height: 1.5),
+                    style: const TextStyle(
+                        fontSize: 11.5, color: kInk, height: 1.5),
                   ),
                 ],
               ),

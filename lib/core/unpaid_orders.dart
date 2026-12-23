@@ -23,7 +23,8 @@ OrderStatus cardOrderStatusAfterAuthorize({
   if (paymentPageUrl != null && paymentPageUrl.trim().isNotEmpty) {
     return OrderStatus.awaitingPayment;
   }
-  if (paymentState == PaymentState.captured) return OrderStatus.awaitingMerchant;
+  if (paymentState == PaymentState.captured)
+    return OrderStatus.awaitingMerchant;
   // «authorized» alone is not money: a real gateway writes it when it creates
   // the payment page, before the customer has typed anything. Only the
   // simulated gateway, which has no page and no capture step, means paid.

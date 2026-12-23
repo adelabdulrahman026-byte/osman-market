@@ -121,9 +121,8 @@ class _MerchantNotificationsPageState extends State<MerchantNotificationsPage> {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
       itemCount: feed.events.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (context, index) => index == 0
-          ? _shortageCard()
-          : _row(feed, feed.events[index - 1]),
+      itemBuilder: (context, index) =>
+          index == 0 ? _shortageCard() : _row(feed, feed.events[index - 1]),
     );
   }
 

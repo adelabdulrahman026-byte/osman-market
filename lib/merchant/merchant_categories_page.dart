@@ -157,8 +157,7 @@ class _CategoriesPageState extends State<MerchantCategoriesPage> {
                           imageQuality: 85);
                       if (file == null) return;
                       final url = await MerchantState.instance
-                          .uploadProductImage(
-                              await file.readAsBytes(),
+                          .uploadProductImage(await file.readAsBytes(),
                               file.name.split('.').last,
                               localPath: file.path);
                       if (url != null) setSheet(() => imageUrl = url);
@@ -188,26 +187,27 @@ class _CategoriesPageState extends State<MerchantCategoriesPage> {
                               fontSize: 12, fontWeight: FontWeight.w800)),
                     ),
                   const SizedBox(height: 10),
-            SoftButton(
-              label: 'ترتيب الأقسام',
-              icon: Icons.swap_vert_rounded,
-              color: kViolet,
-              expand: true,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => MerchantReorderPage(
-                    title: 'ترتيب الأقسام',
-                    subtitle: 'اللي تحطه الأول يظهر الأول في تطبيق العميل',
-                    table: 'categories',
-                    items: [
-                      for (final c in MerchantState.instance.categories)
-                        (id: c.id, name: c.name),
-                    ],
+                  SoftButton(
+                    label: 'ترتيب الأقسام',
+                    icon: Icons.swap_vert_rounded,
+                    color: kViolet,
+                    expand: true,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => MerchantReorderPage(
+                          title: 'ترتيب الأقسام',
+                          subtitle:
+                              'اللي تحطه الأول يظهر الأول في تطبيق العميل',
+                          table: 'categories',
+                          items: [
+                            for (final c in MerchantState.instance.categories)
+                              (id: c.id, name: c.name),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
+                  const SizedBox(height: 12),
                   SoftButton(
                     label: 'حفظ التعديل',
                     icon: Icons.check_rounded,

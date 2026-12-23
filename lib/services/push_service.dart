@@ -60,6 +60,7 @@ class PushService {
   /// Test seam: forget any stored tap.
   static void clearPendingOpenForTest() => _pendingOpen = null;
   static String? _phone;
+
   /// The last token FCM gave us. Kept so a refresh that arrives before boot
   /// has told us who is signed in is uploaded a moment later instead of being
   /// dropped - a dropped token is a customer who never hears about an order.
@@ -176,7 +177,8 @@ class PushService {
   static void _watchAuthState() {
     if (_authSub != null) return;
     try {
-      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+      _authSub =
+          Supabase.instance.client.auth.onAuthStateChange.listen((state) {
         if (state.session != null) unawaited(_registerWhenReady());
       });
     } catch (e) {
@@ -354,8 +356,9 @@ class PushService {
       await client.rpc('register_device_token', params: {
         'p_token': token,
         'p_app': _appVariant,
-        'p_platform':
-            defaultTargetPlatform == TargetPlatform.android ? 'android' : 'other',
+        'p_platform': defaultTargetPlatform == TargetPlatform.android
+            ? 'android'
+            : 'other',
       });
       lastError = null;
       lastStage = 'rpc';

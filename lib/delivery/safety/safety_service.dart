@@ -188,8 +188,8 @@ class DriverSafetyService extends ChangeNotifier {
       _accel = accelerometerEventStream(
         samplingPeriod: const Duration(milliseconds: 500),
       ).listen((event) {
-        final magnitude =
-            math.sqrt(event.x * event.x + event.y * event.y + event.z * event.z);
+        final magnitude = math
+            .sqrt(event.x * event.x + event.y * event.y + event.z * event.z);
         monitor.addAccel(
           SafetyAccelSample(magnitude: magnitude, at: event.timestamp),
         );
@@ -205,18 +205,18 @@ class DriverSafetyService extends ChangeNotifier {
     _positions?.cancel();
     try {
       _positions = Geolocator.getPositionStream(
-        locationSettings: !kIsWeb &&
-                defaultTargetPlatform == TargetPlatform.android
-            ? AndroidSettings(
-                accuracy: LocationAccuracy.high,
-                distanceFilter: 25,
-                intervalDuration: const Duration(seconds: 30),
-                maxUpdateAge: const Duration(seconds: 30),
-              )
-            : const LocationSettings(
-                accuracy: LocationAccuracy.high,
-                distanceFilter: 25,
-              ),
+        locationSettings:
+            !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                ? AndroidSettings(
+                    accuracy: LocationAccuracy.high,
+                    distanceFilter: 25,
+                    intervalDuration: const Duration(seconds: 30),
+                    maxUpdateAge: const Duration(seconds: 30),
+                  )
+                : const LocationSettings(
+                    accuracy: LocationAccuracy.high,
+                    distanceFilter: 25,
+                  ),
       ).listen((position) {
         final speed = position.speed;
         monitor.addFix(SafetyFix(

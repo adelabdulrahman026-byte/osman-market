@@ -274,7 +274,8 @@ class _TripScreenState extends State<DeliveryTripScreen> {
                   shape: const CircleBorder(),
                   child: InkWell(
                     customBorder: const CircleBorder(),
-                    onTap: widget.onBack ?? () => Navigator.of(context).maybePop(),
+                    onTap:
+                        widget.onBack ?? () => Navigator.of(context).maybePop(),
                     child: const SizedBox(
                         width: 42,
                         height: 42,

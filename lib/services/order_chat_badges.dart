@@ -70,8 +70,8 @@ class OrderChatBadges extends ChangeNotifier {
     if (orderId.isEmpty || !_orderIds.contains(orderId)) return;
     final role = row['sender_role']?.toString() ?? '';
     if (role == 'customer') return;
-    final createdAt =
-        DateTime.tryParse(row['created_at']?.toString() ?? '') ?? DateTime.now();
+    final createdAt = DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+        DateTime.now();
     final readAt = _readAt[orderId];
     if (readAt != null && createdAt.isBefore(readAt)) return;
     _unread[orderId] = (_unread[orderId] ?? 0) + 1;

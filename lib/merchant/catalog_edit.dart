@@ -71,10 +71,11 @@ class CatalogEditApi {
       return null;
     }
     try {
-      final rows = await client
-          .rpc('merchant_search_products',
-              params: {'q': q, 'lim': 40, 'off': offset})
-          .timeout(const Duration(seconds: 20));
+      final rows = await client.rpc('merchant_search_products', params: {
+        'q': q,
+        'lim': 40,
+        'off': offset
+      }).timeout(const Duration(seconds: 20));
       return [
         for (final r in (rows as List).whereType<Map>())
           CatalogHit(Map<String, dynamic>.from(r)),
@@ -90,10 +91,11 @@ class CatalogEditApi {
     final client = SupabaseService.instance.client;
     if (client == null) return 'مفيش اتصال بالسيرفر';
     try {
-      final res = await client
-          .rpc('merchant_edit_product',
-              params: {'p_id': id, 'p_patch': patch, 'p_unlock': unlock})
-          .timeout(const Duration(seconds: 20));
+      final res = await client.rpc('merchant_edit_product', params: {
+        'p_id': id,
+        'p_patch': patch,
+        'p_unlock': unlock
+      }).timeout(const Duration(seconds: 20));
       if (res is Map && res['ok'] == true) return null;
       return res is Map
           ? (res['error']?.toString() ?? 'مقدرناش نحفظ')
@@ -108,10 +110,11 @@ class CatalogEditApi {
     final client = SupabaseService.instance.client;
     if (client == null) return 'مفيش اتصال بالسيرفر';
     try {
-      final res = await client
-          .rpc('merchant_edit_category',
-              params: {'p_id': id, 'p_patch': patch, 'p_unlock': unlock})
-          .timeout(const Duration(seconds: 20));
+      final res = await client.rpc('merchant_edit_category', params: {
+        'p_id': id,
+        'p_patch': patch,
+        'p_unlock': unlock
+      }).timeout(const Duration(seconds: 20));
       if (res is Map && res['ok'] == true) return null;
       return res is Map
           ? (res['error']?.toString() ?? 'مقدرناش نحفظ')
@@ -154,7 +157,8 @@ class _CatalogEditState extends State<MerchantCatalogEditPage> {
 
   void _onChanged(String _) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 350), () => _run(reset: true));
+    _debounce =
+        Timer(const Duration(milliseconds: 350), () => _run(reset: true));
   }
 
   Future<void> _run({required bool reset}) async {
@@ -164,8 +168,8 @@ class _CatalogEditState extends State<MerchantCatalogEditPage> {
       if (reset) _error = null;
     });
     final offset = reset ? 0 : _hits.length;
-    final result =
-        await CatalogEditApi.instance.search(_query.text.trim(), offset: offset);
+    final result = await CatalogEditApi.instance
+        .search(_query.text.trim(), offset: offset);
     if (!mounted || seq != _seq) return;
     setState(() {
       _loading = false;
@@ -301,7 +305,8 @@ class _HitRow extends StatelessWidget {
                             color: kInk)),
                     const SizedBox(height: 4),
                     Wrap(spacing: 8, runSpacing: 2, children: [
-                      Text('${hit.price.toStringAsFixed(hit.price % 1 == 0 ? 0 : 2)} ج',
+                      Text(
+                          '${hit.price.toStringAsFixed(hit.price % 1 == 0 ? 0 : 2)} ج',
                           style: const TextStyle(
                               fontSize: 12, fontWeight: FontWeight.w800)),
                       Text('الكمية ${stockText(hit.stock)}',
@@ -445,8 +450,8 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       _busy = true;
       _error = null;
     });
-    final error = await CatalogEditApi.instance
-        .editProduct(h.id, patch, unlock: unlock);
+    final error =
+        await CatalogEditApi.instance.editProduct(h.id, patch, unlock: unlock);
     if (!mounted) return;
     if (error != null) {
       setState(() {
@@ -466,9 +471,9 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       _busy = true;
       _error = null;
     });
-    final error = await CatalogEditApi.instance
-        .editProduct(widget.hit.id, const {},
-            unlock: field == '*' ? widget.hit.locked : [field]);
+    final error = await CatalogEditApi.instance.editProduct(
+        widget.hit.id, const {},
+        unlock: field == '*' ? widget.hit.locked : [field]);
     if (!mounted) return;
     if (error != null) {
       setState(() {
@@ -595,8 +600,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
                     labelText:
                         'الماركة${h.isLocked('brand_id') ? '  🔒' : ''}'),
                 items: [
-                  const DropdownMenuItem(
-                      value: '', child: Text('بدون ماركة')),
+                  const DropdownMenuItem(value: '', child: Text('بدون ماركة')),
                   for (final b in MerchantState.instance.brands)
                     DropdownMenuItem(
                         value: b['id']?.toString() ?? '',

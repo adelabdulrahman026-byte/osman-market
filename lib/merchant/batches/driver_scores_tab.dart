@@ -183,8 +183,8 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
       await _rpc('merchant_save_score_settings', {'p_payload': payload});
       await _load();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('اتحفظت الإعدادات')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('اتحفظت الإعدادات')));
       }
     } catch (_) {
       if (mounted) {
@@ -279,7 +279,9 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('نظام الباتشات',
             style: TextStyle(
-                color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
         Text(
           'كل كابتن بياخد درجة من ١٠٠ من ست معايير، والدرجة بتحدد الباتش. '
@@ -340,8 +342,7 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
             Text(score == null ? '—' : _numText(score),
                 style: const TextStyle(
                     fontSize: 26, fontWeight: FontWeight.w900, color: kBlue)),
-            const Text('من ١٠٠',
-                style: TextStyle(fontSize: 10, color: kMuted)),
+            const Text('من ١٠٠', style: TextStyle(fontSize: 10, color: kMuted)),
           ]),
         ]),
         const SizedBox(height: 8),
@@ -429,14 +430,15 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(children: [
               Expanded(
-                child:
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(m.label,
-                      style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w700)),
-                  Text(m.hint,
-                      style: const TextStyle(fontSize: 10, color: kMuted)),
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(m.label,
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      Text(m.hint,
+                          style: const TextStyle(fontSize: 10, color: kMuted)),
+                    ]),
               ),
               SizedBox(
                 width: 64,
@@ -459,7 +461,8 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
         Row(children: [
           const Expanded(
               child: Text('الأوزان الموجبة',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800))),
+                  style:
+                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800))),
           Text(_numText(positives),
               style: TextStyle(
                   fontSize: 13,
@@ -470,7 +473,8 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
         Row(children: [
           const Expanded(
               child: Text('خصم الشكاوى',
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800))),
+                  style:
+                      TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800))),
           Text(_numText(penalty),
               style: TextStyle(
                   fontSize: 13,
@@ -504,14 +508,15 @@ class _DriverScoresTabState extends State<DriverScoresTab> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(children: [
               Expanded(
-                child:
-                    Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(entry.value[0],
-                      style: const TextStyle(
-                          fontSize: 12.5, fontWeight: FontWeight.w700)),
-                  Text(entry.value[1],
-                      style: const TextStyle(fontSize: 10, color: kMuted)),
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(entry.value[0],
+                          style: const TextStyle(
+                              fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      Text(entry.value[1],
+                          style: const TextStyle(fontSize: 10, color: kMuted)),
+                    ]),
               ),
               SizedBox(
                 width: 64,

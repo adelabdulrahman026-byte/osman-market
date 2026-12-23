@@ -58,7 +58,9 @@ class SavedCard {
     final year = expiryYear.trim();
     if (month.isEmpty || year.isEmpty) return '';
     final mm = month.padLeft(2, '0');
-    final yy = year.length > 2 ? year.substring(year.length - 2) : year.padLeft(2, '0');
+    final yy = year.length > 2
+        ? year.substring(year.length - 2)
+        : year.padLeft(2, '0');
     return '$mm/$yy';
   }
 
@@ -115,9 +117,8 @@ Future<bool> setPrimarySavedCard(String id) async {
   final client = SupabaseService.instance.client;
   if (client == null) return false;
   try {
-    await client
-        .rpc('set_primary_saved_card', params: {'p_id': id})
-        .timeout(const Duration(seconds: 12));
+    await client.rpc('set_primary_saved_card',
+        params: {'p_id': id}).timeout(const Duration(seconds: 12));
     return true;
   } catch (error) {
     debugPrint('set primary card failed: $error');
@@ -131,9 +132,8 @@ Future<bool> deleteSavedCard(String id) async {
   final client = SupabaseService.instance.client;
   if (client == null) return false;
   try {
-    await client
-        .rpc('delete_saved_card', params: {'p_id': id})
-        .timeout(const Duration(seconds: 12));
+    await client.rpc('delete_saved_card',
+        params: {'p_id': id}).timeout(const Duration(seconds: 12));
     return true;
   } catch (error) {
     debugPrint('delete card failed: $error');

@@ -173,8 +173,7 @@ class Product {
   final double piecesPerUnit;
 
   /// True when this product can be bought by a second unit with its own price.
-  bool get hasUnit2 =>
-      unit2Label.trim().isNotEmpty && (unit2Price ?? 0) > 0;
+  bool get hasUnit2 => unit2Label.trim().isNotEmpty && (unit2Price ?? 0) > 0;
 
   /// The same product, priced and labelled as its second unit. The customer
   /// sees «كرتونة» at the carton price, and [piecesPerUnit] lets the order
@@ -213,6 +212,7 @@ class Product {
       piecesPerUnit: pieces,
     );
   }
+
   final int lowStockThreshold;
   final double vatPercent;
   final bool vatIncluded;
@@ -529,8 +529,9 @@ class CartLine {
 
   /// How much heavier or lighter the real weight came out, in kilos. Positive
   /// means the customer got more than they asked for.
-  double get weightDifference =>
-      actualQuantity == null ? 0 : roundWeight(actualQuantity! - wantedQuantity);
+  double get weightDifference => actualQuantity == null
+      ? 0
+      : roundWeight(actualQuantity! - wantedQuantity);
 
   /// How much the final price moved from what the customer expected, in money.
   double get priceDifference {
@@ -880,6 +881,7 @@ class Order {
     final phone = customerDisplayPhone.trim();
     return phone.isNotEmpty && !phone.contains('*');
   }
+
   final List<CartLine> lines;
   final double subtotal;
   final double vatAmount;

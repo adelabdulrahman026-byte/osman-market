@@ -114,8 +114,7 @@ class RoutePlan {
   List<double> get cumulative {
     final out = <double>[0];
     for (var i = 1; i < geometry.length; i++) {
-      out.add(out[i - 1] +
-          _haversine(geometry[i - 1], geometry[i]));
+      out.add(out[i - 1] + _haversine(geometry[i - 1], geometry[i]));
     }
     return out;
   }
@@ -132,7 +131,6 @@ class RoutePlan {
     return 2 * r * math.asin(math.sqrt(s));
   }
 }
-
 
 /// One address the customer can pick. The district matters: Alexandria has
 /// more than one شارع جمال عبد الناصر, so the district is what tells them apart.
@@ -178,7 +176,8 @@ class RouteService {
 
   Future<RoutePlan?> plan(GeoPoint origin, GeoPoint destination,
       {bool force = false}) async {
-    final key = '${origin.lat.toStringAsFixed(5)},${origin.lng.toStringAsFixed(5)}'
+    final key =
+        '${origin.lat.toStringAsFixed(5)},${origin.lng.toStringAsFixed(5)}'
         '|${destination.lat.toStringAsFixed(5)},${destination.lng.toStringAsFixed(5)}';
     final at = _lastAt;
     if (!force && _last != null && _lastKey == key && at != null) {
@@ -260,7 +259,9 @@ class RouteService {
 
 class PlaceCheck {
   const PlaceCheck(
-      {required this.formatted, required this.district, required this.distanceM});
+      {required this.formatted,
+      required this.district,
+      required this.distanceM});
 
   final String formatted;
   final String district;

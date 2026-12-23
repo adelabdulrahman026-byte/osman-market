@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../services/storage_service.dart';
 import 'format.dart';
+import 'legal_text.dart';
 
 /// The three languages the customer app speaks.
 ///
@@ -108,6 +109,13 @@ String trNum(Object value) {
   return toArabicDigits(text);
 }
 
+/// The language the legal pages are written in: the one the customer picked.
+LegalLang legalLang() => switch (LanguageController.instance.lang) {
+      AppLang.ar => LegalLang.ar,
+      AppLang.en => LegalLang.en,
+      AppLang.fr => LegalLang.fr,
+    };
+
 /// The comma that joins a list of names in the customer's language.
 String listSep() =>
     LanguageController.instance.lang == AppLang.ar ? '، ' : ', ';
@@ -126,6 +134,13 @@ IconData continueArrow(BuildContext context) =>
         ? Icons.arrow_back_rounded
         : Icons.arrow_forward_rounded;
 
+/// The chevron that means "on to the next thing": it points with the reading
+/// direction, so a row never points backwards in English.
+IconData forwardChevron(BuildContext context) =>
+    Directionality.of(context) == TextDirection.rtl
+        ? Icons.chevron_left_rounded
+        : Icons.chevron_right_rounded;
+
 /// The arrow that means "back", the other way round.
 IconData backArrow(BuildContext context) =>
     Directionality.of(context) == TextDirection.rtl
@@ -138,6 +153,22 @@ IconData backArrow(BuildContext context) =>
 /// [AppLang]. A key with an empty entry is not done yet, and the test beside
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
+  // ── the preview (demo) build ─────────────────────────────────────────────
+  'demo.welcomeTitle': [
+    'أهلًا بيك في عثمان ماركت',
+    'Welcome to Osman Market',
+    'Bienvenue chez Osman Market'
+  ],
+  'demo.welcomeBody': [
+    'وضع التجربة شغال. كل الميزات متاحة للتجربة قبل الربط.',
+    'Preview mode is on. Every feature is here to try before the server is connected.',
+    "Le mode aperçu est activé. Toutes les fonctions sont là pour essayer avant la connexion au serveur."
+  ],
+  'demo.signInHint': [
+    'وضع التجربة: اعمل حساب تجريبي الأول، أو استخدم الدخول السريع',
+    'Preview mode: make a demo account first, or use the quick login',
+    "Mode aperçu : créez d'abord un compte de démo, ou utilisez la connexion rapide"
+  ],
   // ── small shared words ───────────────────────────────────────────────────
   'common.ninePlus': ['٩+', '9+', '9+'],
   'common.close': ['إغلاق', 'Close', 'Fermer'],

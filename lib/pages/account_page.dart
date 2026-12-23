@@ -1264,7 +1264,7 @@ Future<void> _about(BuildContext context) {
                   Navigator.of(context).push(
                     MaterialPageRoute(
                       builder: (_) => LegalPage(
-                        doc: termsFor(LegalLang.ar),
+                        doc: termsFor(legalLang()),
                         showShopLink: true,
                       ),
                     ),
@@ -1281,7 +1281,7 @@ Future<void> _about(BuildContext context) {
                   Navigator.pop(ctx);
                   Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => LegalPage(doc: privacyFor(LegalLang.ar)),
+                      builder: (_) => LegalPage(doc: privacyFor(legalLang())),
                     ),
                   );
                 },

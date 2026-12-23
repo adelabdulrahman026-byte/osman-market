@@ -63,7 +63,8 @@ class _DriverScorePageState extends State<DriverScorePage> {
       setState(() {
         _score = score is Map ? Map<String, dynamic>.from(score) : null;
         _bonus = bonus is Map ? Map<String, dynamic>.from(bonus) : null;
-        _earnings = earnings is Map ? Map<String, dynamic>.from(earnings) : null;
+        _earnings =
+            earnings is Map ? Map<String, dynamic>.from(earnings) : null;
         _shift = shift is Map ? Map<String, dynamic>.from(shift) : null;
       });
     } catch (_) {
@@ -81,7 +82,8 @@ class _DriverScorePageState extends State<DriverScorePage> {
       final error = await DeliveryState.instance.setOnline(on);
       if (!mounted) return;
       if (error != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error)));
       }
       await _load();
     } finally {
@@ -111,8 +113,8 @@ class _DriverScorePageState extends State<DriverScorePage> {
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(_error!,
-                          style: const TextStyle(color: kRose)),
+                      child:
+                          Text(_error!, style: const TextStyle(color: kRose)),
                     ),
                   _dutyCard(),
                   const SizedBox(height: 14),
@@ -136,23 +138,24 @@ class _DriverScorePageState extends State<DriverScorePage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(_onShift && workMessage == null ? 'أنت متاح' : 'أنت غير متاح',
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 4),
-                  Text(
-                    workMessage ?? (_onShift
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                  _onShift && workMessage == null ? 'أنت متاح' : 'أنت غير متاح',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900)),
+              const SizedBox(height: 4),
+              Text(
+                workMessage ??
+                    (_onShift
                         ? 'الشيفت بدأ ${started != null ? clockTime(DateTime.parse(started.toString()).toLocal()) : 'دلوقتي'}'
                         : 'لما تبقى متاح، الطلبات تيجي عليك والشيفت يبدأ.'),
-                    style: const TextStyle(
-                        color: Colors.white70, fontSize: 12, height: 1.5),
-                  ),
-                ]),
+                style: const TextStyle(
+                    color: Colors.white70, fontSize: 12, height: 1.5),
+              ),
+            ]),
           ),
           Switch.adaptive(
             value: _onShift,
@@ -194,8 +197,8 @@ class _DriverScorePageState extends State<DriverScorePage> {
                   fontSize: 34, fontWeight: FontWeight.w900, color: kBlue)),
           const Padding(
             padding: EdgeInsets.only(bottom: 6, right: 6),
-            child: Text('من ١٠٠',
-                style: TextStyle(fontSize: 11, color: kMuted)),
+            child:
+                Text('من ١٠٠', style: TextStyle(fontSize: 11, color: kMuted)),
           ),
         ]),
         if (score != null) ...[
@@ -207,8 +210,8 @@ class _DriverScorePageState extends State<DriverScorePage> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(
               'لسه محتاج ${_score?['min_orders_for_score'] ?? 5} أوردرات مكتملة عشان تظهر درجتك.',
-              style: const TextStyle(
-                  fontSize: 11.5, color: kAmber, height: 1.5),
+              style:
+                  const TextStyle(fontSize: 11.5, color: kAmber, height: 1.5),
             ),
           ),
         const SizedBox(height: 12),
@@ -309,17 +312,14 @@ class _DriverScorePageState extends State<DriverScorePage> {
         const SizedBox(height: 10),
         Row(children: [
           Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(egp(balance),
-                      style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          color: kMint)),
-                  const Text('مستحق ليك',
-                      style: TextStyle(fontSize: 11, color: kMuted)),
-                ]),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(egp(balance),
+                  style: const TextStyle(
+                      fontSize: 24, fontWeight: FontWeight.w900, color: kMint)),
+              const Text('مستحق ليك',
+                  style: TextStyle(fontSize: 11, color: kMuted)),
+            ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Text(egp(paid),

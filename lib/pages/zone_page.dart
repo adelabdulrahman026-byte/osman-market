@@ -264,7 +264,7 @@ class _ZonePageState extends State<ZonePage> {
           Row(
             children: [
               CircleIconButton(
-                icon: Icons.arrow_forward_rounded,
+                icon: backArrow(context),
                 background: Colors.white.withValues(alpha: .14),
                 foreground: Colors.white,
                 shadow: false,

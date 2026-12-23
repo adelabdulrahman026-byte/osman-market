@@ -10,7 +10,11 @@ import 'format.dart';
 
 /// The names a shop gives its weighed-goods department. The shop calls it
 /// «موازين» today; «الأوزان» and «ميزان» are the other spellings it has used.
-const List<String> kWeightsCategoryNames = <String>['موازين', 'الأوزان', 'ميزان'];
+const List<String> kWeightsCategoryNames = <String>[
+  'موازين',
+  'الأوزان',
+  'ميزان'
+];
 
 /// The units that mean "sold by weight". Compared after trimming.
 const List<String> _weightUnits = <String>[

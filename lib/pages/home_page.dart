@@ -529,8 +529,8 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(
-              Icons.chevron_left_rounded,
+            Icon(
+              forwardChevron(context),
               color: Colors.white,
               size: 22,
             ),

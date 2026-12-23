@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'push_service.dart';
 
 import '../core/config.dart';
+import '../core/l10n.dart';
 import '../core/format.dart';
 import 'auth_service.dart';
 import 'supabase_service.dart';
@@ -28,11 +29,12 @@ class CustomerPasswordService {
       _demoPurpose = purpose;
       return;
     }
-    final r = await SupabaseService.instance.invokeKeepingErrors('customer-auth',
+    final r = await SupabaseService.instance.invokeKeepingErrors(
+        'customer-auth',
         {'action': 'request', 'phone': value, 'purpose': purpose});
     if (r?['whatsapp_first'] == true) {
-      final s = await SupabaseService.instance
-          .invokeKeepingErrors('wa-otp-start', {'phone': value, 'purpose': purpose});
+      final s = await SupabaseService.instance.invokeKeepingErrors(
+          'wa-otp-start', {'phone': value, 'purpose': purpose});
       if (s?['ok'] == true && s?['already_issued'] == true) {
         // A valid code is already with the customer: skip the WhatsApp hop
         // entirely and let them type the code they have.
@@ -83,7 +85,8 @@ class CustomerPasswordService {
       _demoPurpose = null;
       return;
     }
-    final r = await SupabaseService.instance.invokeKeepingErrors('customer-auth', {
+    final r =
+        await SupabaseService.instance.invokeKeepingErrors('customer-auth', {
       'action': 'confirm',
       'phone': value,
       'purpose': purpose,
@@ -102,8 +105,7 @@ class CustomerPasswordService {
       throw const AuthFailure('اكتب رقم الموبايل وكلمة المرور');
     if (AppConfig.isDemo) {
       if (value != _demoPhone || password != _demoPasswords[value])
-        throw const AuthFailure(
-            'وضع التجربة: اعمل حساب تجريبي الأول، أو استخدم الدخول السريع');
+        throw AuthFailure(tr('demo.signInHint'));
       return AuthResult(name: _demoNames[value] ?? 'عميل تجريبي', phone: value);
     }
     final client = SupabaseService.instance.client;
@@ -116,7 +118,8 @@ class CustomerPasswordService {
         throw AuthFailure(
             r['error']?.toString() ?? 'الرقم أو كلمة المرور غير صحيحة');
       }
-      final session = await client.auth.setSession(r['refresh_token'] as String);
+      final session =
+          await client.auth.setSession(r['refresh_token'] as String);
       if (session.user == null)
         throw const AuthFailure('الرقم أو كلمة المرور غير صحيحة');
       final r2 = session;
@@ -139,4 +142,3 @@ class CustomerPasswordService {
     }
   }
 }
-

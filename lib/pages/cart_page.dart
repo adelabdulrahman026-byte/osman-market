@@ -545,7 +545,8 @@ class _CartPageState extends State<CartPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                tr('cart.unavailable', vars: {'names': unavailable.join(listSep())}),
+                tr('cart.unavailable',
+                    vars: {'names': unavailable.join(listSep())}),
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -557,7 +558,8 @@ class _CartPageState extends State<CartPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                tr('cart.unchecked', vars: {'names': unchecked.join(listSep())}),
+                tr('cart.unchecked',
+                    vars: {'names': unchecked.join(listSep())}),
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,

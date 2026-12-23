@@ -119,52 +119,52 @@ class _SpeedNudgeBannerState extends State<SpeedNudgeBanner>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: kAmber.withValues(alpha: .18),
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                          child: Icon(
-                            brake
-                                ? Icons.warning_amber_rounded
-                                : Icons.speed_rounded,
-                            color: kAmber,
-                            size: 21,
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                brake ? 'فرملت فجأة' : 'سرعتك كانت عالية',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: kAmber.withValues(alpha: .18),
+                                borderRadius: BorderRadius.circular(11),
                               ),
-                              const SizedBox(height: 3),
-                              Text(
+                              child: Icon(
                                 brake
-                                    ? 'الطلب اللي معاك ممكن يتقلب، خد بالك'
-                                    : 'لسلامتك وعشان تتجنب المخالفات، متعملهاش تاني',
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12.5,
-                                  height: 1.35,
-                                ),
+                                    ? Icons.warning_amber_rounded
+                                    : Icons.speed_rounded,
+                                color: kAmber,
+                                size: 21,
                               ),
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    brake ? 'فرملت فجأة' : 'سرعتك كانت عالية',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    brake
+                                        ? 'الطلب اللي معاك ممكن يتقلب، خد بالك'
+                                        : 'لسلامتك وعشان تتجنب المخالفات، متعملهاش تاني',
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
                         const SizedBox(height: 11),
                         // The six seconds, made visible.
                         ClipRRect(

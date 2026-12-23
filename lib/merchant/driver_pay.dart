@@ -87,9 +87,9 @@ class DriverPayRule {
   /// amount sorts last so it is the one that wins. The screen flags duplicate
   /// starts, but the rule must still answer the same way every time.
   List<DriverPayTier> get sortedTiers => [...tiers]..sort((a, b) {
-        final byStart = a.minOrderValue.compareTo(b.minOrderValue);
-        return byStart != 0 ? byStart : a.amountEgp.compareTo(b.amountEgp);
-      });
+      final byStart = a.minOrderValue.compareTo(b.minOrderValue);
+      return byStart != 0 ? byStart : a.amountEgp.compareTo(b.amountEgp);
+    });
 
   DriverPayRule copyWith({bool? enabled, List<DriverPayTier>? tiers}) =>
       DriverPayRule(

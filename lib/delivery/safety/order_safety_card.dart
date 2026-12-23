@@ -23,9 +23,9 @@ class OrderSafetyEvent {
       OrderSafetyEvent(
         trigger: row['trigger']?.toString() ?? 'stationary',
         outcome: row['outcome']?.toString() ?? 'no_answer',
-        occurredAt:
-            DateTime.tryParse(row['occurred_at']?.toString() ?? '')?.toLocal() ??
-                DateTime.now(),
+        occurredAt: DateTime.tryParse(row['occurred_at']?.toString() ?? '')
+                ?.toLocal() ??
+            DateTime.now(),
         pending: pending,
         notifiedAt:
             DateTime.tryParse(row['notified_at']?.toString() ?? '')?.toLocal(),

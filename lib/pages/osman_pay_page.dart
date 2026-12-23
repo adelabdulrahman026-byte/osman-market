@@ -623,7 +623,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                         ),
                       ),
                       SizedBox(width: 2),
-                      Icon(Icons.chevron_left_rounded, size: 17, color: kBlue),
+                      Icon(forwardChevron(context), size: 17, color: kBlue),
                     ],
                   ),
                 ),
@@ -1262,7 +1262,11 @@ class _PayRow extends StatelessWidget {
     final subtitle = [
       if (entry.items > 0) _itemsLabel(entry.items),
       if (entry.note.isNotEmpty) entry.note,
-      tr('pay.dateLine', vars: {'d': trNum(entry.at.day), 'm': month, 't': clockTime(entry.at)}),
+      tr('pay.dateLine', vars: {
+        'd': trNum(entry.at.day),
+        'm': month,
+        't': clockTime(entry.at)
+      }),
     ].join(' · ');
 
     return Container(
