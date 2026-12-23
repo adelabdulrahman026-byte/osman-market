@@ -7,6 +7,7 @@ import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'names_tab.dart';
 import 'points_rate_card.dart';
+import 'points_scan_page.dart';
 import 'state.dart';
 import 'zone_map_page.dart';
 import 'driver_ratings_page.dart';
@@ -61,6 +62,8 @@ class MerchantContentPage extends StatelessWidget {
                             builder: (_) => const DriverRatingsPage())))
               ],
               bottom: const TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
                 labelColor: Colors.white,
                 unselectedLabelColor: Colors.white54,
                 indicatorColor: kAmber,
@@ -84,6 +87,20 @@ class MerchantContentPage extends StatelessWidget {
                     children: [
                       Column(children: [
                         const PointsRateCard(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: SoftButton(
+                            label: 'امنح نقاط بكود العميل',
+                            icon: Icons.qr_code_scanner_rounded,
+                            color: kMint,
+                            expand: true,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => const PointsScanPage()),
+                            ),
+                          ),
+                        ),
                         Expanded(
                           child: _ContentList(
                             rows: state.offers,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/merchant/points_rate_card.dart';
+import 'package:osman_market/merchant/points_scan_page.dart';
 import 'package:osman_market/merchant/state.dart';
 
 /// The rate card is the one screen the merchant uses to set how many points
@@ -46,5 +47,19 @@ void main() {
     expect(find.text('كل كام نقطة = جنيه؟'), findsOneWidget);
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller?.text, '10');
+  });
+
+  testWidgets('the counter screen turns the points into money at the shop rate',
+      (tester) async {
+    MerchantState.instance.pointsPerPound = 10;
+
+    await tester.pumpWidget(const MaterialApp(home: PointsScanPage()));
+    await tester.pump();
+
+    expect(find.textContaining('١٠ نقطة = ١ جنيه'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '250');
+    await tester.pump();
+    expect(find.textContaining('٢٥ ج.م'), findsOneWidget);
   });
 }

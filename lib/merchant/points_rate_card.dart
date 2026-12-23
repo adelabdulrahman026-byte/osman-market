@@ -44,11 +44,16 @@ class PointsRateCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${trNum(rate)} نقطة = ${trNum(1)} جنيه • بيتحسب على كل تحويل جديد',
+                        '${trNum(rate)} نقطة = ${trNum(1)} جنيه',
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
                           color: kMuted,
                         ),
+                      ),
+                      const Text(
+                        'بيتحسب على كل تحويل جديد',
+                        style: TextStyle(fontSize: 10.5, color: kMuted),
                       ),
                     ],
                   ),

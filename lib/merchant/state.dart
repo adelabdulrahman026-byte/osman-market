@@ -858,6 +858,31 @@ class MerchantState extends ChangeNotifier {
     return null;
   }
 
+  /// Give a customer points at the counter.
+  ///
+  /// The screen scans the membership QR, which carries a phone number; the
+  /// server finds the customer from it and does the move, so this app never
+  /// reads another person's profile. One id per tap, so a double tap credits
+  /// once. Returns the new total and the name the shop sees, or null when the
+  /// server refused.
+  Future<({int points, String name})?> creditPointsByPhone(
+    String phone,
+    int points,
+  ) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || points <= 0) return null;
+    final requestId = 'qr-${DateTime.now().microsecondsSinceEpoch}';
+    final rows = await supabase.rpcRows('credit_points_by_phone', {
+      'p_phone': phone,
+      'p_points': points,
+      'p_request_id': requestId,
+    });
+    final row = (rows == null || rows.isEmpty) ? null : rows.first;
+    if (row == null) return null;
+    final total = (row['points_total'] as num?)?.toInt() ?? 0;
+    return (points: total, name: row['customer_name']?.toString() ?? '');
+  }
+
   /// Change the prep time every order card counts down from. Returns an
   /// error message or null. Kept on the server so every staff phone agrees.
   Future<String?> setPrepMinutes(int minutes) async {
