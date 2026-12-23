@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -52,7 +54,19 @@ class _BannerActionFieldState extends State<BannerActionField> {
   void initState() {
     super.initState();
     if (_action == 'link') _link.text = _value;
-    if (_action == 'product') _productName = _nameOfProduct(_value);
+    if (_action == 'product') {
+      _productName = _nameOfProduct(_value);
+      if (_productName.isEmpty) _loadProductName(_value);
+    }
+  }
+
+  /// The loaded catalogue may not hold this product (it is paged), so the name
+  /// comes from the server. The id is never shown: he reads names.
+  Future<void> _loadProductName(String id) async {
+    if (id.isEmpty) return;
+    final name = await MerchantState.instance.productNameById(id);
+    if (!mounted || name == null) return;
+    setState(() => _productName = name);
   }
 
   @override
@@ -65,7 +79,7 @@ class _BannerActionFieldState extends State<BannerActionField> {
     for (final p in MerchantState.instance.products) {
       if (p.id == id) return p.name;
     }
-    return id;
+    return '';
   }
 
   void _pick(String action, String value) {
@@ -171,6 +185,31 @@ class _BannerActionFieldState extends State<BannerActionField> {
     _pick('page', picked);
   }
 
+  /// One choice in the 2x2 block: the four options share two rows, so the
+  /// group reads as one control instead of wrapping.
+  Widget _choice(
+    String value,
+    String label,
+    bool selected,
+    FutureOr<void> Function() onTap,
+  ) {
+    return SizedBox(
+      width: double.infinity,
+      child: ChoiceChip(
+        label: Text(label),
+        selected: selected,
+        showCheckmark: false,
+        selectedColor: kMint,
+        labelStyle: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: selected ? Colors.white : kInk,
+        ),
+        onSelected: (_) => onTap(),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final pageLabel =
@@ -187,56 +226,29 @@ class _BannerActionFieldState extends State<BannerActionField> {
           ),
         ),
         const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
+        Row(
           children: [
-            ChoiceChip(
-              label: const Text('مفيش'),
-              selected: _action.isEmpty,
-              showCheckmark: false,
-              selectedColor: kMint,
-              labelStyle: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: _action.isEmpty ? Colors.white : kInk,
-              ),
-              onSelected: (_) => _pick('', ''),
+            Expanded(
+                child:
+                    _choice('', 'مفيش', _action.isEmpty, () => _pick('', ''))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _choice(
+                  'product', 'يفتح منتج', _action == 'product', _chooseProduct),
             ),
-            ChoiceChip(
-              label: const Text('يفتح منتج'),
-              selected: _action == 'product',
-              showCheckmark: false,
-              selectedColor: kMint,
-              labelStyle: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: _action == 'product' ? Colors.white : kInk,
-              ),
-              onSelected: (_) => _chooseProduct(),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child:
+                  _choice('page', 'يفتح صفحة', _action == 'page', _choosePage),
             ),
-            ChoiceChip(
-              label: const Text('يفتح صفحة'),
-              selected: _action == 'page',
-              showCheckmark: false,
-              selectedColor: kMint,
-              labelStyle: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: _action == 'page' ? Colors.white : kInk,
-              ),
-              onSelected: (_) => _choosePage(),
-            ),
-            ChoiceChip(
-              label: const Text('يفتح لينك'),
-              selected: _action == 'link',
-              showCheckmark: false,
-              selectedColor: kMint,
-              labelStyle: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: _action == 'link' ? Colors.white : kInk,
-              ),
-              onSelected: (_) => _pick('link', _link.text.trim()),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _choice('link', 'يفتح لينك', _action == 'link',
+                  () => _pick('link', _link.text.trim())),
             ),
           ],
         ),
@@ -248,7 +260,9 @@ class _BannerActionFieldState extends State<BannerActionField> {
                 child: Text(
                   _value.isEmpty
                       ? 'لسه مختارش منتج'
-                      : 'المنتج: ${_productName.isEmpty ? _value : _productName}',
+                      : _productName.isEmpty
+                          ? 'منتج محدد — بنجيب اسمه…'
+                          : 'المنتج: $_productName',
                   style: const TextStyle(fontSize: 11.5, color: kMuted),
                 ),
               ),

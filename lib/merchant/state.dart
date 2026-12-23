@@ -883,6 +883,24 @@ class MerchantState extends ChangeNotifier {
     return (points: total, name: row['customer_name']?.toString() ?? '');
   }
 
+  /// The name of one product, read from the server when the loaded catalogue
+  /// does not hold it. The banner editor needs a name to show the merchant,
+  /// never an id.
+  Future<String?> productNameById(String id) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || id.isEmpty) return null;
+    final rows = await supabase.selectOrNull(
+      'products',
+      columns: 'id,name',
+      eqColumn: 'id',
+      eqValue: id,
+      limit: 1,
+    );
+    if (rows == null || rows.isEmpty) return null;
+    final name = rows.first['name']?.toString() ?? '';
+    return name.isEmpty ? null : name;
+  }
+
   /// Change the prep time every order card counts down from. Returns an
   /// error message or null. Kept on the server so every staff phone agrees.
   Future<String?> setPrepMinutes(int minutes) async {
