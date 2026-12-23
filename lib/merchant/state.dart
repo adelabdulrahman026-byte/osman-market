@@ -120,6 +120,11 @@ class MerchantState extends ChangeNotifier {
   /// Backed by `store_settings.prep_minutes`, default 20.
   int prepMinutes = 20;
 
+  /// How many points make one pound. Backed by
+  /// `store_settings.points_per_pound`, default 10, and read on the server
+  /// inside every conversion, so this number is the whole rate.
+  int pointsPerPound = 10;
+
   /// Order ids the app already rang about (looping alert on new orders).
   final Set<String> _knownOrderIds = {};
   String merchantName = 'عثمان ماركت (اختبار)';
@@ -790,6 +795,8 @@ class MerchantState extends ChangeNotifier {
       storeOpen = settings.first['is_open'] as bool? ?? true;
       storeOpenLoaded = true;
       prepMinutes = (settings.first['prep_minutes'] as num?)?.toInt() ?? 20;
+      final rate = (settings.first['points_per_pound'] as num?)?.toInt();
+      if (rate != null && rate > 0) pointsPerPound = rate;
     }
   }
 
@@ -817,6 +824,36 @@ class MerchantState extends ChangeNotifier {
       storeOpen = previous;
       notifyListeners();
       return 'مقدرناش نغيّر حالة المتجر: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    return null;
+  }
+
+  /// Change how many points make one pound. Returns an error message or null.
+  ///
+  /// The server reads the same column inside the conversion transaction, so a
+  /// saved number is the rate every customer phone uses from the next
+  /// conversion on; nothing is recalculated for money already moved.
+  Future<String?> setPointsPerPound(int points) async {
+    final supabase = SupabaseService.instance;
+    final previous = pointsPerPound;
+    final next = points.clamp(1, 10000);
+    if (next == previous) return null;
+    pointsPerPound = next;
+    notifyListeners();
+    if (!supabase.isReady) return null;
+    final ok = await supabase.update(
+      'store_settings',
+      {
+        'points_per_pound': next,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      eqColumn: 'id',
+      eqValue: 1,
+    );
+    if (!ok) {
+      pointsPerPound = previous;
+      notifyListeners();
+      return 'مقدرناش نحفظ سعر النقاط: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
     }
     return null;
   }

@@ -971,6 +971,18 @@ class AppState extends ChangeNotifier {
           notifyListeners();
         }));
         unawaited(zonesF.then(_applyZoneRows));
+        // The shop's points rate. Read here so the conversion sheet shows the
+        // number the server will actually divide by, instead of the default.
+        unawaited(supabase
+            .selectOrNull('store_settings',
+                eqColumn: 'id', eqValue: 1, limit: 1)
+            .then((rows) {
+          if (rows == null || rows.isEmpty) return;
+          final rate = (rows.first['points_per_pound'] as num?)?.toInt();
+          if (rate == null || rate <= 0 || rate == pointsPerPound) return;
+          pointsPerPound = rate;
+          notifyListeners();
+        }));
         unawaited(offerRailF.then((rows) {
           if (rows == null) return;
           final picked = <Product>[];

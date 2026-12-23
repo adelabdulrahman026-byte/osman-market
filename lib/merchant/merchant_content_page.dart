@@ -6,6 +6,7 @@ import '../widgets/remote_image.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'names_tab.dart';
+import 'points_rate_card.dart';
 import 'state.dart';
 import 'zone_map_page.dart';
 import 'driver_ratings_page.dart';
@@ -81,27 +82,32 @@ class MerchantContentPage extends StatelessWidget {
                 Expanded(
                   child: TabBarView(
                     children: [
-                      _ContentList(
-                        rows: state.offers,
-                        table: 'offers',
-                        imageKey: 'image_url',
-                        titleOf: (r) => r['title']?.toString() ?? '',
-                        subtitleOf: (r) =>
-                            '${r['emoji'] ?? '🎁'} ${r['promo_code'] ?? ''}'
-                                .trim(),
-                        emptyLabel: 'مفيش عروض — أضف أول عرض بوب-أب للعملاء',
-                        fields: const [
-                          ('title', 'عنوان العرض', true),
-                          ('body', 'نص العرض', false),
-                          ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
-                          ('emoji', 'إيموجي', false),
-                          ('promo_code', 'كود الخصم (اختياري)', false),
-                          ('cta', 'نص الزر', false),
-                          ('gradient_from', 'لون البداية (#RRGGBB)', false),
-                          ('gradient_to', 'لون النهاية (#RRGGBB)', false),
-                        ],
-                      ),
-                      const NamesTab(),
+                      Column(children: [
+                        const PointsRateCard(),
+                        Expanded(
+                          child: _ContentList(
+                            rows: state.offers,
+                            table: 'offers',
+                            imageKey: 'image_url',
+                            titleOf: (r) => r['title']?.toString() ?? '',
+                            subtitleOf: (r) =>
+                                '${r['emoji'] ?? '🎁'} ${r['promo_code'] ?? ''}'
+                                    .trim(),
+                            emptyLabel:
+                                'مفيش عروض — أضف أول عرض بوب-أب للعملاء',
+                            fields: const [
+                              ('title', 'عنوان العرض', true),
+                              ('body', 'نص العرض', false),
+                              ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
+                              ('emoji', 'إيموجي', false),
+                              ('promo_code', 'كود الخصم (اختياري)', false),
+                              ('cta', 'نص الزر', false),
+                              ('gradient_from', 'لون البداية (#RRGGBB)', false),
+                              ('gradient_to', 'لون النهاية (#RRGGBB)', false),
+                            ],
+                          ),
+                        ),
+                      ]),
                       _ContentList(
                         rows: state.banners,
                         table: 'banners',
@@ -157,6 +163,7 @@ class MerchantContentPage extends StatelessWidget {
                         ))
                       ]),
                       _CatalogTab(),
+                      const NamesTab(),
                       const SplitSettingsView(),
                       const DriverPayView(),
                     ],

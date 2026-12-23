@@ -13,9 +13,11 @@
 --
 -- Safe to re-run.
 
+-- Six columns, because six is what each row carries. stock, is_active,
+-- vat_percent and vat_included are left to the table's own defaults (100,
+-- true, 0, true), which is what a fresh line of meat should start at.
 insert into public.products
-  (id, category_id, shop_id, name, price, unit, stock, is_active, vat_percent,
-   vat_included)
+  (id, category_id, shop_id, name, price, unit)
 values
 ('hany-1', 'pos-cat-baladi', 's1', 'شمبري بالعظم', 400, 'كجم'),
 ('hany-2', 'pos-cat-baladi', 's1', 'شمبري مكعبات ملبس', 520, 'كجم'),
