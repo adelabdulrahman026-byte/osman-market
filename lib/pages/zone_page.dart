@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -30,9 +31,8 @@ class _ZonePageState extends State<ZonePage> {
     final error = await state.useCurrentLocation();
     if (!mounted) return;
     if (error == null) {
-      _toast(state.zone != null
-          ? 'اتحدّث عنوانك على موقعك الحالي ✅'
-          : 'اتحفظ موقعك، وزونك لسه محتاج تختاره يدوي');
+      _toast(
+          state.zone != null ? tr('zone.savedHere') : tr('zone.savedNeedPick'));
     } else {
       _toast(error);
     }
@@ -98,8 +98,8 @@ class _ZonePageState extends State<ZonePage> {
             ),
           SliverToBoxAdapter(
             child: SectionHeader(
-              title: 'الزونات',
-              subtitle: 'اختار زونك أو صوّت لمنطقتك',
+              title: tr('zone.title'),
+              subtitle: tr('zone.subtitle'),
               emoji: '🗺️',
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
             ),
@@ -108,7 +108,7 @@ class _ZonePageState extends State<ZonePage> {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             sliver: SliverList.separated(
               itemCount: state.zones.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 9),
+              separatorBuilder: (_, __) => SizedBox(height: 9),
               itemBuilder: (context, index) {
                 final zone = state.zones[index];
                 return _ZoneTile(
@@ -117,7 +117,7 @@ class _ZonePageState extends State<ZonePage> {
                   voted: state.votedZoneIds.contains(zone.id),
                   onSelect: () {
                     state.selectZone(zone);
-                    _toast('تم تفعيل زون ${zone.name} ✅');
+                    _toast(tr('zone.activated', vars: {'zone': zone.name}));
                   },
                   onVote: () {
                     final result = state.voteZone(zone);
@@ -150,13 +150,13 @@ class _ZonePageState extends State<ZonePage> {
                             size: 21,
                           ),
                         ),
-                        const SizedBox(width: 11),
-                        const Expanded(
+                        SizedBox(width: 11),
+                        Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'منطقتك مش موجودة؟',
+                                tr('zone.notThere'),
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w900,
@@ -165,7 +165,7 @@ class _ZonePageState extends State<ZonePage> {
                               ),
                               SizedBox(height: 2),
                               Text(
-                                'قول لنا اسم المنطقة وهنوصلها قريب',
+                                tr('zone.tellUs'),
                                 style: TextStyle(
                                   fontSize: 9.5,
                                   color: kMuted,
@@ -176,15 +176,15 @@ class _ZonePageState extends State<ZonePage> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    SizedBox(height: 14),
                     TextField(
                       controller: _area,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
-                      decoration: const InputDecoration(
-                        hintText: 'اسم المنطقة (مثال: العبور)',
+                      decoration: InputDecoration(
+                        hintText: tr('zone.areaNameHint'),
                         prefixIcon: Icon(
                           Icons.map_outlined,
                           size: 19,
@@ -195,15 +195,15 @@ class _ZonePageState extends State<ZonePage> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 9),
+                    SizedBox(height: 9),
                     TextField(
                       controller: _landmark,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                       ),
-                      decoration: const InputDecoration(
-                        hintText: 'علامة مميزة (اختياري)',
+                      decoration: InputDecoration(
+                        hintText: tr('zone.landmarkHint'),
                         prefixIcon: Icon(
                           Icons.landscape_outlined,
                           size: 19,
@@ -214,9 +214,9 @@ class _ZonePageState extends State<ZonePage> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     PrimaryButton(
-                      label: 'سجّل طلبك وصوّت',
+                      label: tr('zone.voteSubmit'),
                       icon: Icons.how_to_vote_rounded,
                       height: 48,
                       onTap: () {
@@ -231,9 +231,9 @@ class _ZonePageState extends State<ZonePage> {
                         }
                       },
                     ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'كل صوت بيقرّبنا من فتح فرع جديد في منطقتك ❤️',
+                    SizedBox(height: 10),
+                    Text(
+                      tr('zone.voteLine'),
                       style: TextStyle(
                         fontSize: 9,
                         color: kMuted,
@@ -273,9 +273,9 @@ class _ZonePageState extends State<ZonePage> {
                 ),
                 onTap: () => Navigator.of(context).maybePop(),
               ),
-              const SizedBox(width: 10),
-              const Text(
-                'منطقة التوصيل',
+              SizedBox(width: 10),
+              Text(
+                tr('zone.deliveryZone'),
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 17,
@@ -284,7 +284,8 @@ class _ZonePageState extends State<ZonePage> {
               ),
               const Spacer(),
               TagChip(
-                label: state.hasZone ? 'متاح' : 'محتاج تحديد',
+                label:
+                    state.hasZone ? tr('zone.available') : tr('zone.needsPick'),
                 icon: state.hasZone
                     ? Icons.check_circle_rounded
                     : Icons.warning_rounded,
@@ -306,15 +307,15 @@ class _ZonePageState extends State<ZonePage> {
                 radius: 21,
                 fontSize: 30,
               ),
-              const SizedBox(width: 13),
+              SizedBox(width: 13),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       state.hasZone
-                          ? 'أنت في زون ${state.zoneName}'
-                          : 'حدد موقعك الحالي',
+                          ? tr('zone.youAreIn', vars: {'zone': state.zoneName})
+                          : tr('zone.setLocation'),
                       maxLines: 2,
                       style: const TextStyle(
                         color: Colors.white,
@@ -323,11 +324,13 @@ class _ZonePageState extends State<ZonePage> {
                         height: 1.3,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    SizedBox(height: 4),
                     Text(
                       state.hasZone
-                          ? 'التوصيل متاح خلال ${state.zone?.etaMinutes ?? 20} دقيقة'
-                          : 'GPS هيتحدد تلقائيًا وتختار الزون المناسب',
+                          ? tr('zone.deliveryIn', vars: {
+                              'minutes': trNum(state.zone?.etaMinutes ?? 20)
+                            })
+                          : tr('zone.gpsAuto'),
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: .7),
                         fontSize: 10.5,
@@ -338,11 +341,9 @@ class _ZonePageState extends State<ZonePage> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: 18),
           PrimaryButton(
-            label: state.locating
-                ? 'بندور على موقعك...'
-                : 'حدد موقعي تلقائيًا',
+            label: state.locating ? tr('zone.findingYou') : tr('zone.findMe'),
             icon: Icons.gps_fixed_rounded,
             loading: state.locating,
             onTap: _detect,
@@ -374,13 +375,13 @@ class _ZonePageState extends State<ZonePage> {
               size: 22,
             ),
           ),
-          const SizedBox(width: 11),
+          SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'زونك الحالي',
+                Text(
+                  tr('zone.currentZone'),
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 9.5,
@@ -399,8 +400,8 @@ class _ZonePageState extends State<ZonePage> {
               ],
             ),
           ),
-          const TagChip(
-            label: 'توصيل متاح',
+          TagChip(
+            label: tr('zone.deliveryAvailable'),
             bg: Color(0x33FFFFFF),
             fg: Colors.white,
             fontSize: 9,
@@ -479,17 +480,21 @@ class _ZoneTile extends StatelessWidget {
                     ],
                   ],
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
-                  '${zone.city} • ${compactNumber(zone.votes)} صوت',
+                  tr('zone.votes', vars: {
+                    'city': zone.city,
+                    'count': toArabicDigits(compactNumber(zone.votes)),
+                  }),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 9.5, color: kMuted),
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 if (zone.isActive)
                   TagChip(
-                    label: 'توصيل ${zone.etaMinutes} دقيقة',
+                    label: tr('zone.deliveryMinutes',
+                        vars: {'minutes': trNum(zone.etaMinutes)}),
                     icon: Icons.timer_rounded,
                     bg: const Color(0xFFEAF1FF),
                     fg: kBlue,
@@ -500,8 +505,8 @@ class _ZoneTile extends StatelessWidget {
                     ),
                   )
                 else
-                  const TagChip(
-                    label: 'قريبًا',
+                  TagChip(
+                    label: tr('zone.soon'),
                     icon: Icons.hourglass_top_rounded,
                     bg: Color(0xFFFFF4DC),
                     fg: Color(0xFFB87700),
@@ -514,31 +519,31 @@ class _ZoneTile extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           if (zone.isActive)
             selected
-                ? const TagChip(
-                    label: 'زونك',
+                ? TagChip(
+                    label: tr('zone.yourZone'),
                     bg: Color(0xFFE7FBF3),
                     fg: kMint,
                     fontSize: 9,
                   )
                 : SoftButton(
-                    label: 'اختار',
+                    label: tr('zone.pick'),
                     height: 38,
                     onTap: onSelect,
                   )
           else
             voted
-                ? const TagChip(
-                    label: 'تم التصويت',
+                ? TagChip(
+                    label: tr('zone.voted'),
                     icon: Icons.check_circle_rounded,
                     bg: Color(0xFFE7FBF3),
                     fg: kMint,
                     fontSize: 8.5,
                   )
                 : SoftButton(
-                    label: 'صوّت',
+                    label: tr('zone.vote'),
                     icon: Icons.thumb_up_alt_rounded,
                     height: 38,
                     onTap: onVote,
