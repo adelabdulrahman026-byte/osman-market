@@ -772,15 +772,16 @@ class QtyStepper extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                label ?? (quantity == quantity.roundToDouble()
-                    ? quantity.toStringAsFixed(0)
-                    : quantity.toStringAsFixed(2)),
-                style: TextStyle(
-                  color: fg,
-                  fontSize: size * .4,
-                  fontWeight: FontWeight.w900,
+                  label ??
+                      (quantity == quantity.roundToDouble()
+                          ? quantity.toStringAsFixed(0)
+                          : quantity.toStringAsFixed(2)),
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: size * .4,
+                    fontWeight: FontWeight.w900,
+                  ),
                 ),
-              ),
               ),
             ),
           ),
@@ -927,18 +928,18 @@ class SectionHeader extends StatelessWidget {
 // ─────────────────────────────  Search  ─────────────────────────────
 
 class AppSearchBar extends StatelessWidget {
-  const AppSearchBar({
+  AppSearchBar({
     super.key,
     required this.controller,
     required this.onChanged,
     this.onClear,
     this.onFilter,
-    this.hint = 'دوّر على منتج أو متجر...',
+    String? hint,
     this.autofocus = false,
     this.onTap,
     this.readOnly = false,
     this.elevated = true,
-  });
+  }) : hint = hint ?? tr('ui.searchHint');
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
@@ -1217,7 +1218,8 @@ class ProductCard extends StatelessWidget {
               // buttons do not: a pack size. With the unit written on its
               // button, repeating it above would be the same word twice.
               if (sizeLineFor(product) case final sizeLine?
-                  when !(product.hasUnit2 && sizeLine == product.unit.trim())) ...[
+                  when !(product.hasUnit2 &&
+                      sizeLine == product.unit.trim())) ...[
                 const SizedBox(height: 3),
                 Text(
                   sizeLine,
@@ -1228,78 +1230,78 @@ class ProductCard extends StatelessWidget {
               ],
               const SizedBox(height: 6),
               if (!product.hasUnit2)
-              Row(
-                children: [
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Row(
-                        children: [
-                          Text(
-                            '${_price(product.price)} ج.م',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                              color: kBlueDeep,
-                            ),
-                          ),
-                          if (product.oldPrice != null) ...[
-                            const SizedBox(width: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Row(
+                          children: [
                             Text(
-                              _price(product.oldPrice!),
+                              '${_price(product.price)} ج.م',
                               style: const TextStyle(
-                                fontSize: 10.5,
-                                color: kMuted,
-                                decoration: TextDecoration.lineThrough,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w900,
+                                color: kBlueDeep,
                               ),
                             ),
+                            if (product.oldPrice != null) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                _price(product.oldPrice!),
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  color: kMuted,
+                                  decoration: TextDecoration.lineThrough,
+                                ),
+                              ),
+                            ],
                           ],
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  if (!product.inStock)
-                    // Nothing to add: the button says so instead of pretending.
-                    // «غير متوفر» is longer than the old «خلص», so the chip is
-                    // kept the same width: tighter padding and a smaller size.
-                    Container(
-                      height: 36,
-                      padding: const EdgeInsets.symmetric(horizontal: 7),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: kMuted.withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Text(
-                        'غير متوفر',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          color: kMuted,
                         ),
                       ),
-                    )
-                  else if (quantity == 0)
-                    _MiniIcon(
-                      icon: Icons.add_rounded,
-                      color: Colors.white,
-                      background: kBlue,
-                      size: 36,
-                      onTap: onAdd,
-                    )
-                  else
-                    QtyStepper(
-                      quantity: quantity,
-                      onAdd: onAdd,
-                      onRemove: onRemove,
-                      size: 30,
                     ),
-                ],
-              ),
+                    const SizedBox(width: 4),
+                    if (!product.inStock)
+                      // Nothing to add: the button says so instead of pretending.
+                      // «غير متوفر» is longer than the old «خلص», so the chip is
+                      // kept the same width: tighter padding and a smaller size.
+                      Container(
+                        height: 36,
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: kMuted.withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          tr('ui.outOfStock'),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            color: kMuted,
+                          ),
+                        ),
+                      )
+                    else if (quantity == 0)
+                      _MiniIcon(
+                        icon: Icons.add_rounded,
+                        color: Colors.white,
+                        background: kBlue,
+                        size: 36,
+                        onTap: onAdd,
+                      )
+                    else
+                      QtyStepper(
+                        quantity: quantity,
+                        onAdd: onAdd,
+                        onRemove: onRemove,
+                        size: 30,
+                      ),
+                  ],
+                ),
               if (product.hasUnit2) ...[
                 _unitButton(
                   label: product.unit,
@@ -1412,8 +1414,8 @@ class ShopCard extends StatelessWidget {
                       ),
                     ),
                     if (shop.isFeatured)
-                      const TagChip(
-                        label: 'مميز',
+                      TagChip(
+                        label: tr('ui.featured'),
                         bg: Color(0xFFFFF4DC),
                         fg: Color(0xFFB87700),
                         fontSize: 9,
@@ -1431,7 +1433,7 @@ class ShopCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 10.5, color: kMuted),
                 ),
-                const SizedBox(height: 7),
+                SizedBox(height: 7),
                 Wrap(
                   spacing: 6,
                   runSpacing: 4,
@@ -1474,7 +1476,6 @@ class ShopCard extends StatelessWidget {
               ],
             ),
           ),
-
         ],
       ),
     );
@@ -2018,7 +2019,8 @@ class EmptyState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             art ??
-                GradientIcon(emoji: emoji, colors: colors, size: 92, glow: true),
+                GradientIcon(
+                    emoji: emoji, colors: colors, size: 92, glow: true),
             const SizedBox(height: 20),
             Text(
               title,
@@ -2273,7 +2275,9 @@ class GeneratedProductTile extends StatelessWidget {
             border: Border.all(color: kLine),
           ),
           child: Text(
-            product.name.trim().isEmpty ? 'منتج' : product.name.trim(),
+            product.name.trim().isEmpty
+                ? tr('ui.productWord')
+                : product.name.trim(),
             textAlign: TextAlign.center,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
@@ -2365,14 +2369,19 @@ List<String> productArtFamily(String name, String id) {
     return family(['ice.webp', 'soft_ice_cream.webp', 'cup_with_straw.webp']);
   }
   if (has(['خضار', 'فاكه', 'خضر'])) {
-    return family(
-        ['leafy_green.webp', 'carrot.webp', 'green_apple.webp', 'broccoli.webp']);
+    return family([
+      'leafy_green.webp',
+      'carrot.webp',
+      'green_apple.webp',
+      'broccoli.webp'
+    ]);
   }
   if (has(['ألبان', 'لبن', 'حليب', 'بودرة'])) {
     return family(['glass_of_milk.webp', 'milk_carton.webp']);
   }
   if (has(['جبن', 'زبادي', 'زبادى', 'دهون', 'زبدة', 'قشطة'])) {
-    return family(['cheese_wedge.webp', 'milk_carton.webp', 'glass_of_milk.webp']);
+    return family(
+        ['cheese_wedge.webp', 'milk_carton.webp', 'glass_of_milk.webp']);
   }
   if (has(['مخبوز', 'خبز', 'توست'])) {
     return family(['bread.webp', 'croissant.webp']);
@@ -2507,7 +2516,8 @@ List<String?> assignGridArts(List<Product> products, {String? seed}) {
 
 /// A tile picture carried inline (a data: URL) decoded once per URL, so a
 /// rebuild of the row does not decode it again and flash an empty tile.
-final Map<String, ImageProvider> _inlineTilePictures = <String, ImageProvider>{};
+final Map<String, ImageProvider> _inlineTilePictures =
+    <String, ImageProvider>{};
 
 ImageProvider? _inlineTilePicture(String url) {
   if (!url.startsWith('data:')) return null;
@@ -2557,7 +2567,8 @@ class CategoryTile extends StatelessWidget {
     final glyph = selected ? Colors.white : color;
     final picture = art;
     final deep = faceOverride;
-    final top = deep == null ? Colors.white : Color.lerp(deep, Colors.white, .42)!;
+    final top =
+        deep == null ? Colors.white : Color.lerp(deep, Colors.white, .42)!;
     final bottom = deep == null ? face : deep;
     if (fill && picture == null) {
       // No picture: one coloured square with its icon, still one square.
@@ -2743,11 +2754,13 @@ class CategoryTile extends StatelessWidget {
 ({IconData icon, Color color}) categoryLook(String name, String id) {
   const pairs = <(List<String>, IconData, Color)>[
     (['خضرو', 'فاكه', 'فريش'], Icons.eco_rounded, Color(0xFF12A150)),
-    (['ألبان', 'البان', 'لبن', 'زبادي', 'حليب'], Icons.local_drink_rounded,
-        Color(0xFF2E6BFF)),
+    (
+      ['ألبان', 'البان', 'لبن', 'زبادي', 'حليب'],
+      Icons.local_drink_rounded,
+      Color(0xFF2E6BFF)
+    ),
     (['جبن'], Icons.breakfast_dining_rounded, Color(0xFFE8A21B)),
-    (['مخبوز', 'خبز', 'توست'], Icons.bakery_dining_rounded,
-        Color(0xFFB4651B)),
+    (['مخبوز', 'خبز', 'توست'], Icons.bakery_dining_rounded, Color(0xFFB4651B)),
     (['مجمد', 'ايس كريم', 'آيس'], Icons.ac_unit_rounded, Color(0xFF1FA2C4)),
     (['لحوم', 'فراخ', 'دواجن'], Icons.set_meal_rounded, Color(0xFFD14343)),
     (['حلويات', 'شوكول', 'كاندي'], Icons.cake_rounded, Color(0xFFE45C9A)),
@@ -2761,21 +2774,40 @@ class CategoryTile extends StatelessWidget {
     (['ورقيات', 'مناديل', 'فوط'], Icons.layers_rounded, Color(0xFF7A8CA8)),
     (['عناية', 'تجميل', 'منزلية'], Icons.spa_rounded, Color(0xFFB25BE0)),
     (['نظافة', 'منزلك'], Icons.cleaning_services_rounded, Color(0xFF0E9AA7)),
-    (['أطفال', 'اطفال', 'حفاض'], Icons.child_friendly_rounded, Color(0xFF4F8BF5)),
+    (
+      ['أطفال', 'اطفال', 'حفاض'],
+      Icons.child_friendly_rounded,
+      Color(0xFF4F8BF5)
+    ),
     (['ألعاب', 'العاب'], Icons.toys_rounded, Color(0xFF8B5CF6)),
     (['بقول', 'بقالة', 'مخللات'], Icons.grain_rounded, Color(0xFFA8761C)),
     (['سناكس', 'شيبس', 'مقرمش'], Icons.fastfood_rounded, Color(0xFFE07B1F)),
-    (['بسكويت', 'بسكوت', 'كوكيز', 'ويفر'], Icons.cookie_rounded,
-        Color(0xFFB4651B)),
+    (
+      ['بسكويت', 'بسكوت', 'كوكيز', 'ويفر'],
+      Icons.cookie_rounded,
+      Color(0xFFB4651B)
+    ),
     (['شيكولات', 'شوكولات', 'حلويات'], Icons.cake_rounded, Color(0xFFE45C9A)),
-    (['قهوة', 'شاي', 'نسكافيه', 'اعشاب', 'أعشاب'],
-        Icons.emoji_food_beverage_rounded, Color(0xFF8A5A2B)),
-    (['أرز', 'ارز', 'سكر', 'دقيق', 'شوفان'], Icons.rice_bowl_rounded,
-        Color(0xFF9A7B4F)),
-    (['معلب', 'دريسينج', 'مرقة', 'صلصة', 'مكرونة', 'نودلز'],
-        Icons.kitchen_rounded, Color(0xFFB4651B)),
-    (['بطاري', 'إلكترون'], Icons.battery_charging_full_rounded,
-        Color(0xFF3E7B2F)),
+    (
+      ['قهوة', 'شاي', 'نسكافيه', 'اعشاب', 'أعشاب'],
+      Icons.emoji_food_beverage_rounded,
+      Color(0xFF8A5A2B)
+    ),
+    (
+      ['أرز', 'ارز', 'سكر', 'دقيق', 'شوفان'],
+      Icons.rice_bowl_rounded,
+      Color(0xFF9A7B4F)
+    ),
+    (
+      ['معلب', 'دريسينج', 'مرقة', 'صلصة', 'مكرونة', 'نودلز'],
+      Icons.kitchen_rounded,
+      Color(0xFFB4651B)
+    ),
+    (
+      ['بطاري', 'إلكترون'],
+      Icons.battery_charging_full_rounded,
+      Color(0xFF3E7B2F)
+    ),
   ];
   final text = '$name $id'.toLowerCase();
   for (final (keys, icon, color) in pairs) {
@@ -2801,8 +2833,7 @@ class CategoryImage extends StatelessWidget {
     if (url.isEmpty) return fallback();
     if (url.startsWith('asset:')) {
       return Image.asset(url.substring(6),
-          fit: BoxFit.contain,
-          errorBuilder: (c, e, st) => fallback());
+          fit: BoxFit.contain, errorBuilder: (c, e, st) => fallback());
     }
     if (url.startsWith('http://') || url.startsWith('https://')) {
       return CachedNetworkImage(

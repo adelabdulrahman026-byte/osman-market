@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -70,9 +71,9 @@ class _CategoriesPageState extends State<CategoriesPage> {
     }
     final gridArts = assignGridArts(products);
     final all = <Category>[
-      const Category(
+      Category(
         id: 'all',
-        name: 'كل الأقسام',
+        name: tr('sections.all'),
         emoji: '🛍️',
         colors: [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
       ),
@@ -108,13 +109,13 @@ class _CategoriesPageState extends State<CategoriesPage> {
                         size: 21,
                       ),
                     ),
-                    const SizedBox(width: 11),
-                    const Expanded(
+                    SizedBox(width: 11),
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'الأقسام',
+                            tr('sections.title'),
                             style: TextStyle(
                               fontSize: 23,
                               fontWeight: FontWeight.w900,
@@ -122,7 +123,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                             ),
                           ),
                           Text(
-                            'كل حاجة محتاجها في مكان واحد',
+                            tr('sections.subtitle'),
                             style: TextStyle(fontSize: 10.5, color: kMuted),
                           ),
                         ],
@@ -142,7 +143,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                 padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                 child: AppSearchBar(
                   controller: _search,
-                  hint: 'دوّر داخل الأقسام...',
+                  hint: tr('sections.searchHint'),
                   onChanged: (value) => setState(() => _query = value),
                   onClear: () {
                     _search.clear();
@@ -201,7 +202,9 @@ class _CategoriesPageState extends State<CategoriesPage> {
                   children: [
                     Flexible(
                       child: Text(
-                        _query.isEmpty ? 'كل المنتجات' : 'نتائج "$_query"',
+                        _query.isEmpty
+                            ? tr('sections.allProducts')
+                            : tr('sections.results', vars: {'query': _query}),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -216,19 +219,19 @@ class _CategoriesPageState extends State<CategoriesPage> {
                     // arrives nothing is shown: a zero that only means "not
                     // loaded yet" reads as an empty shop.
                     if (state.categoryTotal(selected) != null)
-                    TagChip(
-                      label: '${state.categoryTotal(selected)}',
-                      bg: const Color(0xFFEAF1FF),
-                      fg: kBlue,
-                      fontSize: 9,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
+                      TagChip(
+                        label: '${state.categoryTotal(selected)}',
+                        bg: const Color(0xFFEAF1FF),
+                        fg: kBlue,
+                        fontSize: 9,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
                       ),
-                    ),
                     const Spacer(),
                     SoftButton(
-                      label: 'الأقل سعرًا',
+                      label: tr('sections.cheapest'),
                       icon: Icons.swap_vert_rounded,
                       height: 34,
                       onTap: () {
@@ -247,12 +250,11 @@ class _CategoriesPageState extends State<CategoriesPage> {
                 child: ProductGridSkeleton(count: 4),
               )
             else if (products.isEmpty)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: EmptyState(
                   emoji: '🧺',
-                  title: 'القسم ده فاضي دلوقتي',
-                  body:
-                      'بنجهز منتجات جديدة. جرّب قسم تاني أو ابحث باسم المنتج.',
+                  title: tr('sections.emptyTitle'),
+                  body: tr('sections.emptyBody'),
                 ),
               )
             else
@@ -273,7 +275,8 @@ class _CategoriesPageState extends State<CategoriesPage> {
                       isFavorite: state.favorites.contains(product.id),
                       quantity: state.quantityOf(product.id),
                       quantityUnit2: product.hasUnit2
-                          ? state.quantityOf(product.id, unit: product.unit2Label)
+                          ? state.quantityOf(product.id,
+                              unit: product.unit2Label)
                           : 0,
                       onAddUnit2: product.hasUnit2
                           ? () => state.increment(product.asUnit2())
@@ -299,7 +302,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                   child: Center(
                     child: state.categoryLoading(selected)
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 22,
                             height: 22,
                             child: CircularProgressIndicator(
@@ -308,7 +311,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                             ),
                           )
                         : SoftButton(
-                            label: 'حمّل المزيد',
+                            label: tr('sections.loadMore'),
                             icon: Icons.expand_more_rounded,
                             height: 38,
                             onTap: () =>

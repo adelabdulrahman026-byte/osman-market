@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/config.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../state/app_scope.dart';
@@ -44,16 +45,16 @@ class _ZoneStatusStripState extends State<ZoneStatusStrip> {
   /// reads is what gets recorded.
   void _vote(AppState state) {
     if (state.currentPoint == null) {
-      _snack('محتاجين نحدد موقعك الأول');
+      _snack(tr('zone.needLocationFirst'));
       return;
     }
     if (!SupabaseService.instance.hasSession) {
-      _snack('سجل دخولك الأول علشان صوتك يوصل للماركت');
+      _snack(tr('zone.signInToVote'));
       return;
     }
     final area = (state.placeLabel ?? '').trim();
     if (area.length < 3) {
-      _snack('مش قادرين نحدد اسم منطقتك، جرّب تحديث الموقع');
+      _snack(tr('zone.cannotName'));
       return;
     }
     final result = state.requestZone(name: area, landmark: area);
@@ -71,26 +72,25 @@ class _ZoneStatusStripState extends State<ZoneStatusStrip> {
     Color accent;
     IconData icon;
     if (state.locating) {
-      line = 'بنحدد موقعك...';
+      line = tr('zone.locating');
       accent = kBlue;
       icon = Icons.location_searching_rounded;
     } else if (state.currentPoint == null) {
-      line = 'فعّل الموقع للتوصيل';
+      line = tr('zone.enableLocation');
       accent = kBlue;
       icon = Icons.location_on_rounded;
     } else if (place != null && place.trim().isNotEmpty) {
       // Only the customer's own address, nothing about zones or ETAs.
       line = place.trim();
       accent = inside ? kMint : kAmber;
-      icon = inside
-          ? Icons.location_on_rounded
-          : Icons.wrong_location_rounded;
+      icon = inside ? Icons.location_on_rounded : Icons.wrong_location_rounded;
     } else if (inside) {
-      line = 'التوصيل متاح • ${state.zone!.etaMinutes} دقيقة';
+      line = tr('zone.availableIn',
+          vars: {'minutes': trNum(state.zone!.etaMinutes)});
       accent = kMint;
       icon = Icons.location_on_rounded;
     } else {
-      line = 'خارج نطاق التوصيل';
+      line = tr('zone.outOfRange');
       accent = kAmber;
       icon = Icons.wrong_location_rounded;
     }
@@ -142,13 +142,13 @@ class _ZoneStatusStripState extends State<ZoneStatusStrip> {
               )
             else if (outside)
               SoftButton(
-                label: 'صوّت',
+                label: tr('zone.voteButton'),
                 icon: Icons.how_to_vote_rounded,
                 onTap: () => _vote(state),
               )
             else if (state.currentPoint == null)
               SoftButton(
-                label: 'تحديد',
+                label: tr('zone.locate'),
                 icon: Icons.gps_fixed_rounded,
                 onTap: state.locating
                     ? null

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -96,16 +97,16 @@ class BrandsPage extends StatelessWidget {
       body: SafeArea(
         child: Column(
           children: [
-            const AppPageHeader(
-              title: 'تسوق حسب الماركة',
-              subtitle: 'اختار الشركة وشوف كل منتجاتها',
+            AppPageHeader(
+              title: tr('brands.title'),
+              subtitle: tr('brands.subtitle'),
             ),
             Expanded(
               child: brands.isEmpty
-                  ? const EmptyState(
+                  ? EmptyState(
                       emoji: '🏷️',
-                      title: 'الماركات لسه بتتنزل',
-                      body: 'أول ما تتوفر ماركات الشركات هتلاقيها هنا.',
+                      title: tr('brands.comingSoon'),
+                      body: tr('brands.comingSoonBody'),
                     )
                   : GridView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
@@ -203,19 +204,19 @@ class _BrandProductsPageState extends State<BrandProductsPage> {
             AppPageHeader(
               title: widget.brand.name,
               subtitle: total != null
-                  ? 'منتجات الماركة · $total'
-                  : 'منتجات الماركة',
+                  ? tr('brands.productsOfCount', vars: {'count': trNum(total)})
+                  : tr('brands.productsOf'),
             ),
             Expanded(
               child: products.isEmpty
                   ? (loading
-                      ? const Padding(
+                      ? Padding(
                           padding: EdgeInsets.fromLTRB(20, 8, 20, 24),
                           child: ProductGridSkeleton(count: 4),
                         )
-                      : const EmptyState(
+                      : EmptyState(
                           emoji: '📦',
-                          title: 'مفيش منتجات للماركة دي',
+                          title: tr('brands.none'),
                           body: 'المنتجات بتتحدث من كتالوج الماركت.',
                         ))
                   : GridView.builder(
@@ -246,8 +247,7 @@ class _BrandProductsPageState extends State<BrandProductsPage> {
                                     label: 'حمّل المزيد',
                                     icon: Icons.expand_more_rounded,
                                     height: 38,
-                                    onTap: () =>
-                                        state.loadMoreCategory(_key),
+                                    onTap: () => state.loadMoreCategory(_key),
                                   ),
                           );
                         }
@@ -257,7 +257,8 @@ class _BrandProductsPageState extends State<BrandProductsPage> {
                           isFavorite: state.favorites.contains(product.id),
                           quantity: state.quantityOf(product.id),
                           quantityUnit2: product.hasUnit2
-                              ? state.quantityOf(product.id, unit: product.unit2Label)
+                              ? state.quantityOf(product.id,
+                                  unit: product.unit2Label)
                               : 0,
                           onAddUnit2: product.hasUnit2
                               ? () => state.increment(product.asUnit2())

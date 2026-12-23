@@ -108,7 +108,8 @@ void main() {
     ));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('منتجات الماركة · 127'), findsOneWidget);
+    // Arabic reads its counts in Arabic-Indic digits.
+    expect(find.text('منتجات الماركة · ١٢٧'), findsOneWidget);
     expect(find.textContaining('حليب المراعي'), findsWidgets);
     expect(find.text('مفيش منتجات للماركة دي'), findsNothing);
   });
