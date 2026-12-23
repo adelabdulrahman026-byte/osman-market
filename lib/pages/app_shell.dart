@@ -744,8 +744,8 @@ class _NavBar extends StatelessWidget {
 
   final AppState state;
 
-  // The owner's order, reading from the right: السلة، الرئيسية، الفئات،
-  // الطلبات، عثمان باي، المزيد. Home is still where the app lands; only the
+  // The owner's order, reading from the right: الرئيسية، الفئات، الطلبات،
+  // عثمان باي، السلة، المزيد. Home is still where the app lands; only the
   // order of the bar changed.
   static const _items = <(IconData, IconData, String)>[
     (Icons.shopping_bag_rounded, Icons.shopping_bag_outlined, 'nav.cart'),
@@ -792,28 +792,27 @@ class _NavBar extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    // السلة as the raised disc, inside the bar's own right
-                    // end: the halo fits the bar's height, so the end reads
-                    // finished instead of sliced.
+                    Expanded(child: _slot(1)),
+                    Expanded(child: _slot(2)),
+                    Expanded(child: _slot(3)),
+                    Expanded(child: _slot(4)),
+                    // السلة as the raised disc, between عثمان باي and المزيد
+                    // where the owner put it on Dec 23: he wants the cart to
+                    // come after his pay tab and before «المزيد».
                     Expanded(
                       child: KeyedSubtree(
                         key: const Key('nav-cart'),
                         child: _cartDisc(),
                       ),
                     ),
-                    Expanded(child: _slot(1)),
-                    Expanded(child: _slot(2)),
-                    Expanded(child: _slot(3)),
-                    Expanded(child: _slot(4)),
                     Expanded(child: _slot(5)),
                   ],
                 ),
               ),
             ),
-            // السلة stands first, at the right edge, so the disc sits over
-            // that column. The bar is inset 12 and padded 5, and the disc's
-            // halo is 70 wide: the right offset keeps the whole halo inside
-            // the bar instead of hanging off the screen edge.
+            // السلة sits in its own column between عثمان باي and المزيد; the
+            // disc is centred in that column, so the halo stays inside the
+            // bar's height.
           ],
         ),
       ),
