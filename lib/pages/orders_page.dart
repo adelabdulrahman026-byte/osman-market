@@ -86,7 +86,7 @@ class _OrdersPageState extends State<OrdersPage> {
       MaterialPageRoute(
         builder: (_) => OrderChatPage(
           orderId: order.id,
-          title: 'محادثة طلب ${order.code}',
+          title: tr('order.chatTitle', vars: {'code': order.code}),
           myRole: 'customer',
         ),
       ),
@@ -223,8 +223,8 @@ class _OrdersPageState extends State<OrdersPage> {
             ],
           ),
           const SizedBox(height: 4),
-          const Text(
-            'الطلب متسجل على جهازك بس، ومش موجود عند المتجر. جرّب ترسله تاني.',
+          Text(
+            tr('orders.notSent'),
             style: TextStyle(fontSize: 11, height: 1.6, color: kInkSoft),
           ),
           for (final order in state.unsentOrders)
@@ -232,14 +232,17 @@ class _OrdersPageState extends State<OrdersPage> {
               children: [
                 Expanded(
                   child: Text(
-                    'طلب ${order.code} • ${egp(order.total)}',
+                    tr('orders.line', vars: {
+                      'code': order.code,
+                      'total': egp(order.total),
+                    }),
                     style: const TextStyle(fontSize: 11.5, color: kInk),
                   ),
                 ),
                 TextButton(
                   onPressed: state.syncOrdersToServer,
-                  child: const Text('إرسال',
-                      style: TextStyle(
+                  child: Text(tr('orders.send'),
+                      style: const TextStyle(
                           fontSize: 11.5, fontWeight: FontWeight.w800)),
                 ),
               ],
@@ -270,7 +273,8 @@ class _OrdersPageState extends State<OrdersPage> {
           ),
           TextButton(
             onPressed: state.syncOrdersToServer,
-            child: const Text('حاول تاني', style: TextStyle(fontSize: 11.5)),
+            child: Text(tr('orders.tryAgain'),
+                style: const TextStyle(fontSize: 11.5)),
           ),
         ],
       ),
@@ -308,8 +312,8 @@ class _OrdersPageState extends State<OrdersPage> {
                 children: [
                   Text(
                     state.activeOrders.isEmpty
-                        ? 'كل طلباتك وصلت 🎉'
-                        : 'طلبك في أيد أمينة',
+                        ? tr('orders.allDelivered')
+                        : tr('orders.safe'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -343,7 +347,7 @@ class _OrdersPageState extends State<OrdersPage> {
                   ),
                 ),
                 Text(
-                  'طلب',
+                  tr('orders.orderWord'),
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: .7),
                     fontSize: 9,
@@ -370,13 +374,13 @@ class _OrdersPageState extends State<OrdersPage> {
         child: Row(
           children: [
             _Segment(
-              label: 'الجارية',
+              label: tr('orders.current'),
               count: state.activeOrders.length,
               selected: !_showPast,
               onTap: () => setState(() => _showPast = false),
             ),
             _Segment(
-              label: 'السابقة',
+              label: tr('orders.past'),
               count: state.pastOrders.length,
               selected: _showPast,
               onTap: () => setState(() => _showPast = true),
@@ -530,7 +534,7 @@ class _OrderCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              'طلب ${order.code}',
+                              tr('orders.codeOnly', vars: {'code': order.code}),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -640,7 +644,7 @@ class _OrderCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: SoftButton(
-                      label: 'تتبع الطلب',
+                      label: tr('orders.track'),
                       icon: Icons.local_shipping_rounded,
                       expand: true,
                       onTap: onTrack,
@@ -662,7 +666,7 @@ class _OrderCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: SoftButton(
-                      label: 'اطلب تاني',
+                      label: tr('orders.orderAgain'),
                       icon: Icons.replay_rounded,
                       expand: true,
                       onTap: onReorder,
@@ -671,7 +675,7 @@ class _OrderCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: SoftButton(
-                      label: 'التفاصيل',
+                      label: tr('orders.details'),
                       icon: Icons.receipt_long_rounded,
                       color: kMuted,
                       expand: true,
@@ -697,7 +701,7 @@ class _OrderCard extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           SoftButton(
-            label: 'محادثة',
+            label: tr('orders.chatShort'),
             icon: Icons.chat_bubble_outline_rounded,
             expand: true,
             onTap: onChat,
@@ -715,7 +719,7 @@ class _OrderCard extends StatelessWidget {
                   border: Border.all(color: Colors.white, width: 1.5),
                 ),
                 child: Text(
-                  unreadChat > 9 ? '٩+' : '$unreadChat',
+                  unreadChat > 9 ? '٩+' : trNum(unreadChat),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 9.5,
@@ -741,8 +745,8 @@ class _OrderCard extends StatelessWidget {
           ),
           icon: const Icon(Icons.report_problem_outlined,
               size: 15, color: kMuted),
-          label: const Text(
-            'عندك شكوى على الأوردر؟',
+          label: Text(
+            tr('orders.complaintQuestion'),
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
@@ -760,7 +764,12 @@ class _MiniTracker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labels = ['بانتظار المتجر', 'تم التأكيد', 'في الطريق', 'التسليم'];
+    final labels = [
+      tr('orders.stepShop'),
+      tr('orders.stepConfirmed'),
+      tr('orders.stepOnTheWay'),
+      tr('orders.stepDelivered'),
+    ];
     final step = order.status == OrderStatus.awaitingMerchant
         ? 0
         : order.status == OrderStatus.confirmed
