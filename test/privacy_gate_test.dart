@@ -84,12 +84,18 @@ void main() {
     await tester.pumpWidget(_app(state));
     await tester.settleFor(400);
 
-    // Tab 4 is عثمان باي now, and the account page opens from inside it.
+    // Tab 4 is عثمان باي, and tab 6 is «المزيد» with the account page, so a
+    // guest is still asked to sign in before either.
     state.selectTab(4);
     await tester.settleFor(600);
     expect(find.byType(OsmanPayPage), findsOneWidget);
     expect(find.text(_gateText), findsNothing);
     expect(find.byType(AccountPage), findsNothing);
+
+    state.selectTab(6);
+    await tester.settleFor(600);
+    expect(find.byType(AccountPage), findsOneWidget);
+    expect(find.text(_gateText), findsNothing);
 
     state.selectTab(3);
     await tester.settleFor(600);

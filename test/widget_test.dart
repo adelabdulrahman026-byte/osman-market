@@ -79,8 +79,9 @@ void main() {
     expect(find.text('عروض النهاردة'), findsOneWidget);
     expect(find.text('الرئيسية'), findsOneWidget);
     expect(find.text('العروض'), findsNothing);
-    // «المزيد» gave its slot to عثمان باي, and its contents moved inside it.
-    expect(find.text('المزيد'), findsNothing);
+    // Six items now: «المزيد» came back beside عثمان باي, which kept its own
+    // tab.
+    expect(find.text('المزيد'), findsOneWidget);
     expect(find.text('عثمان باي'), findsWidgets);
     expect(find.text('الطلبات'), findsOneWidget);
     expect(find.text('الفئات'), findsWidgets);
@@ -155,24 +156,9 @@ void main() {
   ) async {
     await _demoLogin(tester);
 
-    // عثمان باي took the slot «المزيد» had, and the account page opens from
-    // inside it, unchanged.
-    await tester.tap(find.byIcon(Icons.credit_card_outlined));
-    await tester.settleFor();
-    // The account page sits under the cards and the movements, so the test
-    // scrolls to it the way a person would.
-    await tester.scrollUntilVisible(
-      find.text('حسابي وبياناتي'),
-      250,
-      scrollable: find
-          .descendant(
-            of: find.byType(OsmanPayPage),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    await tester.settleFor();
-    await tester.tap(find.text('حسابي وبياناتي'));
+    // «المزيد» is its own tab again and opens the account page directly, as it
+    // did before عثمان باي arrived.
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
     await tester.settleFor();
 
     expect(find.text('عثمان محمد'), findsWidgets);
@@ -180,12 +166,7 @@ void main() {
     await tester.scrollUntilVisible(
       find.text('الأمان والخصوصية'),
       200,
-      scrollable: find
-          .descendant(
-            of: find.byType(AccountPage),
-            matching: find.byType(Scrollable),
-          )
-          .first,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.settleFor();
     expect(find.text('الأمان والخصوصية'), findsOneWidget);
@@ -246,7 +227,7 @@ void main() {
     await tester.settleFor();
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byIcon(Icons.credit_card_outlined));
+    await tester.tap(find.byIcon(Icons.more_horiz_rounded));
     await tester.settleFor();
     expect(tester.takeException(), isNull);
   });

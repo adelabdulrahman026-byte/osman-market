@@ -11,6 +11,7 @@ import '../state/app_state.dart';
 import '../widgets/offers_sheet.dart';
 import '../widgets/offline_view.dart';
 import '../widgets/ui.dart';
+import 'account_page.dart';
 import 'osman_pay_page.dart';
 import '../models.dart';
 import '../services/location_gate.dart';
@@ -204,7 +205,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (_ratingChecked && !_ratingOpen && state.tab == 0) {
       _maybeShowOffersSheet(context, state);
     }
-    final index = state.tab.clamp(0, 5);
+    final index = state.tab.clamp(0, 6);
     if (_previousTab != null && _previousTab != index) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -262,6 +263,17 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                             )
                           : const OsmanPayPage(),
                       const OffersPage(),
+                      // «المزيد» is back as a tab of its own, carrying the
+                      // account page exactly as it did before عثمان باي
+                      // arrived, so nothing it holds lives inside another tab.
+                      state.profile == null
+                          ? const _SignInGate(
+                              icon: Icons.person_rounded,
+                              title: 'حسابي',
+                              body:
+                                  'سجّل دخولك عشان تشوف حسابك وعنوانك وكارت العضوية ونقاطك.',
+                            )
+                          : const AccountPage(),
                     ],
                   )),
         bottomNavigationBar: AbsorbPointer(
@@ -569,7 +581,8 @@ Widget _barImage(ImageProvider? image, {BoxFit fit = BoxFit.cover}) {
   if (image == null) {
     return Container(color: const Color(0xFF7A2E2E));
   }
-  return Image(image: image, fit: fit, width: double.infinity, height: double.infinity);
+  return Image(
+      image: image, fit: fit, width: double.infinity, height: double.infinity);
 }
 
 /// The bar the owner picked: the offer's photo in a disc at one end, its name
@@ -660,7 +673,8 @@ class _MarkerTitle extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: const CustomPaint(painter: _MarkerPainter(_OfferBarMarker._marker)),
+          child: const CustomPaint(
+              painter: _MarkerPainter(_OfferBarMarker._marker)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -705,18 +719,20 @@ class _MarkerPainter extends CustomPainter {
     final path = Path()
       ..moveTo(bl, (topL + botL) / 2)
       // top edge, uneven, running out to the right
-      ..quadraticBezierTo(bl - 3, topAt(0) + h * .05, w * .14,
-          topAt(.14) + wob * .4)
-      ..quadraticBezierTo(w * .36, topAt(.36) - wob, w * .56,
-          topAt(.56) + wob * .3)
-      ..quadraticBezierTo(w * .78, topAt(.78) + wob, br - 1, topAt(1) - wob * .4)
+      ..quadraticBezierTo(
+          bl - 3, topAt(0) + h * .05, w * .14, topAt(.14) + wob * .4)
+      ..quadraticBezierTo(
+          w * .36, topAt(.36) - wob, w * .56, topAt(.56) + wob * .3)
+      ..quadraticBezierTo(
+          w * .78, topAt(.78) + wob, br - 1, topAt(1) - wob * .4)
       // blobby right end
-      ..quadraticBezierTo(br + 3, (topR + botR) / 2, br - 1, botAt(1) + wob * .4)
+      ..quadraticBezierTo(
+          br + 3, (topR + botR) / 2, br - 1, botAt(1) + wob * .4)
       // bottom edge back
-      ..quadraticBezierTo(w * .78, botAt(.78) - wob, w * .56,
-          botAt(.56) + wob * .3)
-      ..quadraticBezierTo(w * .34, botAt(.34) + wob, w * .14,
-          botAt(.14) - wob * .4)
+      ..quadraticBezierTo(
+          w * .78, botAt(.78) - wob, w * .56, botAt(.56) + wob * .3)
+      ..quadraticBezierTo(
+          w * .34, botAt(.34) + wob, w * .14, botAt(.14) - wob * .4)
       // blobby left end
       ..quadraticBezierTo(bl - 3, botAt(0) - h * .05, bl, (topL + botL) / 2)
       ..close();
@@ -735,13 +751,15 @@ class _NavBar extends StatelessWidget {
   static const _items = <(IconData, IconData, String)>[
     (Icons.home_rounded, Icons.home_outlined, 'nav.home'),
     (Icons.grid_view_rounded, Icons.grid_view_outlined, 'nav.categories'),
+    (Icons.shopping_bag_rounded, Icons.shopping_bag_outlined, 'nav.cart'),
     (Icons.receipt_long_rounded, Icons.receipt_long_outlined, 'nav.orders'),
     (Icons.credit_card_rounded, Icons.credit_card_outlined, 'nav.pay'),
+    (Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'nav.more'),
   ];
-  // Nav slot -> page index inside the IndexedStack (cart stays at 2 and is
-  // reached from the floating cart bar; the offers page stays at 5 but has
-  // no tab of its own, its content lives on the home screen).
-  static const _tabOf = [0, 1, 3, 4];
+  // Nav slot -> page index inside the IndexedStack. السلة keeps the raised
+  // disc rather than a label, and the offers page has no tab of its own: its
+  // content lives on the home screen.
+  static const _tabOf = [0, 1, 2, 3, 4, 6];
 
   @override
   Widget build(BuildContext context) {
@@ -777,15 +795,27 @@ class _NavBar extends StatelessWidget {
                   children: [
                     Expanded(child: _slot(0)),
                     Expanded(child: _slot(1)),
-                    // the middle of the bar belongs to the raised cart disc
+                    // السلة keeps the raised disc, now over its own column
                     const Expanded(child: SizedBox()),
-                    Expanded(child: _slot(2)),
                     Expanded(child: _slot(3)),
+                    Expanded(child: _slot(4)),
+                    Expanded(child: _slot(5)),
                   ],
                 ),
               ),
             ),
-            Positioned(bottom: 21, child: _cartDisc()),
+            // The disc sits over the third of six columns, where السلة stands
+            // in the order the owner gave: home, categories, cart, orders,
+            // عثمان باي, المزيد.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 21,
+              child: Align(
+                alignment: const Alignment(0.167, 0),
+                child: _cartDisc(),
+              ),
+            ),
           ],
         ),
       ),
@@ -799,7 +829,7 @@ class _NavBar extends StatelessWidget {
     final item = _items[index];
     final active = state.tab == _tabOf[index];
     final badge = switch (index) {
-      2 => state.activeOrders.length,
+      3 => state.activeOrders.length,
       _ => 0,
     };
     return PressableScale(

@@ -8,7 +8,6 @@ import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../state/app_scope.dart';
 import '../widgets/ui.dart';
-import 'account_page.dart';
 
 /// عثمان باي — the customer's wallet page, in the tab the bar used to give to
 /// «المزيد».
@@ -290,7 +289,6 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                 SliverToBoxAdapter(child: _emptyTransactions())
               else
                 SliverToBoxAdapter(child: _transactions()),
-              SliverToBoxAdapter(child: _accountEntry()),
               const SliverToBoxAdapter(child: SizedBox(height: 110)),
             ],
           ),
@@ -770,67 +768,6 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  /// «المزيد» used to open the account page from the bar. The bar gives its
-  /// slot to this page now, so the account page is opened from here, exactly as
-  /// it was.
-  Widget _accountEntry() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
-      child: PressableScale(
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AccountPage()),
-        ),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: kLine),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: kBlue.withValues(alpha: .08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.person_rounded, color: kBlue, size: 20),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr('pay.accountEntry'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: kBlueDeep,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      tr('pay.accountEntryBody'),
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        color: kMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_left_rounded, color: kMuted, size: 20),
-            ],
-          ),
         ),
       ),
     );

@@ -119,6 +119,8 @@ const Map<String, List<String>> kStrings = {
   'nav.categories': ['الفئات', 'Categories', 'Catégories'],
   'nav.orders': ['الطلبات', 'Orders', 'Commandes'],
   'nav.pay': ['عثمان باي', 'Osman Pay', 'Osman Pay'],
+  'nav.cart': ['السلة', 'Cart', 'Panier'],
+  'nav.more': ['المزيد', 'More', 'Plus'],
 
   // ── the language switch itself ───────────────────────────────────────────
   'lang.title': ['اللغة', 'Language', 'Langue'],

@@ -183,6 +183,16 @@ const LegalDoc termsAr = LegalDoc(
           'المكالمة، وكلّمنا إحنا من التطبيق.',
     ),
     LegalSection(
+      title: 'الحساب والدخول',
+      body:
+          'التسجيل في التطبيق برقم الموبايل، أو بحساب جوجل، أو بحساب فيسبوك. أي '
+          'طريقة تختارها آمنة ومتوافقة مع المعايير والشروط، ومفيش أي اختراق '
+          'للحسابات ولا حاجة من النوع ده.\n\n'
+          'محدش من عثمان ماركت هيطلب منك كلمة السر بتاعتك، لا في مكالمة ولا في '
+          'رسالة. أقصى حاجة ممكن موظف يطلبها منك هي اسم المستخدم بتاعك في المحل، '
+          'ومش أكتر من كده.',
+    ),
+    LegalSection(
       title: 'الطلب والدفع',
       body:
           'إجمالي الطلب بيتخصم كامل على الكارت وقت ما تأكد الطلب، مش وقت التوصيل.\n\n'
@@ -282,6 +292,17 @@ const LegalDoc termsEn = LegalDoc(
           'We never ask for a card number over the phone.\n\n'
           'Anyone who calls you asking for that is not from the shop, and it is a '
           'scam. Hang up, and reach us through the app instead.',
+    ),
+    LegalSection(
+      title: 'Account and sign-in',
+      body:
+          'You sign up with your mobile number, with a Google account, or with a '
+          'Facebook account. Whichever way you choose, it is secure and follows '
+          'the applicable standards and terms, and there is no breach of accounts '
+          'or anything of that kind.\n\n'
+          'Nobody from Osman Market will ever ask you for your password, not on a '
+          'call and not in a message. The most an employee may ask you for is your '
+          'username in the market, and nothing more.',
     ),
     LegalSection(
       title: 'Ordering and payment',
@@ -393,6 +414,17 @@ const LegalDoc termsFr = LegalDoc(
           'jamais un numéro de carte par téléphone.\n\n'
           'Toute personne qui vous appelle pour cela n\'est pas de la boutique, '
           'c\'est une arnaque. Raccrochez et contactez-nous depuis l\'application.',
+    ),
+    LegalSection(
+      title: 'Compte et connexion',
+      body:
+          'L\'inscription se fait avec votre numéro de mobile, avec un compte '
+          'Google ou avec un compte Facebook. Quelle que soit la façon que vous '
+          'choisissez, elle est sécurisée et conforme aux normes et conditions '
+          'applicables, sans aucune violation de comptes ni rien de ce genre.\n\n'
+          'Personne d\'Osman Market ne vous demandera jamais votre mot de passe, '
+          'ni par téléphone ni par message. Un employé peut au plus vous demander '
+          'votre nom d\'utilisateur dans la boutique, et rien de plus.',
     ),
     LegalSection(
       title: 'Commande et paiement',
