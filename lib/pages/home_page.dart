@@ -1284,10 +1284,11 @@ class _QuickCard extends StatelessWidget {
   }
 }
 
-/// The categories grid. When it overflows, the row slides toward the start once
-/// as the home screen opens, then settles back where it started, so the eye
-/// sees that it moves. A row that fits gets nothing - it is exactly as it was,
-/// and the tiles are always full width.
+/// The categories grid. When it overflows, a small dot per screenful sits under
+/// it, the filled one where the customer is, and the row slides toward the
+/// start once as the home screen opens before settling back where it started.
+/// A row that fits gets neither - it is exactly as it was, and the tiles are
+/// always full width.
 class _CategoryPager extends StatefulWidget {
   const _CategoryPager({
     required this.tiles,
@@ -1325,12 +1326,33 @@ class _CategoryPagerState extends State<_CategoryPager>
   static const double _hintDistance = 64;
   static const Duration _hintDuration = Duration(milliseconds: 800);
 
+  int _pages = 1;
+  int _page = 0;
+
   @override
   void initState() {
     super.initState();
+    _controller.addListener(_measure);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _maybeHint();
+      _measure();
     });
+  }
+
+  /// One dot per screenful, the filled one where the customer is.
+  void _measure() {
+    if (!mounted || !_controller.hasClients) return;
+    final position = _controller.position;
+    final viewport = position.viewportDimension;
+    if (viewport <= 0) return;
+    final pages = (position.maxScrollExtent / viewport).ceil() + 1;
+    final page = (position.pixels / viewport).round().clamp(0, pages - 1);
+    if (pages != _pages || page != _page) {
+      setState(() {
+        _pages = pages;
+        _page = page;
+      });
+    }
   }
 
   /// Slides the row toward the start and brings it back, so the eye sees that
@@ -1386,11 +1408,14 @@ class _CategoryPagerState extends State<_CategoryPager>
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: widget.height,
-      child: SizedBox(
-        width: widget.width,
-        child: GridView.builder(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: widget.height,
+          child: SizedBox(
+            width: widget.width,
+            child: GridView.builder(
           controller: _controller,
           scrollDirection: Axis.horizontal,
           physics: const BouncingScrollPhysics(),
@@ -1401,10 +1426,32 @@ class _CategoryPagerState extends State<_CategoryPager>
             crossAxisSpacing: widget.gap,
             childAspectRatio: widget.cell / widget.tile,
           ),
-          itemCount: widget.tiles.length,
-          itemBuilder: (context, index) => widget.tiles[index],
+              itemCount: widget.tiles.length,
+              itemBuilder: (context, index) => widget.tiles[index],
+            ),
+          ),
         ),
-      ),
+        if (_pages > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < _pages; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: i == _page ? 16 : 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: i == _page ? kBlue : kBlue.withValues(alpha: .18),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
