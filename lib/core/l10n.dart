@@ -824,6 +824,93 @@ const Map<String, List<String>> kStrings = {
   'cart.subtotal': ['المجموع الفرعي', 'Subtotal', 'Sous-total'],
   'cart.free': ['مجاني', 'Free', 'Gratuit'],
   'cart.total': ['الإجمالي', 'Total', 'Total'],
+  // ── the product page ─────────────────────────────────────────────────────
+  'product.save': ['وفّر {amount}', 'Save {amount}', 'Économisez {amount}'],
+  'product.alternatives': [
+    'بدائل متوفرة من نفس القسم',
+    'Alternatives from the same section',
+    'Des alternatives du même rayon',
+  ],
+  'product.mightLike': [
+    'حاجات ممكن تعجبك',
+    'You might like',
+    'Vous aimerez peut-être'
+  ],
+  'product.closestPrice': [
+    'الأقرب في السعر',
+    'Closest in price',
+    'Le plus proche en prix'
+  ],
+  'product.sameSection': [
+    'من نفس القسم',
+    'From the same section',
+    'Du même rayon'
+  ],
+  'product.details': ['تفاصيل المنتج', 'Product details', 'Détails du produit'],
+  'product.share': [
+    'شوف {name} على عثمان ماركت 🛒',
+    'Look at {name} on Osman Market 🛒',
+    'Regardez {name} sur Osman Market 🛒',
+  ],
+  'product.linkCopied': [
+    'تم نسخ لينك المنتج',
+    'The product link is copied',
+    'Le lien du produit est copié',
+  ],
+  'product.weight': ['الوزن', 'Weight', 'Poids'],
+  'product.section': ['القسم', 'Section', 'Rayon'],
+  'product.state': ['الحالة', 'Availability', 'Disponibilité'],
+  'product.available': ['متوفر', 'Available', 'Disponible'],
+  'product.unavailable': ['غير متوفر', 'Not available', 'Indisponible'],
+  'product.outNow': [
+    'غير متوفر حاليًا. نبلّغك أول ما يرجع.',
+    'Not available right now. We will tell you as soon as it is back.',
+    'Indisponible pour le moment. Nous vous préviendrons dès son retour.',
+  ],
+  'product.signInToNotify': [
+    'سجّل دخولك الأول علشان نبلغك على تليفونك',
+    'Sign in first so we can tell you on your phone',
+    'Connectez-vous d\'abord pour être prévenu sur votre téléphone',
+  ],
+  'product.notifySet': [
+    'تمام. هنبلغك أول ما المنتج يرجع.',
+    'Done. We will tell you as soon as it is back.',
+    'C\'est noté. Nous vous préviendrons dès son retour.',
+  ],
+  'product.notifyFailed': [
+    'مش قادرين نسجّل التنبيه دلوقتي. جرّب تاني.',
+    'We cannot set the alert right now. Try again.',
+    'Impossible d\'enregistrer l\'alerte. Réessayez.',
+  ],
+  'product.watching': ['هنبلغك', 'We will tell you', 'Vous serez prévenu'],
+  'product.notifyMe': ['بلّغني', 'Tell me', 'Prévenez-moi'],
+  'product.visit': ['زيارة', 'Visit', 'Visiter'],
+  'product.reviews': [
+    'تقييمات العملاء',
+    'Customer reviews',
+    'Avis des clients'
+  ],
+  'product.about': ['عن المنتج', 'About the product', 'À propos du produit'],
+  'product.unit': ['الوحدة', 'Unit', 'Unité'],
+  'product.price': ['السعر', 'Price', 'Prix'],
+  'product.addedToCart': [
+    'تمت إضافة {name} للسلة',
+    '{name} was added to the cart',
+    '{name} a été ajouté au panier',
+  ],
+  'product.outNowShort': [
+    'غير متوفر حاليًا',
+    'Not available now',
+    'Indisponible'
+  ],
+  'product.moreWeight': ['زوّد الوزن', 'Add more weight', 'Ajouter du poids'],
+  'product.setWeight': ['حدد الوزن', 'Set the weight', 'Choisir le poids'],
+  'product.addToCart': ['أضف للسلة', 'Add to the cart', 'Ajouter au panier'],
+  'product.addOneMore': [
+    'أضف واحدة كمان',
+    'Add one more',
+    'Ajouter une de plus'
+  ],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',

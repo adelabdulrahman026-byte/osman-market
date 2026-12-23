@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/weight.dart';
 import '../core/theme.dart';
 import '../data/server_catalog.dart' show packSizeFromName;
@@ -86,10 +87,9 @@ class _ProductPageState extends State<ProductPage> {
           .abs()
           .compareTo((b.price - product.price).abs()));
     final relatedPicks = related.take(6).toList();
-    final heroArt = (category == null
-            ? null
-            : categoryArtFor(category, product.id)) ??
-        categoryArtFor(product.name, product.id);
+    final heroArt =
+        (category == null ? null : categoryArtFor(category, product.id)) ??
+            categoryArtFor(product.name, product.id);
     final relatedArts = assignGridArts(relatedPicks, seed: heroArt);
 
     return Scaffold(
@@ -132,9 +132,11 @@ class _ProductPageState extends State<ProductPage> {
                                   decoration: TextDecoration.lineThrough,
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              SizedBox(width: 8),
                               TagChip(
-                                label: 'وفّر ${egpAr(product.oldPrice! - _price)}',
+                                label: tr('product.save', vars: {
+                                  'amount': egpAr(product.oldPrice! - _price)
+                                }),
                                 bg: const Color(0xFFE7FBF3),
                                 fg: kMint,
                                 fontSize: 9.5,
@@ -172,9 +174,11 @@ class _ProductPageState extends State<ProductPage> {
                   if (relatedPicks.isNotEmpty) ...[
                     SectionHeader(
                       title: !_available
-                          ? 'بدائل متوفرة من نفس القسم'
-                          : 'حاجات ممكن تعجبك',
-                      subtitle: !_available ? 'الأقرب في السعر' : 'من نفس القسم',
+                          ? tr('product.alternatives')
+                          : tr('product.mightLike'),
+                      subtitle: !_available
+                          ? tr('product.closestPrice')
+                          : tr('product.sameSection'),
                       emoji: '💡',
                       padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
                     ),
@@ -193,7 +197,8 @@ class _ProductPageState extends State<ProductPage> {
                             isFavorite: state.favorites.contains(item.id),
                             quantity: state.quantityOf(item.id),
                             quantityUnit2: item.hasUnit2
-                                ? state.quantityOf(item.id, unit: item.unit2Label)
+                                ? state.quantityOf(item.id,
+                                    unit: item.unit2Label)
                                 : 0,
                             onAddUnit2: item.hasUnit2
                                 ? () => state.increment(item.asUnit2())
@@ -242,9 +247,9 @@ class _ProductPageState extends State<ProductPage> {
             size: 38,
             onTap: () => Navigator.of(context).maybePop(),
           ),
-          const SizedBox(width: 12),
-          const Text(
-            'تفاصيل المنتج',
+          SizedBox(width: 12),
+          Text(
+            tr('product.details'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,
@@ -258,11 +263,11 @@ class _ProductPageState extends State<ProductPage> {
             onTap: () {
               Clipboard.setData(
                 ClipboardData(
-                  text: 'شوف ${product.name} على عثمان ماركت 🛒',
+                  text: tr('product.share', vars: {'name': product.name}),
                 ),
               );
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تم نسخ لينك المنتج')),
+                SnackBar(content: Text(tr('product.linkCopied'))),
               );
             },
           ),
@@ -300,8 +305,7 @@ class _ProductPageState extends State<ProductPage> {
             top: 14,
             left: 14,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
               decoration: BoxDecoration(
                 color: kBlueDeep,
                 borderRadius: BorderRadius.circular(99),
@@ -376,13 +380,14 @@ class _ProductPageState extends State<ProductPage> {
       ),
       child: Row(
         children: [
-          _fact('الوزن', size),
+          _fact(tr('product.weight'), size),
           Container(width: 1, height: 30, color: const Color(0xFFEDF1FA)),
-          _fact('القسم', category == null || category.isEmpty ? '—' : category),
+          _fact(tr('product.section'),
+              category == null || category.isEmpty ? '—' : category),
           Container(width: 1, height: 30, color: const Color(0xFFEDF1FA)),
           _fact(
-            'الحالة',
-            _available ? 'متوفر' : 'غير متوفر',
+            tr('product.state'),
+            _available ? tr('product.available') : tr('product.unavailable'),
             valueColor: _available ? kMint : kRose,
           ),
         ],
@@ -394,8 +399,7 @@ class _ProductPageState extends State<ProductPage> {
       Expanded(
         child: Column(
           children: [
-            Text(label,
-                style: const TextStyle(fontSize: 9.5, color: kMuted)),
+            Text(label, style: const TextStyle(fontSize: 9.5, color: kMuted)),
             const SizedBox(height: 3),
             Text(
               value,
@@ -422,12 +426,11 @@ class _ProductPageState extends State<ProductPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.notifications_active_outlined,
-              size: 18, color: kRose),
-          const SizedBox(width: 10),
-          const Expanded(
+          Icon(Icons.notifications_active_outlined, size: 18, color: kRose),
+          SizedBox(width: 10),
+          Expanded(
             child: Text(
-              'غير متوفر حاليًا. نبلّغك أول ما يرجع.',
+              tr('product.outNow'),
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
@@ -444,9 +447,8 @@ class _ProductPageState extends State<ProductPage> {
                       ScaffoldMessenger.of(context)
                         ..hideCurrentSnackBar()
                         ..showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                                'سجّل دخولك الأول علشان نبلغك على تليفونك'),
+                          SnackBar(
+                            content: Text(tr('product.signInToNotify')),
                           ),
                         );
                       return;
@@ -461,8 +463,8 @@ class _ProductPageState extends State<ProductPage> {
                         SnackBar(
                           content: Text(
                             ok
-                                ? 'تمام. هنبلغك أول ما المنتج يرجع.'
-                                : 'مش قادرين نسجّل التنبيه دلوقتي. جرّب تاني.',
+                                ? tr('product.notifySet')
+                                : tr('product.notifyFailed'),
                           ),
                         ),
                       );
@@ -474,7 +476,7 @@ class _ProductPageState extends State<ProductPage> {
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
-                _watching ? 'هنبلغك' : 'بلّغني',
+                _watching ? tr('product.watching') : tr('product.notifyMe'),
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
@@ -504,11 +506,11 @@ class _ProductPageState extends State<ProductPage> {
               color: kInk,
             ),
           ),
-          const SizedBox(width: 6),
-          const Icon(Icons.verified_rounded, size: 13, color: kMint),
+          SizedBox(width: 6),
+          Icon(Icons.verified_rounded, size: 13, color: kMint),
           const Spacer(),
-          const Text(
-            'زيارة',
+          Text(
+            tr('product.visit'),
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w800,
@@ -557,10 +559,10 @@ class _ProductPageState extends State<ProductPage> {
                   ),
               ],
             ),
-            const SizedBox(width: 10),
-            const Expanded(
+            SizedBox(width: 10),
+            Expanded(
               child: Text(
-                'تقييمات العملاء',
+                tr('product.reviews'),
                 style: TextStyle(fontSize: 11, color: kMuted),
               ),
             ),
@@ -581,9 +583,9 @@ class _ProductPageState extends State<ProductPage> {
     ];
     if (written.isEmpty && facts.isEmpty) return const [];
     return [
-      const SizedBox(height: 24),
-      const Text(
-        'عن المنتج',
+      SizedBox(height: 24),
+      Text(
+        tr('product.about'),
         style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w900,
@@ -665,13 +667,13 @@ class _ProductPageState extends State<ProductPage> {
               onTap: () => setState(() => _byUnit2 = false),
             ),
           ),
-          const SizedBox(width: 10),
+          SizedBox(width: 10),
           Expanded(
             child: _UnitCard(
               title: product.unit2Label,
               inside: pieces > 1
                   ? packSizeLabel(pieces, unitWord)
-                  : 'الوحدة',
+                  : tr('product.unit'),
               price: product.unit2Price ?? 0,
               selected: _byUnit2,
               onTap: () => setState(() => _byUnit2 = true),
@@ -698,8 +700,8 @@ class _ProductPageState extends State<ProductPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  'السعر',
+                Text(
+                  tr('product.price'),
                   style: TextStyle(fontSize: 10, color: Color(0xFF9DB0DE)),
                 ),
                 Text(
@@ -757,7 +759,8 @@ class _ProductPageState extends State<ProductPage> {
                 onTap: _available
                     ? () {
                         if (product.soldByWeight) {
-                          showWeightSheet(context, _priced, pricePerKilo: _price);
+                          showWeightSheet(context, _priced,
+                              pricePerKilo: _price);
                           return;
                         }
                         final added = state.increment(_priced);
@@ -766,12 +769,12 @@ class _ProductPageState extends State<ProductPage> {
                           ..showSnackBar(
                             SnackBar(
                               content: Text(added
-                                  ? 'تمت إضافة ${product.name} للسلة'
+                                  ? tr('product.addedToCart',
+                                      vars: {'name': product.name})
                                   : state.stockLimitNote(_priced)),
-                              duration:
-                                  const Duration(milliseconds: 1400),
+                              duration: const Duration(milliseconds: 1400),
                               action: SnackBarAction(
-                                label: 'السلة',
+                                label: tr('nav.cart'),
                                 textColor: kSky,
                                 onPressed: () {
                                   state.selectTab(2);
@@ -805,17 +808,17 @@ class _ProductPageState extends State<ProductPage> {
                                 ? kBlueDeep
                                 : const Color(0xFF9DB0DE),
                           ),
-                          const SizedBox(width: 8),
+                          SizedBox(width: 8),
                           Text(
                             !_available
-                                ? 'غير متوفر حاليًا'
+                                ? tr('product.outNowShort')
                                 : product.soldByWeight
                                     ? (quantity > 0
-                                        ? 'زوّد الوزن'
-                                        : 'حدد الوزن')
+                                        ? tr('product.moreWeight')
+                                        : tr('product.setWeight'))
                                     : quantity > 0
-                                        ? 'أضف واحدة كمان'
-                                        : 'أضف للسلة',
+                                        ? tr('product.addOneMore')
+                                        : tr('product.addToCart'),
                             style: TextStyle(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,
