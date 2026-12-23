@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/config.dart';
 import '../core/payment_copy.dart';
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/weight.dart';
 import '../core/theme.dart';
 import '../models.dart';
@@ -38,13 +39,13 @@ class _CartPageState extends State<CartPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-          content: Text('شيل من السلة الأول: $names — خلص من المتجر'),
+          content: Text(tr('cart.goneFirst', vars: {'names': names})),
         ));
       return;
     }
     if (state.profile == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('سجّل دخولك الأول عشان تكمل الطلب')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(tr('cart.signInFirst'))));
       state.requireAuth();
       return;
     }
@@ -72,10 +73,9 @@ class _CartPageState extends State<CartPage> {
                   child: EmptyState(
                     emoji: '🛒',
                     art: const _CartMascot(),
-                    title: 'السلة فاضية',
-                    body:
-                        'لسه مضفتش حاجة. لف على الأقسام واختار اللي نفسك فيه، وهنجهزه لك في دقايق.',
-                    actionLabel: 'ابدأ التسوق',
+                    title: tr('cart.empty'),
+                    body: tr('cart.emptyBody'),
+                    actionLabel: tr('auth.startShopping'),
                     onAction: () => state.selectTab(0),
                   ),
                 ),
@@ -146,9 +146,7 @@ class _CartPageState extends State<CartPage> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            state.cart.isEmpty
-                                ? ''
-                                : PaymentCopy.cartNote,
+                            state.cart.isEmpty ? '' : PaymentCopy.cartNote,
                             style: const TextStyle(
                               fontSize: 10,
                               color: Color(0xFF087A5A),
@@ -166,7 +164,8 @@ class _CartPageState extends State<CartPage> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                   child: PrimaryButton(
-                    label: 'متابعة الطلب • ${egpAr(state.total)}',
+                    label: tr('cart.continueOrder',
+                        vars: {'total': egpAr(state.total)}),
                     icon: Icons.arrow_back_rounded,
                     onTap: _openCheckout,
                   ),
@@ -206,8 +205,8 @@ class _CartPageState extends State<CartPage> {
               children: [
                 Row(
                   children: [
-                    const Text(
-                      'السلة',
+                    Text(
+                      tr('cart.title'),
                       style: TextStyle(
                         fontSize: 23,
                         fontWeight: FontWeight.w900,
@@ -217,7 +216,8 @@ class _CartPageState extends State<CartPage> {
                     const SizedBox(width: 6),
                     if (!state.cartIsEmpty)
                       TagChip(
-                        label: '${state.cartCount} منتج',
+                        label: tr('cart.productsCount',
+                            vars: {'count': trNum(state.cartCount)}),
                         bg: const Color(0xFFEAF1FF),
                         fg: kBlue,
                         fontSize: 9,
@@ -230,8 +230,8 @@ class _CartPageState extends State<CartPage> {
                 ),
                 Text(
                   state.cartIsEmpty
-                      ? 'ضيف أول منتج وابدأ'
-                      : 'راجع طلبك قبل الدفع',
+                      ? tr('cart.addFirst')
+                      : tr('cart.reviewOrder'),
                   style: const TextStyle(fontSize: 10.5, color: kMuted),
                 ),
               ],
@@ -255,17 +255,17 @@ class _CartPageState extends State<CartPage> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
         ),
-        title: const Text('تفضي السلة؟'),
-        content: const Text('كل المنتجات هتتشال من السلة.'),
+        title: Text(tr('cart.clearTitle')),
+        content: Text(tr('cart.clearBody')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('رجوع'),
+            child: Text(tr('common.back')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: kRose),
-            child: const Text('امسح'),
+            child: Text(tr('common.delete')),
           ),
         ],
       ),
@@ -307,7 +307,9 @@ class _CartPageState extends State<CartPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  zone.isEmpty ? 'التوصيل' : 'التوصيل إلى $zone',
+                  zone.isEmpty
+                      ? tr('cart.delivery')
+                      : tr('cart.deliveryTo', vars: {'zone': zone}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -316,9 +318,10 @@ class _CartPageState extends State<CartPage> {
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
-                  'رسوم التوصيل ${egpAr(state.deliveryFee)}',
+                  tr('cart.deliveryFee',
+                      vars: {'fee': egpAr(state.deliveryFee)}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -360,7 +363,7 @@ class _CartPageState extends State<CartPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'كود ${state.promoCode}',
+                    tr('cart.code', vars: {'code': state.promoCode ?? ''}),
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
@@ -387,12 +390,12 @@ class _CartPageState extends State<CartPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
               Icon(Icons.local_offer_outlined, color: kBlue, size: 18),
               SizedBox(width: 6),
               Text(
-                'عندك كود خصم؟',
+                tr('cart.promoQuestion'),
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w800,
@@ -413,8 +416,8 @@ class _CartPageState extends State<CartPage> {
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: 'مثال: OSMAN20',
+                  decoration: InputDecoration(
+                    hintText: tr('cart.promoHint'),
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 12,
@@ -424,7 +427,7 @@ class _CartPageState extends State<CartPage> {
               ),
               const SizedBox(width: 8),
               PrimaryButton(
-                label: 'تطبيق',
+                label: tr('cart.apply'),
                 expand: false,
                 height: 46,
                 onTap: () {
@@ -437,9 +440,9 @@ class _CartPageState extends State<CartPage> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'جرّب OSMAN20 لخصم ٢٠٪ أو FREEDEL للتوصيل المجاني',
+          SizedBox(height: 6),
+          Text(
+            tr('cart.promoLine'),
             style: TextStyle(fontSize: 8.5, color: kMuted),
           ),
         ],
@@ -463,11 +466,11 @@ class _CartPageState extends State<CartPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.inventory_2_outlined, size: 17, color: kAmber),
-              const SizedBox(width: 8),
-              const Expanded(
+              Icon(Icons.inventory_2_outlined, size: 17, color: kAmber),
+              SizedBox(width: 8),
+              Expanded(
                 child: Text(
-                  'الكمية اتعدلت حسب المتاح',
+                  tr('cart.qtyAdjusted'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -481,9 +484,12 @@ class _CartPageState extends State<CartPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                '«${cut.name}» متوفر '
-                '${cut.weighed ? weightLabel(cut.available) : toArabicDigits(stockText(cut.available))} بس، '
-                'فقللناه للكمية المتاحة',
+                tr('cart.cutLine', vars: {
+                  'name': cut.name,
+                  'qty': cut.weighed
+                      ? weightLabel(cut.available)
+                      : toArabicDigits(stockText(cut.available)),
+                }),
                 style: const TextStyle(
                   fontSize: 10.5,
                   height: 1.5,
@@ -514,11 +520,11 @@ class _CartPageState extends State<CartPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.sync_rounded, size: 17, color: kAmber),
-              const SizedBox(width: 8),
+              Icon(Icons.sync_rounded, size: 17, color: kAmber),
+              SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'مش قادرين نتأكد من الأسعار دلوقتي',
+                  tr('cart.pricesUnconfirmed'),
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -539,7 +545,7 @@ class _CartPageState extends State<CartPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'غير متوفر حاليًا على الماركت: ${unavailable.join('، ')}',
+                tr('cart.unavailable', vars: {'names': unavailable.join('، ')}),
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -551,7 +557,7 @@ class _CartPageState extends State<CartPage> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'مش قادرين نتأكد من سعر: ${unchecked.join('، ')}. هيتأكد عند الدفع.',
+                tr('cart.unchecked', vars: {'names': unchecked.join('، ')}),
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w700,
@@ -569,18 +575,21 @@ class _CartPageState extends State<CartPage> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          InfoRow(label: 'المجموع الفرعي', value: egpAr(state.subtotal)),
+          InfoRow(label: tr('cart.subtotal'), value: egpAr(state.subtotal)),
           if (state.discount > 0)
             InfoRow(
-              label: 'خصم ${state.promoCode ?? ''}',
+              label: tr('cart.discount', vars: {'code': state.promoCode ?? ''}),
               value: '- ${egpAr(state.discount)}',
               valueColor: kMint,
             ),
           InfoRow(
             label: state.splitDrivers > 1
-                ? 'التوصيل (${state.splitDrivers} مندوبين)'
-                : 'التوصيل',
-            value: state.deliveryFee == 0 ? 'مجاني' : egpAr(state.deliveryFee),
+                ? tr('cart.deliveryDrivers',
+                    vars: {'count': trNum(state.splitDrivers)})
+                : tr('cart.delivery'),
+            value: state.deliveryFee == 0
+                ? tr('cart.free')
+                : egpAr(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
           ),
           if (state.splitNote != null)
@@ -596,12 +605,12 @@ class _CartPageState extends State<CartPage> {
                 ),
               ),
             ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SoftDivider(),
           ),
           InfoRow(
-            label: 'الإجمالي',
+            label: tr('cart.total'),
             value: egpAr(state.total),
             valueColor: kBlue,
             bold: true,
@@ -715,12 +724,11 @@ class _CartTile extends StatelessWidget {
                       quantity: line.quantity,
                       size: 32,
                       // A weighed line shows its weight, not a piece count.
-                      label:
-                          line.isWeighed ? weightLabel(line.quantity) : null,
+                      label: line.isWeighed ? weightLabel(line.quantity) : null,
                       // The + stops at the last unit on the shelf. Pressing it
                       // there says how many are left instead of adding one.
-                      atLimit: product.stock > 0 &&
-                          line.quantity >= product.stock,
+                      atLimit:
+                          product.stock > 0 && line.quantity >= product.stock,
                       onLimitTap: () {
                         ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
@@ -750,7 +758,6 @@ class _CartTile extends StatelessWidget {
     );
   }
 }
-
 
 /// The empty cart's mascot: the same artwork the «الكل» tile wears in the
 /// customer app, the man holding his shopping cart, bobbing gently on the

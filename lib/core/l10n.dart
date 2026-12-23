@@ -227,6 +227,7 @@ const Map<String, List<String>> kStrings = {
   ],
   'common.back': ['رجوع', 'Back', 'Retour'],
   'common.cancel': ['إلغاء', 'Cancel', 'Annuler'],
+  'common.delete': ['امسح', 'Delete', 'Supprimer'],
   'common.ok': ['تمام', 'OK', 'D\'accord'],
 
   // ── order status ─────────────────────────────────────────────────────────
@@ -725,6 +726,104 @@ const Map<String, List<String>> kStrings = {
     'Continue with Facebook',
     'Continuer avec Facebook',
   ],
+  // ── the cart ─────────────────────────────────────────────────────────────
+  'cart.title': ['السلة', 'Cart', 'Panier'],
+  'cart.empty': ['السلة فاضية', 'The cart is empty', 'Le panier est vide'],
+  'cart.emptyBody': [
+    'لسه مضفتش حاجة. لف على الأقسام واختار اللي نفسك فيه، وهنجهزه لك في دقايق.',
+    'Nothing added yet. Go through the sections and pick what you like, and we will have it ready in minutes.',
+    'Rien encore. Parcourez les rayons et choisissez ce qui vous plaît, nous le préparons en quelques minutes.',
+  ],
+  'cart.addFirst': [
+    'ضيف أول منتج وابدأ',
+    'Add the first item and start',
+    'Ajoutez le premier article',
+  ],
+  'cart.reviewOrder': [
+    'راجع طلبك قبل الدفع',
+    'Review your order before paying',
+    'Vérifiez votre commande avant de payer',
+  ],
+  'cart.continueOrder': [
+    'متابعة الطلب • {total}',
+    'Continue the order • {total}',
+    'Continuer la commande • {total}',
+  ],
+  'cart.productsCount': ['{count} منتج', '{count} items', '{count} articles'],
+  'cart.signInFirst': [
+    'سجّل دخولك الأول عشان تكمل الطلب',
+    'Sign in first to finish the order',
+    'Connectez-vous d\'abord pour terminer la commande',
+  ],
+  'cart.goneFirst': [
+    'شيل من السلة الأول: {names} — خلص من المتجر',
+    'Take out of the cart first: {names} — sold out',
+    'Retirez d\'abord du panier : {names} — épuisé',
+  ],
+  'cart.clearTitle': ['تفضي السلة؟', 'Empty the cart?', 'Vider le panier ?'],
+  'cart.clearBody': [
+    'كل المنتجات هتتشال من السلة.',
+    'Every item will be taken out of the cart.',
+    'Tous les articles seront retirés du panier.',
+  ],
+  'cart.delivery': ['التوصيل', 'Delivery', 'Livraison'],
+  'cart.deliveryTo': [
+    'التوصيل إلى {zone}',
+    'Delivery to {zone}',
+    'Livraison à {zone}'
+  ],
+  'cart.deliveryFee': [
+    'رسوم التوصيل {fee}',
+    'Delivery fee {fee}',
+    'Frais de livraison {fee}'
+  ],
+  'cart.deliveryDrivers': [
+    'التوصيل ({count} مندوبين)',
+    'Delivery ({count} drivers)',
+    'Livraison ({count} livreurs)',
+  ],
+  'cart.code': ['كود {code}', 'Code {code}', 'Code {code}'],
+  'cart.discount': ['خصم {code}', 'Discount {code}', 'Remise {code}'],
+  'cart.promoQuestion': [
+    'عندك كود خصم؟',
+    'Have a discount code?',
+    'Vous avez un code ?'
+  ],
+  'cart.promoHint': ['مثال: OSMAN20', 'e.g. OSMAN20', 'ex. OSMAN20'],
+  'cart.apply': ['تطبيق', 'Apply', 'Appliquer'],
+  'cart.promoLine': [
+    'جرّب OSMAN20 لخصم ٢٠٪ أو FREEDEL للتوصيل المجاني',
+    'Try OSMAN20 for 20% off, or FREEDEL for free delivery',
+    'Essayez OSMAN20 pour 20 % de remise, ou FREEDEL pour la livraison gratuite',
+  ],
+  'cart.qtyAdjusted': [
+    'الكمية اتعدلت حسب المتاح',
+    'The quantity was lowered to what is available',
+    'La quantité a été réduite au disponible',
+  ],
+  'cart.cutLine': [
+    '«{name}» متوفر {qty} بس، فقللناه للكمية المتاحة',
+    'Only {qty} of «{name}» is left, so we lowered the quantity',
+    'Il ne reste que {qty} de «{name}», la quantité a été réduite',
+  ],
+  'cart.pricesUnconfirmed': [
+    'مش قادرين نتأكد من الأسعار دلوقتي',
+    'We cannot confirm the prices right now',
+    'Impossible de confirmer les prix maintenant',
+  ],
+  'cart.unavailable': [
+    'غير متوفر حاليًا على الماركت: {names}',
+    'Not available in the market right now: {names}',
+    'Indisponible en boutique pour le moment : {names}',
+  ],
+  'cart.unchecked': [
+    'مش قادرين نتأكد من سعر: {names}. هيتأكد عند الدفع.',
+    'We cannot confirm the price of: {names}. It will be confirmed at checkout.',
+    'Impossible de confirmer le prix de : {names}. Il sera confirmé au paiement.',
+  ],
+  'cart.subtotal': ['المجموع الفرعي', 'Subtotal', 'Sous-total'],
+  'cart.free': ['مجاني', 'Free', 'Gratuit'],
+  'cart.total': ['الإجمالي', 'Total', 'Total'],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',
