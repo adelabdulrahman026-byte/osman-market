@@ -35,7 +35,7 @@ class _CartPageState extends State<CartPage> {
     // customer can swap it before paying rather than after.
     final gone = state.outOfStockLines;
     if (gone.isNotEmpty) {
-      final names = gone.map((line) => line.product.name).join(listSep());
+      final names = gone.map((line) => line.product.displayName).join(listSep());
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
@@ -651,7 +651,7 @@ class _CartTile extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        product.name,
+                        product.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(

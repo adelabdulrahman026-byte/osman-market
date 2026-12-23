@@ -115,7 +115,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     // Last gate before money: nothing in the cart may be out of stock.
     final gone = AppScope.of(context, listen: false).outOfStockLines;
     if (gone.isNotEmpty) {
-      final names = gone.map((line) => line.product.name).join(listSep());
+      final names = gone.map((line) => line.product.displayName).join(listSep());
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
@@ -738,7 +738,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          '${line.product.name} × ${trNum(line.quantity)}'
+                          '${line.product.displayName} × ${trNum(line.quantity)}'
                           '${line.product.unit.trim().isEmpty ? '' : ' ${line.product.unit.trim()}'}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

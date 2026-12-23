@@ -149,9 +149,22 @@ class AssistantService {
       if (results.isNotEmpty) {
         final list = results
             .take(3)
-            .map((p) => '• ${p.name} — ${egp(p.price)} / ${p.unit}')
+            .map((p) => '• ${p.displayName} — ${egp(p.price)} / ${p.unit}')
             .join('\n');
         return AssistantReply('لقيت لك دي في الماركت:\n$list');
+      }
+      // Nothing matched letter for letter. Ask the ranked search, which
+      // tolerates a swapped letter or a different spelling, and offer what it
+      // finds as a suggestion rather than as an answer.
+      final near = await state.searchNear(productQuery);
+      if (near.isNotEmpty) {
+        final list = near
+            .take(3)
+            .map((p) => '• ${p.displayName} — ${egp(p.price)} / ${p.unit}')
+            .join('\n');
+        return AssistantReply(
+          'مالقيتش «$productQuery» بالظبط. قصدك واحد من دول؟\n$list',
+        );
       }
       return AssistantReply(
         'مالقيتش «$productQuery» في الماركت دلوقتي. '
@@ -168,19 +181,38 @@ class AssistantService {
   }
 
   String _productQuery(String text) {
+    // The words a customer puts round the product name, never the name
+    // itself: «اي سنة اللي موجودة» asks about «سنة», and the question around
+    // it must not be searched for as if it were part of the name.
     const noise = [
       'عندكم',
       'عندك',
       'فيه',
+      'في',
       'منتج',
+      'منتجات',
       'بتبيعوا',
       'بتعملوا',
       'عايز',
       'عاوز',
+      'عايزة',
       'ممكن',
       'دور',
       'أشتري',
       'اشتري',
+      'اي',
+      'ايه',
+      'اى',
+      'اللي',
+      'اللى',
+      'موجود',
+      'موجودة',
+      'موجودين',
+      'هل',
+      'لو',
+      'سمحت',
+      'محتاج',
+      'محتاجة',
     ];
     var out = text;
     for (final word in noise) {

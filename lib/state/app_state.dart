@@ -2957,6 +2957,40 @@ class AppState extends ChangeNotifier {
     return [for (final row in rows) _productFromServerRow(row)];
   }
 
+  /// The ranked search: the server's own search_products, which folds the
+  /// spellings together and tolerates a swapped letter. Empty when the
+  /// function is not deployed yet or when nothing scores — the caller then
+  /// says it found nothing, which is the honest answer.
+  Future<List<Product>> searchNear(String query) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return const [];
+    final ranked = await supabase.rpcRows('search_products', {
+      'q': query,
+      'lang': LanguageController.instance.lang.code,
+      'max_rows': 8,
+    });
+    if (ranked == null || ranked.isEmpty) return const [];
+    final ids = [
+      for (final row in ranked) row['id']?.toString() ?? '',
+    ].where((id) => id.isNotEmpty).toList();
+    if (ids.isEmpty) return const [];
+    final rows = await supabase.selectOrNull(
+      'products',
+      inColumn: 'id',
+      inValues: ids,
+      limit: ids.length,
+    );
+    if (rows == null) return const [];
+    final byId = {
+      for (final row in rows)
+        (row['id'] ?? '').toString(): _productFromServerRow(row),
+    };
+    return [
+      for (final id in ids)
+        if (byId[id] != null) byId[id]!,
+    ];
+  }
+
   /// Local search over everything the phone already holds: the first page and
   /// any page the customer has scrolled through.
   ///
@@ -2981,6 +3015,8 @@ class AppState extends ChangeNotifier {
     return loaded.values.where((product) {
       return matchesSearchWords([
         product.name,
+        product.nameEn,
+        product.nameFr,
         product.subtitle,
         product.shopName,
         product.barcode,

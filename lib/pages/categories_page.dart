@@ -64,7 +64,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
       products = products
           .where(
             (product) =>
-                product.name.toLowerCase().contains(q) ||
+                product.displayName.toLowerCase().contains(q) ||
                 product.subtitle.toLowerCase().contains(q),
           )
           .toList();
@@ -176,7 +176,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
                                 selected: isSelected),
                             const SizedBox(height: 6),
                             Text(
-                              labels[category.id] ?? category.name,
+                              labels[category.id] ?? category.displayName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(

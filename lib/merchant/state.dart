@@ -40,6 +40,8 @@ Product productFromServer(Map<dynamic, dynamic> m) => Product(
           ? m['id'] as String
           : 'p_${(m['name'] as String? ?? '').hashCode.abs() % 100000}',
       name: m['name'] as String? ?? '',
+      nameEn: (m['name_en'] as String?)?.trim() ?? '',
+      nameFr: (m['name_fr'] as String?)?.trim() ?? '',
       subtitle: m['subtitle'] as String? ?? '',
       imageUrl: m['image_url'] as String? ?? '',
       barcode: m['barcode'] as String? ?? '',

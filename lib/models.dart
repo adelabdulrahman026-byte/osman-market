@@ -45,6 +45,8 @@ class Category {
     required this.colors,
     this.imageUrl = '',
     this.sort = 0,
+    this.nameEn = '',
+    this.nameFr = '',
   });
 
   final String imageUrl;
@@ -55,6 +57,14 @@ class Category {
   final String name;
   final String emoji;
   final List<Color> colors;
+
+  /// The same name in English and French, from the row. Empty until the
+  /// merchant or the translation run fills it.
+  final String nameEn;
+  final String nameFr;
+
+  /// The name the customer reads: their language, with Arabic as the fallback.
+  String get displayName => nameInLang(name, nameEn, nameFr);
 }
 
 class Brand {
@@ -65,6 +75,8 @@ class Brand {
     this.productCount = 0,
     this.isFeatured = false,
     this.featuredSort = 0,
+    this.nameEn = '',
+    this.nameFr = '',
   });
 
   final String id;
@@ -76,6 +88,12 @@ class Brand {
   /// brand row, so the shelf can be changed without a new build.
   final bool isFeatured;
   final int featuredSort;
+
+  final String nameEn;
+  final String nameFr;
+
+  /// The name the customer reads: their language, with Arabic as the fallback.
+  String get displayName => nameInLang(name, nameEn, nameFr);
 }
 
 class Product {
@@ -112,12 +130,22 @@ class Product {
     this.unit2Barcode = '',
     this.unit2Factor,
     this.piecesPerUnit = 1,
+    this.nameEn = '',
+    this.nameFr = '',
   });
 
   final String id;
   final String name;
   final String subtitle;
   final double price;
+
+  /// The same name in English and French, from the row. Empty until the
+  /// merchant or the translation run fills it.
+  final String nameEn;
+  final String nameFr;
+
+  /// The name the customer reads: their language, with Arabic as the fallback.
+  String get displayName => nameInLang(name, nameEn, nameFr);
   final double? oldPrice;
   final String unit;
   final String categoryId;

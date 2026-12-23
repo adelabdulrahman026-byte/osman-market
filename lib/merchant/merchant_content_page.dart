@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../widgets/remote_image.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
+import 'names_tab.dart';
 import 'state.dart';
 import 'zone_map_page.dart';
 import 'driver_ratings_page.dart';
@@ -67,6 +68,7 @@ class MerchantContentPage extends StatelessWidget {
                   Tab(text: 'البانرات'),
                   Tab(text: 'الزونات'),
                   Tab(text: 'الكتالوج'),
+                  Tab(text: 'الأسماء'),
                   Tab(text: 'التقسيم'),
                   Tab(text: 'الأجور'),
                 ],
@@ -99,6 +101,7 @@ class MerchantContentPage extends StatelessWidget {
                           ('gradient_to', 'لون النهاية (#RRGGBB)', false),
                         ],
                       ),
+                      const NamesTab(),
                       _ContentList(
                         rows: state.banners,
                         table: 'banners',

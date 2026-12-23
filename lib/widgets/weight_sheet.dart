@@ -227,7 +227,7 @@ class _WeightSheetState extends State<_WeightSheet> {
               ),
               const SizedBox(height: 14),
               Text(
-                widget.product.name,
+                widget.product.displayName,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -360,7 +360,7 @@ class _WeightSheetState extends State<_WeightSheet> {
                           ..showSnackBar(SnackBar(
                             content: Text(tr('weight.added', vars: {
                               'weight': weightLabel(_weightKilos),
-                              'name': widget.product.name,
+                              'name': widget.product.displayName,
                             })),
                             duration: const Duration(milliseconds: 1600),
                             action: SnackBarAction(

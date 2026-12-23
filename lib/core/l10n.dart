@@ -116,6 +116,21 @@ LegalLang legalLang() => switch (LanguageController.instance.lang) {
       AppLang.fr => LegalLang.fr,
     };
 
+/// A catalogue name in the language the customer picked.
+///
+/// Categories, brands and products carry their names in the database, so the
+/// app cannot translate them: the row holds the name in each language, and an
+/// empty one means "not translated yet". Arabic is the fallback, so a
+/// half-translated catalogue never shows a blank tile.
+String nameInLang(String ar, String en, String fr) {
+  final picked = switch (LanguageController.instance.lang) {
+    AppLang.ar => ar,
+    AppLang.en => en,
+    AppLang.fr => fr,
+  };
+  return picked.trim().isEmpty ? ar : picked;
+}
+
 /// The comma that joins a list of names in the customer's language.
 String listSep() =>
     LanguageController.instance.lang == AppLang.ar ? '، ' : ', ';

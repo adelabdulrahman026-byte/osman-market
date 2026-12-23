@@ -69,7 +69,7 @@ class _ProductPageState extends State<ProductPage> {
     String? category;
     for (final item in state.categories) {
       if (item.id == product.categoryId) {
-        category = item.name;
+        category = item.displayName;
         break;
       }
     }
@@ -89,7 +89,7 @@ class _ProductPageState extends State<ProductPage> {
     final relatedPicks = related.take(6).toList();
     final heroArt =
         (category == null ? null : categoryArtFor(category, product.id)) ??
-            categoryArtFor(product.name, product.id);
+            categoryArtFor(product.displayName, product.id);
     final relatedArts = assignGridArts(relatedPicks, seed: heroArt);
 
     return Scaffold(
@@ -111,7 +111,7 @@ class _ProductPageState extends State<ProductPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          product.name,
+                          product.displayName,
                           style: const TextStyle(
                             fontSize: 19,
                             height: 1.45,
@@ -168,7 +168,7 @@ class _ProductPageState extends State<ProductPage> {
                     padding: const EdgeInsets.only(top: 18),
                     child: ReviewCarousel(
                       productId: product.id,
-                      productName: product.name,
+                      productName: product.displayName,
                     ),
                   ),
                   if (relatedPicks.isNotEmpty) ...[
@@ -263,7 +263,7 @@ class _ProductPageState extends State<ProductPage> {
             onTap: () {
               Clipboard.setData(
                 ClipboardData(
-                  text: tr('product.share', vars: {'name': product.name}),
+                  text: tr('product.share', vars: {'name': product.displayName}),
                 ),
               );
               ScaffoldMessenger.of(context).showSnackBar(
@@ -370,7 +370,7 @@ class _ProductPageState extends State<ProductPage> {
   Widget _factsStrip(String? category) {
     final size = product.unit.isNotEmpty
         ? product.unit
-        : (packSizeFromName(product.name) ?? '—');
+        : (packSizeFromName(product.displayName) ?? '—');
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(
@@ -771,7 +771,7 @@ class _ProductPageState extends State<ProductPage> {
                             SnackBar(
                               content: Text(added
                                   ? tr('product.addedToCart',
-                                      vars: {'name': product.name})
+                                      vars: {'name': product.displayName})
                                   : state.stockLimitNote(_priced)),
                               duration: const Duration(milliseconds: 1400),
                               action: SnackBarAction(

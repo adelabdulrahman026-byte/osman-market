@@ -32,6 +32,8 @@ Product productFromRow(Map<String, dynamic> row,
   return Product(
     id: row['id'] as String? ?? '',
     name: row['name'] as String? ?? '',
+    nameEn: (row['name_en'] as String?)?.trim() ?? '',
+    nameFr: (row['name_fr'] as String?)?.trim() ?? '',
     subtitle: cleanSubtitle(row['subtitle'] as String?),
     imageUrl: realImageUrl(row['image_url'] as String?),
     barcode: row['barcode'] as String? ?? '',
@@ -63,6 +65,8 @@ Category categoryFromRow(Map<String, dynamic> row) => Category(
       imageUrl: row['image_url'] as String? ?? '',
       id: row['id'] as String? ?? '',
       name: row['name'] as String? ?? '',
+      nameEn: (row['name_en'] as String?)?.trim() ?? '',
+      nameFr: (row['name_fr'] as String?)?.trim() ?? '',
       emoji: (row['emoji'] as String?)?.isNotEmpty == true
           ? row['emoji'] as String
           : '🛒',
@@ -73,6 +77,8 @@ Category categoryFromRow(Map<String, dynamic> row) => Category(
 Brand brandFromRow(Map<String, dynamic> row) => Brand(
       id: row['id']?.toString() ?? '',
       name: row['name'] as String? ?? '',
+      nameEn: (row['name_en'] as String?)?.trim() ?? '',
+      nameFr: (row['name_fr'] as String?)?.trim() ?? '',
       logoUrl: row['logo_url'] as String? ?? '',
       productCount: (row['product_count'] as num?)?.toInt() ?? 0,
       isFeatured: row['is_featured'] == true,

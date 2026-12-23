@@ -501,7 +501,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        line.product.name,
+                        line.product.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -623,7 +623,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           if (!choices)
             Text(
               tr('order.substituteOne', vars: {
-                'name': line.product.name,
+                'name': line.product.displayName,
                 'substitute': line.substituteName ?? '',
                 'price': money(line.substitutePrice ?? line.product.price),
               }),
@@ -631,7 +631,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             )
           else ...[
             Text(
-              tr('order.substituteChoose', vars: {'name': line.product.name}),
+              tr('order.substituteChoose', vars: {'name': line.product.displayName}),
               style: const TextStyle(fontSize: 11, color: kMuted, height: 1.5),
             ),
             const SizedBox(height: 10),
@@ -812,8 +812,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         ),
         content: Text(
           line.hasSubstituteChoices
-              ? tr('order.rejectAllBody', vars: {'name': line.product.name})
-              : tr('order.rejectBody', vars: {'name': line.product.name}),
+              ? tr('order.rejectAllBody', vars: {'name': line.product.displayName})
+              : tr('order.rejectBody', vars: {'name': line.product.displayName}),
         ),
         actions: [
           TextButton(

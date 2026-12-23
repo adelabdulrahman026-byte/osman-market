@@ -1029,11 +1029,11 @@ class AppSearchBar extends StatelessWidget {
 String? sizeLineFor(Product product) {
   final unit = product.unit.trim();
   final candidate =
-      unit.isNotEmpty ? unit : (packSizeFromName(product.name) ?? '');
+      unit.isNotEmpty ? unit : (packSizeFromName(product.displayName) ?? '');
   final text = candidate.trim();
   if (text.isEmpty) return null;
   final digits = RegExp(r'\d+(?:[.,]\d+)?').firstMatch(text)?.group(0);
-  if (digits != null && product.name.contains(digits)) return null;
+  if (digits != null && product.displayName.contains(digits)) return null;
   return text;
 }
 
@@ -1203,7 +1203,7 @@ class ProductCard extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: Text(
-                  product.name,
+                  product.displayName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -2275,9 +2275,9 @@ class GeneratedProductTile extends StatelessWidget {
             border: Border.all(color: kLine),
           ),
           child: Text(
-            product.name.trim().isEmpty
+            product.displayName.trim().isEmpty
                 ? tr('ui.productWord')
-                : product.name.trim(),
+                : product.displayName.trim(),
             textAlign: TextAlign.center,
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
@@ -2493,8 +2493,8 @@ List<String?> assignGridArts(List<Product> products, {String? seed}) {
   final out = <String?>[];
   final recent = <String>[if (seed != null) seed];
   for (final product in products) {
-    final key = product.id.isEmpty ? product.name : product.id;
-    final family = productArtFamily(product.name, product.id);
+    final key = product.id.isEmpty ? product.displayName : product.id;
+    final family = productArtFamily(product.displayName, product.id);
     final ordered = <String>[];
     if (family.isNotEmpty) {
       final first = family[_artHash(key) % family.length];

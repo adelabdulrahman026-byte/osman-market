@@ -25,7 +25,7 @@ class BrandTile extends StatelessWidget {
 
   Widget _fallback() => Center(
         child: Text(
-          brand.name.isEmpty ? '🏷️' : brand.name.substring(0, 1),
+          brand.displayName.isEmpty ? '🏷️' : brand.displayName.substring(0, 1),
           style: const TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w900,
@@ -67,7 +67,7 @@ class BrandTile extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              brand.name,
+              brand.displayName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -202,7 +202,7 @@ class _BrandProductsPageState extends State<BrandProductsPage> {
         child: Column(
           children: [
             AppPageHeader(
-              title: widget.brand.name,
+              title: widget.brand.displayName,
               subtitle: total != null
                   ? tr('brands.productsOfCount', vars: {'count': trNum(total)})
                   : tr('brands.productsOf'),

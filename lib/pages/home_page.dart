@@ -121,7 +121,7 @@ class _HomePageState extends State<HomePage> {
   Widget _suggestions(AppState state) {
     final recent = _recent();
     final popular =
-        [for (final c in state.categoriesWithProducts) c.name].take(8).toList();
+        [for (final c in state.categoriesWithProducts) c.displayName].take(8).toList();
     Widget chip(String t, IconData icon) => PressableScale(
           onTap: () => _useSuggestion(t),
           child: Container(
@@ -1029,7 +1029,7 @@ class _HomePageState extends State<HomePage> {
                 Builder(builder: (context) {
                   final look = category.id == 'all'
                       ? (icon: Icons.grid_view_rounded, color: kBlue)
-                      : categoryLook(category.name, category.id);
+                      : categoryLook(category.displayName, category.id);
                   return PressableScale(
                     onTap: () => state.openCategory(category.id),
                     child: Column(
@@ -1047,7 +1047,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          labels[category.id] ?? category.name,
+                          labels[category.id] ?? category.displayName,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           textAlign: TextAlign.center,
@@ -1091,7 +1091,7 @@ class _HomePageState extends State<HomePage> {
     if (url.startsWith('asset:')) return url.substring(6);
     if (url.startsWith('http') || url.startsWith('data:')) return url;
     if (url.isNotEmpty) return null;
-    return categoryArtFor(category.name, category.id);
+    return categoryArtFor(category.displayName, category.id);
   }
 
   String _shortName(String name) => _nameWords(name).first;
@@ -1181,7 +1181,7 @@ class _PictureCard extends StatelessWidget {
             child: SizedBox(
               height: 30,
               child: Text(
-                product.name,
+                product.displayName,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
