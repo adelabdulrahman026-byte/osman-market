@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'core/l10n.dart';
 import 'core/theme.dart';
 import 'core/weight.dart';
 
@@ -686,17 +687,17 @@ enum PaymentMethod { cash, card, fawry, wallet }
 
 extension PaymentMethodX on PaymentMethod {
   String get label => switch (this) {
-        PaymentMethod.cash => 'الدفع عند الاستلام',
-        PaymentMethod.card => 'بطاقة بنكية',
-        PaymentMethod.fawry => 'فوري',
-        PaymentMethod.wallet => 'محفظة إلكترونية',
+        PaymentMethod.cash => tr('method.cash'),
+        PaymentMethod.card => tr('method.card'),
+        PaymentMethod.fawry => tr('method.fawry'),
+        PaymentMethod.wallet => tr('method.wallet'),
       };
 
   String get subtitle => switch (this) {
-        PaymentMethod.cash => 'ادفع كاش للمندوب بعد تأكيد الطلب',
-        PaymentMethod.card => 'فيزا / ماستركارد',
-        PaymentMethod.fawry => 'كود دفع من أي منفذ فوري',
-        PaymentMethod.wallet => 'من محفظتك الإلكترونية',
+        PaymentMethod.cash => tr('method.cashSub'),
+        PaymentMethod.card => tr('method.cardSub'),
+        PaymentMethod.fawry => tr('method.fawrySub'),
+        PaymentMethod.wallet => tr('method.walletSub'),
       };
 
   String get emoji => switch (this) {
@@ -734,12 +735,12 @@ enum PaymentState {
 
 extension PaymentStateX on PaymentState {
   String get label => switch (this) {
-        PaymentState.none => 'لم يتم الدفع',
-        PaymentState.authorized => 'المبلغ محجوز',
-        PaymentState.captured => 'تم الخصم',
-        PaymentState.cashOnDelivery => 'كاش عند الاستلام',
-        PaymentState.failed => 'فشلت العملية',
-        PaymentState.refunded => 'تم الاسترجاع',
+        PaymentState.none => tr('payState.none'),
+        PaymentState.authorized => tr('payState.authorized'),
+        PaymentState.captured => tr('payState.captured'),
+        PaymentState.cashOnDelivery => tr('payState.cashOnDelivery'),
+        PaymentState.failed => tr('payState.failed'),
+        PaymentState.refunded => tr('payState.refunded'),
       };
 
   Color get color => switch (this) {
@@ -771,25 +772,23 @@ enum OrderStatus {
 
 extension OrderStatusX on OrderStatus {
   String get label => switch (this) {
-        OrderStatus.awaitingPayment => 'بانتظار الدفع',
-        OrderStatus.awaitingMerchant => 'بانتظار تأكيد المتجر',
-        OrderStatus.confirmed => 'تم تأكيد الطلب',
-        OrderStatus.preparing => 'جاري التجهيز',
-        OrderStatus.onTheWay => 'في الطريق إليك',
-        OrderStatus.delivered => 'تم التوصيل',
-        OrderStatus.cancelled => 'ملغي',
+        OrderStatus.awaitingPayment => tr('status.awaitingPayment'),
+        OrderStatus.awaitingMerchant => tr('status.awaitingMerchant'),
+        OrderStatus.confirmed => tr('status.confirmed'),
+        OrderStatus.preparing => tr('status.preparing'),
+        OrderStatus.onTheWay => tr('status.onTheWay'),
+        OrderStatus.delivered => tr('status.delivered'),
+        OrderStatus.cancelled => tr('status.cancelled'),
       };
 
   String get hint => switch (this) {
-        OrderStatus.awaitingPayment =>
-          'الطلب لسه موصلش للمتجر. كمّل الدفع وطلبك يروح على طول.',
-        OrderStatus.awaitingMerchant =>
-          'فلوسك محجوزة فقط، ومش هتتخصم غير لما المتجر يأكد الطلب.',
-        OrderStatus.confirmed => 'المتجر وافق على طلبك وبدأ التجهيز.',
-        OrderStatus.preparing => 'بنجهز طلبك بأسرع وقت.',
-        OrderStatus.onTheWay => 'الكابتن في الطريق ليك.',
-        OrderStatus.delivered => 'بالهنا والشفا! نورتنا.',
-        OrderStatus.cancelled => 'تم إلغاء الطلب وإرجاع المبلغ المحجوز.',
+        OrderStatus.awaitingPayment => tr('statusHint.awaitingPayment'),
+        OrderStatus.awaitingMerchant => tr('statusHint.awaitingMerchant'),
+        OrderStatus.confirmed => tr('statusHint.confirmed'),
+        OrderStatus.preparing => tr('statusHint.preparing'),
+        OrderStatus.onTheWay => tr('statusHint.onTheWay'),
+        OrderStatus.delivered => tr('statusHint.delivered'),
+        OrderStatus.cancelled => tr('statusHint.cancelled'),
       };
 
   int get step => switch (this) {

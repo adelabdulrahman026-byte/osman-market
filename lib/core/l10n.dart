@@ -201,7 +201,83 @@ const Map<String, List<String>> kStrings = {
   'common.back': ['رجوع', 'Back', 'Retour'],
   'common.cancel': ['إلغاء', 'Cancel', 'Annuler'],
   'common.ok': ['تمام', 'OK', 'D\'accord'],
+
+  // ── order status ─────────────────────────────────────────────────────────
+  'status.awaitingPayment': ['بانتظار الدفع', 'Awaiting payment', 'En attente de paiement'],
+  'status.awaitingMerchant': ['بانتظار تأكيد المتجر', 'Awaiting the shop', 'En attente de la boutique'],
+  'status.confirmed': ['تم تأكيد الطلب', 'Order confirmed', 'Commande confirmée'],
+  'status.preparing': ['جاري التجهيز', 'Being prepared', 'En préparation'],
+  'status.onTheWay': ['في الطريق إليك', 'On the way', 'En route'],
+  'status.delivered': ['تم التوصيل', 'Delivered', 'Livrée'],
+  'status.cancelled': ['ملغي', 'Cancelled', 'Annulée'],
+
+  'statusHint.awaitingPayment': [
+    'الطلب لسه موصلش للمتجر. كمّل الدفع وطلبك يروح على طول.',
+    'The order has not reached the shop yet. Finish the payment and it goes straight through.',
+    'La commande n est pas encore arrivée à la boutique. Terminez le paiement et elle part aussitôt.',
+  ],
+  'statusHint.awaitingMerchant': [
+    'فلوسك محجوزة فقط، ومش هتتخصم غير لما المتجر يأكد الطلب.',
+    'Your money is only held, and is charged once the shop confirms the order.',
+    'Votre argent est seulement réservé et sera débité quand la boutique confirme.',
+  ],
+  'statusHint.confirmed': [
+    'المتجر وافق على طلبك وبدأ التجهيز.',
+    'The shop accepted your order and started preparing it.',
+    'La boutique a accepté votre commande et a commencé à la préparer.',
+  ],
+  'statusHint.preparing': [
+    'بنجهز طلبك بأسرع وقت.',
+    'We are preparing your order as fast as we can.',
+    'Nous préparons votre commande au plus vite.',
+  ],
+  'statusHint.onTheWay': [
+    'الكابتن في الطريق ليك.',
+    'The captain is on the way to you.',
+    'Le livreur est en route.',
+  ],
+  'statusHint.delivered': [
+    'بالهنا والشفا! نورتنا.',
+    'Enjoy it! Thanks for shopping with us.',
+    'Bon appétit ! Merci de votre visite.',
+  ],
+  'statusHint.cancelled': [
+    'تم إلغاء الطلب وإرجاع المبلغ المحجوز.',
+    'The order was cancelled and the money released.',
+    'La commande a été annulée et le montant libéré.',
+  ],
+
+  // ── how the money stands ─────────────────────────────────────────────────
+  'payState.none': ['لم يتم الدفع', 'Not paid', 'Non payé'],
+  'payState.authorized': ['المبلغ محجوز', 'Amount held', 'Montant réservé'],
+  'payState.captured': ['تم الخصم', 'Charged', 'Débité'],
+  'payState.cashOnDelivery': ['كاش عند الاستلام', 'Cash on delivery', 'Paiement à la livraison'],
+  'payState.failed': ['فشلت العملية', 'Payment failed', 'Paiement échoué'],
+  'payState.refunded': ['تم الاسترجاع', 'Refunded', 'Remboursé'],
+
+  // ── how the customer pays ────────────────────────────────────────────────
+  'method.cash': ['الدفع عند الاستلام', 'Cash on delivery', 'Paiement à la livraison'],
+  'method.card': ['بطاقة بنكية', 'Bank card', 'Carte bancaire'],
+  'method.fawry': ['فوري', 'Fawry', 'Fawry'],
+  'method.wallet': ['محفظة إلكترونية', 'Mobile wallet', 'Portefeuille mobile'],
+  'method.cashSub': [
+    'ادفع كاش للمندوب بعد تأكيد الطلب',
+    'Pay the captain in cash after the order is confirmed',
+    'Payez le livreur en espèces après confirmation',
+  ],
+  'method.cardSub': ['فيزا / ماستركارد', 'Visa / Mastercard', 'Visa / Mastercard'],
+  'method.fawrySub': [
+    'كود دفع من أي منفذ فوري',
+    'A payment code from any Fawry outlet',
+    'Un code de paiement dans n importe quel point Fawry',
+  ],
+  'method.walletSub': [
+    'من محفظتك الإلكترونية',
+    'From your mobile wallet',
+    'Depuis votre portefeuille mobile',
+  ],
 };
+
 
 /// The language the app should open in, from a phone's language code.
 /// `ar`, `ar-EG`, `fr`, `fr-CA` — the region never matters, the language does,
