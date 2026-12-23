@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../widgets/logout_sheet.dart';
@@ -190,8 +191,9 @@ class AccountPage extends StatelessWidget {
                           icon: Icons.info_outline_rounded,
                           color: kMuted,
                           title: tr('account.about'),
-                          subtitle:
-                              '${tr('account.version', vars: {'version': snap.data ?? '…'})} • عثمان ماركت',
+                          subtitle: '${tr('account.version', vars: {
+                                'version': snap.data ?? '…'
+                              })} • عثمان ماركت',
                           onTap: () => _about(context),
                         ),
                       ),
@@ -596,7 +598,9 @@ class AccountPage extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        on ? tr('account.biometricsOn') : tr('account.biometricsOff'),
+                        on
+                            ? tr('account.biometricsOn')
+                            : tr('account.biometricsOff'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11.5,
@@ -1118,92 +1122,211 @@ Future<void> _about(BuildContext context) {
   return showAppSheet<void>(
     context,
     (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            FutureBuilder<String>(
-              future: _appVersion,
-              builder: (context, snap) => SheetHeader(
-                title: 'عثمان ماركت',
-                subtitle: 'الإصدار ${snap.data ?? '…'}',
-                onClose: () => Navigator.pop(ctx),
+      // The sheet carries the registration details and the shop's pages under
+      // the two documents, so it can grow past the screen: it scrolls instead
+      // of squeezing its contents.
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 12, 22, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FutureBuilder<String>(
+                future: _appVersion,
+                builder: (context, snap) => SheetHeader(
+                  title: 'عثمان ماركت',
+                  subtitle: 'الإصدار ${snap.data ?? '…'}',
+                  onClose: () => Navigator.pop(ctx),
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            const GradientIcon(
-              emoji: '🛒',
-              colors: [Color(0xFF6FC8FF), Color(0xFF1F5EFF)],
-              size: 76,
-              radius: 24,
-              fontSize: 34,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'تسوق أسرع، دفع أأمن، وتوصيل لحد باب البيت.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
-            ),
-            const SizedBox(height: 16),
-            _AboutRow(
-              icon: Icons.chat_rounded,
-              title: 'تسجيل بواتساب',
-              body: tr('account.whatsappOtp'),
-            ),
-            _AboutRow(
-              icon: Icons.shield_rounded,
-              title: tr('account.twoStep'),
-              body: PaymentCopy.accountRow,
-            ),
-            _AboutRow(
-              icon: Icons.my_location_rounded,
-              title: tr('account.zonesGps'),
-              body: 'تحديد منطقتك تلقائيًا والتصويت للمناطق الجديدة.',
-            ),
-            _AboutRow(
-              icon: Icons.notifications_active_rounded,
-              title: tr('account.pushAll'),
-              body: tr('account.pushAllBody'),
-            ),
-            const SizedBox(height: 8),
-            // The two documents that say what we do with the customer's money
-            // and data. Their words live in lib/core/legal_text.dart, so
-            // replacing them is a text change.
-            SheetActionTile(
-              icon: Icons.description_outlined,
-              color: kBlue,
-              title: tr('account.terms'),
-              subtitle: tr('account.termsSub'),
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LegalPage(doc: termsFor(LegalLang.ar)),
+              // The shop as it is registered, as the owner gave it. A row with
+              // no value is left out rather than shown with a blank beside it.
+              if (businessFactsFor(LanguageController.instance.lang.index)
+                  .isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+                  decoration: BoxDecoration(
+                    color: kBg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: kLine),
                   ),
-                );
-              },
-            ),
-            const SoftDivider(),
-            SheetActionTile(
-              icon: Icons.lock_outline_rounded,
-              color: kMuted,
-              title: tr('account.privacy'),
-              subtitle: tr('account.privacySub'),
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LegalPage(doc: privacyFor(LegalLang.ar)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final row in businessFactsFor(
+                          LanguageController.instance.lang.index))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                row.key,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: kMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                row.value,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: kInk,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-                );
-              },
-            ),
-          ],
+                ),
+              ],
+              const SizedBox(height: 14),
+              const GradientIcon(
+                emoji: '🛒',
+                colors: [Color(0xFF6FC8FF), Color(0xFF1F5EFF)],
+                size: 76,
+                radius: 24,
+                fontSize: 34,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'تسوق أسرع، دفع أأمن، وتوصيل لحد باب البيت.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
+              ),
+              const SizedBox(height: 16),
+              _AboutRow(
+                icon: Icons.chat_rounded,
+                title: 'تسجيل بواتساب',
+                body: tr('account.whatsappOtp'),
+              ),
+              _AboutRow(
+                icon: Icons.shield_rounded,
+                title: tr('account.twoStep'),
+                body: PaymentCopy.accountRow,
+              ),
+              _AboutRow(
+                icon: Icons.my_location_rounded,
+                title: tr('account.zonesGps'),
+                body: 'تحديد منطقتك تلقائيًا والتصويت للمناطق الجديدة.',
+              ),
+              _AboutRow(
+                icon: Icons.notifications_active_rounded,
+                title: tr('account.pushAll'),
+                body: tr('account.pushAllBody'),
+              ),
+              const SizedBox(height: 8),
+              // The two documents that say what we do with the customer's money
+              // and data. Their words live in lib/core/legal_text.dart, so
+              // replacing them is a text change.
+              SheetActionTile(
+                icon: Icons.description_outlined,
+                color: kBlue,
+                title: tr('account.terms'),
+                subtitle: tr('account.termsSub'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => LegalPage(
+                        doc: termsFor(LegalLang.ar),
+                        showShopLink: true,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SoftDivider(),
+              SheetActionTile(
+                icon: Icons.lock_outline_rounded,
+                color: kMuted,
+                title: tr('account.privacy'),
+                subtitle: tr('account.privacySub'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => LegalPage(doc: privacyFor(LegalLang.ar)),
+                    ),
+                  );
+                },
+              ),
+              // The shop's own pages. The addresses live in
+              // lib/core/legal_text.dart beside the terms, so a page is added or
+              // removed in one place. Nothing here is shown until the owner sends
+              // his links: an empty list draws no section at all.
+              if (kShopSocialPages.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('account.socialTitle'),
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: kInk,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          tr('account.socialBody'),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: kMuted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                for (final page in kShopSocialPages)
+                  SheetActionTile(
+                    icon: _socialIcon(page.id),
+                    color: kBlue,
+                    title: page.label,
+                    onTap: () => launchUrl(
+                      Uri.parse(page.url),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  ),
+              ],
+            ],
+          ),
         ),
       ),
     ),
   );
+}
+
+/// The icon for one official page, by the id it is stored under.
+IconData _socialIcon(String id) {
+  switch (id) {
+    case 'facebook':
+      return Icons.facebook_rounded;
+    case 'instagram':
+      return Icons.camera_alt_rounded;
+    case 'tiktok':
+      return Icons.music_note_rounded;
+    case 'youtube':
+      return Icons.play_circle_rounded;
+    case 'whatsapp':
+      return Icons.chat_rounded;
+    default:
+      return Icons.public_rounded;
+  }
 }
 
 Future<void> _logout(BuildContext context, AppState state) async {

@@ -377,6 +377,21 @@ const Map<String, List<String>> kStrings = {
     'Dans l\'application et en dehors, pour chaque mise à jour.',
   ],
   'account.twoStep': ['دفع على مرحلتين', 'Two-step payment', 'Paiement en deux étapes'],
+  'pay.fraudWarning': [
+    'عثمان ماركت عمره ما هيتصل بيك يطلب بيانات الكارت. أي حد يطلبها منك مش من عندنا — اقفل وكلّمنا.',
+    'Osman Market never calls you asking for card details. Anyone who does is not us: hang up and reach us in the app.',
+    'Osman Market ne vous appelle jamais pour demander des données de carte. Toute personne qui le fait n\'est pas nous : raccrochez et contactez-nous dans l\'application.',
+  ],
+  'account.socialTitle': [
+    'صفحاتنا الرسمية على السوشيال ميديا',
+    'Our official social pages',
+    'Nos pages officielles sur les réseaux',
+  ],
+  'account.socialBody': [
+    'أي حساب تاني مش تبعنا.',
+    'Any other account is not ours.',
+    'Tout autre compte n\'est pas le nôtre.',
+  ],
 };
 
 

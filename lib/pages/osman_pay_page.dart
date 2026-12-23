@@ -276,6 +276,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             physics: const BouncingScrollPhysics(),
             slivers: [
               SliverToBoxAdapter(child: _header()),
+              SliverToBoxAdapter(child: _fraudWarning()),
               SliverToBoxAdapter(child: _cardsSection(holder)),
               SliverToBoxAdapter(child: _transactionsHeader()),
               if (_ledger.isEmpty)
@@ -359,6 +360,48 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The one thing a customer must never get wrong about their card. It sits
+  /// above the cards, in the shop's red, and it is meant to stop the eye.
+  Widget _fraudWarning() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 15),
+        decoration: BoxDecoration(
+          color: kRose.withValues(alpha: .10),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: kRose.withValues(alpha: .45), width: 1.2),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: kRose.withValues(alpha: .16),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.gpp_bad_rounded, size: 19, color: kRose),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr('pay.fraudWarning'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  height: 1.7,
+                  fontWeight: FontWeight.w900,
+                  color: kRose,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
