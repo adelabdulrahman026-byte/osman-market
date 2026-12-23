@@ -911,6 +911,111 @@ const Map<String, List<String>> kStrings = {
     'Add one more',
     'Ajouter une de plus'
   ],
+  // ── checkout ─────────────────────────────────────────────────────────────
+  'checkout.goneFirst': [
+    'مش هينفع نكمل: {names} خلص من المتجر',
+    'We cannot go on: {names} is sold out',
+    'Impossible de continuer : {names} est épuisé',
+  ],
+  'checkout.promoRejected': [
+    'كود الخصم مش مقبول — شيله أو صححه.',
+    'The discount code is not accepted — remove it or correct it.',
+    'Le code de remise n\'est pas accepté — retirez-le ou corrigez-le.',
+  ],
+  'checkout.title': ['إتمام الطلب', 'Checkout', 'Paiement'],
+  'checkout.subtitle': [
+    'خطوة واحدة ويوصلك',
+    'One step and it is on its way',
+    'Une étape et c\'est parti'
+  ],
+  'checkout.paymentMethod': [
+    'طريقة الدفع',
+    'Payment method',
+    'Moyen de paiement'
+  ],
+  'checkout.notes': [
+    'ملاحظات للمتجر',
+    'Notes for the shop',
+    'Note pour la boutique'
+  ],
+  'checkout.notesHint': [
+    'مثال: من فضلك اتصل قبل الوصول',
+    'e.g. please call before arriving',
+    'ex. merci d\'appeler avant d\'arriver',
+  ],
+  'checkout.total': ['الإجمالي', 'Total', 'Total'],
+  'checkout.checkingPrices': [
+    'بنتأكد من الأسعار...',
+    'Checking the prices…',
+    'Vérification des prix…',
+  ],
+  'checkout.confirmOrder': [
+    'تأكيد الطلب',
+    'Confirm the order',
+    'Confirmer la commande'
+  ],
+  'checkout.confirmAndPay': [
+    'تأكيد ودفع',
+    'Confirm and pay',
+    'Confirmer et payer'
+  ],
+  'checkout.addAddress': [
+    'أضف عنوان التوصيل',
+    'Add the delivery address',
+    'Ajouter l\'adresse de livraison',
+  ],
+  'checkout.tapToSetPlace': [
+    'اضغط لتحديد مكان التوصيل',
+    'Tap to set the delivery place',
+    'Touchez pour choisir le lieu de livraison',
+  ],
+  'checkout.setLocation': [
+    'حدد موقعك',
+    'Set your location',
+    'Choisir votre position'
+  ],
+  'checkout.deliveryAddress': [
+    'عنوان التوصيل',
+    'Delivery address',
+    'Adresse de livraison',
+  ],
+  'checkout.weDeliverTo': [
+    'نوصل لعنوانك',
+    'We deliver to your address',
+    'Nous livrons à votre adresse'
+  ],
+  'checkout.needAddress': [
+    'محتاجين عنوان نوصل عليه',
+    'We need an address to deliver to',
+    'Nous avons besoin d\'une adresse',
+  ],
+  'checkout.change': ['تغيير', 'Change', 'Changer'],
+  'checkout.add': ['أضف', 'Add', 'Ajouter'],
+  'checkout.zoneLine': [
+    '{zone} • {minutes} دقيقة • {fee}',
+    '{zone} • {minutes} min • {fee}',
+    '{zone} • {minutes} min • {fee}',
+  ],
+  'checkout.protectedPayment': [
+    'حماية الدفع على عثمان',
+    'Payment protection at Osman',
+    'Paiement protégé chez Osman',
+  ],
+  'checkout.cashOnDelivery': [
+    'الدفع عند الاستلام',
+    'Cash on delivery',
+    'Paiement à la livraison',
+  ],
+  'checkout.cashBody': [
+    'هتدفع {total} كاش للمندوب عند الاستلام. وممكن تأكد الطلب بالبصمة أو الرقم السري لحماية حسابك.',
+    'You pay {total} in cash to the driver on delivery. You can confirm the order with the fingerprint or the PIN to protect your account.',
+    'Vous payez {total} en espèces au livreur à la livraison. Vous pouvez confirmer par empreinte ou code pour protéger votre compte.',
+  ],
+  'checkout.confirm': ['تأكيد', 'Confirm', 'Confirmer'],
+  'checkout.hold': ['حجز', 'Hold', 'Réserver'],
+  'checkout.collect': ['استلام', 'Collect', 'Encaisser'],
+  'checkout.discount': ['خصم', 'Discount', 'Remise'],
+  'checkout.pay': ['دفع', 'Pay', 'Payer'],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',

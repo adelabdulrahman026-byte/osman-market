@@ -7,6 +7,7 @@ import '../core/config.dart';
 import '../core/payment_copy.dart';
 import 'address_map_page.dart';
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/auth_service.dart';
@@ -118,7 +119,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-          content: Text('مش هينفع نكمل: $names خلص من المتجر'),
+          content: Text(tr('checkout.goneFirst', vars: {'names': names})),
         ));
       return;
     }
@@ -133,7 +134,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         ..showSnackBar(SnackBar(
           content: Text(
             preview.message.isEmpty
-                ? 'كود الخصم مش مقبول — شيله أو صححه.'
+                ? tr('checkout.promoRejected')
                 : preview.message,
           ),
         ));
@@ -196,11 +197,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
         child: Column(
           children: [
             AppPageHeader(
-              title: 'إتمام الطلب',
-              subtitle: 'خطوة واحدة ويوصلك',
+              title: tr('checkout.title'),
+              subtitle: tr('checkout.subtitle'),
               actions: [
                 TagChip(
-                  label: '${state.cartCount} منتج',
+                  label: tr('cart.productsCount',
+                      vars: {'count': trNum(state.cartCount)}),
                   bg: const Color(0xFFEAF1FF),
                   fg: kBlue,
                   fontSize: 9.5,
@@ -213,9 +215,9 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
                 children: [
                   _addressCard(state),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'طريقة الدفع',
+                  SizedBox(height: 20),
+                  Text(
+                    tr('checkout.paymentMethod'),
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
@@ -233,11 +235,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   _protectionCard(state),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'ملاحظات للمتجر',
+                  SizedBox(height: 18),
+                  Text(
+                    tr('checkout.notes'),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
@@ -253,8 +255,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
-                    decoration: const InputDecoration(
-                      hintText: 'مثال: من فضلك اتصل قبل الوصول',
+                    decoration: InputDecoration(
+                      hintText: tr('checkout.notesHint'),
                       counterText: '',
                       prefixIcon: Icon(
                         Icons.edit_note_rounded,
@@ -295,8 +297,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'الإجمالي',
+                    Text(
+                      tr('checkout.total'),
                       style: TextStyle(fontSize: 9.5, color: kMuted),
                     ),
                     Text(
@@ -309,14 +311,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                   ],
                 ),
-                const SizedBox(width: 14),
+                SizedBox(width: 14),
                 Expanded(
                   child: PrimaryButton(
                     label: _checking
-                        ? 'بنتأكد من الأسعار...'
+                        ? tr('checkout.checkingPrices')
                         : _method == PaymentMethod.cash
-                            ? 'تأكيد الطلب'
-                            : 'تأكيد ودفع',
+                            ? tr('checkout.confirmOrder')
+                            : tr('checkout.confirmAndPay'),
                     icon: Icons.lock_rounded,
                     loading: _checking,
                     onTap: _checking ? null : _pay,
@@ -350,17 +352,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
     final label = _looksLikePhone(a.label) ? '' : a.label.trim();
     final street = a.fullDetails.trim();
     final headline = !has
-        ? 'أضف عنوان التوصيل'
+        ? tr('checkout.addAddress')
         : label.isNotEmpty
             ? label
             : a.zoneName.isNotEmpty
                 ? a.zoneName
                 : street;
     final sub = !has
-        ? 'اضغط لتحديد مكان التوصيل'
+        ? tr('checkout.tapToSetPlace')
         : street.isNotEmpty && street != headline
             ? street
-            : 'حدد موقعك';
+            : tr('checkout.setLocation');
     // The zone line belongs to the address itself, not to whatever zone the
     // last lookup left on the state.
     final zone = state.zones.where((z) => z.name == a.zoneName).firstOrNull;
@@ -389,13 +391,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       size: 19,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'عنوان التوصيل',
+                        Text(
+                          tr('checkout.deliveryAddress'),
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
@@ -403,14 +405,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
                           ),
                         ),
                         Text(
-                          has ? 'نوصل لعنوانك' : 'محتاجين عنوان نوصل عليه',
+                          has
+                              ? tr('checkout.weDeliverTo')
+                              : tr('checkout.needAddress'),
                           style: const TextStyle(fontSize: 9, color: kMuted),
                         ),
                       ],
                     ),
                   ),
                   SoftButton(
-                    label: has ? 'تغيير' : 'أضف',
+                    label: has ? tr('checkout.change') : tr('checkout.add'),
                     icon: has ? Icons.edit_rounded : Icons.add_rounded,
                     height: 34,
                     onTap: () => _pickAddress(state),
@@ -436,13 +440,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    const Icon(Icons.pin_drop_rounded, size: 14, color: kMint),
-                    const SizedBox(width: 4),
+                    Icon(Icons.pin_drop_rounded, size: 14, color: kMint),
+                    SizedBox(width: 4),
                     Flexible(
                       child: Text(
                         zone == null
                             ? a.zoneName
-                            : '${zone.name} • ${zone.etaMinutes} دقيقة • ${egp(zone.deliveryFee)}',
+                            : tr('checkout.zoneLine', vars: {
+                                'zone': zone.name,
+                                'minutes': trNum(zone.etaMinutes),
+                                'fee': egp(zone.deliveryFee),
+                              }),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -478,10 +486,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
         children: [
           Row(
             children: [
-              const Icon(Icons.shield_rounded, color: kMint, size: 20),
-              const SizedBox(width: 6),
+              Icon(Icons.shield_rounded, color: kMint, size: 20),
+              SizedBox(width: 6),
               Text(
-                online ? 'حماية الدفع على عثمان' : 'الدفع عند الاستلام',
+                online
+                    ? tr('checkout.protectedPayment')
+                    : tr('checkout.cashOnDelivery'),
                 style: const TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w900,
@@ -490,36 +500,35 @@ class _CheckoutPageState extends State<CheckoutPage> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Text(
             online
                 ? PaymentCopy.sheetNote(egp(state.total))
-                : 'هتدفع ${egp(state.total)} كاش للمندوب عند الاستلام. '
-                    'وممكن تأكد الطلب بالبصمة أو الرقم السري لحماية حسابك.',
+                : tr('checkout.cashBody', vars: {'total': egp(state.total)}),
             style: const TextStyle(
               fontSize: 9.5,
               color: kMuted,
               height: 1.7,
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           Row(
             children: [
               _MiniStep(
                 icon: Icons.lock_outline_rounded,
-                label: 'تأكيد',
+                label: tr('checkout.confirm'),
                 color: kBlue,
               ),
               _StepArrow(),
               _MiniStep(
                 icon: Icons.storefront_rounded,
-                label: online ? 'حجز' : 'استلام',
+                label: online ? tr('checkout.hold') : tr('checkout.collect'),
                 color: kAmber,
               ),
               _StepArrow(),
               _MiniStep(
                 icon: Icons.check_circle_outline_rounded,
-                label: online ? 'خصم' : 'دفع',
+                label: online ? tr('checkout.discount') : tr('checkout.pay'),
                 color: kMint,
               ),
             ],
@@ -1787,7 +1796,9 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    online ? PaymentCopy.sheetAmountNote : 'تدفع كاش عند الاستلام',
+                    online
+                        ? PaymentCopy.sheetAmountNote
+                        : 'تدفع كاش عند الاستلام',
                     style: TextStyle(
                       fontSize: 11,
                       color: online ? kAmber : kBlue,
