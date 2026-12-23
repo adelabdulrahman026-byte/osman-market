@@ -796,12 +796,8 @@ class _NavBar extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: KeyedSubtree(
-                        key: const Key('nav-cart'),
-                        child: _slot(0),
-                      ),
-                    ),
+                    // السلة keeps the raised disc, over the rightmost column
+                    const Expanded(child: SizedBox()),
                     Expanded(child: _slot(1)),
                     Expanded(child: _slot(2)),
                     Expanded(child: _slot(3)),
@@ -815,9 +811,88 @@ class _NavBar extends StatelessWidget {
             // that column. The bar is inset 12 and padded 5, and the disc's
             // halo is 70 wide: the right offset keeps the whole halo inside
             // the bar instead of hanging off the screen edge.
+            Positioned(
+              right: 12,
+              bottom: 21,
+              child: _cartDisc(),
+            ),
           ],
         ),
       ),
+    );
+  }
+
+  /// السلة as the raised blue disc at the right edge: it opens the same cart page
+  /// the sticky bar opens and leaves the tab the customer was on alone. The
+  /// count sits on its shoulder and disappears at zero.
+  Widget _cartDisc() {
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        // the soft halo the disc sits in
+        Container(
+          width: 70,
+          height: 70,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: kBlue.withValues(alpha: .10),
+          ),
+        ),
+        PressableScale(
+          key: const Key('nav-cart'),
+          onTap: () => _openCart(state),
+          scale: .94,
+          child: Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: kHeroGradient,
+              boxShadow: [
+                BoxShadow(
+                  color: kBlue.withValues(alpha: .38),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.shopping_bag_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+        ),
+        if (state.cartCount > 0)
+          PositionedDirectional(
+            top: 4,
+            start: 4,
+            child: PopBadge(
+              count: state.cartCount,
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: kRose,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: Colors.white, width: 1.6),
+                ),
+                child: Center(
+                  child: Text(
+                    state.cartCount > 9 ? '9+' : '${state.cartCount}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9,
+                      height: 1.1,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
