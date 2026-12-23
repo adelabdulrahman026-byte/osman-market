@@ -1353,6 +1353,7 @@ class UserProfile {
     this.zoneId,
     this.zoneName,
     this.points = 0,
+    this.walletBalance = 0,
     DateTime? joinedAt,
     this.pinHash,
     this.biometricsEnabled = true,
@@ -1366,6 +1367,10 @@ class UserProfile {
   final String? zoneId;
   final String? zoneName;
   final int points;
+
+  /// Osman wallet balance in pounds. Written only by the wallet function on
+  /// the server, never by the app.
+  final double walletBalance;
   final DateTime joinedAt;
   final String? pinHash;
   final bool biometricsEnabled;
@@ -1391,6 +1396,7 @@ class UserProfile {
     String? zoneId,
     String? zoneName,
     int? points,
+    double? walletBalance,
     String? pinHash,
     bool? biometricsEnabled,
     bool? whatsappVerified,
@@ -1403,6 +1409,7 @@ class UserProfile {
         zoneId: zoneId ?? this.zoneId,
         zoneName: zoneName ?? this.zoneName,
         points: points ?? this.points,
+        walletBalance: walletBalance ?? this.walletBalance,
         joinedAt: joinedAt,
         pinHash: pinHash ?? this.pinHash,
         biometricsEnabled: biometricsEnabled ?? this.biometricsEnabled,
@@ -1417,6 +1424,7 @@ class UserProfile {
         'zone_id': zoneId,
         'zone_name': zoneName,
         'points': points,
+        'wallet_balance_egp': walletBalance,
         'joined_at': joinedAt.toIso8601String(),
         'pin_hash': pinHash,
         'biometrics_enabled': biometricsEnabled,

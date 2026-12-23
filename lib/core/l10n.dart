@@ -3288,6 +3288,48 @@ const Map<String, List<String>> kStrings = {
     'We held {amount} on {method}. It is charged when your order is ready. If the order is cancelled, the hold is released automatically.',
     "Nous avons réservé {amount} sur {method}. Le débit a lieu quand votre commande est prête. Si la commande est annulée, la réservation est libérée automatiquement."
   ],
+
+  // ── محفظة عثمان ───────────────────────────────────────────────────────────
+  'wallet.title': ['محفظة عثمان', 'Osman wallet', 'Portefeuille Osman'],
+  'wallet.pointsLine': [
+    'عندك {points} نقطة',
+    'You have {points} points',
+    'Vous avez {points} points'
+  ],
+  'wallet.convert': ['حوّل نقاط لفلوس', 'Convert points', 'Convertir des points'],
+  'wallet.convertTitle': [
+    'تحويل النقاط لرصيد',
+    'Points to balance',
+    'Points en solde'
+  ],
+  'wallet.rateLine': [
+    'كل {rate} نقطة = جنيه واحد',
+    'Every {rate} points = 1 EGP',
+    '{rate} points = 1 EGP'
+  ],
+  'wallet.pointsField': ['عدد النقاط', 'Points', 'Points'],
+  'wallet.available': [
+    'المتاح {points} نقطة',
+    '{points} points available',
+    '{points} points disponibles'
+  ],
+  'wallet.enterPoints': [
+    'اكتب عدد نقاط صحيح',
+    'Enter a whole number of points',
+    'Entrez un nombre entier de points'
+  ],
+  'wallet.notEnough': ['النقاط مش كفاية', 'Not enough points', 'Points insuffisants'],
+  'wallet.convertFailed': [
+    'مقدرناش نحول النقاط، جرب تاني',
+    'Could not convert, try again',
+    'Conversion impossible, réessayez'
+  ],
+  'wallet.converted': [
+    'اتحوّل {amount} ورصيدك بقى {balance}',
+    '{amount} converted, your balance is {balance}',
+    '{amount} convertis, votre solde est {balance}'
+  ],
+  'wallet.convertAction': ['حوّل', 'Convert', 'Convertir'],
 };
 
 /// The language the app should open in, from a phone's language code.

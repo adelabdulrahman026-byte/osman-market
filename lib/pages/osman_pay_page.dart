@@ -282,6 +282,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             slivers: [
               SliverToBoxAdapter(child: _header()),
               SliverToBoxAdapter(child: _fraudWarning()),
+              SliverToBoxAdapter(child: _walletSection()),
               SliverToBoxAdapter(child: _cardsSection(holder)),
               SliverToBoxAdapter(child: _transactionsHeader()),
               if (_ledger.isEmpty)
@@ -408,6 +409,218 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
         ),
       ),
     );
+  }
+
+  /// «محفظة عثمان»: the balance the customer can spend, the points that can
+  /// become money, and the one action that moves points into the balance.
+  ///
+  /// The numbers here are only ever what the server returned: the app never
+  /// computes a new balance, because a balance the app invented is a balance
+  /// the shop cannot trust.
+  Widget _walletSection() {
+    final state = AppScope.of(context);
+    final balance = state.profile?.walletBalance ?? 0;
+    final points = state.profile?.points ?? 0;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1F5EFF), Color(0xFF123FB0)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.account_balance_wallet_rounded,
+                  color: Colors.white, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                tr('wallet.title'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            money(balance),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 26,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr('wallet.pointsLine', vars: {'points': trNum(points)}),
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .85),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 40,
+                  child: FilledButton(
+                    onPressed: points > 0 ? () => _convertSheet() : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.white24,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      tr('wallet.convert'),
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                        color: kBlue,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Points → money. The field takes a whole number of points, and the answer
+  /// shown afterwards is the server's own: amount credited, new balance, and
+  /// points left.
+  Future<void> _convertSheet() async {
+    final state = AppScope.of(context);
+    final controller = TextEditingController();
+    final points = state.profile?.points ?? 0;
+    final rate = state.pointsPerPound;
+    String? error;
+    var busy = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 16, 20, 20 + MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                tr('wallet.convertTitle'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: kInk,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr('wallet.rateLine', vars: {'rate': trNum(rate)}),
+                style: const TextStyle(fontSize: 11.5, color: kMuted),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                  labelText: tr('wallet.pointsField'),
+                  helperText: tr('wallet.available',
+                      vars: {'points': trNum(points)}),
+                  errorText: error,
+                  isDense: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                height: 46,
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          final value = int.tryParse(controller.text.trim());
+                          if (value == null || value <= 0) {
+                            setSheet(() => error = tr('wallet.enterPoints'));
+                            return;
+                          }
+                          if (value > points) {
+                            setSheet(() => error = tr('wallet.notEnough'));
+                            return;
+                          }
+                          setSheet(() {
+                            busy = true;
+                            error = null;
+                          });
+                          final result = await state.convertPoints(value);
+                          if (!sheetContext.mounted) return;
+                          if (result == null) {
+                            setSheet(() {
+                              busy = false;
+                              error = tr('wallet.convertFailed');
+                            });
+                            return;
+                          }
+                          Navigator.of(sheetContext).pop();
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(SnackBar(
+                              content: Text(tr('wallet.converted',
+                                  vars: {
+                                    'amount': money(result.amount),
+                                    'balance': money(result.balance),
+                                  })),
+                            ));
+                        },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: kBlue,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
+                        )
+                      : Text(
+                          tr('wallet.convertAction'),
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    controller.dispose();
   }
 
   Widget _cardsSection(String holder) {

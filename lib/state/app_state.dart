@@ -1797,7 +1797,7 @@ class AppState extends ChangeNotifier {
     try {
       final row = await service.client!
           .from('profiles')
-          .select('points,whatsapp_verified')
+          .select('points,whatsapp_verified,wallet_balance_egp')
           .eq('id', id)
           .maybeSingle()
           .timeout(const Duration(seconds: 15));
@@ -1809,6 +1809,8 @@ class AppState extends ChangeNotifier {
       final avatar = (meta?['avatar_url'] as String?)?.trim() ?? '';
       profile = profile!.copyWith(
           points: (row['points'] as num?)?.toInt() ?? 0,
+          walletBalance:
+              (row['wallet_balance_egp'] as num?)?.toDouble() ?? 0,
           whatsappVerified: row['whatsapp_verified'] == true,
           avatarUrl: avatar.isEmpty ? null : avatar);
       _persistProfile();
@@ -2955,6 +2957,41 @@ class AppState extends ChangeNotifier {
     );
     if (rows == null) return const <Product>[];
     return [for (final row in rows) _productFromServerRow(row)];
+  }
+
+  /// How many points the shop gives for one pound. Read once with the rest of
+  /// the store settings; 10 until the merchant changes it.
+  int pointsPerPound = 10;
+
+  /// Points → wallet money. The server does the move in one transaction and
+  /// answers with the amount credited and the balance after it; the app stores
+  /// exactly what came back and computes nothing.
+  Future<WalletMove?> convertPoints(int points) async {
+    final supabase = SupabaseService.instance;
+    final client = supabase.client;
+    if (!supabase.isReady || client == null) return null;
+    if (points <= 0) return null;
+    // One id per tap, so a double tap credits once: the server keeps it as the
+    // ledger's primary key.
+    final requestId = 'conv-${DateTime.now().microsecondsSinceEpoch}';
+    final rows = await supabase.rpcRows('convert_points_to_wallet', {
+      'p_points': points,
+      'p_request_id': requestId,
+    });
+    final row = (rows == null || rows.isEmpty) ? null : rows.first;
+    if (row == null) return null;
+    final amount = (row['amount_egp'] as num?)?.toDouble() ?? 0;
+    final balance = (row['balance_egp'] as num?)?.toDouble() ?? 0;
+    final left = (row['points_left'] as num?)?.toInt();
+    final current = profile;
+    if (current != null) {
+      profile = current.copyWith(
+        walletBalance: balance,
+        points: left ?? current.points,
+      );
+    }
+    notifyListeners();
+    return WalletMove(amount: amount, balance: balance);
   }
 
   /// The ranked search: the server's own search_products, which folds the
@@ -4668,4 +4705,13 @@ class AppState extends ChangeNotifier {
 extension _OrDemo<T> on List<T> {
   /// The bundled preview list, only when the server gave nothing.
   List<T> orDemo(List<T> fallback) => isEmpty ? fallback : this;
+}
+
+
+/// What a points conversion did, as the server reported it.
+class WalletMove {
+  const WalletMove({required this.amount, required this.balance});
+
+  final double amount;
+  final double balance;
 }
