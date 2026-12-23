@@ -876,37 +876,40 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     color: kInk,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 DriverRatingSummary(orderId: order.id),
                 if (order.driverPlateNumber.isNotEmpty)
                   Text(
-                      'لوحة ${order.driverPlateNumber} • ${order.driverVehicleModel}',
+                      tr('order.plateLine', vars: {
+                        'plate': order.driverPlateNumber,
+                        'model': order.driverVehicleModel,
+                      }),
                       style: const TextStyle(fontSize: 11, color: kInkSoft)),
                 if (order.driverPhone.isNotEmpty)
                   Text(order.driverPhone,
                       textDirection: TextDirection.ltr,
                       style: const TextStyle(fontSize: 11, color: kInk)),
-                const SizedBox(height: 2),
+                SizedBox(height: 2),
                 Text(
                   // No emoji here: on a device without a colour emoji font it
                   // renders as a bare box after the sentence.
                   order.dispatchedAt != null
-                      ? 'استلم طلبك من المتجر وجاي لك'
-                      : 'بيستلم طلبك من المتجر دلوقتي',
+                      ? tr('order.driverPickedUp')
+                      : tr('order.driverPicking'),
                   style: const TextStyle(fontSize: 9.5, color: kMuted),
                 ),
               ],
             ),
           ),
           IconButton(
-            icon: const Icon(Icons.chat_bubble_rounded, color: kBlue),
-            tooltip: 'محادثة مع الكابتن',
+            icon: Icon(Icons.chat_bubble_rounded, color: kBlue),
+            tooltip: tr('order.chatWithDriver'),
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (_) => OrderChatPage(
                     orderId: order.id,
-                    title: 'محادثة طلب ${order.code}',
+                    title: tr('order.chatTitle', vars: {'code': order.code}),
                     myRole: 'customer',
                   ),
                 ),
@@ -915,8 +918,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
           ),
           if (order.driverPhone.isNotEmpty)
             IconButton(
-              icon: const Icon(Icons.call_rounded, color: kMint),
-              tooltip: 'اتصل بالكابتن',
+              icon: Icon(Icons.call_rounded, color: kMint),
+              tooltip: tr('order.callDriver'),
               onPressed: () async {
                 final uri = Uri.tryParse('tel:${order.driverPhone}');
                 if (uri != null) await launchUrl(uri);
@@ -938,8 +941,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'صورة طلبك عند الاستلام من المتجر 📷',
+          Text(
+            tr('order.pickupPhoto'),
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w900,
@@ -972,72 +975,69 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             : order.paymentState;
     // The money landed after the order died. Neither "paid" nor "cancelled" is
     // the truth on its own, so this line overrides both until it is settled.
-    final (
-      Color color,
-      IconData icon,
-      String title,
-      String body
-    ) = order.needsReview
-        ? (
-            kRose,
-            Icons.report_gmailerrorred_rounded,
-            'الدفع اتأكد بعد إلغاء الطلب',
-            'الفلوس اتخصمت والطلب ملغي. بنراجعه ونرجّعلك المبلغ.',
-          )
-        : switch (paidState) {
-            PaymentState.authorized => (
-                kAmber,
-                Icons.lock_clock_rounded,
-                PaymentCopy.authorizedTitle,
-                PaymentCopy.authorizedBody(
-                  egp(order.total),
-                  order.paymentMethod.label,
-                ),
-              ),
-            PaymentState.captured => (
-                kMint,
-                Icons.verified_rounded,
-                PaymentCopy.paidTitle,
-                PaymentCopy.paidBody(
-                  egp(order.total),
-                  order.capturedAt == null
-                      ? null
-                      : clockTime(order.capturedAt!),
-                ),
-              ),
-            PaymentState.cashOnDelivery => (
-                kBlue,
-                Icons.payments_rounded,
-                'الدفع عند الاستلام',
-                'جهّز ${egp(order.total)} كاش للمندوب. مفيش أي خصم من حسابك.',
-              ),
-            PaymentState.refunded => (
-                kMuted,
-                Icons.undo_rounded,
-                PaymentCopy.refundedTitle,
-                PaymentCopy.refundedBody,
-              ),
-            PaymentState.failed => (
+    final (Color color, IconData icon, String title, String body) =
+        order.needsReview
+            ? (
                 kRose,
-                Icons.error_outline_rounded,
-                'العملية فشلت',
-                'حصلت مشكلة في الدفع. جرّب طريقة تانية.',
-              ),
-            PaymentState.none => order.status == OrderStatus.awaitingPayment
-                ? (
+                Icons.report_gmailerrorred_rounded,
+                tr('order.paidAfterCancel'),
+                tr('order.paidAfterCancelBody'),
+              )
+            : switch (paidState) {
+                PaymentState.authorized => (
                     kAmber,
-                    Icons.credit_card_rounded,
-                    'بانتظار الدفع',
-                    'طلبك لسه موصلش للمتجر. لو مكملتش الدفع، هيتلغي لوحده ومش '
-                        'هيوصل للمتجر خالص.',
-                  )
-                : (
-                    const Color(0xFF3D4C68),
-                    Icons.info_outline_rounded,
-                    'لم يتم الدفع',
-                    online ? 'مفيش عملية دفع مسجلة.' : 'الدفع عند الاستلام.',
+                    Icons.lock_clock_rounded,
+                    PaymentCopy.authorizedTitle,
+                    PaymentCopy.authorizedBody(
+                      egp(order.total),
+                      order.paymentMethod.label,
+                    ),
                   ),
-          };
+                PaymentState.captured => (
+                    kMint,
+                    Icons.verified_rounded,
+                    PaymentCopy.paidTitle,
+                    PaymentCopy.paidBody(
+                      egp(order.total),
+                      order.capturedAt == null
+                          ? null
+                          : clockTime(order.capturedAt!),
+                    ),
+                  ),
+                PaymentState.cashOnDelivery => (
+                    kBlue,
+                    Icons.payments_rounded,
+                    tr('checkout.cashOnDelivery'),
+                    tr('order.cashBody', vars: {'total': egp(order.total)}),
+                  ),
+                PaymentState.refunded => (
+                    kMuted,
+                    Icons.undo_rounded,
+                    PaymentCopy.refundedTitle,
+                    PaymentCopy.refundedBody,
+                  ),
+                PaymentState.failed => (
+                    kRose,
+                    Icons.error_outline_rounded,
+                    tr('order.paymentFailed'),
+                    tr('order.paymentFailedBody'),
+                  ),
+                PaymentState.none => order.status == OrderStatus.awaitingPayment
+                    ? (
+                        kAmber,
+                        Icons.credit_card_rounded,
+                        tr('order.awaitingPayment'),
+                        tr('order.awaitingPaymentBody'),
+                      )
+                    : (
+                        const Color(0xFF3D4C68),
+                        Icons.info_outline_rounded,
+                        tr('order.notPaid'),
+                        online
+                            ? tr('order.notPaidOnline')
+                            : tr('checkout.cashOnDelivery'),
+                      ),
+              };
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1083,17 +1083,18 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   ),
                 ),
                 if ((order.paymentReference ?? '').isNotEmpty) ...[
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Text(
-                    'رقم المرجع: ${order.paymentReference}',
+                    tr('order.reference',
+                        vars: {'ref': order.paymentReference ?? ''}),
                     style: const TextStyle(fontSize: 9, color: kMuted),
                   ),
                 ],
                 if (order.paymentState == PaymentState.authorized &&
                     order.paymentPageUrl != null) ...[
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                   SoftButton(
-                    label: 'أكمل الدفع أونلاين',
+                    label: tr('checkout.payOnline'),
                     icon: Icons.lock_rounded,
                     color: kMint,
                     expand: true,
@@ -1130,14 +1131,14 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.storefront_rounded, color: kSky, size: 26),
-          const SizedBox(width: 10),
+          Icon(Icons.storefront_rounded, color: kSky, size: 26),
+          SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'كود فوري للدفع',
+                Text(
+                  tr('order.fawryForPayment'),
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 9.5,
@@ -1156,11 +1157,11 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             ),
           ),
           SoftButton(
-            label: 'نسخ',
+            label: tr('order.copy'),
             icon: Icons.copy_rounded,
             color: kSky,
             height: 38,
-            onTap: () => _toast(context, 'تم نسخ كود فوري'),
+            onTap: () => _toast(context, tr('order.fawryCopied')),
           ),
         ],
       ),
@@ -1171,15 +1172,31 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     final cancelled = order.status == OrderStatus.cancelled;
     final current = order.timelineStep;
     final steps = <(String, String, IconData)>[
-      ('استلام الطلب', 'طلبك وصل للمتجر', Icons.receipt_long_rounded),
       (
-        'تأكيد المتجر',
+        tr('order.stepReceived'),
+        tr('order.stepReceivedBody'),
+        Icons.receipt_long_rounded
+      ),
+      (
+        tr('order.stepConfirmed'),
         PaymentCopy.trackerConfirmStep,
         Icons.storefront_rounded
       ),
-      ('التجهيز', 'بنجهز طلبك بأسرع وقت', Icons.inventory_2_rounded),
-      ('في الطريق', 'الكابتن في الطريق ليك', Icons.delivery_dining_rounded),
-      ('التسليم', 'بالهنا والشفا', Icons.check_circle_rounded),
+      (
+        tr('order.stepPreparing'),
+        tr('order.stepPreparingBody'),
+        Icons.inventory_2_rounded
+      ),
+      (
+        tr('order.stepOnTheWay'),
+        tr('order.stepOnTheWayBody'),
+        Icons.delivery_dining_rounded
+      ),
+      (
+        tr('order.stepDelivered'),
+        tr('order.stepDeliveredBody'),
+        Icons.check_circle_rounded
+      ),
     ];
 
     return AppCard(
@@ -1187,8 +1204,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'تتبع الطلب',
+          Text(
+            tr('order.track'),
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w900,
@@ -1277,9 +1294,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                                 ),
                               ),
                               if (active) ...[
-                                const SizedBox(width: 6),
-                                const StatusChip(
-                                  label: 'الآن',
+                                SizedBox(width: 6),
+                                StatusChip(
+                                  label: tr('order.now'),
                                   color: kBlue,
                                   solid: true,
                                 ),
@@ -1341,7 +1358,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     VoidCallback? primaryAction;
 
     if (delivered) {
-      primaryLabel = 'اطلب نفس الأوردر';
+      primaryLabel = tr('order.orderAgain');
       primaryIcon = Icons.replay_rounded;
       primaryAction = () {
         state.reorder(order);
@@ -1378,31 +1395,31 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             children: [
               if (delivered) ...[
                 SoftButton(
-                  label: 'عندي مشكلة',
+                  label: tr('order.haveProblem'),
                   icon: Icons.report_problem_outlined,
                   color: kRose,
                   height: 50,
                   onTap: () =>
                       showComplaintSheet(context, orderCode: order.code),
                 ),
-                const SizedBox(width: 9),
+                SizedBox(width: 9),
               ],
               if (!delivered && !cancelled) ...[
                 SoftButton(
-                  label: 'إلغاء',
+                  label: tr('order.cancel'),
                   icon: Icons.close_rounded,
                   color: kRose,
                   height: 50,
                   onTap: () => _cancel(context, state, order),
                 ),
-                const SizedBox(width: 9),
+                SizedBox(width: 9),
               ],
               if (primary != null)
                 Expanded(child: primary)
               else
                 Expanded(
                   child: PrimaryButton(
-                    label: 'متابعة التسوق',
+                    label: tr('order.keepShopping'),
                     icon: Icons.shopping_bag_rounded,
                     onTap: () {
                       state.selectTab(0);
@@ -1428,19 +1445,19 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
         ),
-        title: const Text('تلغي الطلب؟'),
+        title: Text(tr('order.cancelQuestion')),
         // The dialog says what cancelling does to the money, from the same
         // place that decides whether a refund is asked for.
         content: Text(cancelMoneyFor(order).body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('رجوع'),
+            child: Text(tr('common.back')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(backgroundColor: kRose),
-            child: const Text('إلغاء الطلب'),
+            child: Text(tr('order.cancelOrder')),
           ),
         ],
       ),
@@ -1451,16 +1468,16 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     if (!context.mounted) return;
     if (done == null) {
       // The money could not go back, so the order was left alone.
-      _toast(context, state.paymentError ?? 'مقدرناش نلغي الطلب. جرّب تاني.');
+      _toast(context, state.paymentError ?? tr('order.cancelFailed'));
       return;
     }
     _toast(
       context,
       money.refunds
-          ? 'اتلغى الطلب وبدأنا إرجاع المبلغ على الكارت'
+          ? tr('order.cancelledRefundCard')
           : money.releases
-              ? 'اتلغى الطلب وتحرر المبلغ المحجوز'
-              : 'اتلغى الطلب',
+              ? tr('order.cancelledReleased')
+              : tr('order.cancelled'),
     );
   }
 
