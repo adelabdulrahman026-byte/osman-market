@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../widgets/remote_image.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
@@ -732,10 +733,10 @@ class _NavBar extends StatelessWidget {
   final AppState state;
 
   static const _items = <(IconData, IconData, String)>[
-    (Icons.home_rounded, Icons.home_outlined, 'الرئيسية'),
-    (Icons.grid_view_rounded, Icons.grid_view_outlined, 'الفئات'),
-    (Icons.receipt_long_rounded, Icons.receipt_long_outlined, 'الطلبات'),
-    (Icons.credit_card_rounded, Icons.credit_card_outlined, 'عثمان باي'),
+    (Icons.home_rounded, Icons.home_outlined, 'nav.home'),
+    (Icons.grid_view_rounded, Icons.grid_view_outlined, 'nav.categories'),
+    (Icons.receipt_long_rounded, Icons.receipt_long_outlined, 'nav.orders'),
+    (Icons.credit_card_rounded, Icons.credit_card_outlined, 'nav.pay'),
   ];
   // Nav slot -> page index inside the IndexedStack (cart stays at 2 and is
   // reached from the floating cart bar; the offers page stays at 5 but has
@@ -858,7 +859,7 @@ class _NavBar extends StatelessWidget {
             ),
             const SizedBox(height: 3),
             Text(
-              item.$3,
+              tr(item.$3),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

@@ -1,0 +1,214 @@
+import 'dart:ui' show PlatformDispatcher;
+
+import 'package:flutter/widgets.dart';
+
+import '../services/storage_service.dart';
+
+/// The three languages the customer app speaks.
+///
+/// Arabic is the shop's own language, English is what a phone that is neither
+/// Arabic nor French opens with, and French is here because the owner asked for
+/// it. The phone decides only the first open: once the customer picks a
+/// language it is stored and the phone never overrides it again.
+enum AppLang { ar, en, fr }
+
+extension AppLangX on AppLang {
+  String get code => switch (this) {
+        AppLang.ar => 'ar',
+        AppLang.en => 'en',
+        AppLang.fr => 'fr',
+      };
+
+  Locale get locale => Locale(code);
+
+  bool get isRtl => this == AppLang.ar;
+
+  /// How the language names itself in the switcher.
+  String get label => switch (this) {
+        AppLang.ar => 'العربية',
+        AppLang.en => 'English',
+        AppLang.fr => 'Français',
+      };
+}
+
+/// The stored key. A value here always wins over the phone's language.
+const String kLanguageKey = 'app_language';
+
+class LanguageController extends ChangeNotifier {
+  LanguageController._();
+
+  static final LanguageController instance = LanguageController._();
+
+  AppLang _lang = AppLang.ar;
+  bool _ready = false;
+
+  AppLang get lang => _lang;
+  bool get ready => _ready;
+
+  /// First open: the phone's language, or English when it is neither Arabic nor
+  /// French. Every open after that: whatever the customer picked.
+  Future<void> init() async {
+    final stored = StorageService.read(kLanguageKey);
+    if (stored != null && stored.isNotEmpty) {
+      _lang = AppLang.values.firstWhere(
+        (l) => l.code == stored,
+        orElse: _deviceLang,
+      );
+    } else {
+      _lang = _deviceLang();
+    }
+    _ready = true;
+    notifyListeners();
+  }
+
+  static AppLang _deviceLang() =>
+      languageFromDevice(PlatformDispatcher.instance.locale.languageCode);
+
+  Future<void> set(AppLang lang) async {
+    if (_lang == lang) return;
+    _lang = lang;
+    await StorageService.write(kLanguageKey, lang.code);
+    notifyListeners();
+  }
+
+  /// Test and preview seam: set the language without touching storage.
+  void setForTests(AppLang lang) {
+    _lang = lang;
+    _ready = true;
+    notifyListeners();
+  }
+}
+
+/// One string, by key, in the language the customer picked.
+///
+/// A missing translation returns the key itself, so a half-done screen shows
+/// up in the app and in the tests instead of quietly falling back to Arabic.
+String tr(String key, {Map<String, Object>? vars}) {
+  final entry = kStrings[key];
+  if (entry == null) return key;
+  var text = entry[LanguageController.instance.lang.index];
+  if (vars != null) {
+    for (final pair in vars.entries) {
+      text = text.replaceAll('{${pair.key}}', '${pair.value}');
+    }
+  }
+  return text;
+}
+
+/// Every string the customer app shows, in the three languages, in one table.
+///
+/// The order inside each entry is Arabic, English, French — the same order as
+/// [AppLang]. A key with an empty entry is not done yet, and the test beside
+/// this file refuses it.
+const Map<String, List<String>> kStrings = {
+  // ── the bar ──────────────────────────────────────────────────────────────
+  'nav.home': ['الرئيسية', 'Home', 'Accueil'],
+  'nav.categories': ['الفئات', 'Categories', 'Catégories'],
+  'nav.orders': ['الطلبات', 'Orders', 'Commandes'],
+  'nav.pay': ['عثمان باي', 'Osman Pay', 'Osman Pay'],
+
+  // ── the language switch itself ───────────────────────────────────────────
+  'lang.title': ['اللغة', 'Language', 'Langue'],
+  'lang.subtitle': [
+    'التطبيق هيفتح باللغة دي في كل مرة',
+    'The app opens in this language from now on',
+    'L\'application s\'ouvrira dans cette langue',
+  ],
+
+  // ── عثمان باي ────────────────────────────────────────────────────────────
+  'pay.cards': ['كروتك', 'Your cards', 'Vos cartes'],
+  'pay.noCards': [
+    'مفيش كروت محفوظة · أقصى عدد 3',
+    'No saved cards · up to 3',
+    'Aucune carte enregistrée · 3 au maximum',
+  ],
+  'pay.oneCard': [
+    'كارت واحد محفوظ · أقصى عدد 3',
+    'One saved card · up to 3',
+    'Une carte enregistrée · 3 au maximum',
+  ],
+  'pay.twoCards': [
+    'كرتين محفوظين · أقصى عدد 3',
+    'Two saved cards · up to 3',
+    'Deux cartes enregistrées · 3 au maximum',
+  ],
+  'pay.cardsCount': [
+    '{count} كروت محفوظة · أقصى عدد 3',
+    '{count} saved cards · up to 3',
+    '{count} cartes enregistrées · 3 au maximum',
+  ],
+  'pay.delete': ['امسح', 'Delete', 'Supprimer'],
+  'pay.makePrimary': ['خليه أساسي', 'Make primary', 'Définir par défaut'],
+  'pay.addCard': ['أضف كارت', 'Add card', 'Ajouter une carte'],
+  'pay.limit': [
+    'وصلت للحد الأقصى — 3 كروت. امسح كارت عشان تضيف جديد.',
+    'You have reached the limit of 3 cards. Delete one to add another.',
+    'Vous avez atteint la limite de 3 cartes. Supprimez-en une pour en ajouter une autre.',
+  ],
+  'pay.emptyTitle': [
+    'لسه مفيش كارت محفوظ',
+    'No saved card yet',
+    'Aucune carte enregistrée',
+  ],
+  'pay.emptyBody': [
+    'أول ما تدفع بكارت في طلب، بنسألك تحفظه هنا عشان تدفع أسرع المرة الجاية.',
+    'When you pay by card on an order, we offer to save it here so the next payment is faster.',
+    'Lors d\'un paiement par carte, nous vous proposons de l\'enregistrer ici pour payer plus vite la prochaine fois.',
+  ],
+  'pay.transactions': [
+    'معاملاتك مع عثمان',
+    'Your movements',
+    'Vos mouvements',
+  ],
+  'pay.allMovements': ['كل الحركات', 'See all', 'Tout voir'],
+  'pay.filterAll': ['الكل', 'All', 'Tout'],
+  'pay.filterPaid': ['مدفوع', 'Paid', 'Payé'],
+  'pay.filterRefunded': ['مسترد', 'Refunded', 'Remboursé'],
+  'pay.filterAdjust': ['تعديل سعر', 'Price change', 'Ajustement'],
+  'pay.noMovements': [
+    'لسه مفيش حركات على كروتك',
+    'No movements yet',
+    'Aucun mouvement pour l\'instant',
+  ],
+  'pay.noMovementsBody': [
+    'أول ما تدفع بكارت في طلب، هتلاقي الحركة هنا.',
+    'Your first card payment will appear here.',
+    'Votre premier paiement par carte apparaîtra ici.',
+  ],
+  'pay.accountEntry': [
+    'حسابي وبياناتي',
+    'My account',
+    'Mon compte',
+  ],
+  'pay.accountEntryBody': [
+    'العنوان، النقاط، كارت العضوية، الإشعارات والدعم',
+    'Address, points, membership card, notifications and support',
+    'Adresse, points, carte de fidélité, notifications et support',
+  ],
+  'pay.holder': ['حامل الكارت', 'Card holder', 'Titulaire'],
+  'pay.expires': ['ينتهي', 'Expires', 'Expire'],
+  'pay.secureWallet': ['محفظة آمنة', 'Secure wallet', 'Portefeuille sécurisé'],
+  'pay.confirmDeleteTitle': [
+    'تمسح الكارت؟',
+    'Delete this card?',
+    'Supprimer cette carte ?',
+  ],
+  'pay.confirmDeleteBody': [
+    'الكارت اللي آخره {last4} هيتشال من هنا. الطلبات اللي اتدفعت بيه مش هتتأثر.',
+    'The card ending {last4} will be removed. Orders you paid with it are not affected.',
+    'La carte se terminant par {last4} sera supprimée. Les commandes payées avec elle ne changent pas.',
+  ],
+  'common.back': ['رجوع', 'Back', 'Retour'],
+  'common.cancel': ['إلغاء', 'Cancel', 'Annuler'],
+  'common.ok': ['تمام', 'OK', 'D\'accord'],
+};
+
+/// The language the app should open in, from a phone's language code.
+/// `ar`, `ar-EG`, `fr`, `fr-CA` — the region never matters, the language does,
+/// and anything that is neither Arabic nor French opens in English.
+AppLang languageFromDevice(String code) {
+  final lower = code.toLowerCase().split(RegExp('[-_]')).first;
+  if (lower == 'ar') return AppLang.ar;
+  if (lower == 'fr') return AppLang.fr;
+  return AppLang.en;
+}

@@ -11,6 +11,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../core/config.dart';
 import '../core/payment_copy.dart';
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/legal_text.dart';
 import '../core/theme.dart';
 import '../models.dart';
@@ -172,6 +173,17 @@ class AccountPage extends StatelessWidget {
                         ),
                         const SoftDivider(),
                       ],
+                      SheetActionTile(
+                        icon: Icons.translate_rounded,
+                        color: kBlue,
+                        title: tr('lang.title'),
+                        subtitle: LanguageController.instance.lang.label,
+                        onTap: () {
+                          Navigator.pop(context);
+                          _pickLanguage(context);
+                        },
+                      ),
+                      const SoftDivider(),
                       FutureBuilder<String>(
                         future: _appVersion,
                         builder: (context, snap) => SheetActionTile(
@@ -1026,6 +1038,73 @@ Future<void> _paymentProtection(BuildContext context) {
           child: const Text('تمام'),
         ),
       ],
+    ),
+  );
+}
+
+/// The three languages, picked once and remembered. Changing it rebuilds the
+/// whole app, because the language is above MaterialApp.
+Future<void> _pickLanguage(BuildContext context) {
+  return showAppSheet<void>(
+    context,
+    (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SheetHeader(
+              title: tr('lang.title'),
+              subtitle: tr('lang.subtitle'),
+              onClose: () => Navigator.pop(ctx),
+            ),
+            const SizedBox(height: 8),
+            for (final lang in AppLang.values)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: PressableScale(
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await LanguageController.instance.set(lang);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 13),
+                    decoration: BoxDecoration(
+                      color: LanguageController.instance.lang == lang
+                          ? kBlue.withValues(alpha: .08)
+                          : Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: LanguageController.instance.lang == lang
+                            ? kBlue.withValues(alpha: .35)
+                            : kLine,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            lang.label,
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: kBlueDeep,
+                            ),
+                          ),
+                        ),
+                        if (LanguageController.instance.lang == lang)
+                          const Icon(Icons.check_circle_rounded,
+                              color: kBlue, size: 20),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     ),
   );
 }

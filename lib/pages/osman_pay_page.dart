@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/pay_ledger.dart';
 import '../core/saved_cards.dart';
 import '../core/theme.dart';
@@ -162,20 +163,17 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: const Text('تمسح الكارت؟'),
-        content: Text(
-          'الكارت اللي آخره ${card.last4} هيتشال من هنا. '
-          'الطلبات اللي اتدفعت بيه مش هتتأثر.',
-        ),
+        title: Text(tr('pay.confirmDeleteTitle')),
+        content: Text(tr('pay.confirmDeleteBody', vars: {'last4': card.last4})),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('رجوع'),
+            child: Text(tr('common.back')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(backgroundColor: kRose),
-            child: const Text('امسح'),
+            child: Text(tr('pay.delete')),
           ),
         ],
       ),
@@ -344,13 +342,13 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               borderRadius: BorderRadius.circular(999),
               border: Border.all(color: kLine),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.verified_user_rounded, size: 15, color: kMint),
-                SizedBox(width: 5),
+                const Icon(Icons.verified_user_rounded, size: 15, color: kMint),
+                const SizedBox(width: 5),
                 Text(
-                  'محفظة آمنة',
+                  tr('pay.secureWallet'),
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
@@ -373,8 +371,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'كروتك',
+          Text(
+            tr('pay.cards'),
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w900,
@@ -421,10 +419,10 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
   }
 
   static String _cardsLine(int count) {
-    if (count == 0) return 'مفيش كروت محفوظة · أقصى عدد $kMaxSavedCards';
-    if (count == 1) return 'كارت واحد محفوظ · أقصى عدد $kMaxSavedCards';
-    if (count == 2) return 'كرتين محفوظين · أقصى عدد $kMaxSavedCards';
-    return '$count كروت محفوظة · أقصى عدد $kMaxSavedCards';
+    if (count == 0) return tr('pay.noCards');
+    if (count == 1) return tr('pay.oneCard');
+    if (count == 2) return tr('pay.twoCards');
+    return tr('pay.cardsCount', vars: {'count': count});
   }
 
   Widget _emptyCards() {
@@ -447,8 +445,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             child: const Icon(Icons.credit_card_rounded, color: kBlue, size: 26),
           ),
           const SizedBox(height: 12),
-          const Text(
-            'لسه مفيش كارت محفوظ',
+          Text(
+            tr('pay.emptyTitle'),
             style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w900,
@@ -456,8 +454,8 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'أول ما تدفع بكارت في طلب، بنسألك تحفظه هنا عشان تدفع أسرع المرة الجاية.',
+          Text(
+            tr('pay.emptyBody'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,
@@ -470,7 +468,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
           SizedBox(
             width: double.infinity,
             child: _ActionButton(
-              label: 'أضف كارت',
+              label: tr('pay.addCard'),
               icon: Icons.add_rounded,
               color: kBlue,
               filled: true,
@@ -487,7 +485,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
       children: [
         Expanded(
           child: _ActionButton(
-            label: 'امسح',
+            label: tr('pay.delete'),
             icon: Icons.delete_outline_rounded,
             color: kRose,
             onTap: () => _delete(card),
@@ -496,7 +494,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
         const SizedBox(width: 8),
         Expanded(
           child: _ActionButton(
-            label: 'خليه أساسي',
+            label: tr('pay.makePrimary'),
             icon: Icons.star_rounded,
             color: kBlue,
             onTap: card.isPrimary ? null : () => _makePrimary(card),
@@ -505,7 +503,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
         const SizedBox(width: 8),
         Expanded(
           child: _ActionButton(
-            label: 'أضف كارت',
+            label: tr('pay.addCard'),
             icon: atMax ? Icons.lock_rounded : Icons.add_rounded,
             color: kBlue,
             filled: true,
@@ -530,7 +528,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'وصلت للحد الأقصى — $kMaxSavedCards كروت. امسح كارت عشان تضيف جديد.',
+              tr('pay.limit'),
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
@@ -553,9 +551,9 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'معاملاتك مع عثمان',
+                  tr('pay.transactions'),
                   style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w900,
@@ -566,11 +564,11 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               if (hasMore)
                 PressableScale(
                   onTap: () => setState(() => _showAll = true),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'كل الحركات',
+                        tr('pay.allMovements'),
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
@@ -589,13 +587,13 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _filterChip(0, 'الكل'),
+                _filterChip(0, tr('pay.filterAll')),
                 const SizedBox(width: 7),
-                _filterChip(1, 'مدفوع'),
+                _filterChip(1, tr('pay.filterPaid')),
                 const SizedBox(width: 7),
-                _filterChip(2, 'مسترد'),
+                _filterChip(2, tr('pay.filterRefunded')),
                 const SizedBox(width: 7),
-                _filterChip(3, 'تعديل سعر'),
+                _filterChip(3, tr('pay.filterAdjust')),
               ],
             ),
           ),
@@ -696,12 +694,12 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: kLine),
         ),
-        child: const Column(
+        child: Column(
           children: [
-            Icon(Icons.receipt_long_outlined, color: kMuted, size: 26),
-            SizedBox(height: 8),
+            const Icon(Icons.receipt_long_outlined, color: kMuted, size: 26),
+            const SizedBox(height: 8),
             Text(
-              'لسه مفيش حركات على كروتك',
+              tr('pay.noMovements'),
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
@@ -710,7 +708,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             ),
             SizedBox(height: 4),
             Text(
-              'أول ما تدفع بكارت في طلب، هتلاقي الحركة هنا.',
+              tr('pay.noMovementsBody'),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 11.5,
@@ -754,12 +752,12 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                 child: const Icon(Icons.person_rounded, color: kBlue, size: 20),
               ),
               const SizedBox(width: 11),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'حسابي وبياناتي',
+                      tr('pay.accountEntry'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
@@ -768,7 +766,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'العنوان، النقاط، كارت العضوية، الإشعارات والدعم',
+                      tr('pay.accountEntryBody'),
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w600,
@@ -907,10 +905,10 @@ class _CardFace extends StatelessWidget {
                     _NetworkMark(network: card.network, onDark: true),
                     const Spacer(),
                     if (expiry.isNotEmpty) ...[
-                      _CardMeta(label: 'ينتهي', value: expiry),
+                      _CardMeta(label: tr('pay.expires'), value: expiry),
                       const SizedBox(width: 18),
                     ],
-                    _CardMeta(label: 'حامل الكارت', value: holder),
+                    _CardMeta(label: tr('pay.holder'), value: holder),
                   ],
                 ),
               ],

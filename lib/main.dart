@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/config.dart';
+import 'core/l10n.dart';
 import 'core/theme.dart';
 import 'delivery/delivery_main.dart';
 import 'merchant/merchant_main.dart';
@@ -9,10 +11,11 @@ import 'pages/app_shell.dart';
 import 'pages/auth_page.dart';
 import 'pages/lock_screen.dart';
 import 'state/app_scope.dart';
+import 'services/storage_service.dart';
 import 'state/app_state.dart';
 import 'widgets/splash_intro.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Edge to edge: the status bar stays visible and transparent, and the app's
   // own background runs behind the clock. Each screen sets its own icon
@@ -36,6 +39,10 @@ void main() {
     runApp(const DeliveryApp());
     return;
   }
+  // The language is decided before the first frame: the phone's language on a
+  // first open, the customer's own choice on every open after that.
+  await StorageService.init();
+  await LanguageController.instance.init();
   runApp(const OsmanMarketApp());
 }
 
@@ -66,15 +73,28 @@ class _OsmanMarketAppState extends State<OsmanMarketApp> {
   Widget build(BuildContext context) {
     return AppScope(
       state: _state,
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: AppConfig.appName,
-        theme: buildAppTheme(),
-        builder: (context, child) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
-        ),
-        home: const _AppRoot(),
+      child: ListenableBuilder(
+        listenable: LanguageController.instance,
+        builder: (context, _) {
+          final lang = LanguageController.instance.lang;
+          return MaterialApp(
+            debugShowCheckedModeBanner: false,
+            title: AppConfig.appName,
+            theme: buildAppTheme(),
+            locale: lang.locale,
+            supportedLocales: const [Locale('ar'), Locale('en'), Locale('fr')],
+            localizationsDelegates: const [
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            builder: (context, child) => Directionality(
+              textDirection: lang.isRtl ? TextDirection.rtl : TextDirection.ltr,
+              child: child ?? const SizedBox.shrink(),
+            ),
+            home: const _AppRoot(),
+          );
+        },
       ),
     );
   }
