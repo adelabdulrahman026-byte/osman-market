@@ -118,9 +118,9 @@ const Map<String, List<String>> kUnitWords = {
   'زجاجة': ['زجاجة', 'bottle', 'bouteille'],
   'برطمان': ['برطمان', 'jar', 'bocal'],
   'ظرف': ['ظرف', 'sachet', 'sachet'],
-  'وسط': ['وسط', 'medium', 'moyen'],
-  'كبير': ['كبير', 'large', 'grand'],
-  'صغير': ['صغير', 'small', 'petit'],
+  'وسط': ['وسط', 'Medium', 'Moyen'],
+  'كبير': ['كبير', 'Large', 'Grand'],
+  'صغير': ['صغير', 'Small', 'Petit'],
   '١/٢ فرخة': ['١/٢ فرخة', 'half chicken', 'demi poulet'],
   '١/٤ فرخة': ['١/٤ فرخة', 'quarter chicken', 'quart de poulet'],
 };

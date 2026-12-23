@@ -45,6 +45,25 @@ void main() {
     expect(AppLang.fr.isRtl, isFalse);
   });
 
+  test('a stored unit or size word reads in the customer language', () {
+    LanguageController.instance.setForTests(AppLang.ar);
+    expect(displayUnitWord('قطعة'), 'قطعة');
+    expect(displayUnitWord('كبير'), 'كبير');
+
+    LanguageController.instance.setForTests(AppLang.en);
+    expect(displayUnitWord('قطعة'), 'piece');
+    expect(displayUnitWord('كرتونة'), 'carton');
+    expect(displayUnitWord('وسط'), 'Medium');
+    expect(displayUnitWord('كبير'), 'Large');
+    expect(displayUnitWord('صغير'), 'Small');
+    // A word the table does not know is shown exactly as stored.
+    expect(displayUnitWord('صفيحة'), 'صفيحة');
+
+    LanguageController.instance.setForTests(AppLang.fr);
+    expect(displayUnitWord('كبير'), 'Grand');
+    expect(displayUnitWord('وسط'), 'Moyen');
+  });
+
   test('the phone decides the first open, and only the first open', () {
     expect(languageFromDevice('ar'), AppLang.ar);
     expect(languageFromDevice('ar-EG'), AppLang.ar);
