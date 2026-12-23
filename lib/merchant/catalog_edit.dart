@@ -28,6 +28,13 @@ class CatalogHit {
   double get stock => (raw['stock'] as num?)?.toDouble() ?? 0;
   bool get active => raw['is_active'] != false;
 
+  /// The single unit's word as the shop uses it: the merchant's own word when
+  /// he set one, the till's unit otherwise.
+  String get unitLabel {
+    final manual = raw['unit_label_override']?.toString().trim() ?? '';
+    return manual.isNotEmpty ? manual : (raw['unit']?.toString() ?? '');
+  }
+
   /// The name of the second unit as it is stored: the merchant's own word once
   /// he has set one, the till's u2name otherwise.
   String get unit2Label => raw['unit2_label']?.toString() ?? '';
@@ -354,6 +361,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
           : widget.hit.price.toString());
   late final _stock = TextEditingController(text: stockText(widget.hit.stock));
   late final _unit2 = TextEditingController(text: widget.hit.unit2Label);
+  late final _unit = TextEditingController(text: widget.hit.unitLabel);
   late String _category = widget.hit.categoryId;
   late String _brand = widget.hit.brandId;
   late String _image = widget.hit.imageUrl;
@@ -367,6 +375,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
     _price.dispose();
     _stock.dispose();
     _unit2.dispose();
+    _unit.dispose();
     super.dispose();
   }
 
@@ -404,11 +413,16 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       setState(() => _error = 'اكتب كمية صحيحة');
       return;
     }
-    // The second unit's name is only offered when the till prices a second
-    // unit, and emptying it hands the field back to the till.
+    // Both unit words are the shop's own, and both are emptied to hand them
+    // back to the till. The single one is saved in unit_label_override, not in
+    // products.unit: the till rewrites products.unit on every sync, so an edit
+    // there would not survive even with the lock.
+    final unit = _unit.text.trim();
+    final unitChanged = unit != h.unitLabel.trim();
     final unit2 = _unit2.text.trim();
     final unit2Changed = unit2 != h.unit2Label.trim();
     final unlock = <String>[
+      if (unitChanged && unit.isEmpty) 'unit_label_override',
       if (unit2Changed && unit2.isEmpty) 'unit2_label',
     ];
     // Only what actually changed is sent, so only that becomes locked.
@@ -420,6 +434,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       if (_brand != h.brandId) 'brand_id': _brand,
       if (_image != h.imageUrl) 'image_url': _image,
       if (_active != h.active) 'is_active': _active,
+      if (unitChanged) 'unit_label_override': unit,
       if (unit2Changed) 'unit2_label': unit2,
     };
     if (patch.isEmpty) {
@@ -496,6 +511,15 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
                 controller: _name,
                 decoration: InputDecoration(
                     labelText: 'الاسم${h.isLocked('name') ? '  🔒' : ''}'),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _unit,
+                decoration: InputDecoration(
+                  labelText:
+                      'اسم الوحدة${h.isLocked('unit_label_override') ? '  🔒' : ''}',
+                  helperText: 'سيبها فاضية وترجع لاسم الموقع',
+                ),
               ),
               if (h.unit2Price > 0 || h.unit2Label.trim().isNotEmpty) ...[
                 const SizedBox(height: 8),

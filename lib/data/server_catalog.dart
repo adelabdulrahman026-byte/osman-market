@@ -16,6 +16,15 @@ Color _hexColor(String? value, Color fallback) {
   return parsed == null ? fallback : Color(parsed);
 }
 
+/// The shop's own word for a single unit («ظرف», «بيضة», «علبة»). It lives in
+/// `unit_label_override` because the POS sync rewrites `unit` from the till on
+/// every cycle; the override wins when it is set, and `unit` is the fallback.
+String unitLabelFromRow(Map<String, dynamic> row) {
+  final manual = (row['unit_label_override'] as String?)?.trim();
+  if (manual != null && manual.isNotEmpty) return manual;
+  return row['unit'] as String? ?? '';
+}
+
 Product productFromRow(Map<String, dynamic> row,
     {bool weighedByCategory = false}) {
   final emoji = (row['emoji'] as String?)?.trim() ?? '';
@@ -32,7 +41,7 @@ Product productFromRow(Map<String, dynamic> row,
     lowStockThreshold: (row['low_stock_threshold'] as num?)?.toInt() ?? 5,
     price: (row['price'] as num?)?.toDouble() ?? 0,
     oldPrice: (row['old_price'] as num?)?.toDouble(),
-    unit: row['unit'] as String? ?? '',
+    unit: unitLabelFromRow(row),
     categoryId: row['category_id'] as String? ?? '',
     emoji: emoji.isEmpty ? '🛒' : emoji,
     tint: kBlue,

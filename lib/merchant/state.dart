@@ -28,6 +28,15 @@ import 'driver_pay.dart';
 import 'split_plan.dart';
 import 'store_point.dart';
 
+/// The shop's own word for a single unit («ظرف», «بيضة», «علبة»). It lives in
+/// `unit_label_override` because the POS sync rewrites `unit` from the till on
+/// every cycle; the override wins when it is set, and `unit` is the fallback.
+String unitLabelFromServer(Map<dynamic, dynamic> m) {
+  final manual = (m['unit_label_override'] as String?)?.trim();
+  if (manual != null && manual.isNotEmpty) return manual;
+  return m['unit'] as String? ?? '';
+}
+
 Product productFromServer(Map<dynamic, dynamic> m) => Product(
       id: (m['id'] as String?)?.isNotEmpty == true
           ? m['id'] as String
@@ -41,7 +50,7 @@ Product productFromServer(Map<dynamic, dynamic> m) => Product(
       vatIncluded: m['vat_included'] as bool? ?? true,
       lowStockThreshold: (m['low_stock_threshold'] as num?)?.toInt() ?? 5,
       price: (m['price'] as num?)?.toDouble() ?? 0,
-      unit: m['unit'] as String? ?? '',
+      unit: unitLabelFromServer(m),
       categoryId: m['category_id'] as String? ?? '',
       emoji: m['emoji'] as String? ?? '🛒',
       tint: kBlue,

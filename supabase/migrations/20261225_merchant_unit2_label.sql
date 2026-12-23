@@ -10,6 +10,10 @@
 --
 -- An empty value clears the label and leaves it unlocked, so the next sync puts
 -- the till's name back: that is how the merchant hands the field back.
+--
+-- The single unit works the same way, through products.unit_label_override
+-- rather than products.unit: the till owns products.unit, so a hand edit there
+-- would be gone on the next pass no matter what the lock says.
 
 create or replace function public.merchant_edit_product(p_id text, p_patch jsonb, p_unlock text[] default '{}')
 returns jsonb
@@ -17,7 +21,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   k text;
   keys text[];
-  allowed text[] := array['name','price','stock','category_id','image_url','is_active','unit2_label'];
+  allowed text[] := array['name','price','stock','category_id','image_url','is_active','unit2_label','unit_label_override'];
   cur public.products;
   new_price numeric;
   new_stock int;
@@ -67,9 +71,12 @@ begin
     category_id = case when p_patch ? 'category_id' then nullif(p_patch->>'category_id', '') else category_id end,
     image_url   = case when p_patch ? 'image_url' then coalesce(p_patch->>'image_url', '') else image_url end,
     is_active   = case when p_patch ? 'is_active' then (p_patch->>'is_active')::boolean else is_active end,
-    -- The merchant's own name for the second unit. The lock list below keeps
-    -- pos_sync_apply from putting the till's u2name back on the next pass.
+    -- The merchant's own names for the two units. The lock list below keeps
+    -- pos_sync_apply from putting the till's u2name, or its unit, back on the
+    -- next pass. unit_label_override is where the single unit's own word lives:
+    -- products.unit itself is rewritten from the till every cycle.
     unit2_label = case when p_patch ? 'unit2_label' then nullif(btrim(coalesce(p_patch->>'unit2_label','')), '') else unit2_label end,
+    unit_label_override = case when p_patch ? 'unit_label_override' then nullif(btrim(coalesce(p_patch->>'unit_label_override','')), '') else unit_label_override end,
     merchant_locked = array(
       select distinct x from unnest(merchant_locked || keys) x
       where not (x = any (coalesce(p_unlock, '{}')))

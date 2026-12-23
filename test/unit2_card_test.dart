@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:osman_market/data/server_catalog.dart';
 import 'package:osman_market/models.dart';
 import 'package:osman_market/services/storage_service.dart';
 import 'package:osman_market/state/app_state.dart';
@@ -60,6 +61,25 @@ Widget _card(Product product, {VoidCallback? onAddUnit2}) => MaterialApp(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('the shop word wins over the till word, and nothing is invented', () {
+    // The shop named the unit himself: his word is the one the card shows.
+    expect(
+      unitLabelFromRow({'unit': 'كيس', 'unit_label_override': 'ظرف'}),
+      'ظرف',
+    );
+    // No word of his own: the till's unit, as stored.
+    expect(
+      unitLabelFromRow({'unit': 'كيس', 'unit_label_override': null}),
+      'كيس',
+    );
+    expect(
+      unitLabelFromRow({'unit': 'كيس', 'unit_label_override': '   '}),
+      'كيس',
+    );
+    // Nothing anywhere: empty, so the button shows its price and no word.
+    expect(unitLabelFromRow({'unit': '', 'unit_label_override': ''}), '');
+  });
 
   test('a piece and a carton are two lines in the cart', () {
     SharedPreferences.setMockInitialValues({});
