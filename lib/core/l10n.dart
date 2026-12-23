@@ -356,9 +356,9 @@ const Map<String, List<String>> kStrings = {
     'Des courses plus rapides, un paiement plus sûr, la livraison à votre porte.'
   ],
   'account.whatsappSignup': [
-    'تسجيل بواتساب',
-    'Sign up with WhatsApp',
-    "S'inscrire avec WhatsApp"
+    'تأكيد رقمك',
+    'Number confirmation',
+    'Confirmation du numéro'
   ],
   'account.zonesGpsBody': [
     'تحديد منطقتك تلقائيًا والتصويت للمناطق الجديدة.',
@@ -991,9 +991,9 @@ const Map<String, List<String>> kStrings = {
     '{name} ajouté au panier',
   ],
   'account.whatsappOtp': [
-    'كود OTP على واتساب لتأكيد رقمك.',
-    'An OTP code on WhatsApp to confirm your number.',
-    'Un code OTP sur WhatsApp pour confirmer votre numéro.',
+    'كود بيوصلك على رقمك لتأكيده.',
+    'A code sent to your number to confirm it.',
+    'Un code envoyé sur votre numéro pour le confirmer.',
   ],
   'account.zonesGps': ['زونات و GPS', 'Zones and GPS', 'Zones et GPS'],
   'account.pushAll': [
@@ -1040,7 +1040,7 @@ const Map<String, List<String>> kStrings = {
     'De vraies remises'
   ],
   'auth.featSupport': ['دعم ٢٤/٧', 'Support 24/7', 'Assistance 24/7'],
-  'auth.featSupportBody': ['على واتساب', 'On WhatsApp', 'Sur WhatsApp'],
+  'auth.featSupportBody': ['في التطبيق', 'In the app', "Dans l'application"],
   'auth.startShopping': ['ابدأ التسوق', 'Start shopping', 'Commencer'],
   'auth.haveAccount': [
     'عندك حساب؟ سجّل دخول',
@@ -2884,9 +2884,9 @@ const Map<String, List<String>> kStrings = {
     'Connectez-vous ou créez un compte',
   ],
   'account.verifiedWhatsapp': [
-    'موثّق واتساب',
-    'WhatsApp verified',
-    'WhatsApp vérifié'
+    'موثّق',
+    'Verified',
+    'Vérifié'
   ],
   'account.edit': ['تعديل', 'Edit', 'Modifier'],
   'account.membershipCard': [
