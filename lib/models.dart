@@ -113,6 +113,7 @@ class Product {
     required this.price,
     required this.unit,
     required this.categoryId,
+    this.categoryOverride = '',
     required this.emoji,
     required this.tint,
     this.oldPrice,
@@ -158,6 +159,16 @@ class Product {
   final double? oldPrice;
   final String unit;
   final String categoryId;
+
+  /// The department the merchant or the office chose for this product, when it
+  /// differs from the till's group. The POS sync rewrites `category_id` on
+  /// every item sync, so a choice that must survive it lives here.
+  final String categoryOverride;
+
+  /// Which department the app shows this product in: the override when there
+  /// is one, the till's group otherwise.
+  String get effectiveCategoryId =>
+      categoryOverride.trim().isEmpty ? categoryId : categoryOverride;
   final String emoji;
   final Color tint;
   final double rating;

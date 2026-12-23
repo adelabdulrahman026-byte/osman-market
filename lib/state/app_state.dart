@@ -366,7 +366,9 @@ class AppState extends ChangeNotifier {
   /// A product row as the app holds it, with the «الأوزان» department marked
   /// so a product in it is sold by weight even when its unit says otherwise.
   Product _productFromServerRow(Map<String, dynamic> row) {
-    final categoryId = row['category_id'] as String? ?? '';
+    final override = (row['category_override'] as String?)?.trim() ?? '';
+    final categoryId =
+        override.isNotEmpty ? override : (row['category_id'] as String? ?? '');
     final categoryName = _serverCategories
         .where((category) => category.id == categoryId)
         .map((category) => category.name)
@@ -397,10 +399,16 @@ class AppState extends ChangeNotifier {
     int page,
   ) {
     final filter = _pageFilter(categoryId);
+    // A product's department is the override when it has one and the till's
+    // group otherwise, so a category page asks for both.
+    final orFilter = filter.column == 'category_id'
+        ? 'category_override.eq.${filter.value},category_id.eq.${filter.value}'
+        : null;
     return supabase.selectOrNull(
       'products',
-      eqColumn: filter.column,
-      eqValue: filter.value,
+      eqColumn: orFilter == null ? filter.column : null,
+      eqValue: orFilter == null ? filter.value : null,
+      orFilter: orFilter,
       notFalseColumn: 'is_active',
       orderBy: 'id',
       ascending: true,
@@ -937,7 +945,13 @@ class AppState extends ChangeNotifier {
         // the product pages.
         unawaited(categoriesF.then((rows) {
           if (rows == null || rows.isEmpty) return;
-          _serverCategories = [for (final row in rows) categoryFromRow(row)];
+          // A department the office hides stays out of the customer's rows.
+          // Filtered here rather than in the query, so the app keeps working
+          // against a database where the column has not landed yet.
+          _serverCategories = [
+            for (final row in rows)
+              if (row['is_hidden'] != true) categoryFromRow(row)
+          ];
           notifyListeners();
         }));
         // Which categories hold something. Without it the row falls back to
@@ -1821,8 +1835,7 @@ class AppState extends ChangeNotifier {
       final avatar = (meta?['avatar_url'] as String?)?.trim() ?? '';
       profile = profile!.copyWith(
           points: (row['points'] as num?)?.toInt() ?? 0,
-          walletBalance:
-              (row['wallet_balance_egp'] as num?)?.toDouble() ?? 0,
+          walletBalance: (row['wallet_balance_egp'] as num?)?.toDouble() ?? 0,
           whatsappVerified: row['whatsapp_verified'] == true,
           avatarUrl: avatar.isEmpty ? null : avatar);
       _persistProfile();
@@ -4718,7 +4731,6 @@ extension _OrDemo<T> on List<T> {
   /// The bundled preview list, only when the server gave nothing.
   List<T> orDemo(List<T> fallback) => isEmpty ? fallback : this;
 }
-
 
 /// What a points conversion did, as the server reported it.
 class WalletMove {

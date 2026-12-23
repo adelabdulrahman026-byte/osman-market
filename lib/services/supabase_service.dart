@@ -525,9 +525,28 @@ class SupabaseService {
   /// Active product count per category, in one request. The home row may only
   /// show categories that actually hold something, and the count also decides
   /// which of two categories with the same sort value comes first.
+  /// Active products per department, counted on the department the app shows.
+  ///
+  /// The RPC counts coalesce(category_override, category_id), so a product the
+  /// office moved counts in its new department. If the function is not on the
+  /// server yet, the old join answers instead and the row still paints.
   Future<Map<String, int>?> categoryActiveCounts() async {
     final supabase = client;
     if (supabase == null) return null;
+    try {
+      final rows = await supabase
+          .rpc('category_active_counts')
+          .timeout(const Duration(seconds: 20));
+      final out = <String, int>{};
+      for (final row in (rows as List).whereType<Map>()) {
+        final id = row['category_id']?.toString() ?? '';
+        final total = (row['total'] as num?)?.toInt() ?? 0;
+        if (id.isNotEmpty && total > 0) out[id] = total;
+      }
+      if (out.isNotEmpty) return out;
+    } catch (_) {
+      // Not there yet: fall through to the join below.
+    }
     try {
       final rows = await supabase
           .from('categories')

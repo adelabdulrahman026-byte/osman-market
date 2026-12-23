@@ -25,6 +25,12 @@ class CatalogHit {
   String get barcode => raw['barcode']?.toString() ?? '';
   String get imageUrl => raw['image_url']?.toString() ?? '';
   String get categoryId => raw['category_id']?.toString() ?? '';
+
+  /// The department the app shows this product in, and the one the merchant
+  /// edits: his override when there is one, the till's group otherwise.
+  String get categoryOverride => raw['category_override']?.toString() ?? '';
+  String get effectiveCategoryId =>
+      categoryOverride.trim().isEmpty ? categoryId : categoryOverride;
   String get brandId => raw['brand_id']?.toString() ?? '';
   double get price => (raw['price'] as num?)?.toDouble() ?? 0;
   double get stock => (raw['stock'] as num?)?.toDouble() ?? 0;
@@ -369,7 +375,7 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
   late final _stock = TextEditingController(text: stockText(widget.hit.stock));
   late final _unit2 = TextEditingController(text: widget.hit.unit2Label);
   late final _unit = TextEditingController(text: widget.hit.unitLabel);
-  late String _category = widget.hit.categoryId;
+  late String _category = widget.hit.effectiveCategoryId;
   late String _brand = widget.hit.brandId;
   late String _image = widget.hit.imageUrl;
   late bool _active = widget.hit.active;
@@ -437,7 +443,13 @@ class _ProductEditSheetState extends State<ProductEditSheet> {
       if (name != h.name) 'name': name,
       if (price != h.price) 'price': price,
       if (stock != h.stock) 'stock': stock,
-      if (_category != h.categoryId) 'category_id': _category,
+      // A product that already carries an override is edited on the override,
+      // because the next till sync would overwrite category_id. Everything
+      // else keeps writing category_id, so nothing changes for those rows.
+      if (_category != h.effectiveCategoryId)
+        (h.categoryOverride.trim().isEmpty
+            ? 'category_id'
+            : 'category_override'): _category,
       if (_brand != h.brandId) 'brand_id': _brand,
       if (_image != h.imageUrl) 'image_url': _image,
       if (_active != h.active) 'is_active': _active,

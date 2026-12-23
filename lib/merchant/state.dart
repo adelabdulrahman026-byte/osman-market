@@ -52,6 +52,7 @@ Product productFromServer(Map<dynamic, dynamic> m) => Product(
       price: (m['price'] as num?)?.toDouble() ?? 0,
       unit: unitLabelFromServer(m),
       categoryId: m['category_id'] as String? ?? '',
+      categoryOverride: m['category_override'] as String? ?? '',
       emoji: m['emoji'] as String? ?? '🛒',
       tint: kBlue,
       shopName: m['shop_id'] as String? ?? '',
@@ -456,6 +457,9 @@ class MerchantState extends ChangeNotifier {
         categoryRaw = {
           for (final row in rows) row['id']?.toString() ?? '': row
         };
+        // The merchant keeps every department, hidden ones included: this is
+        // the list he manages, and a hidden department has to stay reachable
+        // so a product sitting in it can still be moved out.
         categories = [for (final row in rows) categoryFromRow(row)];
       }
     } else {
