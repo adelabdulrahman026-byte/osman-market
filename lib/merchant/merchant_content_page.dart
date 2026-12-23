@@ -28,7 +28,7 @@ class MerchantContentPage extends StatelessWidget {
       builder: (context, _) {
         final state = MerchantState.instance;
         return DefaultTabController(
-          length: 6,
+          length: 7,
           child: Scaffold(
             backgroundColor: kBg,
             appBar: AppBar(
