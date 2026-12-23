@@ -2175,6 +2175,36 @@ const Map<String, List<String>> kStrings = {
     'Write about your experience with the order and the delivery, and your review shows here.',
     'Écrivez votre expérience, votre avis apparaîtra ici.',
   ],
+  // ── the order chat ───────────────────────────────────────────────────────
+  'chat.roleDriver': ['الكابتن', 'The driver', 'Le livreur'],
+  'chat.roleShop': ['المتجر', 'The shop', 'La boutique'],
+  'chat.roleCustomer': ['العميل', 'The customer', 'Le client'],
+  'chat.alternative': ['عرض بديل', 'An alternative', 'Une alternative'],
+  'chat.outOfStock': ['«{name}» مش متوفر', '«{name}» is not available', '«{name}» est indisponible'],
+  'chat.dontWant': ['مش عايزه', 'I do not want it', 'Je n\'en veux pas'],
+  'chat.answered': ['تم الرد', 'Answered', 'Répondu'],
+  'chat.accept': ['موافق', 'Accept', 'Accepter'],
+  'chat.notSent': [
+    'الرسالة ما اتبعتتش — جرّب تاني',
+    'The message was not sent — try again',
+    'Le message n\'est pas parti — réessayez',
+  ],
+  'chat.replyFailed': [
+    'تعذر إرسال ردك — جرّب تاني',
+    'Your answer was not sent — try again',
+    'Votre réponse n\'est pas partie — réessayez',
+  ],
+  'chat.alreadyAnswered': [
+    'تم الرد على العرض بالفعل',
+    'The offer was already answered',
+    'L\'offre a déjà reçu une réponse',
+  ],
+  'chat.startTitle': ['ابدأ المحادثة', 'Start the conversation', 'Commencez la discussion'],
+  'chat.startBody': [
+    'أي رسالة هنا بتخص الطلب ده بس.',
+    'Every message here is about this order only.',
+    'Chaque message ici concerne cette commande.',
+  ],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',

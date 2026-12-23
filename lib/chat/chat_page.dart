@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel;
 
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
@@ -106,9 +107,9 @@ class OrderChatBubble extends StatelessWidget {
       };
 
   String get _roleLabel => switch (message.senderRole) {
-        'driver' => 'الكابتن',
-        'merchant' => 'المتجر',
-        _ => 'العميل',
+        'driver' => tr('chat.roleDriver'),
+        'merchant' => tr('chat.roleShop'),
+        _ => tr('chat.roleCustomer'),
       };
 
   Widget _textBubble(BuildContext context) {
@@ -192,8 +193,8 @@ class OrderChatBubble extends StatelessWidget {
                 const SizedBox(width: 6),
                 const Text('🔄', style: TextStyle(fontSize: 11)),
                 const SizedBox(width: 4),
-                const Text(
-                  'عرض بديل',
+                Text(
+                  tr('chat.alternative'),
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
@@ -205,7 +206,7 @@ class OrderChatBubble extends StatelessWidget {
             if (message.productName.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                '«${message.productName}» مش متوفر',
+                tr('chat.outOfStock', vars: {'name': message.productName}),
                 style: const TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -224,7 +225,7 @@ class OrderChatBubble extends StatelessWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: SoftButton(
-                    label: 'مش عايزه',
+                    label: tr('chat.dontWant'),
                     // A refusal reads rose everywhere else in this app.
                     color: kRose,
                     onTap: busy ? null : onReject,
@@ -248,8 +249,8 @@ class OrderChatBubble extends StatelessWidget {
       children: [
         const Text('✅', style: TextStyle(fontSize: 12)),
         const SizedBox(width: 6),
-        const Text(
-          'تم الرد',
+        Text(
+          tr('chat.answered'),
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w900,
@@ -311,7 +312,7 @@ class OrderChatBubble extends StatelessWidget {
           if (onAccept != null) ...[
             const SizedBox(width: 8),
             PrimaryButton(
-              label: 'موافق',
+              label: tr('chat.accept'),
               height: 34,
               expand: false,
               onTap: busy
@@ -415,8 +416,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              SupabaseService.instance.lastError ??
-                  'الرسالة ما اتبعتتش — جرّب تاني',
+              SupabaseService.instance.lastError ?? tr('chat.notSent'),
             ),
           ),
         );
@@ -455,7 +455,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
         ..showSnackBar(
           SnackBar(
             content: Text(
-              supabase.lastError ?? 'تعذر إرسال ردك — جرّب تاني',
+              supabase.lastError ?? tr('chat.replyFailed'),
             ),
           ),
         );
@@ -463,7 +463,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('تم الرد على العرض بالفعل')),
+          SnackBar(content: Text(tr('chat.alreadyAnswered'))),
         );
     }
     unawaited(_load());
@@ -517,10 +517,10 @@ class _OrderChatPageState extends State<OrderChatPage> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : _messages.isEmpty
-                    ? const EmptyState(
+                    ? EmptyState(
                         emoji: '💬',
-                        title: 'ابدأ المحادثة',
-                        body: 'أي رسالة هنا بتخص الطلب ده بس.',
+                        title: tr('chat.startTitle'),
+                        body: tr('chat.startBody'),
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
