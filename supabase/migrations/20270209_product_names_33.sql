@@ -20,7 +20,7 @@ update public.products set name_en = 'Obour Land olive cheese 500 g', name_fr = 
 update public.products set name_en = 'Obour Land feta with romi flavour 250 g', name_fr = 'Feta saveur romi Obour Land 250 g' where id = 'pos-12476' and name_en is null;
 update public.products set name_en = 'Obour Land feta with romi flavour 500 g', name_fr = 'Feta saveur romi Obour Land 500 g' where id = 'pos-12478' and name_en is null;
 update public.products set name_en = 'Obour Land white cheese with pastirma flavour 500 g', name_fr = 'Fromage blanc saveur pastirma Obour Land 500 g' where id = 'pos-12713' and name_en is null;
-update public.products set name_en = 'Shahiya light-salt cheese, by weight', name_fr = 'Fromage peu salé Shahiya, au poids' where id = 'pos-12813' and name_en is null;
+update public.products set name_en = 'Shahiya light-salt cheese, by weight', name_fr = 'Fromage peu salé Shahiya, au poids' where id = 'pos-12786' and name_en is null;
 update public.products set name_en = 'El Asdekaa cheddar cheese spread 270 g', name_fr = 'Tartinable cheddar El Asdekaa 270 g' where id = 'pos-13220' and name_en is null;
 update public.products set name_en = 'El Asdekaa cream cheese spread 270 g', name_fr = 'Tartinable crème El Asdekaa 270 g' where id = 'pos-13222' and name_en is null;
 update public.products set name_en = 'Dina Farms soft white cheese 500 g, with olives', name_fr = 'Fromage blanc mou Dina Farms 500 g, aux olives' where id = 'pos-13235' and name_en is null;
