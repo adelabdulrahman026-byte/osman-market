@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../core/config.dart';
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/auth_service.dart';
 import '../services/biometric_service.dart';
@@ -334,10 +335,10 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         const SizedBox(height: 10),
         const Center(child: LoginCharacter(height: 170)),
         const SizedBox(height: 24),
-        const Text(
-          'كل احتياجاتك\nفي مكان واحد',
+        Text(
+          tr('auth.heroTitle'),
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: const TextStyle(
             color: Colors.white,
             fontSize: 32,
             height: 1.22,
@@ -347,7 +348,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 10),
         Text(
-          'بقالة، خضار، ألبان وأكتر — من عثمان ماركت لباب بيتك في دقايق.',
+          tr('auth.heroBody'),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: Colors.white.withValues(alpha: .75),
@@ -357,39 +358,39 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         ),
         const SizedBox(height: 26),
         Row(
-          children: const [
+          children: [
             Expanded(
               child: _Feature(
                 icon: Icons.bolt_rounded,
-                title: 'توصيل سريع',
-                subtitle: 'في نفس اليوم',
+                title: tr('auth.featFast'),
+                subtitle: tr('auth.featFastBody'),
               ),
             ),
           ],
         ),
         const SizedBox(height: 10),
         Row(
-          children: const [
+          children: [
             Expanded(
               child: _Feature(
                 icon: Icons.local_offer_rounded,
-                title: 'عروض كل يوم',
-                subtitle: 'خصومات حقيقية',
+                title: tr('auth.featDeals'),
+                subtitle: tr('auth.featDealsBody'),
               ),
             ),
-            SizedBox(width: 10),
+            const SizedBox(width: 10),
             Expanded(
               child: _Feature(
                 icon: Icons.support_agent_rounded,
-                title: 'دعم ٢٤/٧',
-                subtitle: 'على واتساب',
+                title: tr('auth.featSupport'),
+                subtitle: tr('auth.featSupportBody'),
               ),
             ),
           ],
         ),
         const SizedBox(height: 28),
         PrimaryButton(
-          label: 'ابدأ التسوق',
+          label: tr('auth.startShopping'),
           icon: Icons.arrow_back_rounded,
           onTap: () => setState(() => _step = 1),
         ),
@@ -398,7 +399,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
           child: TextButton(
             onPressed: () => setState(() => _step = 1),
             child: Text(
-              'عندك حساب؟ سجّل دخول',
+              tr('auth.haveAccount'),
               style: TextStyle(
                 color: Colors.white.withValues(alpha: .8),
                 fontSize: 12,
@@ -419,9 +420,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 color: kSky,
                 size: 17,
               ),
-              label: const Text(
-                'دخول سريع للتجربة',
-                style: TextStyle(
+              label: Text(
+                tr('auth.quickDemo'),
+                style: const TextStyle(
                   color: kSky,
                   fontSize: 12,
                   fontWeight: FontWeight.w800,

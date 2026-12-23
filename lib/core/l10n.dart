@@ -479,6 +479,42 @@ const Map<String, List<String>> kStrings = {
     'Osman Market never calls you asking for card details. Anyone who does is not us: hang up and reach us in the app.',
     'Osman Market ne vous appelle jamais pour demander des données de carte. Toute personne qui le fait n\'est pas nous : raccrochez et contactez-nous dans l\'application.',
   ],
+  // ── the first screen ─────────────────────────────────────────────────────
+  'auth.heroTitle': [
+    'كل احتياجاتك\nفي مكان واحد',
+    'Everything you need\nin one place',
+    'Tout ce qu\'il vous faut\nau même endroit',
+  ],
+  'auth.heroBody': [
+    'بقالة، خضار، ألبان وأكتر — من عثمان ماركت لباب بيتك في دقايق.',
+    'Groceries, vegetables, dairy and more — from Osman Market to your door in minutes.',
+    'Épicerie, légumes, produits laitiers et plus — d\'Osman Market à votre porte en quelques minutes.',
+  ],
+  'auth.featFast': ['توصيل سريع', 'Fast delivery', 'Livraison rapide'],
+  'auth.featFastBody': ['في نفس اليوم', 'Same day', 'Le jour même'],
+  'auth.featDeals': [
+    'عروض كل يوم',
+    'Offers every day',
+    'Des offres chaque jour'
+  ],
+  'auth.featDealsBody': [
+    'خصومات حقيقية',
+    'Real discounts',
+    'De vraies remises'
+  ],
+  'auth.featSupport': ['دعم ٢٤/٧', 'Support 24/7', 'Assistance 24/7'],
+  'auth.featSupportBody': ['على واتساب', 'On WhatsApp', 'Sur WhatsApp'],
+  'auth.startShopping': ['ابدأ التسوق', 'Start shopping', 'Commencer'],
+  'auth.haveAccount': [
+    'عندك حساب؟ سجّل دخول',
+    'Have an account? Sign in',
+    'Vous avez un compte ? Connectez-vous',
+  ],
+  'auth.quickDemo': [
+    'دخول سريع للتجربة',
+    'Quick demo login',
+    'Connexion démo rapide'
+  ],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',
