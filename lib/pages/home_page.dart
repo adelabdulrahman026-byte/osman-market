@@ -1060,7 +1060,6 @@ class _HomePageState extends State<HomePage> {
               gap: gap,
               pad: pad,
               width: constraints.maxWidth,
-              peek: tile * .45,
               height: cell * rows + gap * (rows - 1),
               cell: cell,
               tile: tile,
@@ -1285,11 +1284,10 @@ class _QuickCard extends StatelessWidget {
   }
 }
 
-/// The categories grid. Two things say the row continues, both only when it
-/// actually overflows: a real piece of the next column shows at the far edge,
-/// because the viewport is the screen less that piece, and the row slides
-/// toward the start once when the home screen opens, then settles back where
-/// it started. A row that fits gets neither - it is exactly as it was.
+/// The categories grid. When it overflows, the row slides toward the start once
+/// as the home screen opens, then settles back where it started, so the eye
+/// sees that it moves. A row that fits gets nothing - it is exactly as it was,
+/// and the tiles are always full width.
 class _CategoryPager extends StatefulWidget {
   const _CategoryPager({
     required this.tiles,
@@ -1297,7 +1295,6 @@ class _CategoryPager extends StatefulWidget {
     required this.gap,
     required this.pad,
     required this.width,
-    required this.peek,
     required this.height,
     required this.cell,
     required this.tile,
@@ -1308,7 +1305,6 @@ class _CategoryPager extends StatefulWidget {
   final double gap;
   final double pad;
   final double width;
-  final double peek;
   final double height;
   final double cell;
   final double tile;
@@ -1393,7 +1389,7 @@ class _CategoryPagerState extends State<_CategoryPager>
     return SizedBox(
       height: widget.height,
       child: SizedBox(
-        width: widget.width - widget.peek,
+        width: widget.width,
         child: GridView.builder(
           controller: _controller,
           scrollDirection: Axis.horizontal,
