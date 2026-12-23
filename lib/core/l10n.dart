@@ -1764,6 +1764,90 @@ const Map<String, List<String>> kStrings = {
     'You can change the PIN or turn off the fingerprint from Account › Security',
     'Vous pouvez changer le code ou l\'empreinte dans Compte › Sécurité',
   ],
+  // ── home ─────────────────────────────────────────────────────────────────
+  'home.recentSearches': [
+    'عمليات بحث سابقة',
+    'Recent searches',
+    'Recherches récentes'
+  ],
+  'home.topSearches': ['الأكثر بحثًا', 'Most searched', 'Les plus recherchés'],
+  'home.searchHint': [
+    'ابحث عن أي منتج',
+    'Search for anything',
+    'Rechercher un produit'
+  ],
+  'home.welcomeTo': ['أهلاً بيك في', 'Welcome to', 'Bienvenue chez'],
+  'home.easyNeeds': [
+    'كل احتياجاتك .. بسهولة',
+    'Everything you need, easily',
+    'Tout ce qu\'il vous faut'
+  ],
+  'home.setZone': [
+    'حدد موقعك علشان نعرف الزون',
+    'Set your location so we know the zone',
+    'Choisissez votre position'
+  ],
+  'home.zoneDiffers': [
+    'التوصيل بيختلف حسب منطقتك',
+    'Delivery differs by your area',
+    'La livraison dépend de votre quartier',
+  ],
+  'home.retry': ['إعادة المحاولة', 'Try again', 'Réessayer'],
+  'home.specialOffers': ['عروض خاصة', 'Special offers', 'Offres spéciales'],
+  'home.seeAll': ['عرض الكل', 'See all', 'Tout voir'],
+  'home.mostOrdered': [
+    'المنتجات الأكثر طلب',
+    'Most ordered products',
+    'Les plus commandés'
+  ],
+  'home.mostOrderedSub': [
+    'اللي العملاء بيطلبوه أكتر',
+    'What customers order most',
+    'Ce que les clients commandent le plus',
+  ],
+  'home.showAll': ['شوف الكل', 'Show all', 'Voir tout'],
+  'home.allInOne': [
+    'كل اللي أنت محتاجه في مكان واحد',
+    'Everything you need in one place',
+    'Tout ce qu\'il vous faut au même endroit',
+  ],
+  'home.productsAsIs': [
+    'المنتجات زي ما هي عندنا',
+    'The products exactly as we have them',
+    'Les produits tels quels',
+  ],
+  'home.noResults': ['مفيش نتائج', 'No results', 'Aucun résultat'],
+  'home.tryOtherWord': [
+    'جرّب كلمة تانية أو اختار من الأقسام',
+    'Try another word or pick from the sections',
+    'Essayez un autre mot ou les rayons',
+  ],
+  'home.foundThese': [
+    'لقينا الحاجات دي ليك',
+    'We found these for you',
+    'Nous avons trouvé ceci'
+  ],
+  'home.clearSearch': [
+    'امسح البحث',
+    'Clear the search',
+    'Effacer la recherche'
+  ],
+  'home.maybeWeBring': [
+    'ممكن نجيبها لك؟ اطلب من الدعم أو دوّر بكلمة تانية.',
+    'Should we bring it for you? Ask support or search another word.',
+    'On vous le procure ? Demandez au support ou cherchez autre chose.',
+  ],
+  'home.sections': ['الأقسام', 'Sections', 'Rayons'],
+  'home.byBrand': ['تسوق حسب الماركة', 'Shop by brand', 'Acheter par marque'],
+  'home.byBrandSub': [
+    'اختار الشركة وشوف منتجاتها',
+    'Pick the brand and see its products',
+    'Choisissez la marque et ses produits',
+  ],
+  'home.allCategories': ['كل الأقسام', 'All sections', 'Tous les rayons'],
+  'home.allItem': ['الكل', 'All', 'Tout'],
+  'home.allBrands': ['كل الماركات', 'All brands', 'Toutes les marques'],
+  'home.todayOffers': ['عروض النهاردة', 'Today\'s offers', 'Offres du jour'],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',

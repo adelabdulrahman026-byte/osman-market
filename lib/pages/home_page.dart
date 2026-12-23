@@ -120,9 +120,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _suggestions(AppState state) {
     final recent = _recent();
-    final popular = [
-      for (final c in state.categoriesWithProducts) c.name
-    ].take(8).toList();
+    final popular =
+        [for (final c in state.categoriesWithProducts) c.name].take(8).toList();
     Widget chip(String t, IconData icon) => PressableScale(
           onTap: () => _useSuggestion(t),
           child: Container(
@@ -145,16 +144,16 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (recent.isNotEmpty) ...[
-          const Text('عمليات بحث سابقة',
+          Text(tr('home.recentSearches'),
               style: TextStyle(
                   fontSize: 13, fontWeight: FontWeight.w900, color: kInk)),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final t in recent) chip(t, Icons.history_rounded),
           ]),
-          const SizedBox(height: 14),
+          SizedBox(height: 14),
         ],
-        const Text('الأكثر بحثًا',
+        Text(tr('home.topSearches'),
             style: TextStyle(
                 fontSize: 13, fontWeight: FontWeight.w900, color: kInk)),
         const SizedBox(height: 8),
@@ -304,12 +303,12 @@ class _HomePageState extends State<HomePage> {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           const ZoneStatusStrip(),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           AppSearchBar(
             controller: _search,
-            hint: 'ابحث عن أي منتج',
+            hint: tr('home.searchHint'),
             onTap: () => setState(() => _showSuggest = true),
             onChanged: (value) {
               setState(() => _query = value);
@@ -370,8 +369,8 @@ class _HomePageState extends State<HomePage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'أهلاً بيك في',
+                  Text(
+                    tr('home.welcomeTo'),
                     style: TextStyle(
                       color: Color(0xFF0B2A7A),
                       fontSize: 25,
@@ -388,9 +387,9 @@ class _HomePageState extends State<HomePage> {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  const Text(
-                    'كل احتياجاتك .. بسهولة',
+                  SizedBox(height: 6),
+                  Text(
+                    tr('home.easyNeeds'),
                     style: TextStyle(
                       color: kInkSoft,
                       fontSize: 12.5,
@@ -440,13 +439,13 @@ class _HomePageState extends State<HomePage> {
                 size: 21,
               ),
             ),
-            const SizedBox(width: 11),
-            const Expanded(
+            SizedBox(width: 11),
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'حدد موقعك علشان نعرف الزون',
+                    tr('home.setZone'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w900,
@@ -455,13 +454,13 @@ class _HomePageState extends State<HomePage> {
                   ),
                   SizedBox(height: 2),
                   Text(
-                    'التوصيل بيختلف حسب منطقتك',
+                    tr('home.zoneDiffers'),
                     style: TextStyle(fontSize: 9.5, color: kMuted),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             SoftButton(
               label: state.locating ? tr('home.locating') : tr('home.locate'),
               icon: Icons.gps_fixed_rounded,
@@ -514,9 +513,11 @@ class _HomePageState extends State<HomePage> {
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
-                    '${order.code} • ${tr('orders.items', vars: {'count': order.itemCount})} • ${egp(order.total)}',
+                    '${order.code} • ${tr('orders.items', vars: {
+                          'count': order.itemCount
+                        })} • ${egp(order.total)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -566,7 +567,7 @@ class _HomePageState extends State<HomePage> {
             ),
             TextButton(
               onPressed: state.retryCatalog,
-              child: const Text('إعادة المحاولة'),
+              child: Text(tr('home.retry')),
             ),
           ],
         ),
@@ -624,20 +625,20 @@ class _HomePageState extends State<HomePage> {
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _onBannerScroll,
                   child: PageView.builder(
-                  controller: _bannerController,
-                  itemCount: topBanners.length,
-                  onPageChanged: (index) {
-                    _bannerCount = topBanners.length;
-                    setState(() => _bannerIndex = index);
-                  },
-                  itemBuilder: (context, index) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: BannerCard(
-                      banner: topBanners[index],
-                      onTap: () => _applyBanner(topBanners[index]),
+                    controller: _bannerController,
+                    itemCount: topBanners.length,
+                    onPageChanged: (index) {
+                      _bannerCount = topBanners.length;
+                      setState(() => _bannerIndex = index);
+                    },
+                    itemBuilder: (context, index) => Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      child: BannerCard(
+                        banner: topBanners[index],
+                        onTap: () => _applyBanner(topBanners[index]),
+                      ),
                     ),
                   ),
-                ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -675,8 +676,8 @@ class _HomePageState extends State<HomePage> {
       if (offers.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: SectionHeader(
-            title: 'عروض خاصة',
-            actionLabel: 'عرض الكل',
+            title: tr('home.specialOffers'),
+            actionLabel: tr('home.seeAll'),
             onAction: () => state.openCategory('all'),
           ),
         ),
@@ -715,10 +716,10 @@ class _HomePageState extends State<HomePage> {
       if (popular.isNotEmpty) ...[
         SliverToBoxAdapter(
           child: SectionHeader(
-            title: 'المنتجات الأكثر طلب',
-            subtitle: 'اللي العملاء بيطلبوه أكتر',
+            title: tr('home.mostOrdered'),
+            subtitle: tr('home.mostOrderedSub'),
             emoji: '✨',
-            actionLabel: 'شوف الكل',
+            actionLabel: tr('home.showAll'),
             onAction: () => state.selectTab(1),
           ),
         ),
@@ -738,15 +739,15 @@ class _HomePageState extends State<HomePage> {
                   width: 164,
                   isFavorite: state.favorites.contains(product.id),
                   quantity: state.quantityOf(product.id),
-                quantityUnit2: product.hasUnit2
-                    ? state.quantityOf(product.id, unit: product.unit2Label)
-                    : 0,
-                onAddUnit2: product.hasUnit2
-                    ? () => state.increment(product.asUnit2())
-                    : null,
-                onRemoveUnit2: product.hasUnit2
-                    ? () => state.decrement(product.asUnit2())
-                    : null,
+                  quantityUnit2: product.hasUnit2
+                      ? state.quantityOf(product.id, unit: product.unit2Label)
+                      : 0,
+                  onAddUnit2: product.hasUnit2
+                      ? () => state.increment(product.asUnit2())
+                      : null,
+                  onRemoveUnit2: product.hasUnit2
+                      ? () => state.decrement(product.asUnit2())
+                      : null,
                   onTap: () => _openProduct(product),
                   onAdd: () => state.increment(product),
                   onRemove: () => state.decrement(product),
@@ -784,11 +785,11 @@ class _HomePageState extends State<HomePage> {
         const SliverToBoxAdapter(child: SizedBox(height: 26)),
         SliverToBoxAdapter(
           child: SectionHeader(
-            title: 'كل اللي أنت محتاجه في مكان واحد',
+            title: tr('home.allInOne'),
             titleMaxLines: 2,
-            subtitle: 'المنتجات زي ما هي عندنا',
+            subtitle: tr('home.productsAsIs'),
             emoji: '🖼️',
-            actionLabel: 'شوف الكل',
+            actionLabel: tr('home.showAll'),
             onAction: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => const PhotoGalleryPage(),
@@ -821,14 +822,13 @@ class _HomePageState extends State<HomePage> {
       SliverToBoxAdapter(
         child: SectionHeader(
           title: results.isEmpty
-              ? 'مفيش نتائج'
+              ? tr('home.noResults')
               : tr('home.searchResults',
                   vars: {'count': state.searchTotal ?? results.length}),
-          subtitle: results.isEmpty
-              ? 'جرّب كلمة تانية أو اختار من الأقسام'
-              : 'لقينا الحاجات دي ليك',
+          subtitle:
+              results.isEmpty ? tr('home.tryOtherWord') : tr('home.foundThese'),
           emoji: '🔎',
-          actionLabel: 'امسح البحث',
+          actionLabel: tr('home.clearSearch'),
           onAction: () {
             _search.clear();
             state.clearSearch();
@@ -841,8 +841,8 @@ class _HomePageState extends State<HomePage> {
           child: EmptyState(
             emoji: '🕵️',
             title: tr('home.noResults', vars: {'query': _query}),
-            body: 'ممكن نجيبها لك؟ اطلب من الدعم أو دوّر بكلمة تانية.',
-            actionLabel: 'الأقسام',
+            body: tr('home.maybeWeBring'),
+            actionLabel: tr('home.sections'),
             onAction: () => state.selectTab(1),
           ),
         )
@@ -888,7 +888,8 @@ class _HomePageState extends State<HomePage> {
               child: SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(strokeWidth: 2.4, color: kBlue),
+                child:
+                    CircularProgressIndicator(strokeWidth: 2.4, color: kBlue),
               ),
             ),
           ),
@@ -903,10 +904,10 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeader(
-          title: 'تسوق حسب الماركة',
-          subtitle: 'اختار الشركة وشوف منتجاتها',
+          title: tr('home.byBrand'),
+          subtitle: tr('home.byBrandSub'),
           emoji: '🏷️',
-          actionLabel: 'كل الماركات',
+          actionLabel: tr('home.allBrands'),
           onAction: _openBrands,
         ),
         SizedBox(
@@ -963,7 +964,7 @@ class _HomePageState extends State<HomePage> {
       if (offers > 0)
         _QuickCard(
           icon: Icons.local_offer_rounded,
-          label: 'عروض النهاردة',
+          label: tr('home.todayOffers'),
           note: '${trNum(offers)} عرض',
           color: kBlue,
           onTap: () => state.selectTab(5),
@@ -989,9 +990,9 @@ class _HomePageState extends State<HomePage> {
 
   Widget _categories(AppState state) {
     final items = <Category>[
-      const Category(
+      Category(
         id: 'all',
-        name: 'الكل',
+        name: tr('home.allItem'),
         emoji: '🛍️',
         colors: [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
       ),
@@ -1009,18 +1010,19 @@ class _HomePageState extends State<HomePage> {
       children: [
         // A way through to the whole الفئات page from the section itself.
         SectionHeader(
-          title: 'الأقسام',
+          title: tr('home.sections'),
           emoji: '🧺',
-          actionLabel: 'كل الأقسام',
+          actionLabel: tr('home.allCategories'),
           onAction: () => state.selectTab(1),
         ),
         LayoutBuilder(
           builder: (context, constraints) {
             // Three rows one below the other, scrolling sideways, four tiles
             // across: enough of them on screen without crowding the row.
-            final tile = ((constraints.maxWidth - pad * 2 - gap * (columns - 1)) /
-                    columns)
-                .clamp(60.0, 124.0);
+            final tile =
+                ((constraints.maxWidth - pad * 2 - gap * (columns - 1)) /
+                        columns)
+                    .clamp(60.0, 124.0);
             final cell = tile + 34;
             final tiles = <Widget>[
               for (final category in items)
@@ -1126,8 +1128,8 @@ class _MoreBrandsTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: kLine),
               ),
-              child: const Icon(Icons.grid_view_rounded,
-                  color: kBlue, size: 24),
+              child:
+                  const Icon(Icons.grid_view_rounded, color: kBlue, size: 24),
             ),
             const SizedBox(height: 6),
             const Text(
@@ -1218,7 +1220,6 @@ class _PictureCard extends StatelessWidget {
 
   Widget _fallback() => GeneratedProductTile(product: product, radius: 12);
 }
-
 
 class _QuickCard extends StatelessWidget {
   const _QuickCard({
@@ -1374,7 +1375,8 @@ class _CategoryPagerState extends State<_CategoryPager>
     final travel = position.maxScrollExtent < _hintDistance
         ? position.maxScrollExtent
         : _hintDistance;
-    final controller = AnimationController(vsync: this, duration: _hintDuration);
+    final controller =
+        AnimationController(vsync: this, duration: _hintDuration);
     _hint = controller;
     final slide = TweenSequence<double>([
       TweenSequenceItem(
@@ -1423,16 +1425,16 @@ class _CategoryPagerState extends State<_CategoryPager>
           child: SizedBox(
             width: widget.width,
             child: GridView.builder(
-          controller: _controller,
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.symmetric(horizontal: widget.pad),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: widget.rows,
-            mainAxisSpacing: widget.gap,
-            crossAxisSpacing: widget.gap,
-            childAspectRatio: widget.cell / widget.tile,
-          ),
+              controller: _controller,
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.symmetric(horizontal: widget.pad),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: widget.rows,
+                mainAxisSpacing: widget.gap,
+                crossAxisSpacing: widget.gap,
+                childAspectRatio: widget.cell / widget.tile,
+              ),
               itemCount: widget.tiles.length,
               itemBuilder: (context, index) => widget.tiles[index],
             ),
