@@ -9,6 +9,10 @@ pluginManagement {
 
     includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
     repositories {
+        // Maven Central answers 429 to the build runners often enough to stop
+        // a release, so the Google-hosted mirror of it is asked first. Central
+        // stays right after it as the fallback.
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
         google()
         mavenCentral()
         gradlePluginPortal()
