@@ -51,7 +51,7 @@ void main() {
       ));
       expect(money.refunds, isTrue);
       expect(money.releases, isFalse);
-      expect(money.body, contains('112'));
+      expect(money.body, contains('١١٢'));
       expect(money.body, contains('٥ لـ ٧ أيام عمل'));
     });
 
@@ -63,8 +63,8 @@ void main() {
         refunded: 12,
       ));
       expect(money.refunds, isTrue);
-      expect(money.body, contains('100'));
-      expect(money.body, isNot(contains('112')));
+      expect(money.body, contains('١٠٠'));
+      expect(money.body, isNot(contains('١١٢')));
     });
 
     test('a hold is released, not refunded', () {
