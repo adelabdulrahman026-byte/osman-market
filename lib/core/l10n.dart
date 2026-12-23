@@ -1302,7 +1302,11 @@ const Map<String, List<String>> kStrings = {
     'Continuer les achats'
   ],
   // ── the order page ───────────────────────────────────────────────────────
-  'order.notFound': ['الطلب مش موجود', 'The order is not here', 'Commande introuvable'],
+  'order.notFound': [
+    'الطلب مش موجود',
+    'The order is not here',
+    'Commande introuvable'
+  ],
   'order.notFoundBody': [
     'ممكن يكون اتشال أو حصلت مشكلة في تحميله. ارجع لطلباتك وجرب تاني.',
     'It may have been removed or failed to load. Go back to your orders and try again.',
@@ -1321,8 +1325,16 @@ const Map<String, List<String>> kStrings = {
     'Ajoutée au total : {amount}',
   ],
   'order.orderCode': ['طلب {code}', 'Order {code}', 'Commande {code}'],
-  'order.swapped': ['اتبدل بموافقتك', 'Swapped with your approval', 'Remplacé avec votre accord'],
-  'order.removed': ['اتشال من الطلب', 'Removed from the order', 'Retiré de la commande'],
+  'order.swapped': [
+    'اتبدل بموافقتك',
+    'Swapped with your approval',
+    'Remplacé avec votre accord'
+  ],
+  'order.removed': [
+    'اتشال من الطلب',
+    'Removed from the order',
+    'Retiré de la commande'
+  ],
   'order.weightMore': [' زيادة', ' more', ' de plus'],
   'order.weightLess': [' أقل', ' less', ' de moins'],
   'order.shopSuggestsCount': [
@@ -1345,9 +1357,17 @@ const Map<String, List<String>> kStrings = {
     '«{name}» is not available. Pick the alternative you want:',
     '«{name}» est indisponible. Choisissez une alternative :',
   ],
-  'order.acceptSubstitute': ['وافق على البديل', 'Accept the alternative', 'Accepter l\'alternative'],
+  'order.acceptSubstitute': [
+    'وافق على البديل',
+    'Accept the alternative',
+    'Accepter l\'alternative'
+  ],
   'order.reject': ['ارفض', 'Reject', 'Refuser'],
-  'order.rejectAll': ['ارفض كل البدائل', 'Reject every alternative', 'Refuser toutes'],
+  'order.rejectAll': [
+    'ارفض كل البدائل',
+    'Reject every alternative',
+    'Refuser toutes'
+  ],
   'order.acceptThis': ['وافق على ده', 'Accept this one', 'Accepter celui-ci'],
   'order.acceptedChosen': [
     'وافقت على البديل المختار ✅',
@@ -1374,7 +1394,11 @@ const Map<String, List<String>> kStrings = {
     'Reject every alternative?',
     'Refuser toutes les alternatives ?',
   ],
-  'order.rejectQuestion': ['رفض البديل؟', 'Reject the alternative?', 'Refuser l\'alternative ?'],
+  'order.rejectQuestion': [
+    'رفض البديل؟',
+    'Reject the alternative?',
+    'Refuser l\'alternative ?'
+  ],
   'order.rejectAllBody': [
     '«{name}» هيتشال من طلبك وكل بدائله هتترفض. لو رفضت كل الأصناف الطلب هيتلغي وأي مبلغ محجوز هيرجع لك.',
     '«{name}» is removed from your order and every alternative is rejected. If you reject every item the order is cancelled and any held amount comes back to you.',
@@ -1385,7 +1409,11 @@ const Map<String, List<String>> kStrings = {
     '«{name}» is rejected and removed from your order. If you reject every item the order is cancelled and any held amount comes back to you.',
     '«{name}» est refusé et retiré. Si vous refusez tout, la commande est annulée et le montant retenu vous revient.',
   ],
-  'order.rejectSubstitute': ['ارفض البديل', 'Reject the alternative', 'Refuser l\'alternative'],
+  'order.rejectSubstitute': [
+    'ارفض البديل',
+    'Reject the alternative',
+    'Refuser l\'alternative'
+  ],
   'order.plateLine': [
     'لوحة {plate} • {model}',
     'Plate {plate} • {model}',
@@ -1401,13 +1429,21 @@ const Map<String, List<String>> kStrings = {
     'He is picking your order up now',
     'Il récupère votre commande maintenant',
   ],
-  'order.chatWithDriver': ['محادثة مع الكابتن', 'Chat with the driver', 'Discuter avec le livreur'],
+  'order.chatWithDriver': [
+    'محادثة مع الكابتن',
+    'Chat with the driver',
+    'Discuter avec le livreur'
+  ],
   'order.chatTitle': [
     'محادثة طلب {code}',
     'Order {code} chat',
     'Discussion de la commande {code}',
   ],
-  'order.callDriver': ['اتصل بالكابتن', 'Call the driver', 'Appeler le livreur'],
+  'order.callDriver': [
+    'اتصل بالكابتن',
+    'Call the driver',
+    'Appeler le livreur'
+  ],
   'order.pickupPhoto': [
     'صورة طلبك عند الاستلام من المتجر 📷',
     'A photo of your order at pickup 📷',
@@ -1428,41 +1464,97 @@ const Map<String, List<String>> kStrings = {
     'Have {total} in cash ready for the driver. Nothing is taken from your account.',
     'Préparez {total} en espèces pour le livreur. Rien n\'est débité.',
   ],
-  'order.paymentFailed': ['العملية فشلت', 'The payment failed', 'Le paiement a échoué'],
+  'order.paymentFailed': [
+    'العملية فشلت',
+    'The payment failed',
+    'Le paiement a échoué'
+  ],
   'order.paymentFailedBody': [
     'حصلت مشكلة في الدفع. جرّب طريقة تانية.',
     'Something went wrong with the payment. Try another way.',
     'Un problème est survenu. Essayez un autre moyen.',
   ],
-  'order.awaitingPayment': ['بانتظار الدفع', 'Waiting for the payment', 'En attente du paiement'],
+  'order.awaitingPayment': [
+    'بانتظار الدفع',
+    'Waiting for the payment',
+    'En attente du paiement'
+  ],
   'order.awaitingPaymentBody': [
     'طلبك لسه موصلش للمتجر. لو مكملتش الدفع، هيتلغي لوحده ومش هيوصل للمتجر خالص.',
     'Your order has not reached the shop yet. If you do not finish the payment it cancels itself and never reaches the shop.',
     'Votre commande n\'est pas encore arrivée. Sans paiement, elle s\'annule et n\'arrive jamais.',
   ],
   'order.notPaid': ['لم يتم الدفع', 'Not paid', 'Non payé'],
-  'order.notPaidOnline': ['مفيش عملية دفع مسجلة.', 'No payment is recorded.', 'Aucun paiement enregistré.'],
-  'order.reference': ['رقم المرجع: {ref}', 'Reference: {ref}', 'Référence : {ref}'],
-  'order.fawryForPayment': ['كود فوري للدفع', 'Fawry code for the payment', 'Code Fawry pour le paiement'],
+  'order.notPaidOnline': [
+    'مفيش عملية دفع مسجلة.',
+    'No payment is recorded.',
+    'Aucun paiement enregistré.'
+  ],
+  'order.reference': [
+    'رقم المرجع: {ref}',
+    'Reference: {ref}',
+    'Référence : {ref}'
+  ],
+  'order.fawryForPayment': [
+    'كود فوري للدفع',
+    'Fawry code for the payment',
+    'Code Fawry pour le paiement'
+  ],
   'order.copy': ['نسخ', 'Copy', 'Copier'],
-  'order.fawryCopied': ['تم نسخ كود فوري', 'The Fawry code is copied', 'Le code Fawry est copié'],
+  'order.fawryCopied': [
+    'تم نسخ كود فوري',
+    'The Fawry code is copied',
+    'Le code Fawry est copié'
+  ],
   'order.stepReceived': ['استلام الطلب', 'Order received', 'Commande reçue'],
-  'order.stepReceivedBody': ['طلبك وصل للمتجر', 'Your order reached the shop', 'Votre commande est arrivée'],
-  'order.stepConfirmed': ['تأكيد المتجر', 'Shop confirmed', 'Boutique confirmée'],
+  'order.stepReceivedBody': [
+    'طلبك وصل للمتجر',
+    'Your order reached the shop',
+    'Votre commande est arrivée'
+  ],
+  'order.stepConfirmed': [
+    'تأكيد المتجر',
+    'Shop confirmed',
+    'Boutique confirmée'
+  ],
   'order.stepPreparing': ['التجهيز', 'Preparing', 'Préparation'],
-  'order.stepPreparingBody': ['بنجهز طلبك بأسرع وقت', 'We are preparing your order', 'Nous préparons votre commande'],
+  'order.stepPreparingBody': [
+    'بنجهز طلبك بأسرع وقت',
+    'We are preparing your order',
+    'Nous préparons votre commande'
+  ],
   'order.stepOnTheWay': ['في الطريق', 'On the way', 'En route'],
-  'order.stepOnTheWayBody': ['الكابتن في الطريق ليك', 'The driver is on his way', 'Le livreur arrive'],
+  'order.stepOnTheWayBody': [
+    'الكابتن في الطريق ليك',
+    'The driver is on his way',
+    'Le livreur arrive'
+  ],
   'order.stepDelivered': ['التسليم', 'Delivered', 'Livrée'],
   'order.stepDeliveredBody': ['بالهنا والشفا', 'Enjoy it', 'Bon appétit'],
   'order.track': ['تتبع الطلب', 'Track the order', 'Suivre la commande'],
   'order.now': ['الآن', 'Now', 'Maintenant'],
-  'order.orderAgain': ['اطلب نفس الأوردر', 'Order the same again', 'Commander à nouveau'],
+  'order.orderAgain': [
+    'اطلب نفس الأوردر',
+    'Order the same again',
+    'Commander à nouveau'
+  ],
   'order.haveProblem': ['عندي مشكلة', 'I have a problem', 'J\'ai un problème'],
   'order.cancel': ['إلغاء', 'Cancel', 'Annuler'],
-  'order.keepShopping': ['متابعة التسوق', 'Keep shopping', 'Continuer les achats'],
-  'order.cancelQuestion': ['تلغي الطلب؟', 'Cancel the order?', 'Annuler la commande ?'],
-  'order.cancelOrder': ['إلغاء الطلب', 'Cancel the order', 'Annuler la commande'],
+  'order.keepShopping': [
+    'متابعة التسوق',
+    'Keep shopping',
+    'Continuer les achats'
+  ],
+  'order.cancelQuestion': [
+    'تلغي الطلب؟',
+    'Cancel the order?',
+    'Annuler la commande ?'
+  ],
+  'order.cancelOrder': [
+    'إلغاء الطلب',
+    'Cancel the order',
+    'Annuler la commande'
+  ],
   'order.cancelFailed': [
     'مقدرناش نلغي الطلب. جرّب تاني.',
     'We could not cancel the order. Try again.',
@@ -1478,7 +1570,11 @@ const Map<String, List<String>> kStrings = {
     'The order is cancelled and the held amount is released',
     'Commande annulée, le montant retenu est libéré',
   ],
-  'order.cancelled': ['اتلغى الطلب', 'The order is cancelled', 'Commande annulée'],
+  'order.cancelled': [
+    'اتلغى الطلب',
+    'The order is cancelled',
+    'Commande annulée'
+  ],
   // ── zones and the address ────────────────────────────────────────────────
   'zone.savedHere': [
     'اتحدّث عنوانك على موقعك الحالي ✅',
@@ -1496,16 +1592,36 @@ const Map<String, List<String>> kStrings = {
     'Pick your zone or vote for your area',
     'Choisissez votre zone ou votez pour votre quartier',
   ],
-  'zone.activated': ['تم تفعيل زون {zone} ✅', 'Zone {zone} is on ✅', 'Zone {zone} activée ✅'],
-  'zone.notThere': ['منطقتك مش موجودة؟', 'Your area is not there?', 'Votre quartier manque ?'],
+  'zone.activated': [
+    'تم تفعيل زون {zone} ✅',
+    'Zone {zone} is on ✅',
+    'Zone {zone} activée ✅'
+  ],
+  'zone.notThere': [
+    'منطقتك مش موجودة؟',
+    'Your area is not there?',
+    'Votre quartier manque ?'
+  ],
   'zone.tellUs': [
     'قول لنا اسم المنطقة وهنوصلها قريب',
     'Tell us the name and we will reach it soon',
     'Dites-nous le nom, nous arriverons bientôt',
   ],
-  'zone.areaNameHint': ['اسم المنطقة (مثال: العبور)', 'Area name (e.g. El Obour)', 'Nom du quartier (ex. El Obour)'],
-  'zone.landmarkHint': ['علامة مميزة (اختياري)', 'Landmark (optional)', 'Point de repère (facultatif)'],
-  'zone.voteSubmit': ['سجّل طلبك وصوّت', 'Send your request and vote', 'Envoyez et votez'],
+  'zone.areaNameHint': [
+    'اسم المنطقة (مثال: العبور)',
+    'Area name (e.g. El Obour)',
+    'Nom du quartier (ex. El Obour)'
+  ],
+  'zone.landmarkHint': [
+    'علامة مميزة (اختياري)',
+    'Landmark (optional)',
+    'Point de repère (facultatif)'
+  ],
+  'zone.voteSubmit': [
+    'سجّل طلبك وصوّت',
+    'Send your request and vote',
+    'Envoyez et votez'
+  ],
   'zone.voteLine': [
     'كل صوت بيقرّبنا من فتح فرع جديد في منطقتك ❤️',
     'Every vote brings a new branch in your area closer ❤️',
@@ -1514,8 +1630,16 @@ const Map<String, List<String>> kStrings = {
   'zone.deliveryZone': ['منطقة التوصيل', 'Delivery zone', 'Zone de livraison'],
   'zone.available': ['متاح', 'Available', 'Disponible'],
   'zone.needsPick': ['محتاج تحديد', 'Needs picking', 'À choisir'],
-  'zone.youAreIn': ['أنت في زون {zone}', 'You are in zone {zone}', 'Vous êtes dans la zone {zone}'],
-  'zone.setLocation': ['حدد موقعك الحالي', 'Set your location', 'Choisir votre position'],
+  'zone.youAreIn': [
+    'أنت في زون {zone}',
+    'You are in zone {zone}',
+    'Vous êtes dans la zone {zone}'
+  ],
+  'zone.setLocation': [
+    'حدد موقعك الحالي',
+    'Set your location',
+    'Choisir votre position'
+  ],
   'zone.deliveryIn': [
     'التوصيل متاح خلال {minutes} دقيقة',
     'Delivery is available in {minutes} min',
@@ -1526,17 +1650,120 @@ const Map<String, List<String>> kStrings = {
     'GPS finds you and you pick the right zone',
     'Le GPS vous trouve et vous choisissez la zone',
   ],
-  'zone.findingYou': ['بندور على موقعك...', 'Finding you…', 'Recherche de votre position…'],
+  'zone.findingYou': [
+    'بندور على موقعك...',
+    'Finding you…',
+    'Recherche de votre position…'
+  ],
   'zone.findMe': ['حدد موقعي تلقائيًا', 'Find me', 'Me localiser'],
   'zone.currentZone': ['زونك الحالي', 'Your zone', 'Votre zone'],
-  'zone.deliveryAvailable': ['توصيل متاح', 'Delivery available', 'Livraison disponible'],
-  'zone.votes': ['{city} • {count} صوت', '{city} • {count} votes', '{city} • {count} voix'],
-  'zone.deliveryMinutes': ['توصيل {minutes} دقيقة', 'Delivery {minutes} min', 'Livraison {minutes} min'],
+  'zone.deliveryAvailable': [
+    'توصيل متاح',
+    'Delivery available',
+    'Livraison disponible'
+  ],
+  'zone.votes': [
+    '{city} • {count} صوت',
+    '{city} • {count} votes',
+    '{city} • {count} voix'
+  ],
+  'zone.deliveryMinutes': [
+    'توصيل {minutes} دقيقة',
+    'Delivery {minutes} min',
+    'Livraison {minutes} min'
+  ],
   'zone.soon': ['قريبًا', 'Soon', 'Bientôt'],
   'zone.yourZone': ['زونك', 'Your zone', 'Votre zone'],
   'zone.pick': ['اختار', 'Pick', 'Choisir'],
   'zone.voted': ['تم التصويت', 'Voted', 'Voté'],
   'zone.vote': ['صوّت', 'Vote', 'Voter'],
+  // ── the security step and the sign-in errors ─────────────────────────────
+  'auth.genericError': [
+    'حصلت مشكلة، جرّب تاني',
+    'Something went wrong, try again',
+    'Un problème est survenu, réessayez',
+  ],
+  'auth.wrongCode': [
+    'الكود مش صح، جرّب تاني',
+    'The code is wrong, try again',
+    'Le code est incorrect, réessayez',
+  ],
+  'auth.pinFour': [
+    'اكتب رقم سري من ٤ أرقام',
+    'Enter a 4-digit PIN',
+    'Saisissez un code à 4 chiffres'
+  ],
+  'auth.biometricReason': [
+    'فعّل حماية حسابك في عثمان ماركت',
+    'Protect your account at Osman Market',
+    'Protégez votre compte Osman Market',
+  ],
+  'auth.sessionEnded': [
+    'الجلسة انتهت. سجّل بكلمة المرور الأول',
+    'The session ended. Sign in with your password first',
+    'Session terminée. Connectez-vous avec votre mot de passe',
+  ],
+  'auth.sessionEndedShort': [
+    'الجلسة انتهت',
+    'The session ended',
+    'Session terminée'
+  ],
+  'auth.notCustomer': [
+    'ده مش حساب عميل',
+    'This is not a customer account',
+    'Ce n\'est pas un compte client'
+  ],
+  'auth.cannotOpen': [
+    'تعذر فتح الجلسة. استخدم كلمة المرور',
+    'We could not open the session. Use the password',
+    'Impossible d\'ouvrir la session. Utilisez le mot de passe',
+  ],
+  'auth.savedSignIn': [
+    'تم الحفظ. سجّل دخول بكلمة المرور الجديدة',
+    'Saved. Sign in with the new password',
+    'Enregistré. Connectez-vous avec le nouveau mot de passe',
+  ],
+  'auth.ok': ['تمام', 'OK', 'D\'accord'],
+  'auth.secureAccount': [
+    'أمّن حسابك',
+    'Secure your account',
+    'Sécurisez votre compte'
+  ],
+  'auth.secureBody': [
+    'كل عملية دفع بتتأكد بالبصمة أو Face ID أو الرقم السري.',
+    'Every payment is confirmed with the fingerprint, Face ID, or the PIN.',
+    'Chaque paiement est confirmé par empreinte, Face ID ou code.',
+  ],
+  'auth.pinFourLabel': [
+    'الرقم السري (٤ أرقام)',
+    'The PIN (4 digits)',
+    'Le code (4 chiffres)'
+  ],
+  'auth.fingerprint': [
+    'بصمة الإصبع / Face ID',
+    'Fingerprint / Face ID',
+    'Empreinte / Face ID'
+  ],
+  'auth.fingerprintHere': [
+    'متاحة على جهازك — هنستخدمها أول حاجة',
+    'Available on your phone — we use it first',
+    'Disponible sur votre téléphone — utilisée en premier',
+  ],
+  'auth.fingerprintNotHere': [
+    'مش متاحة هنا، الرقم السري هو البديل',
+    'Not available here, the PIN is the fallback',
+    'Indisponible ici, le code est le repli',
+  ],
+  'auth.enableAndStart': [
+    'فعّل الحماية وابدأ',
+    'Turn on protection and start',
+    'Activer la protection et commencer',
+  ],
+  'auth.changeLater': [
+    'تقدر تغيّر الرقم السري أو تقفل البصمة من حسابي › الأمان',
+    'You can change the PIN or turn off the fingerprint from Account › Security',
+    'Vous pouvez changer le code ou l\'empreinte dans Compte › Sécurité',
+  ],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',

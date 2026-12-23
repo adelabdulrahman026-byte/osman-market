@@ -99,7 +99,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error is AuthFailure ? error.message : 'حصلت مشكلة، جرّب تاني';
+        _error = error is AuthFailure ? error.message : tr('auth.genericError');
       });
     }
   }
@@ -125,15 +125,14 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error =
-            error is AuthFailure ? error.message : 'الكود مش صح، جرّب تاني';
+        _error = error is AuthFailure ? error.message : tr('auth.wrongCode');
       });
     }
   }
 
   Future<void> _finish() async {
     if (_pin.text.length != 4) {
-      setState(() => _error = 'اكتب رقم سري من ٤ أرقام');
+      setState(() => _error = tr('auth.pinFour'));
       return;
     }
     setState(() {
@@ -145,7 +144,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     state.setBiometricsEnabled(_biometricsOn && _biometricsAvailable);
     if (_biometricsOn && _biometricsAvailable) {
       final result = await BiometricService.instance.authenticate(
-        reason: 'فعّل حماية حسابك في عثمان ماركت',
+        reason: tr('auth.biometricReason'),
       );
       if (result == BiometricOutcome.canceled) {
         // The user can still continue; the PIN remains the fallback.
@@ -181,7 +180,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
   Future<void> _biometricLogin() async {
     final client = SupabaseService.instance.client;
     if (client == null || !SupabaseService.instance.hasSession) {
-      setState(() => _error = 'الجلسة انتهت. سجّل بكلمة المرور الأول');
+      setState(() => _error = tr('auth.sessionEnded'));
       return;
     }
     final result =
@@ -189,13 +188,13 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     if (!mounted || result != BiometricOutcome.success) return;
     try {
       final auth = await client.auth.getUser();
-      if (auth.user == null) throw const AuthFailure('الجلسة انتهت');
+      if (auth.user == null) throw AuthFailure(tr('auth.sessionEndedShort'));
       final p = await client
           .from('profiles')
           .select('name,phone,role,whatsapp_verified')
           .eq('id', auth.user!.id)
           .single();
-      if (p['role'] != 'customer') throw const AuthFailure('ده مش حساب عميل');
+      if (p['role'] != 'customer') throw AuthFailure(tr('auth.notCustomer'));
       if (!mounted) return;
       await AppScope.of(context, listen: false).acceptPasswordLogin(
           AuthResult(
@@ -204,8 +203,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
               verified: p['whatsapp_verified'] == true),
           remember: true);
     } catch (_) {
-      if (mounted)
-        setState(() => _error = 'تعذر فتح الجلسة. استخدم كلمة المرور');
+      if (mounted) setState(() => _error = tr('auth.cannotOpen'));
     }
   }
 
@@ -224,7 +222,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     if (!mounted || phone == null) return;
     setState(() {
       _phone.text = phone;
-      _error = 'تم الحفظ. سجّل دخول بكلمة المرور الجديدة';
+      _error = tr('auth.savedSignIn');
     });
   }
 
@@ -332,9 +330,9 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
       key: const ValueKey('welcome'),
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 30),
       children: [
-        const SizedBox(height: 10),
-        const Center(child: LoginCharacter(height: 170)),
-        const SizedBox(height: 24),
+        SizedBox(height: 10),
+        Center(child: LoginCharacter(height: 170)),
+        SizedBox(height: 24),
         Text(
           tr('auth.heroTitle'),
           textAlign: TextAlign.center,
@@ -346,7 +344,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             letterSpacing: -.6,
           ),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         Text(
           tr('auth.heroBody'),
           textAlign: TextAlign.center,
@@ -356,7 +354,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             height: 1.7,
           ),
         ),
-        const SizedBox(height: 26),
+        SizedBox(height: 26),
         Row(
           children: [
             Expanded(
@@ -368,7 +366,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         Row(
           children: [
             Expanded(
@@ -378,7 +376,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 subtitle: tr('auth.featDealsBody'),
               ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             Expanded(
               child: _Feature(
                 icon: Icons.support_agent_rounded,
@@ -388,13 +386,13 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             ),
           ],
         ),
-        const SizedBox(height: 28),
+        SizedBox(height: 28),
         PrimaryButton(
           label: tr('auth.startShopping'),
           icon: continueArrow(context),
           onTap: () => setState(() => _step = 1),
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         Center(
           child: TextButton(
             onPressed: () => setState(() => _step = 1),
@@ -415,7 +413,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
               onPressed: () {
                 AppScope.of(context, listen: false).quickDemoLogin();
               },
-              icon: const Icon(
+              icon: Icon(
                 Icons.flash_on_rounded,
                 color: kSky,
                 size: 17,
@@ -503,12 +501,12 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             color: kInk,
           ),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
         Text(
           tr('auth.phoneSub'),
           style: const TextStyle(fontSize: 12, color: kMuted, height: 1.6),
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: 24),
         _fieldLabel(tr('auth.yourName')),
         const SizedBox(height: 8),
         TextField(
@@ -524,7 +522,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             prefixIcon: Icon(Icons.person_outline_rounded, size: 20),
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         _fieldLabel(tr('auth.phoneNumber')),
         const SizedBox(height: 8),
         TextField(
@@ -575,13 +573,13 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 color: const Color(0xFF25D366).withValues(alpha: .12),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.sms_outlined,
                 size: 13,
                 color: Color(0xFF1DA851),
               ),
             ),
-            const SizedBox(width: 7),
+            SizedBox(width: 7),
             Expanded(
               child: Text(
                 tr('auth.codeToNumber'),
@@ -590,16 +588,16 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             ),
           ],
         ),
-        const SizedBox(height: 26),
+        SizedBox(height: 26),
         PrimaryButton(
           label: tr('auth.sendCode'),
           icon: Icons.send_rounded,
           loading: _loading,
           onTap: _sendOtp,
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         _socialSection(),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         Text(
           tr('auth.agreeTerms'),
           textAlign: TextAlign.center,
@@ -615,12 +613,12 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.science_outlined,
                   size: 18,
                   color: kBlue,
                 ),
-                const SizedBox(width: 8),
+                SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     tr('auth.demoCode', vars: {'code': AppConfig.demoOtpCode}),
@@ -652,7 +650,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             color: kInk,
           ),
         ),
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
         Text(
           _channel == 'whatsapp'
               ? tr('auth.sentWhatsapp', vars: {'phone': maskPhone(_phone.text)})
@@ -672,8 +670,8 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             ),
             child: Row(
               children: [
-                const Icon(Icons.science_outlined, size: 18, color: kBlue),
-                const SizedBox(width: 8),
+                Icon(Icons.science_outlined, size: 18, color: kBlue),
+                SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     tr('auth.demoCode',
@@ -694,7 +692,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             maxLength: 6,
             focusNode: _otpFocus,
             autofocus: true),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         PrimaryButton(
           label: tr('auth.confirmAccount'),
           icon: Icons.verified_rounded,
@@ -723,7 +721,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                     color: kInk,
                   ),
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: 4),
                 Row(
                   children: [
                     Expanded(
@@ -735,7 +733,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                     TextButton.icon(
                       onPressed:
                           _loading ? null : () => _sendOtp(channel: 'whatsapp'),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.chat_rounded,
                         size: 15,
                         color: Color(0xFF1DA851),
@@ -754,7 +752,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             ),
           ),
         ],
-        const SizedBox(height: 6),
+        SizedBox(height: 6),
         Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -782,7 +780,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
       children: [
         Row(
           children: [
-            const Expanded(child: Divider(color: kLine, height: 1)),
+            Expanded(child: Divider(color: kLine, height: 1)),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
               child: Text(
@@ -790,10 +788,10 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 style: TextStyle(fontSize: 10.5, color: kMuted),
               ),
             ),
-            const Expanded(child: Divider(color: kLine, height: 1)),
+            Expanded(child: Divider(color: kLine, height: 1)),
           ],
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: 12),
         _socialRow(
           label: tr('auth.google'),
           icon: Icons.g_mobiledata_rounded,
@@ -801,7 +799,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
           ready: AppConfig.googleSignInReady,
           onTap: () => _socialSheet('google'),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         _socialRow(
           label: tr('auth.facebook'),
           icon: Icons.facebook_rounded,
@@ -809,7 +807,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
           ready: AppConfig.facebookSignInReady,
           onTap: () => _socialSheet('facebook'),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         _socialRow(
           label: tr('auth.apple'),
           icon: Icons.apple_rounded,
@@ -911,14 +909,14 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 color: kInk,
               ),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             Text(
               body,
               style: const TextStyle(fontSize: 12, color: kMuted, height: 1.8),
             ),
-            const SizedBox(height: 16),
+            SizedBox(height: 16),
             PrimaryButton(
-              label: 'تمام',
+              label: tr('auth.ok'),
               onTap: () => Navigator.pop(sheetContext),
             ),
           ],
@@ -940,10 +938,10 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             fontSize: 34,
           ),
         ),
-        const SizedBox(height: 16),
-        const Center(
+        SizedBox(height: 16),
+        Center(
           child: Text(
-            'أمّن حسابك',
+            tr('auth.secureAccount'),
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.w900,
@@ -951,16 +949,16 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        const Center(
+        SizedBox(height: 6),
+        Center(
           child: Text(
-            'كل عملية دفع بتتأكد بالبصمة أو Face ID أو الرقم السري.',
+            tr('auth.secureBody'),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.6),
           ),
         ),
-        const SizedBox(height: 22),
-        _fieldLabel('الرقم السري (٤ أرقام)'),
+        SizedBox(height: 22),
+        _fieldLabel(tr('auth.pinFourLabel')),
         const SizedBox(height: 8),
         _CodeField(controller: _pin, obscure: true),
         const SizedBox(height: 16),
@@ -987,24 +985,24 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                   color: kBlue,
                 ),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'بصمة الإصبع / Face ID',
+                    Text(
+                      tr('auth.fingerprint'),
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                         color: kInk,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       _biometricsAvailable
-                          ? 'متاحة على جهازك — هنستخدمها أول حاجة'
-                          : 'مش متاحة هنا، الرقم السري هو البديل',
+                          ? tr('auth.fingerprintHere')
+                          : tr('auth.fingerprintNotHere'),
                       style: const TextStyle(fontSize: 9.5, color: kMuted),
                     ),
                   ],
@@ -1019,17 +1017,17 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
             ],
           ),
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: 24),
         PrimaryButton(
-          label: 'فعّل الحماية وابدأ',
+          label: tr('auth.enableAndStart'),
           icon: Icons.shield_rounded,
           loading: _loading,
           onTap: _finish,
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         Center(
           child: Text(
-            'تقدر تغيّر الرقم السري أو تقفل البصمة من حسابي › الأمان',
+            tr('auth.changeLater'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 9.5,
