@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../core/config.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 
 /// PayMob's hosted checkout page, opened inside the app.
@@ -63,8 +64,8 @@ class _PaymentCheckoutPageState extends State<PaymentCheckoutPage> {
         surfaceTintColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
-          'الدفع بالكارد',
+        title: Text(
+          tr('pay.cardTitle'),
           style: TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w900,

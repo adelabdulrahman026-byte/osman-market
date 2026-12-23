@@ -217,7 +217,7 @@ class _BrandProductsPageState extends State<BrandProductsPage> {
                       : EmptyState(
                           emoji: '📦',
                           title: tr('brands.none'),
-                          body: 'المنتجات بتتحدث من كتالوج الماركت.',
+                          body: tr('brands.note'),
                         ))
                   : GridView.builder(
                       controller: _scroll,
@@ -244,7 +244,7 @@ class _BrandProductsPageState extends State<BrandProductsPage> {
                                     ),
                                   )
                                 : SoftButton(
-                                    label: 'حمّل المزيد',
+                                    label: tr('brands.more'),
                                     icon: Icons.expand_more_rounded,
                                     height: 38,
                                     onTap: () => state.loadMoreCategory(_key),

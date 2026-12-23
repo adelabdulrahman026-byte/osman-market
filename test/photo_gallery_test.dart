@@ -54,7 +54,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.text('كل اللي أنت محتاجه في مكان واحد'), findsWidgets);
-    expect(find.text('4007 صورة'), findsOneWidget);
+    expect(find.text('٤٠٠٧ صورة'), findsOneWidget);
 
     // The middle photo, chosen by its own name rather than by its position.
     await tester.tap(find.text(products[1].name).first);

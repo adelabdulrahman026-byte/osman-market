@@ -1132,8 +1132,8 @@ class _MoreBrandsTile extends StatelessWidget {
                   const Icon(Icons.grid_view_rounded, color: kBlue, size: 24),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'ماركات تانية',
+            Text(
+              tr('home.otherBrands'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,

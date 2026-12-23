@@ -579,7 +579,8 @@ class _ProductPageState extends State<ProductPage> {
   List<Widget> _aboutBlock(String? category) {
     final written = product.description.trim();
     final facts = <String>[
-      if (category != null && category.isNotEmpty) 'القسم: $category',
+      if (category != null && category.isNotEmpty)
+        tr('product.category', vars: {'c': category}),
     ];
     if (written.isEmpty && facts.isEmpty) return const [];
     return [
@@ -937,8 +938,8 @@ class _UnitCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 1),
-            const Text(
-              'للوحدة',
+            Text(
+              tr('product.perUnit'),
               style: TextStyle(
                 fontSize: 9.5,
                 color: kMuted,

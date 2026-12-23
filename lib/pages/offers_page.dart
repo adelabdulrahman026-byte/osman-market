@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -20,10 +21,10 @@ class OffersPage extends StatelessWidget {
       bottom: false,
       child: CustomScrollView(
         slivers: [
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
               padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
-              child: Text('عروض خاصة',
+              child: Text(tr('offers.title'),
                   style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,

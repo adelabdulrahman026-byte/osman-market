@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/format.dart';
 import '../core/theme.dart';
+import '../core/l10n.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
 import '../widgets/motion_extra.dart';
@@ -53,7 +54,7 @@ class _PhotoGalleryPageState extends State<PhotoGalleryPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          const SnackBar(content: Text('المنتج ده مش متاح دلوقتي')),
+          SnackBar(content: Text(tr('gallery.unavailable'))),
         );
       return;
     }
@@ -83,9 +84,9 @@ class _PhotoGalleryPageState extends State<PhotoGalleryPage> {
                     onTap: () => Navigator.of(context).maybePop(),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'كل اللي أنت محتاجه في مكان واحد',
+                      tr('gallery.tagline'),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -98,7 +99,7 @@ class _PhotoGalleryPageState extends State<PhotoGalleryPage> {
                   ),
                   if (total != null && total > 0)
                     Text(
-                      '$total صورة',
+                      tr('gallery.count', vars: {'n': trNum(total)}),
                       style: const TextStyle(fontSize: 11, color: kMuted),
                     ),
                 ],
@@ -111,10 +112,10 @@ class _PhotoGalleryPageState extends State<PhotoGalleryPage> {
                       child: ProductGridSkeleton(count: 6),
                     )
                   : items.isEmpty
-                      ? const EmptyState(
+                      ? EmptyState(
                           emoji: '🖼️',
-                          title: 'مفيش صور دلوقتي',
-                          body: 'لسه بنجهز صور المنتجات. جرّب تاني بعد شوية.',
+                          title: tr('gallery.empty'),
+                          body: tr('gallery.emptyBody'),
                         )
                       : GridView.builder(
                           controller: _scroll,
@@ -194,8 +195,8 @@ class _PhotoTile extends StatelessWidget {
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(99),
                           ),
-                          child: const Text(
-                            'غير متوفر',
+                          child: Text(
+                            tr('gallery.outOfStock'),
                             style: TextStyle(
                               fontSize: 8,
                               fontWeight: FontWeight.w900,

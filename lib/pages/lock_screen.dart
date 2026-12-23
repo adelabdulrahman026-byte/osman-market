@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/config.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/biometric_service.dart';
 import '../state/app_scope.dart';
@@ -32,8 +33,8 @@ class _LockScreenState extends State<LockScreen> {
       _busy = true;
       _error = null;
     });
-    final result = await BiometricService.instance
-        .authenticate(reason: 'افتح عثمان ماركت ببصمة إصبعك');
+    final result =
+        await BiometricService.instance.authenticate(reason: tr('lock.reason'));
     if (!mounted) return;
     setState(() => _busy = false);
     final state = AppScope.of(context, listen: false);
@@ -46,7 +47,7 @@ class _LockScreenState extends State<LockScreen> {
       state.requireAuth();
       return;
     }
-    setState(() => _error = 'مقدرناش نتأكد من البصمة. جرّب تاني.');
+    setState(() => _error = tr('lock.error'));
   }
 
   @override
@@ -86,7 +87,9 @@ class _LockScreenState extends State<LockScreen> {
                 ),
                 const SizedBox(height: 22),
                 Text(
-                  name.isEmpty ? 'أهلاً بيك تاني' : 'أهلاً $name',
+                  name.isEmpty
+                      ? tr('lock.welcomeBack')
+                      : tr('lock.welcome', vars: {'name': name}),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 20,
@@ -95,7 +98,7 @@ class _LockScreenState extends State<LockScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  _error ?? 'المس البصمة علشان تفتح التطبيق',
+                  _error ?? tr('lock.prompt'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: _error == null
@@ -111,7 +114,7 @@ class _LockScreenState extends State<LockScreen> {
                   child: FilledButton.icon(
                     onPressed: _busy ? null : _unlock,
                     icon: const Icon(Icons.fingerprint_rounded, size: 20),
-                    label: Text(_busy ? 'بنفتح...' : 'افتح بالبصمة'),
+                    label: Text(_busy ? tr('lock.opening') : tr('lock.open')),
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: kBlueDeep,
@@ -127,7 +130,7 @@ class _LockScreenState extends State<LockScreen> {
                 TextButton(
                   onPressed: () => state.requireAuth(),
                   child: Text(
-                    'استخدم رقمك السري',
+                    tr('lock.usePin'),
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: .82),
                       fontSize: 12.5,

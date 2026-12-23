@@ -134,6 +134,66 @@ IconData backArrow(BuildContext context) =>
 /// [AppLang]. A key with an empty entry is not done yet, and the test beside
 /// this file refuses it.
 const Map<String, List<String>> kStrings = {
+  // ── the lock screen ──────────────────────────────────────────────────────
+  'lock.reason': [
+    'افتح عثمان ماركت ببصمة إصبعك',
+    'Open Osman Market with your fingerprint',
+    "Ouvrir Osman Market avec votre empreinte"
+  ],
+  'lock.error': [
+    'مقدرناش نتأكد من البصمة. جرّب تاني.',
+    "We couldn't check the fingerprint. Try again.",
+    "Impossible de vérifier l'empreinte. Réessayez."
+  ],
+  'lock.welcomeBack': ['أهلاً بيك تاني', 'Welcome back', 'Bon retour'],
+  'lock.welcome': ['أهلاً {name}', 'Welcome, {name}', 'Bienvenue, {name}'],
+  'lock.prompt': [
+    'المس البصمة علشان تفتح التطبيق',
+    'Touch the fingerprint to open the app',
+    "Touchez l'empreinte pour ouvrir l'application"
+  ],
+  'lock.opening': ['بنفتح...', 'Opening…', 'Ouverture…'],
+  'lock.open': [
+    'افتح بالبصمة',
+    'Open with the fingerprint',
+    "Ouvrir avec l'empreinte"
+  ],
+  'lock.usePin': ['استخدم رقمك السري', 'Use your PIN', 'Utiliser votre code'],
+  // ── the product gallery ──────────────────────────────────────────────────
+  'gallery.unavailable': [
+    'المنتج ده مش متاح دلوقتي',
+    'This product is not available right now',
+    "Ce produit n'est pas disponible pour l'instant"
+  ],
+  'gallery.tagline': [
+    'كل اللي أنت محتاجه في مكان واحد',
+    'Everything you need in one place',
+    'Tout ce qu’il vous faut au même endroit'
+  ],
+  'gallery.count': ['{n} صورة', '{n} photos', '{n} photos'],
+  'gallery.empty': [
+    'مفيش صور دلوقتي',
+    'No photos right now',
+    "Pas de photos pour l'instant"
+  ],
+  'gallery.emptyBody': [
+    'لسه بنجهز صور المنتجات. جرّب تاني بعد شوية.',
+    'We are still preparing the product photos. Try again in a little while.',
+    "Nous préparons encore les photos des produits. Réessayez dans un moment."
+  ],
+  'gallery.outOfStock': ['غير متوفر', 'Out of stock', 'Indisponible'],
+  // ── brands, home, offers, the card checkout ──────────────────────────────
+  'brands.note': [
+    'المنتجات بتتحدث من كتالوج الماركت.',
+    "The products are updated from the market's catalogue.",
+    'Les produits sont mis à jour depuis le catalogue du marché.'
+  ],
+  'brands.more': ['حمّل المزيد', 'Load more', 'Charger plus'],
+  'product.category': ['القسم: {c}', 'Section: {c}', 'Rayon : {c}'],
+  'product.perUnit': ['للوحدة', 'per unit', "l'unité"],
+  'home.otherBrands': ['ماركات تانية', 'Other brands', "D'autres marques"],
+  'offers.title': ['عروض خاصة', 'Special offers', 'Offres spéciales'],
+  'pay.cardTitle': ['الدفع بالكارد', 'Pay by card', 'Payer par carte'],
   // ── the account page, its sheets and its forms ───────────────────────────
   'account.favTitle': ['المفضلة', 'Favourites', 'Favoris'],
   'account.favEmpty': [
