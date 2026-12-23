@@ -178,6 +178,21 @@ export async function requireDriver(
   if (profile?.role !== "driver") {
     return { error: json({ ok: false, error: "مش حساب كابتن توصيل" }, 403) };
   }
+  // A rider the market has switched off gets nothing, whatever their session
+  // says. Matches the live helper; the message is the live one, word for word.
+  const { data: vehicle } = await admin
+    .from("driver_vehicles")
+    .select("driver_active")
+    .eq("driver_id", user.id)
+    .maybeSingle();
+  if (vehicle && vehicle.driver_active === false) {
+    return {
+      error: json(
+        { ok: false, error: "حساب الكابتن موقوف حالياً. كلم إدارة المتجر" },
+        403,
+      ),
+    };
+  }
   return { user };
 }
 
