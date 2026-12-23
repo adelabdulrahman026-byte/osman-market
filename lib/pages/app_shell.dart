@@ -530,58 +530,279 @@ class _BottomArea extends StatelessWidget {
   }
 }
 
-/// A slim bar above the tab bar while there is an active offer: the offer's
-/// title and a chevron pointing up. Tapping it brings the offers sheet back,
-/// as often as the customer likes - this bar is never rate-limited.
+/// MOCKUP ONLY: which of the three looks the owner picks. 1 gradient banner,
+/// 2 the offer's own colours, 3 ticket shape.
+const int kOfferBarLook = 3;
+
+/// A slim bar above the tab bar while there is an active offer. Tapping it
+/// brings the offers sheet back, as often as the customer likes.
 class _OfferBar extends StatelessWidget {
   const _OfferBar({required this.state});
 
   final AppState state;
 
+  static Color _color(Object? hex, Color fallback) {
+    if (hex == null) return fallback;
+    final value = int.tryParse(hex.toString().replaceFirst('#', ''), radix: 16);
+    return value == null ? fallback : Color(0xFF000000 | value);
+  }
+
   @override
   Widget build(BuildContext context) {
     final offers = state.activeOffers;
     if (offers.isEmpty) return const SizedBox.shrink();
-    final title = offers.first['title']?.toString() ?? '';
+    final offer = offers.first;
+    final title = offer['title']?.toString() ?? '';
+    void open() => showOffersSheet(
+          context,
+          offers: offers,
+          onOrder: () => state.selectTab(5),
+        );
+    final from = _color(offer['gradient_from'], kViolet);
+    final to = _color(offer['gradient_to'], kRose);
+    final emoji = offer['emoji']?.toString() ?? '🎁';
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => showOffersSheet(
-          context,
-          offers: offers,
-          onOrder: () => state.selectTab(5),
-        ),
-        child: Container(
-          height: 38,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: kBlue.withValues(alpha: .07),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: kBlue.withValues(alpha: .16)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title.isEmpty ? 'عروض النهاردة' : title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: kBlueDeep,
-                  ),
-                ),
-              ),
-              const Icon(Icons.keyboard_arrow_up_rounded,
-                  size: 20, color: kBlue),
-            ],
-          ),
-        ),
+        onTap: open,
+        child: switch (kOfferBarLook) {
+          1 => _OfferBarGradient(title: title, emoji: emoji),
+          2 => _OfferBarOwnColours(title: title, emoji: emoji, from: from, to: to),
+          _ => _OfferBarTicket(title: title, from: from, to: to),
+        },
       ),
     );
   }
+}
+
+/// 1 — a warm gradient banner with the mascot cut into it.
+class _OfferBarGradient extends StatelessWidget {
+  const _OfferBarGradient({required this.title, required this.emoji});
+
+  final String title;
+  final String emoji;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 48,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFFF9A3D), Color(0xFFE23B2E)],
+          begin: Alignment.centerRight,
+          end: Alignment.centerLeft,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PositionedDirectional(
+            end: -6,
+            bottom: -10,
+            child: Image.asset('assets/dept3d/all_mascot_cutout.png',
+                height: 66, fit: BoxFit.contain),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 60, 0),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 2 — the offer's own two colours, emoji in a white disc.
+class _OfferBarOwnColours extends StatelessWidget {
+  const _OfferBarOwnColours({
+    required this.title,
+    required this.emoji,
+    required this.from,
+    required this.to,
+  });
+
+  final String title;
+  final String emoji;
+  final Color from;
+  final Color to;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [from, to],
+          begin: Alignment.centerRight,
+          end: Alignment.centerLeft,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+                color: Colors.white, shape: BoxShape.circle),
+            child: Text(emoji, style: const TextStyle(fontSize: 15)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const Icon(Icons.keyboard_arrow_up_rounded,
+              size: 20, color: Colors.white),
+        ],
+      ),
+    );
+  }
+}
+
+/// 3 — a ticket: notched sides, a dashed divider, title one side and a chip
+/// the other.
+class _OfferBarTicket extends StatelessWidget {
+  const _OfferBarTicket({
+    required this.title,
+    required this.from,
+    required this.to,
+  });
+
+  final String title;
+  final Color from;
+  final Color to;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [from, to],
+                  begin: Alignment.centerRight,
+                  end: Alignment.centerLeft,
+                ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 96,
+            top: 0,
+            bottom: 0,
+            child: CustomPaint(
+                size: const Size(1, 48),
+                painter: _DashedLinePainter(color: Colors.white54)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'شوف العرض',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: kBlueDeep,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          PositionedDirectional(
+            start: -7,
+            top: 17,
+            child: _Notch(),
+          ),
+          PositionedDirectional(
+            end: -7,
+            top: 17,
+            child: _Notch(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Notch extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 14,
+      height: 14,
+      decoration: const BoxDecoration(color: kBg, shape: BoxShape.circle),
+    );
+  }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  _DashedLinePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.4;
+    for (var y = 0.0; y < size.height; y += 7) {
+      canvas.drawLine(Offset(0, y), Offset(0, y + 4), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter old) => old.color != color;
 }
 
 class _NavBar extends StatelessWidget {
