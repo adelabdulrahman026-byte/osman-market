@@ -48,6 +48,30 @@ alter table public.store_settings
 comment on column public.store_settings.points_per_pound is
   'How many points make one pound. Read inside the conversion transaction and copied onto every ledger row.';
 
+-- The profile guard has to know the new column, or a signed-in customer could
+-- write their own balance straight into the table. Recreated here in full so a
+-- re-run of this file cannot reopen it.
+create or replace function public.profiles_guard_protected_columns()
+ returns trigger
+ language plpgsql
+as $function$
+begin
+  if current_role = 'authenticated' then
+    if new.id is distinct from old.id
+       or new.role is distinct from old.role
+       or new.phone is distinct from old.phone
+       or new.points is distinct from old.points
+       or new.wallet_balance_egp is distinct from old.wallet_balance_egp
+       or new.pin_hash is distinct from old.pin_hash
+       or new.merchant_code is distinct from old.merchant_code
+       or new.whatsapp_verified is distinct from old.whatsapp_verified then
+      raise exception 'profiles: protected columns can only change through server functions';
+    end if;
+  end if;
+  return new;
+end
+$function$;
+
 -- ── the ledger ─────────────────────────────────────────────────────────────
 
 create table if not exists public.wallet_ledger (
@@ -70,7 +94,7 @@ drop policy if exists wallet_ledger_read_own on public.wallet_ledger;
 create policy wallet_ledger_read_own on public.wallet_ledger
   for select using (auth.uid() = customer_id);
 
-revoke all on public.wallet_ledger from anon;
+revoke all on public.wallet_ledger from anon, authenticated;
 grant select on public.wallet_ledger to authenticated;
 
 -- ── points → money ─────────────────────────────────────────────────────────
