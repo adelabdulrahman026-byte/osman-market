@@ -36,9 +36,21 @@ security definer
 set search_path = public
 as $$
 begin
-  if new.payment_method is distinct from 'cash'
-     and coalesce(new.payment_state, 'none') = 'none' then
-    new.status := 'awaitingPayment';
+  if new.payment_method is distinct from 'cash' then
+    -- The client writes this row, so nothing it says about the money is
+    -- believed: a build that sends status = 'awaitingMerchant' with a made-up
+    -- payment_state still lands waiting for its money. Only the service role,
+    -- which is where the gateway and the webhook live, may write a card order
+    -- as anything else.
+    if coalesce(auth.role(), '') in ('authenticated', 'anon') then
+      new.status := 'awaitingPayment';
+      new.payment_state := 'none';
+      new.is_test_payment := false;
+      new.captured_at := null;
+      new.merchant_confirmed := false;
+    elsif coalesce(new.payment_state, 'none') = 'none' then
+      new.status := 'awaitingPayment';
+    end if;
   end if;
   return new;
 end;
@@ -86,6 +98,53 @@ drop trigger if exists orders_release_paid on public.orders;
 create trigger orders_release_paid
   before update of payment_state on public.orders
   for each row execute function public.orders_release_paid();
+
+-- ── 3b. the client cannot write the money columns of its own order ──────────
+-- orders_update_own lets a customer update every column of their own row, so
+-- without this a modified or older build could simply write payment_state =
+-- 'captured' and release an unpaid order, or write status = 'awaitingMerchant'
+-- and skip the release rule entirely. A client's writes to those columns are
+-- discarded rather than refused, so a cancellation still goes through and no
+-- screen breaks. The service role - the gateway, the webhook, the merchant
+-- functions - is untouched.
+create or replace function public.orders_guard_client_writes()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if coalesce(auth.role(), '') in ('authenticated', 'anon') then
+    new.payment_state := old.payment_state;
+    new.is_test_payment := old.is_test_payment;
+    new.captured_at := old.captured_at;
+    new.merchant_confirmed := old.merchant_confirmed;
+    new.payment_reference := old.payment_reference;
+    new.needs_review := old.needs_review;
+    new.review_reason := old.review_reason;
+    new.expired_at := old.expired_at;
+    -- The one status change a customer owns: cancelling their own order.
+    if new.status is distinct from old.status and new.status <> 'cancelled' then
+      new.status := old.status;
+    end if;
+  end if;
+
+  -- Nobody, whatever they are, can move an unpaid order into fulfilment. The
+  -- merchant's confirm-order takes an order by id, so without this a merchant
+  -- holding an id could confirm an order the gateway never paid for.
+  if old.status = 'awaitingPayment'
+     and new.status not in ('awaitingPayment', 'awaitingMerchant', 'cancelled')
+  then
+    new.status := old.status;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists orders_guard_client_writes on public.orders;
+create trigger orders_guard_client_writes
+  before update on public.orders
+  for each row execute function public.orders_guard_client_writes();
 
 -- ── 4. an unpaid order cancels itself ───────────────────────────────────────
 -- Cancelling is the same UPDATE a person would make, so the customer still gets

@@ -25,6 +25,9 @@ drop function if exists public.announce_review_order();
 drop trigger if exists orders_release_paid on public.orders;
 drop function if exists public.orders_release_paid();
 
+drop trigger if exists orders_guard_client_writes on public.orders;
+drop function if exists public.orders_guard_client_writes();
+
 drop trigger if exists orders_hold_unpaid on public.orders;
 drop function if exists public.orders_hold_unpaid();
 
