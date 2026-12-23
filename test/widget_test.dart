@@ -120,8 +120,8 @@ void main() {
     // with the item count on its shoulder.
     await tester.tap(find.byIcon(Icons.arrow_forward_rounded).first);
     await tester.settleFor();
-    expect(find.byKey(const Key('nav-cart-disc')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('nav-cart-disc')));
+    expect(find.byKey(const Key('nav-cart')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav-cart')));
     await tester.settleFor();
     expect(find.text('راجع طلبك قبل الدفع'), findsOneWidget);
 

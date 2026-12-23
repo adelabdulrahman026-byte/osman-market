@@ -33,7 +33,7 @@ void _openCart(AppState state) {
   unawaited(state.recheckCartPrices());
 }
 
-/// The signed-in storefront: four tabs, a floating navigation bar and the
+/// The signed-in storefront: the tabs, a floating navigation bar and the
 /// sticky "view cart" bar that appears while shopping.
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -748,10 +748,13 @@ class _NavBar extends StatelessWidget {
 
   final AppState state;
 
+  // The owner's order, reading from the right: السلة، الرئيسية، الفئات،
+  // الطلبات، عثمان باي، المزيد. Home is still where the app lands; only the
+  // order of the bar changed.
   static const _items = <(IconData, IconData, String)>[
+    (Icons.shopping_bag_rounded, Icons.shopping_bag_outlined, 'nav.cart'),
     (Icons.home_rounded, Icons.home_outlined, 'nav.home'),
     (Icons.grid_view_rounded, Icons.grid_view_outlined, 'nav.categories'),
-    (Icons.shopping_bag_rounded, Icons.shopping_bag_outlined, 'nav.cart'),
     (Icons.receipt_long_rounded, Icons.receipt_long_outlined, 'nav.orders'),
     (Icons.credit_card_rounded, Icons.credit_card_outlined, 'nav.pay'),
     (Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'nav.more'),
@@ -759,7 +762,7 @@ class _NavBar extends StatelessWidget {
   // Nav slot -> page index inside the IndexedStack. السلة keeps the raised
   // disc rather than a label, and the offers page has no tab of its own: its
   // content lives on the home screen.
-  static const _tabOf = [0, 1, 2, 3, 4, 6];
+  static const _tabOf = [2, 0, 1, 3, 4, 6];
 
   @override
   Widget build(BuildContext context) {
@@ -793,10 +796,14 @@ class _NavBar extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    Expanded(child: _slot(0)),
+                    Expanded(
+                      child: KeyedSubtree(
+                        key: const Key('nav-cart'),
+                        child: _slot(0),
+                      ),
+                    ),
                     Expanded(child: _slot(1)),
-                    // السلة keeps the raised disc, now over its own column
-                    const Expanded(child: SizedBox()),
+                    Expanded(child: _slot(2)),
                     Expanded(child: _slot(3)),
                     Expanded(child: _slot(4)),
                     Expanded(child: _slot(5)),
@@ -804,18 +811,10 @@ class _NavBar extends StatelessWidget {
                 ),
               ),
             ),
-            // The disc sits over the third of six columns, where السلة stands
-            // in the order the owner gave: home, categories, cart, orders,
-            // عثمان باي, المزيد.
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 21,
-              child: Align(
-                alignment: const Alignment(0.167, 0),
-                child: _cartDisc(),
-              ),
-            ),
+            // السلة stands first, at the right edge, so the disc sits over
+            // that column. The bar is inset 12 and padded 5, and the disc's
+            // halo is 70 wide: the right offset keeps the whole halo inside
+            // the bar instead of hanging off the screen edge.
           ],
         ),
       ),
@@ -829,11 +828,16 @@ class _NavBar extends StatelessWidget {
     final item = _items[index];
     final active = state.tab == _tabOf[index];
     final badge = switch (index) {
+      0 => state.cartCount,
       3 => state.activeOrders.length,
       _ => 0,
     };
     return PressableScale(
-      onTap: () => state.selectTab(_tabOf[index]),
+      // السلة goes through the same door the raised disc used: it opens the
+      // cart and re-reads the prices behind it.
+      onTap: index == 0
+          ? () => _openCart(state)
+          : () => state.selectTab(_tabOf[index]),
       scale: .94,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -902,80 +906,6 @@ class _NavBar extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-
-  /// السلة as the raised blue disc in the middle: it opens the same cart page
-  /// the sticky bar opens and leaves the tab the customer was on alone. The
-  /// count sits on its shoulder and disappears at zero.
-  Widget _cartDisc() {
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.center,
-      children: [
-        // the soft halo the disc sits in
-        Container(
-          width: 70,
-          height: 70,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: kBlue.withValues(alpha: .10),
-          ),
-        ),
-        PressableScale(
-          key: const Key('nav-cart-disc'),
-          onTap: () => _openCart(state),
-          scale: .94,
-          child: Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: kHeroGradient,
-              boxShadow: [
-                BoxShadow(
-                  color: kBlue.withValues(alpha: .38),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: const Icon(
-              Icons.shopping_bag_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-        ),
-        if (state.cartCount > 0)
-          PositionedDirectional(
-            top: 4,
-            start: 4,
-            child: PopBadge(
-              count: state.cartCount,
-              child: Container(
-                constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  color: kRose,
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(color: Colors.white, width: 1.6),
-                ),
-                child: Center(
-                  child: Text(
-                    state.cartCount > 9 ? '9+' : '${state.cartCount}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      height: 1.1,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }
