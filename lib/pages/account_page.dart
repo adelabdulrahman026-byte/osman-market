@@ -122,15 +122,15 @@ class AccountPage extends StatelessWidget {
                         SheetActionTile(
                           icon: Icons.password_rounded,
                           color: kViolet,
-                          title: 'تغيير الرقم السري',
-                          subtitle: '٤ أرقام لتأكيد الدفع وفتح الحساب',
+                          title: tr('account.changePin'),
+                          subtitle: tr('account.changePinSub'),
                           onTap: () => _changePin(context, state),
                         ),
                         const SoftDivider(),
                         SheetActionTile(
                           icon: Icons.shield_rounded,
                           color: kMint,
-                          title: 'حماية الدفع على مرحلتين',
+                          title: tr('account.twoStepTitle'),
                           subtitle: PaymentCopy.accountRow,
                           onTap: () => _paymentProtection(context),
                         ),
@@ -155,8 +155,8 @@ class AccountPage extends StatelessWidget {
                       SheetActionTile(
                         icon: Icons.auto_awesome_rounded,
                         color: const Color(0xFF7A5CFF),
-                        title: 'اسأل عثمان',
-                        subtitle: 'مساعدك في الماركت، بيجاوب من طلبك وسلتك',
+                        title: tr('account.askOthman'),
+                        subtitle: tr('account.askOthmanSub'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const AssistantPage(),
@@ -167,8 +167,8 @@ class AccountPage extends StatelessWidget {
                       SheetActionTile(
                         icon: Icons.support_agent_rounded,
                         color: kBlue,
-                        title: 'الدعم والشكاوى',
-                        subtitle: 'كلمنا وابعت شكوى من جوه التطبيق',
+                        title: tr('account.supportTitle'),
+                        subtitle: tr('account.supportSub'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const SupportPage(),
@@ -180,7 +180,7 @@ class AccountPage extends StatelessWidget {
                         SheetActionTile(
                           icon: Icons.call_rounded,
                           color: kBlue,
-                          title: 'اتصل بينا',
+                          title: tr('account.callUs'),
                           subtitle: AppConfig.supportPhone,
                           onTap: () {
                             Clipboard.setData(
@@ -188,7 +188,7 @@ class AccountPage extends StatelessWidget {
                                 text: AppConfig.supportPhone,
                               ),
                             );
-                            _toast(context, 'تم نسخ رقم الدعم');
+                            _toast(context, tr('account.phoneCopied'));
                           },
                         ),
                         const SoftDivider(),
@@ -228,7 +228,7 @@ class AccountPage extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                   child: SoftButton(
-                    label: 'تسجيل الخروج',
+                    label: tr('account.logout'),
                     icon: Icons.logout_rounded,
                     color: kRose,
                     expand: true,
@@ -264,16 +264,16 @@ class AccountPage extends StatelessWidget {
                     color: Colors.white.withValues(alpha: .16),
                     borderRadius: BorderRadius.circular(18),
                   ),
-                  child: const Icon(Icons.person_outline_rounded,
+                  child: Icon(Icons.person_outline_rounded,
                       color: Colors.white, size: 26),
                 ),
-                const SizedBox(width: 12),
-                const Expanded(
+                SizedBox(width: 12),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'أنت بتتفرج كزائر',
+                        tr('account.guest'),
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 16,
@@ -282,7 +282,7 @@ class AccountPage extends StatelessWidget {
                       ),
                       SizedBox(height: 3),
                       Text(
-                        'سجّل دخولك علشان تتابع طلباتك ونقطك',
+                        tr('account.guestSub'),
                         style:
                             TextStyle(color: Color(0xCCFFFFFF), fontSize: 11),
                       ),
@@ -291,9 +291,9 @@ class AccountPage extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             SoftButton(
-              label: 'سجّل دخولك أو اعمل حساب جديد',
+              label: tr('account.signInOrCreate'),
               icon: Icons.login_rounded,
               color: Colors.white,
               expand: true,
@@ -360,9 +360,9 @@ class AccountPage extends StatelessWidget {
                         ),
                       ),
                       if (profile?.whatsappVerified == true) ...[
-                        const SizedBox(height: 6),
+                        SizedBox(height: 6),
                         TagChip(
-                          label: 'موثّق واتساب',
+                          label: tr('account.verifiedWhatsapp'),
                           icon: Icons.chat_rounded,
                           bg: Colors.white.withValues(alpha: .16),
                           fg: Colors.white,
@@ -373,7 +373,7 @@ class AccountPage extends StatelessWidget {
                   ),
                 ),
                 SoftButton(
-                  label: 'تعديل',
+                  label: tr('account.edit'),
                   icon: Icons.edit_rounded,
                   color: kSky,
                   height: 34,
@@ -386,7 +386,7 @@ class AccountPage extends StatelessWidget {
               height: 1,
               color: Colors.white.withValues(alpha: .16),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Row(
               children: [
                 _ProfileStat(
@@ -437,18 +437,18 @@ class AccountPage extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(22),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('بطاقة عضوية عثمان',
+              Text(tr('account.membershipShort'),
                   style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                       color: kBlueDeep)),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               QrImageView(data: data, size: 230, backgroundColor: Colors.white),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Text(profile?.name ?? '',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              const Text('وري الكود للكاشير في المحل عشان يضيف نقطك',
+              SizedBox(height: 4),
+              Text(tr('account.membershipHint'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: kInkSoft)),
             ]),
@@ -469,16 +469,16 @@ class AccountPage extends StatelessWidget {
                 color: Colors.white, borderRadius: BorderRadius.circular(12)),
             child: QrImageView(data: data, size: 76, padding: EdgeInsets.zero),
           ),
-          const SizedBox(width: 14),
+          SizedBox(width: 14),
           Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('بطاقة العضوية',
+              Text(tr('account.membershipCard'),
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 16,
                       fontWeight: FontWeight.w900)),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(
                   tr('account.points',
                       vars: {'points': trNum(profile?.points ?? 0)}),
@@ -497,29 +497,30 @@ class AccountPage extends StatelessWidget {
         Expanded(
           child: _QuickAction(
             emoji: '📍',
-            title: 'العناوين',
+            title: tr('account.addresses'),
             subtitle: '${state.address.label} • ${state.zoneName}',
             colors: const [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
             onTap: () => _editAddress(context, state),
           ),
         ),
-        const SizedBox(width: 10),
+        SizedBox(width: 10),
         Expanded(
           child: _QuickAction(
             emoji: '❤️',
-            title: 'المفضلة',
+            title: tr('account.favourites'),
             subtitle: favorites.isEmpty
-                ? 'لسه مفيش مفضلة'
-                : '${favorites.length} منتج',
+                ? tr('account.noFavourites')
+                : tr('account.productsCount',
+                    vars: {'count': trNum(favorites.length)}),
             colors: const [Color(0xFFFF9CAE), Color(0xFFFF4D6D)],
             onTap: () => _favorites(context, state, favorites),
           ),
         ),
-        const SizedBox(width: 10),
+        SizedBox(width: 10),
         Expanded(
           child: _QuickAction(
             emoji: '🗺️',
-            title: 'منطقتي',
+            title: tr('account.myZone'),
             subtitle: state.zoneName,
             colors: const [Color(0xFF63E6BE), Color(0xFF0FAF77)],
             onTap: () => Navigator.of(context).push(
@@ -569,24 +570,24 @@ class AccountPage extends StatelessWidget {
                     size: 30,
                   ),
                 ),
-                const SizedBox(width: 14),
+                SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'قفل البصمة',
+                      Text(
+                        tr('account.fingerprintLock'),
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 15.5,
                           fontWeight: FontWeight.w900,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      SizedBox(height: 4),
                       Text(
                         on
-                            ? 'التطبيق مقفول بالبصمة. افتحه بلمسة واحدة.'
-                            : 'فعّل البصمة وقفل التطبيق على حسابك وطلباتك.',
+                            ? tr('account.fingerprintOn')
+                            : tr('account.fingerprintOff'),
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: .78),
                           fontSize: 11.5,
@@ -619,7 +620,7 @@ class AccountPage extends StatelessWidget {
                             : Colors.white.withValues(alpha: .85),
                         size: 15,
                       ),
-                      const SizedBox(width: 6),
+                      SizedBox(width: 6),
                       Text(
                         on
                             ? tr('account.biometricsOn')
@@ -830,24 +831,24 @@ Future<void> _toggleBiometrics(
 ) async {
   if (!value) {
     state.setBiometricsEnabled(false);
-    _toast(context, 'قفلنا البصمة. الرقم السري شغال.');
+    _toast(context, tr('account.fingerprintLockedToast'));
     return;
   }
   final available = await BiometricService.instance.isAvailable();
   if (!context.mounted) return;
   if (!available) {
-    _toast(context, 'البصمة مش متاحة على الجهاز ده. الرقم السري هو البديل.');
+    _toast(context, tr('account.fingerprintUnavailable'));
     return;
   }
   final result = await BiometricService.instance.authenticate(
-    reason: 'فعّل البصمة لحماية حسابك',
+    reason: tr('account.fingerprintReason'),
   );
   if (!context.mounted) return;
   if (result == BiometricOutcome.success) {
     state.setBiometricsEnabled(true);
-    _toast(context, 'البصمة اتفعّلت ✅');
+    _toast(context, tr('account.fingerprintOnToast'));
   } else {
-    _toast(context, 'مقدرناش نفعّل البصمة. جرّب تاني.');
+    _toast(context, tr('account.fingerprintFailed'));
   }
 }
 
@@ -857,7 +858,7 @@ Future<void> _changePin(BuildContext context, AppState state) async {
     (ctx) => const _ChangePinSheet(),
   );
   if (result == true && context.mounted) {
-    _toast(context, 'تم تغيير الرقم السري ✅');
+    _toast(context, tr('account.pinChanged'));
   }
 }
 
@@ -869,24 +870,24 @@ Future<void> _editProfile(BuildContext context, AppState state) async {
     context: context,
     builder: (dialogContext) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: const Text('تعديل الاسم'),
+      title: Text(tr('account.editName')),
       content: TextField(
         controller: controller,
         autofocus: true,
         style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-        decoration: const InputDecoration(
-          hintText: 'اسمك',
+        decoration: InputDecoration(
+          hintText: tr('account.yourName'),
           prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('إلغاء'),
+          child: Text(tr('account.cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-          child: const Text('حفظ'),
+          child: Text(tr('account.save')),
         ),
       ],
     ),
@@ -894,7 +895,7 @@ Future<void> _editProfile(BuildContext context, AppState state) async {
   controller.dispose();
   if (result == null || result.length < 3) return;
   state.updateProfile(name: result);
-  if (context.mounted) _toast(context, 'تم تحديث الاسم ✅');
+  if (context.mounted) _toast(context, tr('account.nameUpdated'));
 }
 
 /// Lets the customer set his own picture. The picture is scaled down on the
@@ -911,7 +912,7 @@ Future<void> _pickProfilePhoto(BuildContext context, AppState state) async {
     );
   } catch (error) {
     if (context.mounted) {
-      _toast(context, 'مش قادرين نفتح الصور، جرّب تاني');
+      _toast(context, tr('account.photosFailed'));
     }
     return;
   }
@@ -921,7 +922,7 @@ Future<void> _pickProfilePhoto(BuildContext context, AppState state) async {
   state.updateProfile(photoBase64: base64Encode(bytes));
   // Put it on the account as well, so it is still there after a reinstall.
   await state.uploadProfilePhoto(bytes);
-  if (context.mounted) _toast(context, 'تم تحديث صورتك ✅');
+  if (context.mounted) _toast(context, tr('account.photoUpdated'));
 }
 
 Future<void> _editAddress(BuildContext context, AppState state) async {
@@ -937,7 +938,7 @@ Future<void> _editAddress(BuildContext context, AppState state) async {
   );
   if (result != null) {
     state.updateAddress(result);
-    if (context.mounted) _toast(context, 'تم تحديث عنوان التوصيل ✅');
+    if (context.mounted) _toast(context, tr('account.addressUpdated'));
   }
 }
 
@@ -957,8 +958,9 @@ Future<void> _favorites(
             SheetHeader(
               title: 'المفضلة',
               subtitle: favorites.isEmpty
-                  ? 'لسه مضفتش حاجة'
-                  : '${favorites.length} منتج بتحبهم',
+                  ? tr('account.favouritesEmpty')
+                  : tr('account.favouritesCount',
+                      vars: {'count': trNum(favorites.length)}),
               onClose: () => Navigator.pop(ctx),
             ),
             const SizedBox(height: 10),
@@ -1222,12 +1224,12 @@ Future<void> _about(BuildContext context) {
                 fontSize: 34,
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'تسوق أسرع، دفع أأمن، وتوصيل لحد باب البيت.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               _AboutRow(
                 icon: Icons.chat_rounded,
                 title: 'تسجيل بواتساب',
@@ -1248,7 +1250,7 @@ Future<void> _about(BuildContext context) {
                 title: tr('account.pushAll'),
                 body: tr('account.pushAllBody'),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               // The two documents that say what we do with the customer's money
               // and data. Their words live in lib/core/legal_text.dart, so
               // replacing them is a text change.
@@ -1289,7 +1291,7 @@ Future<void> _about(BuildContext context) {
               // removed in one place. Nothing here is shown until the owner sends
               // his links: an empty list draws no section at all.
               if (kShopSocialPages.isNotEmpty) ...[
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: Padding(
@@ -1305,7 +1307,7 @@ Future<void> _about(BuildContext context) {
                             color: kInk,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        SizedBox(height: 3),
                         Text(
                           tr('account.socialBody'),
                           style: const TextStyle(

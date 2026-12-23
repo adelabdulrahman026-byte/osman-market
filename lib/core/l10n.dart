@@ -2476,6 +2476,36 @@ const Map<String, List<String>> kStrings = {
   'account.yourName': ['اسمك', 'Your name', 'Votre nom'],
   'account.cancel': ['إلغاء', 'Cancel', 'Annuler'],
   'account.save': ['حفظ', 'Save', 'Enregistrer'],
+  'account.nameUpdated': [
+    'تم تحديث الاسم ✅',
+    'The name is updated ✅',
+    'Nom mis à jour ✅'
+  ],
+  'account.photosFailed': [
+    'مش قادرين نفتح الصور، جرّب تاني',
+    'We cannot open the photos, try again',
+    'Impossible d\'ouvrir les photos, réessayez',
+  ],
+  'account.photoUpdated': [
+    'تم تحديث صورتك ✅',
+    'Your photo is updated ✅',
+    'Photo mise à jour ✅'
+  ],
+  'account.addressUpdated': [
+    'تم تحديث عنوان التوصيل ✅',
+    'The delivery address is updated ✅',
+    'Adresse mise à jour ✅',
+  ],
+  'account.favouritesEmpty': [
+    'لسه مضفتش حاجة',
+    'Nothing added yet',
+    'Rien encore'
+  ],
+  'account.favouritesCount': [
+    '{count} منتج بتحبهم',
+    '{count} products you like',
+    '{count} produits que vous aimez',
+  ],
   'account.socialTitle': [
     'صفحاتنا الرسمية على السوشيال ميديا',
     'Our official social pages',
