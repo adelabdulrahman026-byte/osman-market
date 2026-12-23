@@ -1998,6 +1998,44 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// Every active popup offer, newest first. The offers sheet and the slim
+  /// bar on the home screen both read this.
+  List<Map<String, dynamic>> get activeOffers => _serverOffers;
+
+  static const _kOffersSheetDay = 'osman.offers_sheet_day';
+
+  /// The day the sheet opened itself in this run, so a second frame never
+  /// reopens it while the write to storage is still in flight.
+  String? _offersSheetDayShown;
+
+  /// Today as yyyy-mm-dd, the key the sheet remembers itself by.
+  String get _dayKey {
+    final now = DateTime.now();
+    final month = now.month.toString().padLeft(2, '0');
+    final day = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$month-$day';
+  }
+
+  /// True while the offers sheet has not opened itself yet today.
+  bool get offersSheetDue {
+    if (_serverOffers.isEmpty) return false;
+    final shown =
+        _offersSheetDayShown ?? StorageService.read(_kOffersSheetDay) ?? '';
+    return shown != _dayKey;
+  }
+
+  @visibleForTesting
+  void setServerOffersForTest(List<Map<String, dynamic>> offers) {
+    _serverOffers = offers;
+    notifyListeners();
+  }
+
+  /// Records that the sheet opened itself today, so it waits for tomorrow.
+  void markOffersSheetShown() {
+    _offersSheetDayShown = _dayKey;
+    unawaited(StorageService.write(_kOffersSheetDay, _dayKey));
+  }
+
   /// Marks a popup offer as seen so it never pops again.
   void dismissOffer(String offerId) {
     final dismissed = (StorageService.read(_kDismissedOffers) ?? '')

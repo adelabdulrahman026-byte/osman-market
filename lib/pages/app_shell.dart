@@ -7,6 +7,7 @@ import '../widgets/remote_image.dart';
 import '../core/theme.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
+import '../widgets/offers_sheet.dart';
 import '../widgets/offline_view.dart';
 import '../widgets/ui.dart';
 import 'account_page.dart';
@@ -200,7 +201,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     // Offer popup only over the home tab: never over cart, orders, account
     // or any form the customer is typing into.
     if (_ratingChecked && !_ratingOpen && state.tab == 0) {
-      _maybeShowOfferPopup(context, state);
+      _maybeShowOffersSheet(context, state);
     }
     final index = state.tab.clamp(0, 5);
     if (_previousTab != null && _previousTab != index) {
@@ -266,19 +267,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
-  /// Market-controlled popup: the newest active offer the customer hasn't
-  /// dismissed pops once over whatever page they're on.
-  void _maybeShowOfferPopup(BuildContext context, AppState state) {
-    final offer = state.pendingPopupOffer;
-    if (offer == null) return;
-    final id = offer['id']?.toString() ?? '';
-    if (id.isEmpty || id == _shownOfferId) return;
-    _shownOfferId = id;
+  /// The market's offers slide up over the home screen by themselves once a
+  /// calendar day, and only when there is an active offer to show.
+  void _maybeShowOffersSheet(BuildContext context, AppState state) {
+    if (!state.offersSheetDue) return;
+    final offers = state.activeOffers;
+    if (offers.isEmpty) return;
+    state.markOffersSheetShown();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      showDialog<void>(
-        context: context,
-        builder: (dialogContext) => _OfferPopup(offer: offer),
+      showOffersSheet(
+        context,
+        offers: offers,
+        onOrder: () => state.selectTab(5),
       );
     });
   }
@@ -518,7 +519,67 @@ class _BottomArea extends StatelessWidget {
     // shoulder, and the order total belongs inside the cart page itself.
     return Container(
       color: kBg,
-      child: _NavBar(state: state),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _OfferBar(state: state),
+          _NavBar(state: state),
+        ],
+      ),
+    );
+  }
+}
+
+/// A slim bar above the tab bar while there is an active offer: the offer's
+/// title and a chevron pointing up. Tapping it brings the offers sheet back,
+/// as often as the customer likes - this bar is never rate-limited.
+class _OfferBar extends StatelessWidget {
+  const _OfferBar({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final offers = state.activeOffers;
+    if (offers.isEmpty) return const SizedBox.shrink();
+    final title = offers.first['title']?.toString() ?? '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showOffersSheet(
+          context,
+          offers: offers,
+          onOrder: () => state.selectTab(5),
+        ),
+        child: Container(
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: kBlue.withValues(alpha: .07),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: kBlue.withValues(alpha: .16)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title.isEmpty ? 'عروض النهاردة' : title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: kBlueDeep,
+                  ),
+                ),
+              ),
+              const Icon(Icons.keyboard_arrow_up_rounded,
+                  size: 20, color: kBlue),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
