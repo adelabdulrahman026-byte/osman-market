@@ -50,8 +50,8 @@ class AccountPage extends StatelessWidget {
           slivers: [
             SliverToBoxAdapter(
               child: AppPageHeader(
-                title: 'حسابي',
-                subtitle: 'كل حاجة عنك في مكان واحد',
+                title: tr('account.title'),
+                subtitle: tr('account.subtitle'),
                 showBack: false,
                 actions: profile == null
                     ? const <Widget>[]
@@ -86,7 +86,7 @@ class AccountPage extends StatelessWidget {
               SliverToBoxAdapter(child: _biometricCard(context, state)),
             if (profile != null)
               SliverToBoxAdapter(
-                child: _sectionHeader('الأمان والخصوصية', '🔐'),
+                child: _sectionHeader(tr('account.security'), '🔐'),
               ),
             if (profile != null)
               SliverToBoxAdapter(
@@ -119,7 +119,7 @@ class AccountPage extends StatelessWidget {
                   ),
                 ),
               ),
-            SliverToBoxAdapter(child: _sectionHeader('المساعدة', '🎧')),
+            SliverToBoxAdapter(child: _sectionHeader(tr('account.help'), '🎧')),
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -189,8 +189,9 @@ class AccountPage extends StatelessWidget {
                         builder: (context, snap) => SheetActionTile(
                           icon: Icons.info_outline_rounded,
                           color: kMuted,
-                          title: 'عن التطبيق',
-                          subtitle: 'الإصدار ${snap.data ?? '…'} • عثمان ماركت',
+                          title: tr('account.about'),
+                          subtitle:
+                              '${tr('account.version', vars: {'version': snap.data ?? '…'})} • عثمان ماركت',
                           onTap: () => _about(context),
                         ),
                       ),
@@ -455,7 +456,7 @@ class AccountPage extends StatelessWidget {
                       fontSize: 16,
                       fontWeight: FontWeight.w900)),
               const SizedBox(height: 4),
-              Text('${profile?.points ?? 0} نقطة • اضغط لتكبير الكود',
+              Text(tr('account.points', vars: {'points': profile?.points ?? 0}),
                   style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ]),
           ),
@@ -595,7 +596,7 @@ class AccountPage extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        on ? 'مفعّلة' : 'مقفولة',
+                        on ? tr('account.biometricsOn') : tr('account.biometricsOff'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11.5,
@@ -617,7 +618,9 @@ class AccountPage extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(
-                        on ? 'اقفل البصمة' : 'فعّل البصمة',
+                        on
+                            ? tr('account.biometricsLock')
+                            : tr('account.biometricsEnable'),
                         style: const TextStyle(
                           color: Color(0xFF0A2168),
                           fontSize: 12.5,
@@ -996,7 +999,9 @@ Future<void> _favorites(
                               state.increment(product);
                               Navigator.pop(ctx);
                               _toast(
-                                  context, 'تمت إضافة ${product.name} للسلة');
+                                  context,
+                                  tr('account.addedToCart',
+                                      vars: {'name': product.name}));
                             },
                           ),
                         ],
@@ -1141,25 +1146,25 @@ Future<void> _about(BuildContext context) {
               style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.7),
             ),
             const SizedBox(height: 16),
-            const _AboutRow(
+            _AboutRow(
               icon: Icons.chat_rounded,
               title: 'تسجيل بواتساب',
-              body: 'كود OTP على واتساب لتأكيد رقمك.',
+              body: tr('account.whatsappOtp'),
             ),
             _AboutRow(
               icon: Icons.shield_rounded,
-              title: 'دفع على مرحلتين',
+              title: tr('account.twoStep'),
               body: PaymentCopy.accountRow,
             ),
-            const _AboutRow(
+            _AboutRow(
               icon: Icons.my_location_rounded,
-              title: 'زونات و GPS',
+              title: tr('account.zonesGps'),
               body: 'تحديد منطقتك تلقائيًا والتصويت للمناطق الجديدة.',
             ),
-            const _AboutRow(
+            _AboutRow(
               icon: Icons.notifications_active_rounded,
-              title: 'إشعارات فورية',
-              body: 'جوه التطبيق وبره التطبيق لكل تحديث.',
+              title: tr('account.pushAll'),
+              body: tr('account.pushAllBody'),
             ),
             const SizedBox(height: 8),
             // The two documents that say what we do with the customer's money
@@ -1168,8 +1173,8 @@ Future<void> _about(BuildContext context) {
             SheetActionTile(
               icon: Icons.description_outlined,
               color: kBlue,
-              title: 'الشروط والأحكام',
-              subtitle: 'الدفع، الوزن، التوصيل، الإلغاء والشكاوى',
+              title: tr('account.terms'),
+              subtitle: tr('account.termsSub'),
               onTap: () {
                 Navigator.pop(ctx);
                 Navigator.of(context).push(
@@ -1183,8 +1188,8 @@ Future<void> _about(BuildContext context) {
             SheetActionTile(
               icon: Icons.lock_outline_rounded,
               color: kMuted,
-              title: 'سياسة الخصوصية',
-              subtitle: 'اللي بنجمعه واللي مش بنجمعه',
+              title: tr('account.privacy'),
+              subtitle: tr('account.privacySub'),
               onTap: () {
                 Navigator.pop(ctx);
                 Navigator.of(context).push(

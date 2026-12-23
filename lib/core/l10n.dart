@@ -331,6 +331,52 @@ const Map<String, List<String>> kStrings = {
   'ui.discount': ['خصم {percent}%', '{percent}% off', '-{percent}%'],
   'ui.minutes': ['{count} دقيقة', '{count} min', '{count} min'],
   'ui.km': ['{count} كم', '{count} km', '{count} km'],
+  // ── account ──────────────────────────────────────────────────────────────
+  'account.title': ['حسابي', 'My account', 'Mon compte'],
+  'account.subtitle': ['كل حاجة عنك في مكان واحد', 'Everything about you in one place', 'Tout sur vous au même endroit'],
+  'account.security': ['الأمان والخصوصية', 'Security and privacy', 'Sécurité et confidentialité'],
+  'account.help': ['المساعدة', 'Help', 'Aide'],
+  'account.version': ['الإصدار {version}', 'Version {version}', 'Version {version}'],
+  'account.points': [
+    '{points} نقطة • اضغط لتكبير الكود',
+    '{points} points • tap to enlarge the code',
+    '{points} points • appuyez pour agrandir le code',
+  ],
+  'account.biometricsOn': ['مفعّلة', 'On', 'Activée'],
+  'account.biometricsOff': ['مقفولة', 'Off', 'Désactivée'],
+  'account.biometricsLock': ['اقفل البصمة', 'Lock with biometrics', 'Verrouiller par biométrie'],
+  'account.biometricsEnable': ['فعّل البصمة', 'Turn on biometrics', 'Activer la biométrie'],
+  'account.about': ['عن التطبيق', 'About the app', 'À propos de l\'application'],
+  'account.terms': ['الشروط والأحكام', 'Terms and conditions', 'Conditions générales'],
+  'account.termsSub': [
+    'الدفع، الوزن، التوصيل، الإلغاء والشكاوى',
+    'Payment, weights, delivery, cancellation and complaints',
+    'Paiement, poids, livraison, annulation et réclamations',
+  ],
+  'account.privacy': ['سياسة الخصوصية', 'Privacy policy', 'Politique de confidentialité'],
+  'account.privacySub': [
+    'اللي بنجمعه واللي مش بنجمعه',
+    'What we collect and what we do not',
+    'Ce que nous collectons et ce que nous ne collectons pas',
+  ],
+  'account.addedToCart': [
+    'تمت إضافة {name} للسلة',
+    '{name} added to the cart',
+    '{name} ajouté au panier',
+  ],
+  'account.whatsappOtp': [
+    'كود OTP على واتساب لتأكيد رقمك.',
+    'An OTP code on WhatsApp to confirm your number.',
+    'Un code OTP sur WhatsApp pour confirmer votre numéro.',
+  ],
+  'account.zonesGps': ['زونات و GPS', 'Zones and GPS', 'Zones et GPS'],
+  'account.pushAll': ['إشعارات فورية', 'Instant notifications', 'Notifications instantanées'],
+  'account.pushAllBody': [
+    'جوه التطبيق وبره التطبيق لكل تحديث.',
+    'In the app and outside it, for every update.',
+    'Dans l\'application et en dehors, pour chaque mise à jour.',
+  ],
+  'account.twoStep': ['دفع على مرحلتين', 'Two-step payment', 'Paiement en deux étapes'],
 };
 
 
