@@ -1015,21 +1015,9 @@ class _HomePageState extends State<HomePage> {
                     columns)
                 .clamp(60.0, 124.0);
             final cell = tile + 34;
-            return SizedBox(
-              height: cell * rows + gap * (rows - 1),
-              child: GridView.builder(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: pad),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: rows,
-                  mainAxisSpacing: gap,
-                  crossAxisSpacing: gap,
-                  childAspectRatio: cell / tile,
-                ),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final category = items[index];
+            final tiles = <Widget>[
+              for (final category in items)
+                Builder(builder: (context) {
                   final look = category.id == 'all'
                       ? (icon: Icons.grid_view_rounded, color: kBlue)
                       : categoryLook(category.name, category.id);
@@ -1045,17 +1033,11 @@ class _HomePageState extends State<HomePage> {
                           art: category.id == 'all'
                               ? _kAllTileArt
                               : _categoryArt(category),
-                          // His mascot is trimmed to a thin border of its own
-                          // ground, so it fills the square at the same weight
-                          // as the product tiles without being cropped.
                           artScale: 1,
                           selected: false,
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          // One word under the tile, like the reference; a
-                          // longer department name wraps to a second line
-                          // rather than ending in an ellipsis.
                           labels[category.id] ?? category.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -1070,8 +1052,16 @@ class _HomePageState extends State<HomePage> {
                       ],
                     ),
                   );
-                },
-              ),
+                }),
+            ];
+            return _CategoryPager(
+              tiles: tiles,
+              rows: rows,
+              gap: gap,
+              pad: pad,
+              height: cell * rows + gap * (rows - 1),
+              cell: cell,
+              tile: tile,
             );
           },
         ),
@@ -1289,6 +1279,113 @@ class _QuickCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The categories grid, with a row of dots underneath when there is more than
+/// one screenful: the filled dot is where the customer is, the faint ones are
+/// the rest. Few categories, no dots - the row looks exactly as it did before.
+class _CategoryPager extends StatefulWidget {
+  const _CategoryPager({
+    required this.tiles,
+    required this.rows,
+    required this.gap,
+    required this.pad,
+    required this.height,
+    required this.cell,
+    required this.tile,
+  });
+
+  final List<Widget> tiles;
+  final int rows;
+  final double gap;
+  final double pad;
+  final double height;
+  final double cell;
+  final double tile;
+
+  @override
+  State<_CategoryPager> createState() => _CategoryPagerState();
+}
+
+class _CategoryPagerState extends State<_CategoryPager> {
+  final ScrollController _controller = ScrollController();
+  int _pages = 1;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_measure);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  void _measure() {
+    if (!mounted || !_controller.hasClients) return;
+    final position = _controller.position;
+    final viewport = position.viewportDimension;
+    if (viewport <= 0) return;
+    final pages = (position.maxScrollExtent / viewport).ceil() + 1;
+    final page = (position.pixels / viewport).round().clamp(0, pages - 1);
+    if (pages != _pages || page != _page) {
+      setState(() {
+        _pages = pages;
+        _page = page;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dots = _pages > 1;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: widget.height,
+          child: GridView.builder(
+            controller: _controller,
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: EdgeInsets.symmetric(horizontal: widget.pad),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: widget.rows,
+              mainAxisSpacing: widget.gap,
+              crossAxisSpacing: widget.gap,
+              childAspectRatio: widget.cell / widget.tile,
+            ),
+            itemCount: widget.tiles.length,
+            itemBuilder: (context, index) => widget.tiles[index],
+          ),
+        ),
+        if (dots)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < _pages; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: i == _page ? 16 : 6,
+                    height: 6,
+                    margin: const EdgeInsets.symmetric(horizontal: 3),
+                    decoration: BoxDecoration(
+                      color: i == _page ? kBlue : kBlue.withValues(alpha: .18),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
