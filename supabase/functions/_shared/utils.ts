@@ -89,6 +89,75 @@ export async function requireMerchant(
   return { user };
 }
 
+/* P6: staff permissions. A merchant-role user with a row in merchant_staff is
+ * staff: limited to the permissions in that row. No row = owner (full access).
+ */
+export type MerchantPerms = {
+  orders: boolean;
+  products: boolean;
+  content: boolean;
+  couriers: boolean;
+  customers: boolean;
+  reports: boolean;
+  points: boolean;
+  view_phone: boolean;
+};
+
+const NO_PERMS: MerchantPerms = {
+  orders: false, products: false, content: false, couriers: false,
+  customers: false, reports: false, points: false, view_phone: false,
+};
+
+export const OWNER_PERMS: MerchantPerms = {
+  orders: true, products: true, content: true, couriers: true,
+  customers: true, reports: true, points: true, view_phone: true,
+};
+
+export async function requireMerchantPerm(
+  req: Request,
+  perm: keyof MerchantPerms | null,
+): Promise<
+  | { user: any; isOwner: boolean; perms: MerchantPerms; error?: undefined }
+  | { user?: undefined; isOwner?: undefined; perms?: undefined; error: Response }
+> {
+  const user = await getUser(req);
+  if (!user) return { error: json({ ok: false, error: "unauthorized" }, 401) };
+
+  const admin = adminClient();
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profile?.role !== "merchant") {
+    return { error: json({ ok: false, error: "مش حساب تاجر" }, 403) };
+  }
+
+  const { data: staff } = await admin
+    .from("merchant_staff")
+    .select("permissions, active")
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (!staff) return { user, isOwner: true, perms: OWNER_PERMS };
+  if (!staff.active) {
+    return { error: json({ ok: false, error: "حسابك موقوف حالياً. كلم مدير المتجر" }, 403) };
+  }
+  const perms: MerchantPerms = { ...NO_PERMS, ...((staff.permissions as object) ?? {}) };
+  if (perm && !perms[perm]) {
+    return { error: json({ ok: false, error: "مش من صلاحياتك" }, 403) };
+  }
+  return { user, isOwner: false, perms };
+}
+
+/** "01042650344" -> "010****0344" for staff without view_phone. */
+export function maskPhone(phone: unknown): string {
+  const s = (phone ?? "").toString();
+  if (s.length < 6) return s ? "***" : "";
+  return s.slice(0, 3) + "****" + s.slice(-4);
+}
+
 /**
  * Requires the caller to be a signed-in driver (profiles.role = 'driver').
  * Returns the user when allowed, or a ready-made 401/403 Response.
