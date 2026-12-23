@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../core/weight.dart';
 import '../models.dart';
@@ -128,8 +129,10 @@ class _WeightSheetState extends State<_WeightSheet> {
   /// starting weight, this walks it up and down by a quarter kilo.
   Widget _stepper() {
     final stock = widget.product.stock;
-    final canUp = stock <= 0 || roundWeight(_weightKilos + kWeightStep) <= stock;
-    final canDown = roundWeight(_weightKilos - kWeightStep) >= kQuickWeights.first;
+    final canUp =
+        stock <= 0 || roundWeight(_weightKilos + kWeightStep) <= stock;
+    final canDown =
+        roundWeight(_weightKilos - kWeightStep) >= kQuickWeights.first;
     return Container(
       margin: const EdgeInsets.only(top: 6),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -156,7 +159,7 @@ class _WeightSheetState extends State<_WeightSheet> {
                   ),
                 ),
                 Text(
-                  'زوّد أو قلل ربع كيلو',
+                  tr('weight.quarter'),
                   style: const TextStyle(fontSize: 9.5, color: kMuted),
                 ),
               ],
@@ -185,11 +188,12 @@ class _WeightSheetState extends State<_WeightSheet> {
     if (_byAmount) {
       final typed = _typedAmount;
       if (typed == null || typed <= 0) {
-        amountError = 'اكتب مبلغ بين ${egpAr(_kMinAmount)} و${egpAr(_kMaxAmount)}';
+        amountError = tr('weight.between',
+            vars: {'min': egpAr(_kMinAmount), 'max': egpAr(_kMaxAmount)});
       } else if (typed < _kMinAmount) {
-        amountError = 'أقل مبلغ ${egpAr(_kMinAmount)}';
+        amountError = tr('weight.min', vars: {'min': egpAr(_kMinAmount)});
       } else if (typed > _kMaxAmount) {
-        amountError = 'أقصى مبلغ ${egpAr(_kMaxAmount)}';
+        amountError = tr('weight.max', vars: {'max': egpAr(_kMaxAmount)});
       }
     }
     final canAdd = _weightKilos > 0 &&
@@ -234,7 +238,8 @@ class _WeightSheetState extends State<_WeightSheet> {
               ),
               const SizedBox(height: 4),
               Text(
-                '${egpAr(widget.pricePerKilo)} للكيلو',
+                tr('weight.perKilo',
+                    vars: {'price': egpAr(widget.pricePerKilo)}),
                 style: const TextStyle(fontSize: 12, color: kMuted),
               ),
               const SizedBox(height: 16),
@@ -246,8 +251,7 @@ class _WeightSheetState extends State<_WeightSheet> {
                     for (final kilos in row) ...[
                       Expanded(child: _chip(kilos)),
                     ],
-                    for (var i = row.length; i < 3; i++)
-                      const Spacer(),
+                    for (var i = row.length; i < 3; i++) const Spacer(),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -272,10 +276,10 @@ class _WeightSheetState extends State<_WeightSheet> {
               ],
               const SizedBox(height: 14),
               _Field(
-                label: 'أو اكتب المبلغ اللي عايزه',
+                label: tr('weight.orAmount'),
                 controller: _amount,
                 onChanged: _onAmountTyped,
-                suffix: 'ج.م',
+                suffix: tr('weight.currency'),
                 hint: '٣٠',
               ),
               if (amountError != null)
@@ -299,8 +303,14 @@ class _WeightSheetState extends State<_WeightSheet> {
                     Expanded(
                       child: Text(
                         byAmountTotal != null
-                            ? '${weightLabel(_weightKilos)} مقابل ${egpAr(byAmountTotal)}'
-                            : '${weightLabel(_weightKilos)} × ${egpAr(widget.pricePerKilo)}',
+                            ? tr('weight.forAmount', vars: {
+                                'weight': weightLabel(_weightKilos),
+                                'amount': egpAr(byAmountTotal),
+                              })
+                            : tr('weight.times', vars: {
+                                'weight': weightLabel(_weightKilos),
+                                'price': egpAr(widget.pricePerKilo),
+                              }),
                         style: const TextStyle(fontSize: 12, color: kMuted),
                       ),
                     ),
@@ -348,11 +358,13 @@ class _WeightSheetState extends State<_WeightSheet> {
                         ScaffoldMessenger.of(context)
                           ..hideCurrentSnackBar()
                           ..showSnackBar(SnackBar(
-                            content: Text(
-                                'تمت إضافة ${weightLabel(_weightKilos)} من ${widget.product.name}'),
+                            content: Text(tr('weight.added', vars: {
+                              'weight': weightLabel(_weightKilos),
+                              'name': widget.product.name,
+                            })),
                             duration: const Duration(milliseconds: 1600),
                             action: SnackBarAction(
-                              label: 'السلة',
+                              label: tr('nav.cart'),
                               textColor: kSky,
                               onPressed: () {
                                 state.selectTab(2);
@@ -372,8 +384,11 @@ class _WeightSheetState extends State<_WeightSheet> {
                   child: Center(
                     child: Text(
                       canAdd
-                          ? 'أضف ${weightLabel(_weightKilos)} للسلة · ${egpAr(total)}'
-                          : (amountError ?? 'الوزن المطلوب أكبر من المتاح'),
+                          ? tr('weight.addToCart', vars: {
+                              'weight': weightLabel(_weightKilos),
+                              'total': egpAr(total),
+                            })
+                          : (amountError ?? tr('weight.tooMuch')),
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
@@ -417,8 +432,7 @@ class _Field extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
-              style: const TextStyle(fontSize: 9.5, color: kMuted)),
+          Text(label, style: const TextStyle(fontSize: 9.5, color: kMuted)),
           Row(
             children: [
               Expanded(

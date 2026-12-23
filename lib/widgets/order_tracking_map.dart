@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/format.dart';
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/order_tracking_service.dart';
@@ -162,10 +163,12 @@ class _TrackingMapState extends State<OrderTrackingMap> {
     }
     if (location == null) return;
     final here = LatLng(location.lat, location.lng);
-    final trail = [for (final p in location.trail) LatLng(p.latitude, p.longitude)];
+    final trail = [
+      for (final p in location.trail) LatLng(p.latitude, p.longitude)
+    ];
     if (trail.length > 1) {
-      _trail = await c.addLine(LineOptions(
-          geometry: trail, lineColor: '#1F5EFF', lineWidth: 4));
+      _trail = await c.addLine(
+          LineOptions(geometry: trail, lineColor: '#1F5EFF', lineWidth: 4));
     }
     // No line is drawn between the driver and the address: on a corniche that
     // straight line crosses the sea and reads as a route. The distance is in
@@ -209,8 +212,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
     void step() {
       final ms = DateTime.now().difference(started).inMilliseconds;
       final k = ms >= span.inMilliseconds ? 1.0 : ms / span.inMilliseconds;
-      final pos = LatLng(
-          from.latitude + (to.latitude - from.latitude) * k,
+      final pos = LatLng(from.latitude + (to.latitude - from.latitude) * k,
           from.longitude + (to.longitude - from.longitude) * k);
       _shown = pos;
       _bearing = _lerpBearing(fromBearing, toBearing, k);
@@ -272,8 +274,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
     final pts = <LatLng>[
       ...trail,
       here,
-      if (widget.address.hasPin)
-        LatLng(widget.address.lat, widget.address.lng)
+      if (widget.address.hasPin) LatLng(widget.address.lat, widget.address.lng)
     ];
     if (pts.length < 2) return;
     var minLat = pts.first.latitude, maxLat = pts.first.latitude;
@@ -287,7 +288,8 @@ class _TrackingMapState extends State<OrderTrackingMap> {
     if (maxLat - minLat < 0.0002 && maxLng - minLng < 0.0002) return;
     _map?.animateCamera(CameraUpdate.newLatLngBounds(
         LatLngBounds(
-            southwest: LatLng(minLat, minLng), northeast: LatLng(maxLat, maxLng)),
+            southwest: LatLng(minLat, minLng),
+            northeast: LatLng(maxLat, maxLng)),
         left: 40,
         top: 40,
         right: 40,
@@ -319,8 +321,8 @@ class _TrackingMapState extends State<OrderTrackingMap> {
 
   Widget _mapWidget(LatLng start) => MapLibreMap(
         styleString: _style!,
-        initialCameraPosition: widget.initialCamera ??
-            CameraPosition(target: start, zoom: 16),
+        initialCameraPosition:
+            widget.initialCamera ?? CameraPosition(target: start, zoom: 16),
         minMaxZoomPreference: const MinMaxZoomPreference(4, 19),
         compassEnabled: false,
         rotateGesturesEnabled: false,
@@ -376,10 +378,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
         }
       },
       icon: Icon(_follow ? Icons.gps_fixed : Icons.gps_not_fixed, size: 18),
-      label: Text(
-          _follow
-              ? 'متابعة الكابتن والبيت تلقائيًا'
-              : 'عرض مكان الكابتن والبيت',
+      label: Text(_follow ? tr('track.followAuto') : tr('track.showBoth'),
           style: const TextStyle(fontSize: 11)));
 
   // The full-screen copy: map edge to edge, the credit line kept at the bottom
@@ -389,14 +388,15 @@ class _TrackingMapState extends State<OrderTrackingMap> {
         body: SafeArea(
           top: false,
           child: Column(children: [
-            Expanded(child: Stack(children: [
+            Expanded(
+                child: Stack(children: [
               Positioned.fill(child: _mapOrSpinner(start)),
               Positioned(
                 top: 8,
                 left: 8,
                 child: _roundButton(
                   icon: Icons.close,
-                  tooltip: 'إغلاق',
+                  tooltip: tr('track.close'),
                   onTap: () => Navigator.of(context).maybePop(),
                 ),
               ),
@@ -421,7 +421,8 @@ class _TrackingMapState extends State<OrderTrackingMap> {
       );
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<List<Map<String, dynamic>>>(
+  Widget build(BuildContext context) => StreamBuilder<
+          List<Map<String, dynamic>>>(
       stream: _stream,
       builder: (context, snapshot) {
         final location = !widget.followDriver
@@ -437,7 +438,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
               decoration: BoxDecoration(
                   color: Colors.white, borderRadius: BorderRadius.circular(16)),
               child: snapshot.hasError
-                  ? const Text('التتبع مش متاح دلوقتي. جرّب تفتح الطلب تاني',
+                  ? Text(tr('track.unavailable'),
                       style: TextStyle(fontSize: 12, color: kMuted))
                   // Same words as the card's header: one place decides what the
                   // customer is told about the captain's whereabouts.
@@ -451,7 +452,8 @@ class _TrackingMapState extends State<OrderTrackingMap> {
                     ));
         if (location != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && (_last == null || _last != location)) _draw(location);
+            if (mounted && (_last == null || _last != location))
+              _draw(location);
           });
         }
         final start = location != null
@@ -486,7 +488,7 @@ class _TrackingMapState extends State<OrderTrackingMap> {
                         right: 6,
                         child: _roundButton(
                           icon: Icons.fullscreen,
-                          tooltip: 'تكبير الخريطة',
+                          tooltip: tr('track.zoom'),
                           onTap: () => _openFullScreen(start),
                         ),
                       ),
@@ -497,19 +499,31 @@ class _TrackingMapState extends State<OrderTrackingMap> {
                 Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Text(
-                        'المتبقي بخط مستقيم تقريبًا: ${_meters(LatLng(location.lat, location.lng), LatLng(widget.address.lat, widget.address.lng)).round()} متر. مش مسار طرق',
+                        tr('track.straightLine', vars: {
+                          'meters': toArabicDigits(_meters(
+                                  LatLng(location.lat, location.lng),
+                                  LatLng(
+                                      widget.address.lat, widget.address.lng))
+                              .round()
+                              .toString()),
+                        }),
                         style: const TextStyle(fontSize: 11, color: kMuted))),
               if (location != null)
-                const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                    child: Text(
-                        'الموتوسيكل: آخر موقع للكابتن. الخط الأزرق: المسار اللي مشيه',
-                        style: TextStyle(fontSize: 10, color: kMuted))),
+                Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: Text(tr('track.legend'),
+                        style: const TextStyle(fontSize: 10, color: kMuted))),
               if (location != null)
                 Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                     child: Text(
-                        'آخر تحديث ${location.updatedAt.toLocal().hour.toString().padLeft(2, '0')}:${location.updatedAt.toLocal().minute.toString().padLeft(2, '0')} • دقة تقريبية ${location.accuracy.round()} متر',
+                        tr('track.lastUpdate', vars: {
+                          'time':
+                              '${location.updatedAt.toLocal().hour.toString().padLeft(2, '0')}:${location.updatedAt.toLocal().minute.toString().padLeft(2, '0')}',
+                          'meters': toArabicDigits(
+                              location.accuracy.round().toString()),
+                        }),
                         style: const TextStyle(fontSize: 11, color: kMuted))),
             ]));
       });
@@ -524,14 +538,15 @@ class _TrackingMapState extends State<OrderTrackingMap> {
 class EtaCaveatLine extends StatelessWidget {
   const EtaCaveatLine({super.key});
 
-  static const String text = 'الوصول المتوقع مبني على آخر نقطة معروفة';
+  static String get text => tr('track.etaNote');
 
   @override
-  Widget build(BuildContext context) => const Padding(
-      padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
+  Widget build(BuildContext context) => Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: Align(
           alignment: AlignmentDirectional.centerStart,
-          child: Text(text, style: TextStyle(fontSize: 11, color: kMuted))));
+          child:
+              Text(text, style: const TextStyle(fontSize: 11, color: kMuted))));
 }
 
 class TrackingHeader extends StatelessWidget {
@@ -569,16 +584,16 @@ class TrackingHeader extends StatelessWidget {
   }) {
     if (stopped) {
       // No age here: one clear sentence, not two competing facts.
-      return 'الكابتن وقف مشاركة موقعه';
+      return tr('track.stopped');
     }
     if (!hasLocation && claimed) {
-      return 'الكابتن في المتجر لسه — هيظهر موقعه هنا أول ما يخرج بالطلب';
+      return tr('track.atShop');
     }
     if (!hasLocation) {
-      return 'موقع الكابتن مش متاح دلوقتي — كلمه لو محتاج تعرف هو فين';
+      return tr('track.unknown');
     }
     if (stale) return staleLine(ageMinutes);
-    return 'موقع الكابتن أثناء التوصيل';
+    return tr('track.duringDelivery');
   }
 
   /// «آخر تحديث للموقع قبل ٣ دقايق», with the age in Arabic and the right word
@@ -586,12 +601,13 @@ class TrackingHeader extends StatelessWidget {
   static String staleLine(int minutes) {
     final age = minutes <= 0 ? 1 : minutes;
     final word = switch (age) {
-      1 => 'دقيقة',
-      2 => 'دقيقتين',
-      <= 10 => 'دقايق',
-      _ => 'دقيقة',
+      1 => tr('track.minute'),
+      2 => tr('track.twoMinutes'),
+      <= 10 => tr('track.fewMinutes'),
+      _ => tr('track.minute'),
     };
-    return 'آخر تحديث للموقع قبل ${toArabicDigits('$age')} $word';
+    return tr('track.ageMinutes',
+        vars: {'age': toArabicDigits('$age'), 'word': word});
   }
 
   @override
@@ -620,7 +636,7 @@ class TrackingHeader extends StatelessWidget {
           if ((!hasLocation || stale || stopped) && driverPhone.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.call_rounded, color: kMint, size: 20),
-              tooltip: 'اتصل بالكابتن',
+              tooltip: tr('track.callDriver'),
               visualDensity: VisualDensity.compact,
               onPressed: () async {
                 final uri = Uri.tryParse('tel:$driverPhone');
