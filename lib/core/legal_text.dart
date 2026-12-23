@@ -39,6 +39,12 @@ class LegalDoc {
 /// Where the shop can be reached. Kept here so the terms and the contact button
 /// can never disagree.
 const String kSupportPhone = '+201093139047';
+
+/// The same number as it reads inside a sentence. In Arabic the leading plus is
+/// a neutral character and would be pushed to the wrong side of the digits, so
+/// the number is isolated left-to-right for display. The dialable value stays
+/// [kSupportPhone].
+const String kSupportPhoneDisplay = '\u2066$kSupportPhone\u2069';
 const String kShopName = 'عثمان ماركت';
 
 const LegalDoc termsAr = LegalDoc(
@@ -50,7 +56,7 @@ const LegalDoc termsAr = LegalDoc(
       body: 'عثمان ماركت هو البقال اللي بيبيع لك المنتجات. التطبيق ده وسيلة الطلب '
           'والمتابعة، والبائع هو المحل نفسه، وده اللي بيجهّز الطلب وبيتسلم منه '
           'الفلوس في حالة الدفع عند الاستلام.\n\n'
-          'تقدر تكلمنا على $kSupportPhone، أو من صفحة الطلب نفسه، أو من '
+          'تقدر تكلمنا على $kSupportPhoneDisplay، أو من صفحة الطلب نفسه، أو من '
           '«اسأل عثمان» جوه التطبيق.',
     ),
     LegalSection(
@@ -132,7 +138,7 @@ const LegalDoc termsEn = LegalDoc(
       body: 'Osman Market is the grocer that sells you the goods. This app is how '
           'you order and follow the order; the shop is the seller, and the shop '
           'prepares the order and receives the money when you pay cash on delivery.\n\n'
-          'You can reach us on $kSupportPhone, from the order page, or through '
+          'You can reach us on $kSupportPhoneDisplay, from the order page, or through '
           '«اسأل عثمان» (Ask Othman) inside the app.',
     ),
     LegalSection(
@@ -193,7 +199,7 @@ const LegalDoc termsEn = LegalDoc(
     LegalSection(
       title: 'Complaints',
       body: 'If something goes wrong with an order, write to us from the order page, '
-          'through «اسأل عثمان» in the app, or call $kSupportPhone.\n\n'
+          'through «اسأل عثمان» in the app, or call $kSupportPhoneDisplay.\n\n'
           'We open your complaint, answer as soon as we can, and tell you what we did.',
     ),
     LegalSection(
@@ -223,7 +229,7 @@ const LegalDoc termsFr = LegalDoc(
           'application sert à commander et à suivre la commande ; le vendeur est la '
           'boutique, qui prépare la commande et encaisse l\'argent en cas de paiement '
           'à la livraison.\n\n'
-          'Vous pouvez nous joindre au $kSupportPhone, depuis la page de la '
+          'Vous pouvez nous joindre au $kSupportPhoneDisplay, depuis la page de la '
           'commande, ou via «اسأل عثمان» (Demandez à Othman) dans l\'application.',
     ),
     LegalSection(
@@ -291,7 +297,7 @@ const LegalDoc termsFr = LegalDoc(
       title: 'Réclamations',
       body: 'En cas de problème avec une commande, écrivez-nous depuis la page de la '
           'commande, via «اسأل عثمان» dans l\'application, ou appelez le '
-          '$kSupportPhone.\n\n'
+          '$kSupportPhoneDisplay.\n\n'
           'Nous ouvrons votre réclamation, répondons dès que possible et vous '
           'indiquons ce que nous avons fait.',
     ),
@@ -336,7 +342,7 @@ const LegalDoc privacyAr = LegalDoc(
     LegalSection(
       title: 'حقوقك',
       body: 'تقدر تطلب مننا تشوف بياناتك أو تصححها أو تمسحها. كلمنا على '
-          '$kSupportPhone أو من «اسأل عثمان».',
+          '$kSupportPhoneDisplay أو من «اسأل عثمان».',
     ),
   ],
 );
@@ -364,7 +370,7 @@ const LegalDoc privacyEn = LegalDoc(
     LegalSection(
       title: 'Your rights',
       body: 'You can ask to see your data, correct it or delete it. Contact us on '
-          '$kSupportPhone or through «اسأل عثمان».',
+          '$kSupportPhoneDisplay or through «اسأل عثمان».',
     ),
   ],
 );
@@ -395,7 +401,7 @@ const LegalDoc privacyFr = LegalDoc(
     LegalSection(
       title: 'Vos droits',
       body: 'Vous pouvez demander à consulter, corriger ou supprimer vos données. '
-          'Contactez-nous au $kSupportPhone ou via «اسأل عثمان».',
+          'Contactez-nous au $kSupportPhoneDisplay ou via «اسأل عثمان».',
     ),
   ],
 );

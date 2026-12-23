@@ -11,17 +11,18 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../core/config.dart';
 import '../core/payment_copy.dart';
 import '../core/format.dart';
+import '../core/legal_text.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../services/auth_service.dart';
 import '../services/biometric_service.dart';
-import '../services/supabase_service.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/ui.dart';
 import 'assistant_page.dart';
 import 'notifications_page.dart';
 import 'support_page.dart';
+import 'legal_page.dart';
 import 'zone_page.dart';
 
 /// Real app version from the platform package info (falls back to a const in
@@ -1080,6 +1081,39 @@ Future<void> _about(BuildContext context) {
               icon: Icons.notifications_active_rounded,
               title: 'إشعارات فورية',
               body: 'جوه التطبيق وبره التطبيق لكل تحديث.',
+            ),
+            const SizedBox(height: 8),
+            // The two documents that say what we do with the customer's money
+            // and data. Their words live in lib/core/legal_text.dart, so
+            // replacing them is a text change.
+            SheetActionTile(
+              icon: Icons.description_outlined,
+              color: kBlue,
+              title: 'الشروط والأحكام',
+              subtitle: 'الدفع، الوزن، التوصيل، الإلغاء والشكاوى',
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LegalPage(doc: termsFor(LegalLang.ar)),
+                  ),
+                );
+              },
+            ),
+            const SoftDivider(),
+            SheetActionTile(
+              icon: Icons.lock_outline_rounded,
+              color: kMuted,
+              title: 'سياسة الخصوصية',
+              subtitle: 'اللي بنجمعه واللي مش بنجمعه',
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LegalPage(doc: privacyFor(LegalLang.ar)),
+                  ),
+                );
+              },
             ),
           ],
         ),
