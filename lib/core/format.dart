@@ -215,3 +215,22 @@ String etaLine(int? minutes, {bool withPrefix = true}) {
   final text = '${toArabicDigits('$minutes')} دقيقة';
   return withPrefix ? 'الوصول بعد $text' : text;
 }
+
+/// The small line under the single-unit option: the shop's own word for one
+/// unit with «ال» on it («الظرف», «البيضة», «الكيس»). No unit word on the
+/// product keeps the old «الحبة» rather than inventing one.
+String unitInsideLabel(String unit) {
+  final word = unit.trim();
+  if (word.isEmpty) return 'الحبة';
+  return word.startsWith('ال') ? word : 'ال$word';
+}
+
+/// The small line under the second-unit option: how many of the single unit
+/// sit inside it, in the product's own word («١٢ ظرف», «٦ بيضة», «٣٠ كيس»).
+String packSizeLabel(double pieces, String unit) {
+  final count = pieces == pieces.roundToDouble()
+      ? pieces.toStringAsFixed(0)
+      : pieces.toString();
+  final word = unit.trim();
+  return '${toArabicDigits(count)} ${word.isEmpty ? 'حبة' : word}';
+}

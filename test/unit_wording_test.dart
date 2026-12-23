@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:osman_market/pages/product_page.dart';
+import 'package:osman_market/core/format.dart';
 
 /// The two small lines under the unit cards on the product page carry the
 /// shop's own unit word, never the generic «حبة»:

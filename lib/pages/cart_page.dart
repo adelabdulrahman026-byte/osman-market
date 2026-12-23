@@ -678,7 +678,7 @@ class _CartTile extends StatelessWidget {
                     [
                       if (product.unit.trim().isNotEmpty)
                         product.piecesPerUnit > 1
-                            ? '${product.unit.trim()} • ${toArabicDigits(product.piecesPerUnit == product.piecesPerUnit.roundToDouble() ? product.piecesPerUnit.toStringAsFixed(0) : product.piecesPerUnit.toString())} حبة'
+                            ? '${product.unit.trim()} • ${packSizeLabel(product.piecesPerUnit, product.unit)}'
                             : product.unit.trim(),
                       if (product.subtitle.trim().isNotEmpty) product.subtitle,
                     ].join(' • '),
