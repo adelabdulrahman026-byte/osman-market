@@ -332,7 +332,7 @@ class _AskThreadPageState extends State<_AskThreadPage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
-      builder: (_) => const _ProductPicker(),
+      builder: (_) => const ProductPicker(),
     );
     if (picked == null || !mounted) return;
     setState(() => _sendingMedia = true);
@@ -652,14 +652,18 @@ class _AskThreadPageState extends State<_AskThreadPage> {
 
 /// The shop's catalogue in a sheet: type a few letters, tap the product, and
 /// the card goes into the conversation.
-class _ProductPicker extends StatefulWidget {
-  const _ProductPicker();
+class ProductPicker extends StatefulWidget {
+  const ProductPicker({super.key, this.rowsForTest});
+
+  /// Rows to show instead of asking the server, so the list can be rendered and
+  /// inspected in a test without a session. Production passes nothing.
+  final List<Map<String, dynamic>>? rowsForTest;
 
   @override
-  State<_ProductPicker> createState() => _ProductPickerState();
+  State<ProductPicker> createState() => _ProductPickerState();
 }
 
-class _ProductPickerState extends State<_ProductPicker> {
+class _ProductPickerState extends State<ProductPicker> {
   final TextEditingController _q = TextEditingController();
   List<Map<String, dynamic>> _rows = const [];
   bool _loading = true;
@@ -668,6 +672,12 @@ class _ProductPickerState extends State<_ProductPicker> {
   @override
   void initState() {
     super.initState();
+    final seeded = widget.rowsForTest;
+    if (seeded != null) {
+      _loading = false;
+      _applyRows(seeded);
+      return;
+    }
     unawaited(_search(''));
   }
 
@@ -687,22 +697,25 @@ class _ProductPickerState extends State<_ProductPicker> {
     if (!mounted) return;
     setState(() {
       // The send refuses a hidden product, so the list never offers one.
-      // Available first, out of stock after it, the same rule as the
-      // substitute picker: the shop sends what it actually has, and the empty
-      // rows are there to be seen rather than chosen.
-      final live = (rows ?? const [])
-          .where((row) => row['is_active'] != false)
-          .toList(growable: false);
-      double stockOf(Map<String, dynamic> row) =>
-          (row['stock'] as num?)?.toDouble() ?? 0;
-      _rows = [
-        for (final row in live)
-          if (stockOf(row) > 0) row,
-        for (final row in live)
-          if (stockOf(row) <= 0) row,
-      ];
+      _applyRows(rows ?? const []);
       _loading = false;
     });
+  }
+
+  /// Available first, out of stock after it, the same rule as the substitute
+  /// picker: the shop sends what it actually has, and the empty rows are there
+  /// to be seen rather than chosen.
+  void _applyRows(List<Map<String, dynamic>> rows) {
+    final live =
+        rows.where((row) => row['is_active'] != false).toList(growable: false);
+    double stockOf(Map<String, dynamic> row) =>
+        (row['stock'] as num?)?.toDouble() ?? 0;
+    _rows = [
+      for (final row in live)
+        if (stockOf(row) > 0) row,
+      for (final row in live)
+        if (stockOf(row) <= 0) row,
+    ];
   }
 
   @override
