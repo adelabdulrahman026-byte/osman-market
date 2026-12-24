@@ -1140,7 +1140,13 @@ class _HomePageState extends State<HomePage> {
                 ((constraints.maxWidth - pad * 2 - gap * (columns - 1)) /
                         columns)
                     .clamp(60.0, 124.0);
-            final cell = tile + 34;
+            // The tile's cell holds the picture, the gap and up to two lines
+            // of the label. The label grows with the system font, so the cell
+            // has to grow with it; a fixed 34 px cut the label off at a large
+            // font size.
+            final labelHeight =
+                MediaQuery.textScalerOf(context).scale(11) * 1.12 * 2 + 10;
+            final cell = tile + labelHeight;
             final tiles = <Widget>[
               for (final category in items)
                 Builder(builder: (context) {

@@ -196,7 +196,15 @@ class _CartPageState extends State<CartPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                // The title keeps its whole word. The count badge sits beside
+                // it and drops to a second line when the two together do not
+                // fit: with a large badge or a large system font they were
+                // wider than the room beside the round button, and the title
+                // ran under it.
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       tr('cart.title'),
@@ -206,7 +214,6 @@ class _CartPageState extends State<CartPage> {
                         color: kInk,
                       ),
                     ),
-                    const SizedBox(width: 6),
                     if (!state.cartIsEmpty)
                       TagChip(
                         label: tr('cart.productsCount',

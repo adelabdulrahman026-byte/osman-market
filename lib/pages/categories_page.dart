@@ -168,23 +168,33 @@ class _CategoriesPageState extends State<CategoriesPage> {
                       onTap: () => state.openCategory(category.id),
                       child: SizedBox(
                         width: 68,
+                        // The strip has a fixed height, so the label takes
+                        // what is left and shrinks to it. At a large system
+                        // font it used to overflow the tile by a couple of
+                        // pixels and paint outside it.
                         child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             CategoryImage(
                                 category: category,
                                 size: 56,
                                 selected: isSelected),
                             const SizedBox(height: 6),
-                            Text(
-                              labels[category.id] ?? category.displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: isSelected
-                                    ? FontWeight.w900
-                                    : FontWeight.w600,
-                                color: isSelected ? kBlue : kMuted,
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  labels[category.id] ?? category.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 9,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w900
+                                        : FontWeight.w600,
+                                    color: isSelected ? kBlue : kMuted,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
