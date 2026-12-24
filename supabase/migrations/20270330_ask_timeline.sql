@@ -257,8 +257,11 @@ begin
            om.created_at    as created_at
       from public.order_messages om
       join public.orders o on o.id = om.order_id
-     where (v_customer is not null and o.user_id = v_customer)
-        or (v_phone is not null and btrim(o.customer_phone) = v_phone)
+     -- An order belongs to a customer by id, and the live orders table has no
+     -- phone column of its own: the number lives on the profile and on the
+     -- complaint. A customer we only know by phone therefore has complaints
+     -- but no order chat, which is the truth of that record.
+     where v_customer is not null and o.user_id = v_customer
     union all
     -- Complaints, which have no thread of their own.
     select c.id,
