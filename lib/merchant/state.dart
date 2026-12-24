@@ -1313,14 +1313,29 @@ class MerchantState extends ChangeNotifier {
   /// instead of ringing the customer twice. Returns an error message or null.
   Future<String?> nudgeSubstitution(String orderId, String lineId) async {
     final supabase = SupabaseService.instance;
-    if (!supabase.isReady) return 'التنبيه بيشتغل مع السيرفر بس';
+    if (!supabase.isReady) return 'مش قادر أبعت التنبيه دلوقتي، جرّب تاني';
     final result = await supabase.invoke('merchant/nudge-substitution', {
       'order_id': orderId,
       'line_id': lineId,
     });
     if (result?['ok'] == true) return null;
-    return result?['error']?.toString() ??
-        'مش قادرين نبعت التنبيه: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    // The merchant sees one plain sentence. The technical answer (a 404 because
+    // the function is not deployed, a 500, a dropped connection) goes to the
+    // log where we can read it, never onto his screen.
+    final raw = result?['error']?.toString() ?? '';
+    debugPrint('nudge-substitution failed: $raw | ${supabase.lastError}');
+    return _plainNudge(raw);
+  }
+
+  /// The nudge's own answers, in the merchant's words. Anything that is not one
+  /// of ours falls back to the one sentence that is always true.
+  static String _plainNudge(String raw) {
+    if (raw.contains('اتنبّه') || raw.contains('استنى')) {
+      return 'العميل اتنبّه على العرض ده خلاص — مش هينفع نبعت تاني';
+    }
+    if (raw.contains('بديل')) return 'العميل رد خلاص على البديل';
+    if (raw.contains('مش موجود')) return 'الطلب أو الصنف مش موجود دلوقتي';
+    return 'مش قادر أبعت التنبيه دلوقتي، جرّب تاني';
   }
 
   Future<String?> withdrawSubstitute(String lineId,
@@ -1373,9 +1388,16 @@ class MerchantState extends ChangeNotifier {
       if (options != null && options.length > 1) 'options': options,
     });
     if (result?['ok'] != true) {
-      return result?['error']?.toString() ??
-          _cleanError(
-              supabase.lastError, 'مقدرناش نبعت عرض التبديل — جرّب تاني');
+      final raw = result?['error']?.toString() ?? '';
+      // Our own refusals (an out-of-stock option, an already-confirmed order)
+      // are Arabic and actionable; anything else is a technical failure and
+      // stays in the log.
+      final cleaned = _cleanError(raw.isEmpty ? supabase.lastError : raw,
+          'مقدرناش نبعت عرض التبديل — جرّب تاني');
+      if (cleaned != raw) {
+        debugPrint('propose-substitute failed: $raw | ${supabase.lastError}');
+      }
+      return cleaned;
     }
     await refresh();
     return null;
