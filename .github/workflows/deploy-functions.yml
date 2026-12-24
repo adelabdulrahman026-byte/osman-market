@@ -18,6 +18,8 @@
 name: Deploy Supabase functions
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       functions:
