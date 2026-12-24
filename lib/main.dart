@@ -10,6 +10,7 @@ import 'merchant/merchant_main.dart';
 import 'pages/app_shell.dart';
 import 'pages/auth_page.dart';
 import 'pages/lock_screen.dart';
+import 'services/push_service.dart';
 import 'state/app_scope.dart';
 import 'services/storage_service.dart';
 import 'state/app_state.dart';
@@ -78,6 +79,7 @@ class _OsmanMarketAppState extends State<OsmanMarketApp> {
         builder: (context, _) {
           final lang = LanguageController.instance.lang;
           return MaterialApp(
+            navigatorKey: pushNavigatorKey,
             debugShowCheckedModeBanner: false,
             title: AppConfig.appName,
             theme: buildAppTheme(),

@@ -4,10 +4,11 @@ import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/format.dart';
+import '../pages/ringing_nudge_page.dart';
 import 'notification_service.dart';
 
 /// Push notifications via Firebase Cloud Messaging.
@@ -21,8 +22,35 @@ import 'notification_service.dart';
 ///
 /// Everything here is best-effort: push must never take the app down when
 /// Firebase is not reachable, and it is a no-op on web builds.
+/// The app's navigator, so a push can put a screen in front of whatever the
+/// customer is looking at. Set on the MaterialApp in main.dart.
+final GlobalKey<NavigatorState> pushNavigatorKey = GlobalKey<NavigatorState>();
+
 class PushService {
   PushService._();
+
+  /// A nudge about a pending substitute offer: the shop pressed its button, and
+  /// the customer gets the ringing screen rather than a banner. Returns true
+  /// when it took the call, so the ordinary routing leaves it alone.
+  static bool _ringingIfNudge(Map<String, dynamic> data) {
+    if ((data['nudge'] ?? '').toString() != '1') return false;
+    final orderId = (data['order_id'] ?? '').toString().trim();
+    if (orderId.isEmpty) return false;
+    final nav = pushNavigatorKey.currentState;
+    if (nav == null) return false;
+    nav.push(MaterialPageRoute<void>(
+      builder: (_) => RingingNudgePage(
+        orderId: orderId,
+        orderCode: (data['order_code'] ?? '').toString().trim().isEmpty
+            ? null
+            : data['order_code'].toString().trim(),
+        alternative: (data['alternative'] ?? '').toString().trim().isEmpty
+            ? null
+            : data['alternative'].toString().trim(),
+      ),
+    ));
+    return true;
+  }
 
   static bool _started = false;
   static bool _registering = false;
@@ -53,6 +81,9 @@ class PushService {
   /// one. Anything without an order is not openable and is dropped.
   static void deliver(Map<String, dynamic> data) {
     if ((data['order_id']?.toString().trim() ?? '').isEmpty) return;
+    // A nudge is answered on the ringing screen, not by opening the chat
+    // straight away: the customer should see what is being asked first.
+    if (_ringingIfNudge(data)) return;
     final handler = onOpen;
     if (handler != null) {
       handler(data);
@@ -163,6 +194,20 @@ class PushService {
       // channel the server named so the sound matches the server-side send.
       FirebaseMessaging.onMessage.listen((message) {
         onData?.call(message.data);
+        if ((message.data['nudge'] ?? '').toString() == '1') {
+          // The shop nudged the customer while the app was open: ring, and put
+          // the screen in front of whatever is on it.
+          final n = message.notification;
+          NotificationService.instance.showRinging(
+            id: message.sentTime?.millisecondsSinceEpoch.remainder(1 << 31) ??
+                DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
+            title: n?.title ?? 'عثمان ماركت بيسألك على طلبك',
+            body: n?.body ?? 'فيه بديل مستني ردك',
+            payload: jsonEncode(message.data),
+          );
+          _ringingIfNudge(message.data);
+          return;
+        }
         final n = message.notification;
         if (n == null) return;
         NotificationService.instance.showPush(
