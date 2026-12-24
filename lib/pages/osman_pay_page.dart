@@ -460,14 +460,9 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.only(bottom: 3),
-                  decoration: isZeroAmount(balance)
-                      ? const BoxDecoration(
-                          border: Border(
-                            bottom:
-                                BorderSide(color: kZeroAmountRed, width: 2),
-                          ),
-                        )
-                      : null,
+                  // No red zero line here: on the wallet card it drew as a rule
+                  // across the card instead of hugging the amount, so the owner
+                  // asked for it gone. Every other zero row keeps its stroke.
                   child: Text(
                     money(balance),
                     style: const TextStyle(
@@ -480,13 +475,14 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               ),
               const SizedBox(width: 8),
               // Zoomed inside the same 62 px slot: the artwork carries wide
-              // empty margins, so at its own scale it read as a speck.
+              // empty margins, so at its own scale it read as a speck, and the
+              // owner asked for it bigger still.
               SizedBox(
                 width: 62,
                 height: 62,
                 child: ClipRect(
                   child: Transform.scale(
-                    scale: 1.9,
+                    scale: 2.6,
                     child: const LottieArt(
                       'assets/lottie/pos_machine.json',
                       size: 62,
@@ -521,12 +517,15 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
+                    // White while the button is not usable, so the label
+                    // stays legible on the blue card; blue on the solid white
+                    // button once there are points to convert.
                     child: Text(
                       tr('wallet.convert'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w900,
-                        color: kBlue,
+                        color: points > 0 ? kBlue : Colors.white,
                       ),
                     ),
                   ),
