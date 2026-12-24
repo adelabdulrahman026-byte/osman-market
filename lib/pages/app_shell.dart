@@ -533,10 +533,14 @@ class _BottomArea extends StatelessWidget {
     // The owner's call on Dec 22: no floating cart bar over the screen. The
     // cart lives in the raised disc of the bar, with its count on the
     // shoulder, and the order total belongs inside the cart page itself.
+    // The owner's call on Dec 24: the offers bar belongs to the shop front,
+    // home and categories. On the account, payment, cart and orders screens it
+    // only sits over the content and gets in the way.
+    final onShopFront = state.tab == 0 || state.tab == 1;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _OfferBar(state: state),
+        if (onShopFront) _OfferBar(state: state),
         _NavBar(state: state),
       ],
     );
