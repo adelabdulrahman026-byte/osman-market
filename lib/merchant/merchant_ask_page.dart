@@ -265,6 +265,9 @@ class _AskThreadPageState extends State<_AskThreadPage> {
   bool _loading = true;
   bool _sending = false;
   String _replyError = '';
+  /// The conversation's state on this screen: the shop can open a closed one
+  /// and answer it, and the close stays a deliberate act.
+  late bool _open = widget.thread.isOpen;
 
   @override
   void initState() {
@@ -409,7 +412,8 @@ class _AskThreadPageState extends State<_AskThreadPage> {
         'p_thread': widget.thread.id,
         // A closed conversation opens in full: the shop keeps the whole record
         // even though the customer's side is cleared.
-        'p_full': !widget.thread.isOpen,
+        // The shop keeps the whole record, open or closed.
+        'p_full': true,
       },
     );
     if (!mounted) return;
@@ -425,6 +429,26 @@ class _AskThreadPageState extends State<_AskThreadPage> {
     setState(() => _sending = true);
     _reply.clear();
     await _post(body: body);
+  }
+
+  /// A closed conversation is read-only until the shop opens it again: the
+  /// close was deliberate, so undoing it is a deliberate press too.
+  Future<void> _reopen() async {
+    final done = await SupabaseService.instance.rpc(
+      'merchant_open_thread',
+      {'p_thread': widget.thread.id},
+    );
+    if (!mounted) return;
+    if (done == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(SupabaseService.instance.lastServerMessage ?? 'مقدرناش نفتحها.'),
+        ));
+      return;
+    }
+    setState(() => _open = true);
+    await _load();
   }
 
   Future<void> _close() async {
@@ -476,17 +500,19 @@ class _AskThreadPageState extends State<_AskThreadPage> {
         backgroundColor: kBlueDeep,
         foregroundColor: Colors.white,
         actions: [
-          if (widget.thread.isOpen)
-            TextButton(
-              onPressed: _close,
-              child: const Text('إغلاق المحادثة', style: TextStyle(color: Colors.white, fontSize: 12)),
+          TextButton(
+            onPressed: _open ? _close : _reopen,
+            child: Text(
+              _open ? 'إغلاق المحادثة' : 'فتح المحادثة',
+              style: const TextStyle(color: Colors.white, fontSize: 12),
             ),
+          ),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
-            if (!widget.thread.isOpen)
+            if (!_open)
               Container(
                 width: double.infinity,
                 color: kAmber.withValues(alpha: .12),
@@ -523,7 +549,7 @@ class _AskThreadPageState extends State<_AskThreadPage> {
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kRose),
                 ),
               ),
-            if (widget.thread.isOpen)
+            if (_open)
               Container(
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                 decoration: const BoxDecoration(

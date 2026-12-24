@@ -186,7 +186,28 @@ begin
     raise exception 'the file did not arrive';
   end if;
 
+  -- This conversation is the customer's. A driver account is not a customer
+  -- and must not open one.
   select p.role into v_role from public.profiles p where p.id = v_me;
+  if v_role is distinct from 'customer' then
+    raise exception 'only a customer writes here';
+  end if;
+
+  -- The file has to be the customer's own: the path is the folder the upload
+  -- went to, and nothing else is accepted. A path outside it would let one
+  -- account point at another account's photo or voice note.
+  if p_kind in ('voice', 'photo')
+     and left(btrim(p_media_path), length(v_me::text) + 1) <> v_me::text || '/' then
+    raise exception 'the file is not in this customer''s folder';
+  end if;
+
+  -- A voice note carries how long it is; text and a photo carry nothing.
+  if p_kind = 'voice' and coalesce(p_duration_ms, 0) <= 0 then
+    raise exception 'a voice note carries its length';
+  end if;
+  if p_kind <> 'voice' and p_duration_ms is not null then
+    raise exception 'only a voice note carries a length';
+  end if;
 
   insert into public.customer_threads (customer_id)
   values (v_me)
@@ -196,18 +217,17 @@ begin
   -- A customer writing again after the shop closed it opens a new stretch:
   -- the closed stamp is cleared, the old messages stay hidden behind
   -- `visible_from`, and the shop sees an open conversation waiting for it.
-  if v_role is null or v_role not in ('merchant', 'staff', 'admin') then
-    update public.customer_threads t
-       set closed_at = null,
-           closed_by = null
-     where t.id = v_thread_id;
-  end if;
+  update public.customer_threads t
+     set closed_at = null,
+         closed_by = null
+   where t.id = v_thread_id;
 
   insert into public.customer_thread_messages
     (thread_id, customer_id, sender_id, sender_role, kind, body, media_path, duration_ms)
   values
-    (v_thread_id, v_me, v_me, case when v_role in ('merchant', 'staff', 'admin') then v_role else 'customer' end,
-     p_kind, coalesce(btrim(p_body), ''), nullif(btrim(p_media_path), ''), p_duration_ms)
+    (v_thread_id, v_me, v_me, 'customer',
+     p_kind, coalesce(btrim(p_body), ''), nullif(btrim(p_media_path), ''),
+     case when p_kind = 'voice' then p_duration_ms end)
   returning id into v_id;
 
   return v_id;
