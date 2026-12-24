@@ -21,6 +21,7 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -77,7 +78,7 @@ func main() {
 	flag.Parse()
 
 	if *showLaunch {
-		printLaunch("http://127.0.0.1:47821/")
+		printScreen("http://127.0.0.1:47821/")
 		return
 	}
 
@@ -92,13 +93,29 @@ func main() {
 		client:   &http.Client{Timeout: upstreamTimeout},
 	}
 
-	// One instance, one window: a second copy — the shortcut pressed twice, or
-	// the autostart entry running while the screen is already up — must not
-	// start a second browser. This has to be asked before binding, because the
-	// second copy would otherwise simply take the next free port.
-	if ours := runningPort(); ours != 0 {
-		log.Printf("already running on port %d — not opening a second window", ours)
-		return
+	// One instance, one window — but only while that instance really has a
+	// window. This is asked before binding, because a second copy would
+	// otherwise simply take the next free port and open a second screen.
+	if ours, live := existingInstance(); ours != 0 {
+		if live {
+			log.Printf("already running on port %d with its window up — not opening a second", ours)
+			return
+		}
+		// A copy is holding the port without a window on it: a screen that was
+		// closed while its program stayed alive. Deferring to it would leave the
+		// shop with nothing on screen, so this copy takes over: the old one is
+		// asked to stop, and if it will not, its window is opened for it.
+		if askToStop(ours) && waitFree(ours, 4*time.Second) {
+			log.Printf("took over from a copy on port %d that had no window", ours)
+		} else {
+			// The window is put up by something that outlives this copy — a
+			// browser — so that the screen stays on the wall after this copy
+			// exits. This is the only place a browser is used when the program
+			// has a window of its own.
+			log.Printf("port %d is held by a copy that will not stop — opening its window", ours)
+			openExternalWindow(fmt.Sprintf("http://127.0.0.1:%d/", ours))
+			return
+		}
 	}
 
 	ln, port, err := listen()
@@ -117,18 +134,21 @@ func main() {
 	if runtime.GOOS == "windows" && !*noInstall {
 		a.installOnce()
 	}
-	if !*noBrowser {
-		go func() {
-			time.Sleep(200 * time.Millisecond)
-			openWindow(a.local + "/")
-		}()
-	}
-
 	srv := &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatal(err)
+		}
+	}()
 	log.Printf("%s on %s — database %s — prices kept in %s", appName, a.local, a.upstream, a.cacheDir)
-	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		log.Fatal(err)
+
+	if *noBrowser {
+		select {}
 	}
+	// The screen is our own window where the platform can host one; the call
+	// blocks for as long as it is up.
+	time.Sleep(150 * time.Millisecond)
+	showScreen(a.local + "/")
 }
 
 // ── the screen ─────────────────────────────────────────────────────────────
@@ -145,7 +165,12 @@ opacity:.5;transition:opacity .15s ease,background .15s ease;z-index:2147483647;
 -webkit-tap-highlight-color:transparent}
 #osman-close:hover,#osman-close:focus{opacity:.85;background:rgba(15,42,80,.10);outline:none}
 </style><button id="osman-close" type="button" title="إغلاق" aria-label="إغلاق"
-onclick="this.disabled=true;this.style.opacity='0.2';fetch('/close',{method:'POST'}).catch(function(){})">&#215;</button>`
+onclick="this.disabled=true;this.style.opacity='0.2';fetch('/close',{method:'POST'}).catch(function(){})">&#215;</button><script>
+/* tells the program a screen is really on the wall, so a second copy can tell
+   a live instance from one that only holds the port */
+(function(){function beat(){fetch('/alive',{method:'POST'}).catch(function(){})}
+beat();setInterval(beat,20000);})();
+</script>`
 
 func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
@@ -157,6 +182,26 @@ func (a *app) routes() http.Handler {
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		_, _ = w.Write(logoPNG)
+	})
+	mux.HandleFunc("/alive", func(w http.ResponseWriter, r *http.Request) {
+		noteAlive()
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/state", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprintf(w, `{"app":%q,"pid":%d,"window":%t}`, appName, os.Getpid(), windowUp())
+	})
+	mux.HandleFunc("/stop", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, "stopping")
+		go func() {
+			time.Sleep(120 * time.Millisecond)
+			closeScreen()
+		}()
 	})
 	mux.HandleFunc("/close", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -376,6 +421,63 @@ func listen() (net.Listener, int, error) {
 	return nil, 0, lastErr
 }
 
+// existingInstance finds a copy already on this machine, and whether it has a
+// screen on the wall. A copy too old to answer /state is reported as not live,
+// which is what the shop's machine had: a program holding the port with
+// nothing on screen.
+func existingInstance() (int, bool) {
+	client := &http.Client{Timeout: 700 * time.Millisecond}
+	for i := 0; i < portTries; i++ {
+		port := firstPort + i
+		resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/healthz", port))
+		if err != nil {
+			continue
+		}
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64))
+		resp.Body.Close()
+		if strings.TrimSpace(string(body)) != appName {
+			continue
+		}
+		resp, err = client.Get(fmt.Sprintf("http://127.0.0.1:%d/state", port))
+		if err != nil {
+			return port, false
+		}
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
+		resp.Body.Close()
+		var st struct {
+			Window bool `json:"window"`
+		}
+		if json.Unmarshal(raw, &st) != nil {
+			return port, false
+		}
+		return port, st.Window
+	}
+	return 0, false
+}
+
+func askToStop(port int) bool {
+	client := &http.Client{Timeout: 2 * time.Second}
+	resp, err := client.Post(fmt.Sprintf("http://127.0.0.1:%d/stop", port), "text/plain", nil)
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.StatusCode == http.StatusOK
+}
+
+func waitFree(port int, within time.Duration) bool {
+	deadline := time.Now().Add(within)
+	for time.Now().Before(deadline) {
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err == nil {
+			_ = ln.Close()
+			return true
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	return false
+}
+
 func runningPort() int {
 	client := &http.Client{Timeout: 700 * time.Millisecond}
 	for i := 0; i < portTries; i++ {
@@ -397,15 +499,46 @@ func runningPort() int {
 // for it to close. The supervisor reads the flag, so closing never fights the
 // reopening.
 var win = struct {
-	mu      sync.Mutex
-	cmd     *exec.Cmd
-	closing bool
+	mu       sync.Mutex
+	cmd      *exec.Cmd
+	closing  bool
+	aliveAt  time.Time
+	launched time.Time
 }{}
+
+// stopScreen is set by the platform layer when the screen is the program's own
+// window rather than a browser's: it closes that window.
+var stopScreen func()
 
 func setWindow(cmd *exec.Cmd) {
 	win.mu.Lock()
 	win.cmd = cmd
+	win.launched = time.Now()
 	win.mu.Unlock()
+}
+
+func noteAlive() {
+	win.mu.Lock()
+	win.aliveAt = time.Now()
+	win.mu.Unlock()
+}
+
+// windowUp is whether a screen is on the wall right now. It is the page that
+// answers, not the browser process: a browser that hands the page to an
+// instance already running exits at once while the window opens perfectly
+// well, so a process is no evidence either way. The first two minutes after a
+// launch count as up, so a second copy started while the page is still loading
+// does not fight the one that is opening it.
+func windowUp() bool {
+	win.mu.Lock()
+	defer win.mu.Unlock()
+	if win.closing {
+		return false
+	}
+	if time.Since(win.aliveAt) < 60*time.Second {
+		return true
+	}
+	return !win.launched.IsZero() && time.Since(win.launched) < 2*time.Minute
 }
 
 func isClosing() bool {
@@ -420,7 +553,13 @@ func closeScreen() {
 	win.mu.Lock()
 	win.closing = true
 	cmd := win.cmd
+	stop := stopScreen
 	win.mu.Unlock()
+
+	if stop != nil {
+		stop()
+		time.Sleep(250 * time.Millisecond)
+	}
 
 	if cmd != nil && cmd.Process != nil {
 		if runtime.GOOS == "windows" {
@@ -433,105 +572,6 @@ func closeScreen() {
 	}
 	log.Printf("closed by the shop")
 	os.Exit(0)
-}
-
-// pickBrowser is the one browser this program uses, chosen once and not
-// reconsidered. Edge if it is installed, Chrome only when it is not.
-//
-// It deliberately does not watch the process to see whether a window appeared.
-// A browser that hands the page to an instance already running in the
-// background exits immediately while the window opens perfectly well, and
-// reading that exit as "did not open" walked the old code from Edge to Chrome
-// to the default handler on the shop's machine — three launches for one screen.
-func pickBrowser() string {
-	for _, group := range [][]string{edgeCandidates(), chromeCandidates()} {
-		for _, exe := range group {
-			if _, err := os.Stat(exe); err == nil {
-				return exe
-			}
-		}
-	}
-	return ""
-}
-
-func kioskArgs(target string) []string {
-	return []string{"--kiosk", target, "--no-first-run", "--no-default-browser-check"}
-}
-
-// printLaunch writes the one thing this machine would do, so it can be read
-// without a Windows box.
-func printLaunch(target string) {
-	exe := pickBrowser()
-	if exe == "" {
-		fmt.Printf("no Edge and no Chrome found — rundll32 url.dll,FileProtocolHandler %s\n", target)
-		return
-	}
-	fmt.Printf("%s %s\n", exe, strings.Join(kioskArgs(target), " "))
-}
-
-// openWindow starts exactly one browser, once.
-func openWindow(target string) {
-	if runtime.GOOS != "windows" {
-		log.Printf("no window on %s — the screen is at %s", runtime.GOOS, target)
-		return
-	}
-	exe := pickBrowser()
-	if exe == "" {
-		log.Printf("no Edge and no Chrome — opening the link with the machine's own browser")
-		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", target).Start()
-		return
-	}
-	cmd := exec.Command(exe, kioskArgs(target)...)
-	if err := cmd.Start(); err != nil {
-		log.Printf("%s did not start: %v", exe, err)
-		return
-	}
-	setWindow(cmd)
-	log.Printf("window: %s, kiosk", exe)
-	supervise(exe, target, cmd)
-}
-
-// supervise keeps the screen up while the program runs. A clean exit is the
-// shop closing the window — the corner button or Alt+F4 — and that is
-// respected: the program stops with it. A window that falls over comes back.
-func supervise(exe, target string, cmd *exec.Cmd) {
-	for i := 0; i < 5; i++ {
-		err := cmd.Wait()
-		if err == nil || isClosing() {
-			return
-		}
-		log.Printf("the window closed badly (%v), opening it again", err)
-		time.Sleep(3 * time.Second)
-		if isClosing() {
-			return
-		}
-		next := exec.Command(exe, kioskArgs(target)...)
-		if err := next.Start(); err != nil {
-			return
-		}
-		setWindow(next)
-		cmd = next
-	}
-}
-
-func edgeCandidates() []string {
-	return underBrowsers(`Microsoft\Edge\Application\msedge.exe`)
-}
-
-func chromeCandidates() []string {
-	return underBrowsers(`Google\Chrome\Application\chrome.exe`)
-}
-
-// underBrowsers looks in both the machine-wide install folders and the
-// per-user one, because Edge can be installed either way.
-func underBrowsers(rel string) []string {
-	var out []string
-	for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
-		if dir := os.Getenv(env); dir != "" {
-			out = append(out, filepath.Join(dir, rel))
-		}
-	}
-	return out
 }
 
 // ── starting with Windows, and the shortcut on the desktop ─────────────────

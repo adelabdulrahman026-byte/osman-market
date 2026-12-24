@@ -30,9 +30,12 @@ byte, and the program serves it from `127.0.0.1`:
 - First run: writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` so it
   starts with Windows (no administrator needed), and puts
   «عثمان ماركت — شاشة الأسعار» on the desktop with the program's icon.
-- Opens the page in kiosk mode, which is the mode that truly fills the screen:
-  no title bar, no toolbar, no address bar. A second copy started by hand finds
-  the first and just brings the screen up.
+- Opens the page in the program's **own window**, rendered by WebView2 inside
+  this process: no browser behind it, no title bar, no address bar, and
+  nothing to click away. The window is made borderless and stretched over the
+  whole screen at start.
+- If the machine has no WebView2 runtime, the program falls back to a browser
+  in kiosk mode instead of showing nothing.
 - The program's icon, version info and the desktop shortcut's icon are the
   shop's transparent logo (`page/logo.png`, from `assets/othman_logo.png`).
 
@@ -48,28 +51,40 @@ Either one ends the program; it does not reopen by itself, and it comes back
 at the next Windows login. If the window falls over on its own instead — a
 browser crash, a killed process — the program opens it again.
 
-## Which browser it opens, and how many times
+## The window
 
-Exactly one browser, chosen once, kiosk mode, and no second guess:
+The page is hosted by **WebView2**, inside this process. That is why the screen
+needs no browser: WebView2 is the rendering engine that ships with Windows
+alongside Edge, and the program drives it directly through its COM interfaces.
 
-1. **Edge**, if `msedge.exe` is installed — `--kiosk <url> --no-first-run
-   --no-default-browser-check`. Nothing else is tried after it.
-2. **Chrome**, only if Edge is not installed at all, with the same flags.
-3. **The machine's own browser** (`rundll32 url.dll,FileProtocolHandler`), only
-   if neither is installed. Not fullscreen; there is nothing else left.
+- **The runtime.** WebView2 Evergreen is present on Windows 11 and on Windows 10
+  machines that have Edge. `webviewloader` carries `WebView2Loader.dll` inside
+  the .exe and unpacks it at run time, so there is nothing to place beside the
+  program.
+- **Fullscreen.** The window is created, then its style is changed to a borderless
+  popup and it is positioned over the whole screen (`SetWindowLongPtrW` +
+  `SetWindowPos`). No title bar, no border.
+- **No runtime on the machine.** `NewWithOptions` returns nil and the program
+  falls back to a browser in kiosk mode — Edge first, Chrome only if Edge is
+  absent, the machine's own browser last. `--print-launch` prints both paths.
+- **One instance, one window.** A second launch asks the first whether a screen
+  is really on the wall, and answers differently for a live copy and for one
+  that only holds the port (see below).
 
-`OsmanScan.exe --print-launch` prints the one command this machine would run.
+## Telling a live screen from a dead program
 
-The program does not watch the browser process to decide whether a window
-appeared. A browser that hands the page to an instance already running in the
-background exits immediately while the window opens perfectly well, and an
-earlier version read that exit as a failure and walked on to the next browser —
-so the shop's machine got Edge, then Chrome, then the default handler for one
-screen.
+A browser that hands the page to an instance already running exits at once
+while the window opens perfectly well, so a process is no evidence either way.
+The page itself is: the program injects a heartbeat into the page it serves
+(`POST /alive` every 20 s), and `GET /state` reports `window: true` while those
+beats are recent.
 
-**One instance, one window.** A second launch — the shortcut pressed twice, or
-the autostart entry running while the screen is already up — finds the first
-copy on its port, says so in the log, and stops without opening anything.
+- **Live copy** (window up): a second launch exits without opening anything.
+- **Stale copy** (port held, no window — a screen closed while its program
+  stayed alive): the second launch asks it to stop (`POST /stop`), waits for the
+  port, and takes over.
+- **A copy too old to answer `/state`**: the second launch puts a window up for
+  it with a browser, which outlives the second copy, and exits.
 
 ## Build
 
@@ -82,6 +97,8 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
 ```
 
 `-H=windowsgui` is what keeps a console window from opening behind the screen.
+The window layer lives in `window_windows.go`; `window_other.go` is the stub
+that lets the server, the proxy and the cache be built and tested off Windows.
 
 ## Checks that can be run without Windows
 
