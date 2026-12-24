@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/core/l10n.dart';
 import 'package:osman_market/core/theme.dart';
 import 'package:osman_market/merchant/merchant_customer_page.dart';
+import 'package:osman_market/merchant/merchant_inbox_page.dart';
 
 
 /// One customer's conversation, with bundled rows: the general chat, an order
@@ -87,5 +88,45 @@ void main() {
     expect(find.textContaining('الطلب وصل ناقص'), findsOneWidget);
     expect(find.text('رد على العميل…'), findsOneWidget);
 
+  });
+
+  testWidgets('the inbox row shows one customer and a message preview',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(isMerchant: true),
+      home: const Directionality(
+        textDirection: TextDirection.rtl,
+        child: MerchantInboxPage(
+          debugRows: [
+            {
+              'customer_key': 'c:c903c4bd',
+              'customer_name': 'abo',
+              'last_body': 'الطلب وصل ناقص',
+              'last_kind': 'text',
+              'last_role': 'customer',
+              'orders_count': 3,
+              'complaint_count': 2,
+              'unread_count': 2,
+            },
+            {
+              'customer_key': 'c:1111',
+              'customer_name': 'عميل',
+              'last_body': '',
+              'last_kind': 'voice',
+              'last_role': 'customer',
+              'orders_count': 0,
+              'complaint_count': 1,
+              'unread_count': 0,
+            },
+          ],
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // One row for abo, and the line under his name says it is a message.
+    expect(find.text('abo'), findsOneWidget);
+    expect(find.textContaining('رسالة · الطلب وصل ناقص'), findsOneWidget);
+    expect(find.textContaining('رسالة · فويس نوت'), findsOneWidget);
   });
 }

@@ -21,7 +21,10 @@ import 'merchant_customer_page.dart';
 /// The list comes from `merchant_inbox` in one call, so opening the screen is
 /// one request rather than one per customer.
 class MerchantInboxPage extends StatefulWidget {
-  const MerchantInboxPage({super.key});
+  const MerchantInboxPage({super.key, this.debugRows});
+
+  /// Test seam: draw the list without a server.
+  final List<Map<String, dynamic>>? debugRows;
 
   @override
   State<MerchantInboxPage> createState() => _MerchantInboxPageState();
@@ -37,7 +40,14 @@ class _MerchantInboxPageState extends State<MerchantInboxPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.debugRows != null) {
+      _threads = [
+        for (final row in widget.debugRows!) InboxThread.fromCustomerRow(row),
+      ];
+      _loading = false;
+    } else {
+      _load();
+    }
   }
 
   @override
