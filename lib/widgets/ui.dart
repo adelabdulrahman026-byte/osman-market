@@ -1758,7 +1758,7 @@ class PenStrokePainter extends CustomPainter {
     final h = size.height;
     if (w <= 4) return;
     final stroke = Paint()
-      ..color = kZeroAmountRed.withValues(alpha: .9)
+      ..color = kZeroAmountRed.withValues(alpha: .78)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.2
       ..strokeCap = StrokeCap.round
@@ -1815,56 +1815,63 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final row = Row(
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 15, color: kMuted),
-          const SizedBox(width: 6),
-        ],
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: bold ? 13 : 12,
-              color: bold ? kInk : kMuted,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+    // A zero row gets a short pen stroke over the label and another over the
+    // amount, each as long as its own words - nothing across the empty middle
+    // between them. The stroke is painted over the text's own box, so its
+    // thickness never moves anything.
+    Widget struck(Widget text, AlignmentGeometry alignment) => zeroLine
+        ? Align(
+            alignment: alignment,
+            child: Stack(
+              children: [
+                text,
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: CustomPaint(painter: const PenStrokePainter()),
+                  ),
+                ),
+              ],
+            ),
+          )
+        : text;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 15, color: kMuted),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: struck(
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: bold ? 13 : 12,
+                  color: bold ? kInk : kMuted,
+                  fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+                ),
+              ),
+              AlignmentDirectional.centerStart,
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.left,
-            style: TextStyle(
-              fontSize: bold ? 15 : 12,
-              color: valueColor,
-              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
-            ).merge(valueStyle),
+          const SizedBox(width: 8),
+          Flexible(
+            child: struck(
+              Text(
+                value,
+                textAlign: TextAlign.left,
+                style: TextStyle(
+                  fontSize: bold ? 15 : 12,
+                  color: valueColor,
+                  fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+                ).merge(valueStyle),
+              ),
+              AlignmentDirectional.centerEnd,
+            ),
           ),
-        ),
-      ],
-    );
-    if (!zeroLine) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5),
-        child: row,
-      );
-    }
-    // The line is painted, not laid out: it hangs in the row's bottom padding
-    // so its thickness can never push the label or the amount up.
-    return Stack(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: row,
-        ),
-        Positioned.fill(
-          child: IgnorePointer(
-            child: CustomPaint(painter: const PenStrokePainter()),
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

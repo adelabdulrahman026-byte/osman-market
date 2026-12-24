@@ -25,12 +25,13 @@ void main() {
         ]),
       ),
     ));
-    // One painted pen stroke for the zero row, none for the row that has an
-    // amount. It hangs over the row, so it cannot move the text.
+    // Two short strokes on the zero row - one over the label, one over the
+    // amount - and none on the row that has an amount. They hang over the
+    // text's own box, so they cannot move it.
     final strokes = tester
         .widgetList<CustomPaint>(find.byType(CustomPaint))
         .where((c) => c.painter is PenStrokePainter);
-    expect(strokes.length, 1);
+    expect(strokes.length, 2);
     // The text keeps its own colour: only the line under the row changes.
     final label = tester.widget<Text>(find.text('ضريبة القيمة المضافة'));
     expect(label.style?.color, kMuted);
