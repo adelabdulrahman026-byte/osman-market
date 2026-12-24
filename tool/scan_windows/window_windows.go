@@ -50,7 +50,9 @@ func ownWindow(target string) webview2.WebView {
 		log.Printf("no WebView2 runtime on this machine — falling back to a browser in kiosk mode")
 		return nil
 	}
-	fullscreen(w.Window())
+	hwnd := uintptr(w.Window())
+	fullscreen(hwnd)
+	go watchScreen(hwnd)
 	w.Navigate(target)
 	stopScreen = func() {
 		w.Dispatch(func() { w.Destroy() })
@@ -58,28 +60,105 @@ func ownWindow(target string) webview2.WebView {
 	return w
 }
 
-// fullscreen takes the title bar and the border off the window and covers the
-// screen with it.
-func fullscreen(handle unsafe.Pointer) {
-	user32 := windows.NewLazySystemDLL("user32.dll")
-	setWindowLong := user32.NewProc("SetWindowLongPtrW")
-	setWindowPos := user32.NewProc("SetWindowPos")
-	getSystemMetrics := user32.NewProc("GetSystemMetrics")
+// fullscreen gives the window no frame at all and covers the whole screen.
+//
+// It does not trust how the window was created: it takes the handle the
+// WebView2 host returns, clears the caption, the thick frame and the minimize
+// and maximize boxes from its style, then sizes it to the full rectangle of
+// the monitor it is on — the monitor's rect, not its work area, so the taskbar
+// is covered as well.
+//
+// The window is deliberately not made topmost: a topmost window sits over
+// everything else on the machine, including anything that has to come up in
+// front of it.
+func fullscreen(hwnd uintptr) {
+	style, _, _ := procGetWindowLongPtr.Call(hwnd, gwlStyle)
+	_, _, _ = procSetWindowLongPtr.Call(hwnd, gwlStyle, frameStyle(style))
 
-	width, _, _ := getSystemMetrics.Call(0)  // SM_CXSCREEN
-	height, _, _ := getSystemMetrics.Call(1) // SM_CYSCREEN
-
-	const (
-		gwlStyle        = ^uintptr(15) // GWL_STYLE, -16
-		wsPopup         = 0x80000000
-		wsVisible       = 0x10000000
-		swpFrameChanged = 0x0020
-		swpShowWindow   = 0x0040
-	)
-	hwnd := uintptr(handle)
-	_, _, _ = setWindowLong.Call(hwnd, gwlStyle, wsPopup|wsVisible)
-	_, _, _ = setWindowPos.Call(hwnd, 0, 0, 0, width, height, swpFrameChanged|swpShowWindow)
+	monitor, _, _ := procMonitorFromWindow.Call(hwnd, monitorDefaultToNearest)
+	var info monitorInfo
+	info.cbSize = uint32(unsafe.Sizeof(info))
+	if ok, _, _ := procGetMonitorInfoW.Call(monitor, uintptr(unsafe.Pointer(&info))); ok == 0 {
+		return
+	}
+	x, y, width, height := screenBounds(screenRect{
+		left:   info.rcMonitor.left,
+		top:    info.rcMonitor.top,
+		right:  info.rcMonitor.right,
+		bottom: info.rcMonitor.bottom,
+	})
+	_, _, _ = procSetWindowPos.Call(hwnd, hwndTop, x, y, width, height, swpFrameChanged|swpShowWindow)
 }
+
+// watchScreen re-fits the window when the monitor it is on changes shape: a
+// different resolution, a screen plugged in, a laptop lid closed. The library
+// owns the window procedure, so instead of subclassing it the program compares
+// the monitor rectangle a few times a minute and refits when it moves.
+func watchScreen(hwnd uintptr) {
+	last := currentMonitorRect(hwnd)
+	for {
+		time.Sleep(2 * time.Second)
+		now, ok := monitorRect(hwnd)
+		if !ok {
+			return // the window is gone
+		}
+		if now != last {
+			log.Printf("the screen changed — fitting the window to it again")
+			fullscreen(hwnd)
+			last = now
+		}
+	}
+}
+
+func currentMonitorRect(hwnd uintptr) screenRect {
+	r, _ := monitorRect(hwnd)
+	return r
+}
+
+func monitorRect(hwnd uintptr) (screenRect, bool) {
+	monitor, _, _ := procMonitorFromWindow.Call(hwnd, monitorDefaultToNearest)
+	if monitor == 0 {
+		return screenRect{}, false
+	}
+	var info monitorInfo
+	info.cbSize = uint32(unsafe.Sizeof(info))
+	if ok, _, _ := procGetMonitorInfoW.Call(monitor, uintptr(unsafe.Pointer(&info))); ok == 0 {
+		return screenRect{}, false
+	}
+	return screenRect{
+		left:   info.rcMonitor.left,
+		top:    info.rcMonitor.top,
+		right:  info.rcMonitor.right,
+		bottom: info.rcMonitor.bottom,
+	}, true
+}
+
+// The Win32 pieces, named once.
+var (
+	user32                = windows.NewLazySystemDLL("user32.dll")
+	procGetWindowLongPtr  = user32.NewProc("GetWindowLongPtrW")
+	procSetWindowLongPtr  = user32.NewProc("SetWindowLongPtrW")
+	procSetWindowPos      = user32.NewProc("SetWindowPos")
+	procMonitorFromWindow = user32.NewProc("MonitorFromWindow")
+	procGetMonitorInfoW   = user32.NewProc("GetMonitorInfoW")
+)
+
+type winRect struct{ left, top, right, bottom int32 }
+
+type monitorInfo struct {
+	cbSize    uint32
+	rcMonitor winRect
+	rcWork    winRect
+	dwFlags   uint32
+}
+
+const (
+	gwlStyle                = ^uintptr(15) // GWL_STYLE, -16
+	monitorDefaultToNearest = 2
+	swpFrameChanged         = 0x0020
+	swpShowWindow           = 0x0040
+	hwndTop                 = 0
+)
 
 func webviewDataPath() string {
 	base := os.Getenv("LOCALAPPDATA")

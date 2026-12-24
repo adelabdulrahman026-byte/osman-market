@@ -61,9 +61,19 @@ alongside Edge, and the program drives it directly through its COM interfaces.
   machines that have Edge. `webviewloader` carries `WebView2Loader.dll` inside
   the .exe and unpacks it at run time, so there is nothing to place beside the
   program.
-- **Fullscreen.** The window is created, then its style is changed to a borderless
-  popup and it is positioned over the whole screen (`SetWindowLongPtrW` +
-  `SetWindowPos`). No title bar, no border.
+- **Fullscreen.** Not left to how the window was created. The handle the host
+  returns is taken and its style is cleared of `WS_CAPTION`, `WS_THICKFRAME`,
+  `WS_MINIMIZEBOX` and `WS_MAXIMIZEBOX` (`SetWindowLongPtrW`, `GWL_STYLE`), then
+  the window is sized to the **full rectangle of its own monitor** — not the
+  work area, so the taskbar is covered — with `SetWindowPos(HWND_TOP, …,
+  SWP_FRAMECHANGED)`. It is not made topmost: a topmost window sits over
+  anything that has to come up in front of it.
+- **A changed screen.** Every two seconds the program compares the monitor
+  rectangle it is on and refits when it moves, so a different resolution, a
+  second monitor or a closed laptop lid does not leave the screen half sized.
+  The library owns the window procedure, so this is a comparison rather than a
+  `WM_DISPLAYCHANGE` hook — same effect, no subclassing of someone else's
+  window.
 - **No runtime on the machine.** `NewWithOptions` returns nil and the program
   falls back to a browser in kiosk mode — Edge first, Chrome only if Edge is
   absent, the machine's own browser last. `--print-launch` prints both paths.
