@@ -39,12 +39,22 @@ byte, and the program serves it from `127.0.0.1`:
 - The program's icon, version info and the desktop shortcut's icon are the
   shop's transparent logo (`page/logo.png`, from `assets/othman_logo.png`).
 
+## The clock
+
+The page shows a 24-hour clock. The program serves it as a 12-hour clock with
+Arabic ص and م — the page still writes the 24-hour time once a second, and a
+`MutationObserver` repaints the same element the moment it does, so the two
+forms never appear together. Seconds and the date line are the page's own,
+untouched. This is injected, like the × button: the page file is not edited.
+
 ## Getting out of the screen
 
 Two ways, both deliberate:
 
-- **The small × in the bottom-left corner.** It is drawn by the program, not
-  the page, and it closes the window and the program together.
+- **The × in the bottom-left corner.** A white circle with a dark ×, 46 px,
+  drawn by the program rather than the page, and it closes the window and the
+  program together. It sits clear of the clock, the logo, the price and the
+  barcode box.
 - **Alt+F4**, which is what any Windows window answers to.
 
 Either one ends the program; it does not reopen by itself, and it comes back

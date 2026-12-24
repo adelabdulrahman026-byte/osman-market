@@ -157,19 +157,44 @@ func main() {
 // and the icon line. It is drawn by the program, so the page he approved keeps
 // its design.
 const closeButton = `<style>
-#osman-close{position:fixed;left:10px;bottom:10px;width:34px;height:34px;padding:0;
-border-radius:50%;border:1px solid rgba(15,42,80,.14);background:rgba(255,255,255,.55);
-color:#0f2a50;font:400 20px/1 system-ui,-apple-system,Segoe UI,sans-serif;
+#osman-close{position:fixed;left:14px;bottom:14px;width:46px;height:46px;padding:0;
+border-radius:50%;border:1px solid rgba(15,42,80,.30);background:#fff;color:#0f2a50;
+font:400 26px/1 system-ui,-apple-system,Segoe UI,sans-serif;
 display:flex;align-items:center;justify-content:center;cursor:pointer;
-opacity:.5;transition:opacity .15s ease,background .15s ease;z-index:2147483647;
--webkit-tap-highlight-color:transparent}
-#osman-close:hover,#osman-close:focus{opacity:.85;background:rgba(15,42,80,.10);outline:none}
+box-shadow:0 2px 10px rgba(15,42,80,.20);opacity:.92;
+transition:opacity .15s ease,transform .15s ease,background .15s ease;
+z-index:2147483647;-webkit-tap-highlight-color:transparent}
+#osman-close:hover,#osman-close:focus{opacity:1;background:#f4f6fa;outline:none;transform:scale(1.04)}
+#osman-close:active{transform:scale(.97)}
 </style><button id="osman-close" type="button" title="إغلاق" aria-label="إغلاق"
-onclick="this.disabled=true;this.style.opacity='0.2';fetch('/close',{method:'POST'}).catch(function(){})">&#215;</button><script>
+onclick="this.disabled=true;this.style.opacity='0.4';fetch('/close',{method:'POST'}).catch(function(){})">&#215;</button><script>
 /* tells the program a screen is really on the wall, so a second copy can tell
    a live instance from one that only holds the port */
 (function(){function beat(){fetch('/alive',{method:'POST'}).catch(function(){})}
 beat();setInterval(beat,20000);})();
+</script><script>
+/* the clock in twelve hours, with ص and م, without touching the page: the page
+   writes the 24-hour time once a second, and this repaints the same element as
+   soon as it does, so the two never show at once. Seconds and the date line
+   stay exactly as the page has them. */
+(function(){
+  var el = document.getElementById('clock');
+  if (!el) return;
+  function two(n){ return (n < 10 ? '0' : '') + n; }
+  function paint(){
+    var d = new Date(), h = d.getHours();
+    var h12 = h % 12; if (h12 === 0) h12 = 12;
+    el.innerHTML = h12 + '<span class="sep">:</span>' + two(d.getMinutes()) +
+      '<span class="sep">:</span>' + two(d.getSeconds()) +
+      '<span style="font-size:.42em;font-weight:800">' +
+      (h < 12 ? '&nbsp;\u0635' : '&nbsp;\u0645') + '</span>';
+  }
+  var obs = new MutationObserver(function(){
+    obs.disconnect(); paint(); watch();
+  });
+  function watch(){ obs.observe(el, {childList:true, subtree:true, characterData:true}); }
+  paint(); watch();
+})();
 </script>`
 
 func (a *app) routes() http.Handler {
