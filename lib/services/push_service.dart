@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/format.dart';
@@ -25,6 +26,17 @@ class PushService {
 
   static bool _started = false;
   static bool _registering = false;
+  static bool _ensuring = false;
+
+  /// Who this device is registered for right now, and when it last landed.
+  /// Kept so a resume can tell "already done" from "never happened", instead of
+  /// writing the same row every time the app comes back to the screen.
+  static _ResumeWatcher? _resumeWatcher;
+  static String? _registeredFor;
+  static DateTime? _registeredAt;
+
+  /// How many times a registration is tried before it is reported as given up.
+  static const int _maxAttempts = 4;
   static StreamSubscription<AuthState>? _authSub;
 
   /// Registered by the app once it has a BuildContext, with the data block of
@@ -72,6 +84,18 @@ class PushService {
   /// "just broken" with no signal anywhere.
   static String? lastError;
 
+  /// Notifications turned off for this app in the phone's own settings. A
+  /// token that is perfectly registered still delivers nothing in that state.
+  static bool permissionDenied = false;
+
+  /// What to show a person who is not receiving alerts: a registration that
+  /// failed, or the phone's own permission being off.
+  static String? get problem =>
+      lastError ??
+      (permissionDenied
+          ? 'الإشعارات مرفوضة من إعدادات الموبايل — فعّلها من إعدادات الجهاز'
+          : null);
+
   /// Which step the last token write ended on: upsert, insert_fallback,
   /// already_stored, insert_failed, upload_failed. Diagnostic only.
   static String? lastStage;
@@ -118,7 +142,12 @@ class PushService {
       // through the same door as a tray tap.
       NotificationService.onOpen = deliver;
       final messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission();
+      // A phone that has notifications turned off receives nothing however
+      // well the token is registered, and nothing on the screen used to say so.
+      final settings = await messaging.requestPermission();
+      permissionDenied =
+          settings.authorizationStatus == AuthorizationStatus.denied;
+      if (permissionDenied) await _diagnose('permission_denied');
       await messaging.setAutoInitEnabled(true);
       // The token that exists at boot belongs to whoever is signed in, even
       // while the saved session is still restoring. _upload keeps it until the
@@ -153,6 +182,7 @@ class PushService {
       // start the saved session is still restoring, so resolving the phone here
       // returns nothing and registration used to give up before it began.
       _watchAuthState();
+      _watchResume();
       unawaited(_registerWhenReady());
       // Tapped while the app was in the background: the handler is already
       // registered, so it is called at once.
@@ -186,6 +216,99 @@ class PushService {
     }
   }
 
+  /// Register this device until it lands, or until it is clear it cannot.
+  ///
+  /// This is the one path: boot, a fresh login, a restored session and coming
+  /// back to the app all call it. A merchant who logs out and back in, or who
+  /// installs the app and signs in for the first time, must end up with a
+  /// working token without doing anything, so the loop is written to converge
+  /// rather than to try once and hope:
+  ///
+  ///  - a token can be null for a moment after Firebase starts, so it is asked
+  ///    for again on the next pass instead of being treated as "no token";
+  ///  - a phone can be unreadable for a moment after a login, same;
+  ///  - a failed write is retried with a growing pause.
+  ///
+  /// Every attempt writes a diagnostic row, so a device that never registers
+  /// says which step it stopped on.
+  static Future<void> ensureRegistered({String reason = 'boot'}) async {
+    if (kIsWeb || _ensuring) return;
+    _ensuring = true;
+    try {
+      for (var attempt = 0; attempt < _maxAttempts; attempt++) {
+        final user = Supabase.instance.client.auth.currentUser;
+        final phone = user == null ? null : await _resolvePhone();
+        final token = user == null ? null : await _currentToken();
+        final step = nextStep(
+          hasSession: user != null,
+          phone: phone,
+          token: token,
+          attempt: attempt,
+        );
+        if (step == RegisterStep.signedOut) {
+          await _diagnose('no_session');
+          return;
+        }
+        if (step == RegisterStep.upload) {
+          _phone = phone;
+          final ok = await _uploadOnce(token!);
+          if (ok) {
+            _registeredFor = phone;
+            _registeredAt = DateTime.now();
+            return;
+          }
+        }
+        if (step == RegisterStep.giveUp) break;
+        // A pause that grows: half a second, one, two, three.
+        await Future<void>.delayed(
+            Duration(milliseconds: 500 * (attempt + 1)));
+      }
+      await _diagnose('register_gave_up');
+      lastError ??= 'الإشعارات مش متسجلة على الجهاز ده';
+    } finally {
+      _ensuring = false;
+    }
+  }
+
+  /// The token, asked for again when Firebase has not produced one yet.
+  static Future<String?> _currentToken() async {
+    try {
+      return await FirebaseMessaging.instance.getToken() ?? _lastToken;
+    } catch (e) {
+      lastError = 'فايربيز مرجّعش توكن للجهاز ده';
+      return _lastToken;
+    }
+  }
+
+  /// Coming back to the app is a good moment to notice a token that never
+  /// landed — after a login that raced Firebase, or a write that failed while
+  /// the phone was offline. It does nothing when the device is already
+  /// registered for the account that is signed in.
+  static Future<void> refreshIfNeeded() async {
+    if (kIsWeb) return;
+    final phone = await _resolvePhone();
+    if (phone == null) return;
+    final settled = _registeredFor == phone &&
+        lastError == null &&
+        _registeredAt != null &&
+        DateTime.now().difference(_registeredAt!) < const Duration(minutes: 10);
+    if (settled) return;
+    await ensureRegistered(reason: 'resume');
+  }
+
+  /// Coming back to the app is a second chance for a token that never landed,
+  /// which is the case a logout and a fresh login leave behind.
+  static void _watchResume() {
+    if (_resumeWatcher != null) return;
+    try {
+      final watcher = _ResumeWatcher();
+      WidgetsBinding.instance.addObserver(watcher);
+      _resumeWatcher = watcher;
+    } catch (e) {
+      debugPrint('PushService resume watch skipped: $e');
+    }
+  }
+
   /// Wait for a session and a resolvable phone, then register once.
   ///
   /// Signed out is not a failure and never warns: it is a device with nobody on
@@ -195,23 +318,7 @@ class PushService {
     if (_registering) return;
     _registering = true;
     try {
-      for (var attempt = 0; attempt < 8; attempt++) {
-        final user = Supabase.instance.client.auth.currentUser;
-        if (user != null) {
-          final phone = await _resolvePhone();
-          if (phone != null) {
-            await sync(phone);
-            return;
-          }
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-      }
-      if (Supabase.instance.client.auth.currentUser == null) {
-        await _diagnose('no_session');
-        return;
-      }
-      lastError = 'مفيش رقم على الحساب، فالتوكن مش هيتسجل';
-      await _diagnose('no_phone');
+      await ensureRegistered(reason: 'auth');
     } finally {
       _registering = false;
     }
@@ -259,12 +366,7 @@ class PushService {
   /// Register this device for whoever is signed in, reading the phone from the
   /// saved session. Safe to call from a login path that has no phone handy.
   static Future<void> syncFromSession() async {
-    final phone = await _resolvePhone();
-    if (phone == null) {
-      lastError = 'الحساب ده مش مربوط برقم موبايل، فالتوكن مش هيتسجل';
-      return;
-    }
-    await sync(phone);
+    await ensureRegistered(reason: 'session');
   }
 
   /// The market's order-confirmed and substitution channel, so a card arriving
@@ -288,19 +390,7 @@ class PushService {
     _phone = phone;
     if (kIsWeb) return;
     await _diagnose('sync_start');
-    try {
-      final token = await FirebaseMessaging.instance.getToken() ?? _lastToken;
-      if (token == null) {
-        lastError = 'فايربيز مرجّعش توكن للجهاز ده';
-        await _diagnose('sync_no_token');
-        return;
-      }
-      await _upload(token);
-    } catch (e) {
-      lastError = '$e';
-      await _diagnose('firebase_error', e);
-      debugPrint('PushService sync skipped: $e');
-    }
+    await ensureRegistered(reason: 'sync');
   }
 
   /// Request the OS notification permission, fetch the FCM token and upload
@@ -311,7 +401,12 @@ class PushService {
     try {
       await Firebase.initializeApp();
       final messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission();
+      // A phone that has notifications turned off receives nothing however
+      // well the token is registered, and nothing on the screen used to say so.
+      final settings = await messaging.requestPermission();
+      permissionDenied =
+          settings.authorizationStatus == AuthorizationStatus.denied;
+      if (permissionDenied) await _diagnose('permission_denied');
       final token = await messaging.getToken();
       if (token == null) {
         lastError = 'FCM returned no token';
@@ -327,6 +422,25 @@ class PushService {
     }
   }
 
+  /// What the registration loop should do on this pass.
+  ///
+  /// Signed out is not a failure: there is nobody to register for. Anything
+  /// else that is not ready — no phone yet, no token yet — is a reason to try
+  /// again, and only running out of attempts is a reason to give up and say so.
+  static RegisterStep nextStep({
+    required bool hasSession,
+    required String? phone,
+    required String? token,
+    required int attempt,
+    int maxAttempts = _maxAttempts,
+  }) {
+    if (!hasSession) return RegisterStep.signedOut;
+    final hasPhone = phone != null && phone.isNotEmpty;
+    final hasToken = token != null && token.isNotEmpty;
+    if (hasPhone && hasToken) return RegisterStep.upload;
+    return attempt + 1 < maxAttempts ? RegisterStep.retry : RegisterStep.giveUp;
+  }
+
   /// What the token uploader can do at the moment a token arrives.
   static TokenUpload decideUpload({String? phone, String? token}) {
     if (token == null || token.isEmpty) return TokenUpload.nothing;
@@ -334,18 +448,25 @@ class PushService {
     return TokenUpload.upload;
   }
 
+  /// The token-refresh listener: a token that arrives while nobody is signed
+  /// in is kept, not dropped, and the next registration sends it.
   static Future<void> _upload(String token) async {
     _lastToken = token;
-    final phone = _phone;
-    final decision = decideUpload(phone: phone, token: token);
+    final decision = decideUpload(phone: _phone, token: token);
     if (decision == TokenUpload.nothing) return;
     if (decision == TokenUpload.buffer) {
-      // Nothing to send it to yet: sync() flushes it once boot knows who is
-      // signed in. Dropping it here is a customer who never hears about an
-      // order.
+      // Nothing to send it to yet: the next registration sends it once boot
+      // knows who is signed in. Dropping it here is a customer who never hears
+      // about an order.
       lastStage = 'waiting_for_phone';
       return;
     }
+    await _uploadOnce(token);
+  }
+
+  /// One write, and whether it landed.
+  static Future<bool> _uploadOnce(String token) async {
+    _lastToken = token;
     final client = Supabase.instance.client;
     try {
       // The server decides the phone, from the caller's own profile, and takes
@@ -363,16 +484,31 @@ class PushService {
       lastError = null;
       lastStage = 'rpc';
       await _diagnose('registered');
+      return true;
     } catch (e) {
-      // One attempt, one write, one diagnostic. A second write here used to
-      // turn one real refusal into two confusing errors.
       lastError = '$e';
       lastStage = 'upload_failed';
       await _diagnose('upload_failed', e);
       debugPrint('PushService token upload failed: $e');
+      return false;
     }
   }
 }
+
+/// Re-registers when the app comes back to the screen, so a device that missed
+/// its registration once does not stay silent until the next install.
+class _ResumeWatcher with WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(PushService.refreshIfNeeded());
+    }
+  }
+}
+
+/// What the registration loop should do on this pass.
+enum RegisterStep { signedOut, retry, upload, giveUp }
+
 
 /// What the token uploader can do at the moment a token arrives.
 enum TokenUpload { upload, buffer, nothing }

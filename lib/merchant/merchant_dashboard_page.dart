@@ -93,7 +93,7 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         if (tab.$4 == 'staff' || state.can(tab.$4)) tab,
     ];
     final index = tabs.isEmpty ? 0 : _tab.clamp(0, tabs.length - 1);
-    final pushProblem = PushService.lastError;
+    final pushProblem = PushService.problem;
     return Scaffold(
       backgroundColor: kBg,
       body: Column(
