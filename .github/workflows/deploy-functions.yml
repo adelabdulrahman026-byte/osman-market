@@ -1,14 +1,9 @@
 # Deploy Supabase edge functions from the repository.
 #
-# This is a TEMPLATE, deliberately not under .github/workflows yet: it needs a
-# repository secret that nobody has confirmed exists, and a workflow that runs
-# and fails on a missing secret is worse than no workflow.
-#
-# To activate: confirm the repository has SUPABASE_ACCESS_TOKEN (Settings ->
-# Secrets and variables -> Actions). If it does, move this file to
-# .github/workflows/deploy-functions.yml and dispatch it by hand with the
-# function list you want. If it does not, create the token in the Supabase
-# dashboard (Account -> Access Tokens) and add it as that secret first.
+# It needs one repository secret, SUPABASE_ACCESS_TOKEN, and nobody has
+# confirmed it exists. So the first step checks for it and stops before doing
+# anything else: a run with no token is a one-line answer, not a half-run. Once
+# the answer is known this trigger goes back to manual only.
 #
 # The token is a personal access token (sbp_...), not the service role key: the
 # service role key can call functions but cannot deploy them.
@@ -32,6 +27,13 @@ on:
         description: Supabase project ref
         type: string
         default: jswandwvasileehciyyt
+  # Temporary: a push that touches the functions (or this file) answers the
+  # token question by itself. Removed again once we know.
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - '.github/workflows/deploy-functions.yml'
 
 permissions:
   contents: read

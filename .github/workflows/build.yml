@@ -30,6 +30,9 @@ on:
     paths-ignore:
       - 'supabase/**'
       - '**.md'
+      # CI and tooling changes do not change the apps.
+      - '.github/**'
+      - 'tool/**'
 
 permissions:
   contents: read
