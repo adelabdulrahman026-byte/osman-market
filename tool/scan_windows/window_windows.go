@@ -54,7 +54,9 @@ func ownWindow(target string) webview2.WebView {
 	fullscreen(hwnd)
 	go watchScreen(hwnd)
 	w.Navigate(target)
+	noteOwnWindow(true)
 	stopScreen = func() {
+		noteOwnWindow(false)
 		w.Dispatch(func() { w.Destroy() })
 	}
 	return w

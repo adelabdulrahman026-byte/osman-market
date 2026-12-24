@@ -96,17 +96,25 @@ func main() {
 	// One instance, one window — but only while that instance really has a
 	// window. This is asked before binding, because a second copy would
 	// otherwise simply take the next free port and open a second screen.
-	if ours, live := existingInstance(); ours != 0 {
-		if live {
-			log.Printf("already running on port %d with its window up — not opening a second", ours)
+	if ours, live, version := existingInstance(); ours != 0 {
+		switch {
+		case live && version == buildNumber:
+			// The same build is already on the wall.
+			log.Printf("already running on port %d, build %s — not opening a second", ours, buildNumber)
 			return
-		}
-		// A copy is holding the port without a window on it: a screen that was
-		// closed while its program stayed alive. Deferring to it would leave the
-		// shop with nothing on screen, so this copy takes over: the old one is
-		// asked to stop, and if it will not, its window is opened for it.
-		if askToStop(ours) && waitFree(ours, 4*time.Second) {
+		case live:
+			// A different build is on the wall: an older copy left running, or
+			// one started before this file was replaced. Deferring to it would
+			// keep the old screen — and the old screen is what he kept seeing.
+			log.Printf("port %d is running build %q — taking over with build %s", ours, version, buildNumber)
+		default:
+			// A copy is holding the port without a window on it: a screen that
+			// was closed while its program stayed alive. Deferring to it would
+			// leave the shop with nothing on screen.
 			log.Printf("took over from a copy on port %d that had no window", ours)
+		}
+		if askToStop(ours) && waitFree(ours, 4*time.Second) {
+			// The port is ours now; carry on and bind it.
 		} else {
 			// The window is put up by something that outlives this copy — a
 			// browser — so that the screen stays on the wall after this copy
@@ -140,7 +148,7 @@ func main() {
 			log.Fatal(err)
 		}
 	}()
-	log.Printf("%s on %s — database %s — prices kept in %s", appName, a.local, a.upstream, a.cacheDir)
+	log.Printf("%s %s on %s — database %s — prices kept in %s", appName, buildNumber, a.local, a.upstream, a.cacheDir)
 
 	if *noBrowser {
 		select {}
@@ -153,9 +161,24 @@ func main() {
 
 // ── the screen ─────────────────────────────────────────────────────────────
 
+// The page's own clock line, and the same line rendering twelve hours with the
+// Arabic suffix. This is a text transformation on bytes the program already
+// holds: no script is appended, nothing can block it, and the page renders the
+// time it is told to render.
+const clockFrom = `$('clock').innerHTML = pad2(d.getHours()) + '<span class="sep">:</span>' + pad2(d.getMinutes()) + '<span class="sep">:</span>' + pad2(d.getSeconds());`
+
+const clockTo = `(function(){var h=d.getHours(),h12=h%12;if(h12===0)h12=12;
+  $('clock').innerHTML = h12 + '<span class="sep">:</span>' + pad2(d.getMinutes()) + '<span class="sep">:</span>' + pad2(d.getSeconds()) + '<span style="font-size:.42em;font-weight:800">&nbsp;' + (h<12?'ص':'م') + '</span>';})();`
+
 // closeButton is the only thing added to the page besides the database address
 // and the icon line. It is drawn by the program, so the page he approved keeps
 // its design.
+// buildNumber is what is on the wall, so a photograph of the screen says which
+// build is running. It goes up by one on every build handed over.
+const buildNumber = "9"
+
+const versionLabel = "نسخة " + buildNumber
+
 const closeButton = `<style>
 #osman-close{position:fixed;left:14px;bottom:14px;width:46px;height:46px;padding:0;
 border-radius:50%;border:1px solid rgba(15,42,80,.30);background:#fff;color:#0f2a50;
@@ -167,34 +190,11 @@ z-index:2147483647;-webkit-tap-highlight-color:transparent}
 #osman-close:hover,#osman-close:focus{opacity:1;background:#f4f6fa;outline:none;transform:scale(1.04)}
 #osman-close:active{transform:scale(.97)}
 </style><button id="osman-close" type="button" title="إغلاق" aria-label="إغلاق"
-onclick="this.disabled=true;this.style.opacity='0.4';fetch('/close',{method:'POST'}).catch(function(){})">&#215;</button><script>
+onclick="this.disabled=true;this.style.opacity='0.4';fetch('/close',{method:'POST'}).catch(function(){})">&#215;</button><div id="osman-version" style="position:fixed;right:16px;bottom:14px;z-index:2147483646;pointer-events:none;font:700 18px/1 system-ui,-apple-system,Segoe UI,sans-serif;color:rgba(15,42,80,.55);letter-spacing:.02em">` + versionLabel + `</div><script>
 /* tells the program a screen is really on the wall, so a second copy can tell
    a live instance from one that only holds the port */
 (function(){function beat(){fetch('/alive',{method:'POST'}).catch(function(){})}
 beat();setInterval(beat,20000);})();
-</script><script>
-/* the clock in twelve hours, with ص and م, without touching the page: the page
-   writes the 24-hour time once a second, and this repaints the same element as
-   soon as it does, so the two never show at once. Seconds and the date line
-   stay exactly as the page has them. */
-(function(){
-  var el = document.getElementById('clock');
-  if (!el) return;
-  function two(n){ return (n < 10 ? '0' : '') + n; }
-  function paint(){
-    var d = new Date(), h = d.getHours();
-    var h12 = h % 12; if (h12 === 0) h12 = 12;
-    el.innerHTML = h12 + '<span class="sep">:</span>' + two(d.getMinutes()) +
-      '<span class="sep">:</span>' + two(d.getSeconds()) +
-      '<span style="font-size:.42em;font-weight:800">' +
-      (h < 12 ? '&nbsp;\u0635' : '&nbsp;\u0645') + '</span>';
-  }
-  var obs = new MutationObserver(function(){
-    obs.disconnect(); paint(); watch();
-  });
-  function watch(){ obs.observe(el, {childList:true, subtree:true, characterData:true}); }
-  paint(); watch();
-})();
 </script>`
 
 func (a *app) routes() http.Handler {
@@ -214,7 +214,7 @@ func (a *app) routes() http.Handler {
 	})
 	mux.HandleFunc("/state", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"app":%q,"pid":%d,"window":%t}`, appName, os.Getpid(), windowUp())
+		fmt.Fprintf(w, `{"app":%q,"version":%q,"pid":%d,"window":%t}`, appName, buildNumber, os.Getpid(), windowUp())
 	})
 	mux.HandleFunc("/stop", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -262,6 +262,14 @@ func (a *app) servePage(w http.ResponseWriter) {
 	if at := bytes.Index(body, []byte("<head>")); at >= 0 {
 		cut := at + len("<head>")
 		body = append(body[:cut], append(link, body[cut:]...)...)
+	}
+	// The clock, rewritten in the page's own script so the page itself renders
+	// twelve hours. Nothing runs afterwards and nothing has to be observed: if
+	// this replacement does not match, the page has changed and the log says so.
+	if !bytes.Contains(body, []byte(clockFrom)) {
+		log.Printf("the page no longer has the 24-hour clock line — it was not rewritten")
+	} else {
+		body = bytes.Replace(body, []byte(clockFrom), []byte(clockTo), 1)
 	}
 	// The way out of a kiosk window, without touching the page: a small, quiet
 	// corner button that asks this program to close. It sits in the bottom-left
@@ -450,7 +458,7 @@ func listen() (net.Listener, int, error) {
 // screen on the wall. A copy too old to answer /state is reported as not live,
 // which is what the shop's machine had: a program holding the port with
 // nothing on screen.
-func existingInstance() (int, bool) {
+func existingInstance() (int, bool, string) {
 	client := &http.Client{Timeout: 700 * time.Millisecond}
 	for i := 0; i < portTries; i++ {
 		port := firstPort + i
@@ -465,19 +473,20 @@ func existingInstance() (int, bool) {
 		}
 		resp, err = client.Get(fmt.Sprintf("http://127.0.0.1:%d/state", port))
 		if err != nil {
-			return port, false
+			return port, false, ""
 		}
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256))
 		resp.Body.Close()
 		var st struct {
-			Window bool `json:"window"`
+			Window  bool   `json:"window"`
+			Version string `json:"version"`
 		}
 		if json.Unmarshal(raw, &st) != nil {
-			return port, false
+			return port, false, ""
 		}
-		return port, st.Window
+		return port, st.Window, st.Version
 	}
-	return 0, false
+	return 0, false, ""
 }
 
 func askToStop(port int) bool {
@@ -527,6 +536,7 @@ var win = struct {
 	mu       sync.Mutex
 	cmd      *exec.Cmd
 	closing  bool
+	ownUp    bool
 	aliveAt  time.Time
 	launched time.Time
 }{}
@@ -539,6 +549,14 @@ func setWindow(cmd *exec.Cmd) {
 	win.mu.Lock()
 	win.cmd = cmd
 	win.launched = time.Now()
+	win.mu.Unlock()
+}
+
+// noteOwnWindow says the program's own window is up: no page script has to
+// report it, and nothing on the page can stop it being known.
+func noteOwnWindow(up bool) {
+	win.mu.Lock()
+	win.ownUp = up
 	win.mu.Unlock()
 }
 
@@ -559,6 +577,9 @@ func windowUp() bool {
 	defer win.mu.Unlock()
 	if win.closing {
 		return false
+	}
+	if win.ownUp {
+		return true
 	}
 	if time.Since(win.aliveAt) < 60*time.Second {
 		return true

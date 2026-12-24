@@ -42,10 +42,20 @@ byte, and the program serves it from `127.0.0.1`:
 ## The clock
 
 The page shows a 24-hour clock. The program serves it as a 12-hour clock with
-Arabic ص and م — the page still writes the 24-hour time once a second, and a
-`MutationObserver` repaints the same element the moment it does, so the two
-forms never appear together. Seconds and the date line are the page's own,
-untouched. This is injected, like the × button: the page file is not edited.
+Arabic ص and م by **rewriting the page's own clock line in the bytes it
+serves**, so the page itself renders twelve hours. Nothing runs afterwards and
+nothing can block it; seconds and the date line are the page's own, untouched.
+If the page ever changes so the line is not found, the program logs that it was
+not rewritten rather than serving a clock it thinks is right.
+
+## Which build is on the screen
+
+`buildNumber` in `main.go` is drawn as a small quiet «نسخة N» in the bottom
+right corner, and is also in `GET /state` and in the log line. A photograph of
+the screen therefore says which build is running, and a second copy of a
+**different** build takes over from a running one instead of deferring to it —
+an older copy left running was how an old screen kept appearing after a new
+build had been installed.
 
 ## Getting out of the screen
 
