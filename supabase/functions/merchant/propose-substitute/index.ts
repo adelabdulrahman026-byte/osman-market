@@ -98,10 +98,14 @@ Deno.serve(async (req) => {
         // picture come from the row, not from the request.
         const { data: product } = await admin
           .from("products")
-          .select("id, name, price, image_url, vat_percent, vat_included")
+          .select("id, name, price, image_url, vat_percent, vat_included, stock")
           .eq("id", productId)
           .maybeSingle();
         if (!product) continue; // a product that left the catalog is not offered
+        // Offering what the shelf does not have is the one thing that must not
+        // happen: an empty product is skipped here, on the server, whatever the
+        // app allowed. A weighed line in stock is fine, a zero is not.
+        if (Number(product.stock ?? 0) <= 0) continue;
         name = product.name;
         price = Number(product.price);
         imageUrl = product.image_url ?? "";
@@ -138,10 +142,17 @@ Deno.serve(async (req) => {
     if (substituteProductId) {
       const { data: product } = await admin
         .from("products")
-        .select("id, name, price, image_url, vat_percent, vat_included")
+        .select("id, name, price, image_url, vat_percent, vat_included, stock")
         .eq("id", substituteProductId)
         .maybeSingle();
       if (!product) return json({ ok: false, error: "المنتج البديل مش موجود" }, 404);
+      // Same rule as the list form: nothing out of stock goes to a customer.
+      if (Number(product.stock ?? 0) <= 0) {
+        return json(
+          { ok: false, error: `«${product.name}» مش متوفر في المخزن` },
+          409,
+        );
+      }
       substituteName = substituteName || product.name;
       substitutePrice = substitutePrice ?? Number(product.price);
       substituteImageUrl = substituteImageUrl ?? product.image_url;

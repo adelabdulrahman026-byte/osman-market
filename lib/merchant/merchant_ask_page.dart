@@ -687,9 +687,20 @@ class _ProductPickerState extends State<_ProductPicker> {
     if (!mounted) return;
     setState(() {
       // The send refuses a hidden product, so the list never offers one.
-      _rows = (rows ?? const [])
+      // Available first, out of stock after it, the same rule as the
+      // substitute picker: the shop sends what it actually has, and the empty
+      // rows are there to be seen rather than chosen.
+      final live = (rows ?? const [])
           .where((row) => row['is_active'] != false)
           .toList(growable: false);
+      double stockOf(Map<String, dynamic> row) =>
+          (row['stock'] as num?)?.toDouble() ?? 0;
+      _rows = [
+        for (final row in live)
+          if (stockOf(row) > 0) row,
+        for (final row in live)
+          if (stockOf(row) <= 0) row,
+      ];
       _loading = false;
     });
   }
@@ -724,17 +735,32 @@ class _ProductPickerState extends State<_ProductPicker> {
                 itemCount: _rows.length,
                 itemBuilder: (context, index) {
                   final row = _rows[index];
+                  final stock = (row['stock'] as num?)?.toDouble() ?? 0;
+                  final out = stock <= 0;
+                  final unit = (row['unit'] ?? '').toString();
+                  final qty = stock == stock.roundToDouble()
+                      ? stock.toStringAsFixed(0)
+                      : stock.toString();
                   return ListTile(
+                    // An empty product cannot be sent into the chat at all.
+                    onTap: out ? null : () => Navigator.of(context).pop(row),
                     title: Text(
                       row['name']?.toString() ?? '',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: out ? kMuted : kInk),
                     ),
                     subtitle: Text(
-                      money((row['price'] as num?)?.toDouble() ?? 0),
-                      style: const TextStyle(fontSize: 11),
+                      out
+                          ? 'مش متوفر • الكمية $qty${unit.isEmpty ? '' : ' $unit'}'
+                          : '${money((row['price'] as num?)?.toDouble() ?? 0)}'
+                              ' • متوفر $qty${unit.isEmpty ? '' : ' $unit'}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: out ? kRose : kMint,
+                        fontWeight: out ? FontWeight.w600 : FontWeight.w700,
+                      ),
                     ),
-                    onTap: () => Navigator.of(context).pop(row),
                   );
                 },
               ),
