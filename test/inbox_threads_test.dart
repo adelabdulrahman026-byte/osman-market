@@ -21,6 +21,7 @@ InboxThread thread({
     lastAt: at,
     lastBody: body,
     lastRole: role,
+    orderId: '00000000-0000-0000-0000-000000000042',
     orderCode: orderCode,
     orderStatus: 'delivered',
     ordersCount: orders,

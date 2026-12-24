@@ -14,6 +14,7 @@ class InboxThread {
     required this.lastAt,
     required this.lastBody,
     required this.lastRole,
+    required this.orderId,
     required this.orderCode,
     required this.orderStatus,
     required this.ordersCount,
@@ -33,6 +34,8 @@ class InboxThread {
 
   /// customer, merchant, driver or complaint.
   final String lastRole;
+  /// The order the row is about, when there is one.
+  final String orderId;
   final String orderCode;
   final String orderStatus;
   final int ordersCount;
@@ -62,6 +65,7 @@ class InboxThread {
       lastAt: _time(row['last_at']),
       lastBody: _text(row['last_body']),
       lastRole: _text(row['last_role']),
+      orderId: _text(row['last_order_id']),
       orderCode: _text(row['last_order_code']),
       orderStatus: _text(row['last_order_status']),
       ordersCount: _int(row['orders_count']),
