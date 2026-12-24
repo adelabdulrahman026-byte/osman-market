@@ -8,6 +8,7 @@ import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
 import 'inbox_door.dart';
 import 'inbox_threads.dart';
+import 'merchant_ask_page.dart';
 
 /// The store's inbox: one list of customers, however many orders each has.
 ///
@@ -182,6 +183,13 @@ class _MerchantInboxPageState extends State<MerchantInboxPage> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'اسأل عثمان',
+            icon: const Icon(Icons.support_agent_rounded),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const MerchantAskPage()),
+            ),
+          ),
           IconButton(
             tooltip: 'تحديث',
             icon: const Icon(Icons.refresh_rounded),
