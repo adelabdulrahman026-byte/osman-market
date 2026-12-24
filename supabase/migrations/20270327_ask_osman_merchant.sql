@@ -124,6 +124,13 @@ begin
     raise exception 'only a voice note carries a length';
   end if;
 
+  -- A text or a product carries no file at all, so an unchecked path can
+  -- never reach the row.
+  if p_kind in ('text', 'product')
+     and nullif(btrim(p_media_path), '') is not null then
+    raise exception 'a text message carries no file';
+  end if;
+
   select t.customer_id into v_customer
     from public.customer_threads t where t.id = p_thread;
   if v_customer is null then

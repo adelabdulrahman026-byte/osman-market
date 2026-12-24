@@ -209,6 +209,12 @@ begin
     raise exception 'only a voice note carries a length';
   end if;
 
+  -- A text carries no file at all. Without this a text call could still write
+  -- a path that never went through the folder check above.
+  if p_kind = 'text' and nullif(btrim(p_media_path), '') is not null then
+    raise exception 'a text message carries no file';
+  end if;
+
   insert into public.customer_threads (customer_id)
   values (v_me)
   on conflict (customer_id) do update set customer_id = excluded.customer_id
@@ -226,7 +232,9 @@ begin
     (thread_id, customer_id, sender_id, sender_role, kind, body, media_path, duration_ms)
   values
     (v_thread_id, v_me, v_me, 'customer',
-     p_kind, coalesce(btrim(p_body), ''), nullif(btrim(p_media_path), ''),
+     p_kind,
+     coalesce(btrim(p_body), ''),
+     case when p_kind in ('voice', 'photo') then nullif(btrim(p_media_path), '') end,
      case when p_kind = 'voice' then p_duration_ms end)
   returning id into v_id;
 
