@@ -350,11 +350,48 @@ class _HomePageState extends State<HomePage> {
         children: [
           Row(
             children: [
+              // The logo gives up the slack the header had and sits right, so
+              // the assistant entry has a pill of its own beside the bell
+              // instead of floating over the logo.
               Expanded(
-                child: Center(
-                    child: Image.asset('assets/demo/logo.png',
-                        height: 62, fit: BoxFit.contain)),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Image.asset('assets/demo/logo.png',
+                      height: 62, fit: BoxFit.contain),
+                ),
               ),
+              Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  boxShadow: kShadowSoft,
+                  border: Border.all(color: const Color(0xFFE3EEFB)),
+                ),
+                child: const Text(
+                  'اسألني',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: kBlueDeep,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: kShadowSoft,
+                ),
+                child: const Icon(Icons.auto_awesome_rounded,
+                    size: 21, color: kBlue),
+              ),
+              const SizedBox(width: 8),
               CircleIconButton(
                 icon: Icons.notifications_none_rounded,
                 background: Colors.white,
