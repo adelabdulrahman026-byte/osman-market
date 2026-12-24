@@ -9,6 +9,7 @@ import '../widgets/ui.dart';
 import 'inbox_door.dart';
 import 'inbox_threads.dart';
 import 'merchant_ask_page.dart';
+import 'merchant_customer_page.dart';
 
 /// The store's inbox: one list of customers, however many orders each has.
 ///
@@ -48,8 +49,10 @@ class _MerchantInboxPageState extends State<MerchantInboxPage> {
 
   Future<void> _load() async {
     if (mounted && _threads.isEmpty) setState(() => _loading = true);
+    // One row per customer: the general conversation and the order chats are
+    // merged by the database, so a customer who wrote in both is one row.
     final rows = await SupabaseService.instance.rpcRows(
-      'merchant_inbox',
+      'merchant_customer_inbox',
       {'p_search': _search.text.trim()},
     );
     if (!mounted) return;
@@ -57,7 +60,7 @@ class _MerchantInboxPageState extends State<MerchantInboxPage> {
       _failed = rows == null;
       _threads = [
         for (final row in rows ?? const <Map<String, dynamic>>[])
-          InboxThread.fromRow(row),
+          InboxThread.fromCustomerRow(row),
       ];
       _loading = false;
     });
@@ -107,38 +110,14 @@ class _MerchantInboxPageState extends State<MerchantInboxPage> {
       ];
     });
     if (!mounted) return;
-    // A complaint with no order behind it has no chat to open, so the card is
-    // read where it stands.
-    if (thread.lastIsComplaint && thread.orderCode.isEmpty) {
-      await showDialog<void>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: Text(
-            thread.title,
-            style: const TextStyle(
-                fontFamily: 'Tajawal', fontSize: 15, fontWeight: FontWeight.w900),
-          ),
-          content: Text(
-            thread.complaintBody.isEmpty ? thread.preview : thread.complaintBody,
-            style: const TextStyle(
-                fontFamily: 'Tajawal', fontSize: 13, height: 1.6),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('تمام'),
-            ),
-          ],
-        ),
-      );
-      return;
-    }
+    // Everything that customer ever wrote, in one conversation: the general
+    // chat, the order chats and the complaints, with the order number on the
+    // messages that belong to an order.
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => OrderChatPage(
-          orderId: thread.orderId,
-          title: thread.title,
-          myRole: 'merchant',
+        builder: (_) => MerchantCustomerPage(
+          customerKey: thread.key,
+          customerName: thread.customerName,
         ),
       ),
     );
@@ -383,9 +362,9 @@ class _ThreadRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      complaint && thread.preview.isNotEmpty
-                          ? 'شكوى: ${thread.preview}'
-                          : thread.preview,
+                      // A preview of what he last said, marked as a message so
+                      // it cannot be read as an order state.
+                      'رسالة · ${thread.previewLabel}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

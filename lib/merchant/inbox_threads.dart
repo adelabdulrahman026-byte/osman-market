@@ -22,6 +22,7 @@ class InboxThread {
     required this.complaintBody,
     required this.complaintOrderCode,
     required this.unread,
+    this.lastKind = 'text',
   });
 
   /// `c:<customer id>` for a customer we know, `p:<phone>` for one we only
@@ -43,6 +44,38 @@ class InboxThread {
   final String complaintBody;
   final String complaintOrderCode;
   final int unread;
+
+  /// What the newest message is: text, a voice note, a photo or a product.
+  final String lastKind;
+
+  /// One row per customer, from `merchant_customer_inbox`: the general
+  /// conversation and the order chats merged by the database.
+  factory InboxThread.fromCustomerRow(Map<String, dynamic> row) => InboxThread(
+        key: row['customer_key']?.toString() ?? '',
+        customerName: row['customer_name']?.toString() ?? '',
+        customerPhone: row['customer_phone']?.toString() ?? '',
+        lastAt: _time(row['last_at']),
+        lastBody: row['last_body']?.toString() ?? '',
+        lastRole: row['last_role']?.toString() ?? '',
+        orderId: row['last_order_id']?.toString() ?? '',
+        orderCode: row['last_order_code']?.toString() ?? '',
+        orderStatus: '',
+        ordersCount: _int(row['orders_count']),
+        complaintCount: _int(row['complaint_count']),
+        complaintBody: '',
+        complaintOrderCode: '',
+        unread: _int(row['unread_count']),
+        lastKind: row['last_kind']?.toString() ?? 'text',
+      );
+
+  /// What the row says under the name: his newest message, or what it was
+  /// when it was not text.
+  String get previewLabel => switch (lastKind) {
+        'voice' => 'فويس نوت',
+        'photo' => 'صورة',
+        'product' => 'منتج من الكتالوج',
+        _ => preview,
+      };
 
   static DateTime? _time(Object? raw) {
     if (raw == null) return null;
