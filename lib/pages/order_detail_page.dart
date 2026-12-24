@@ -146,7 +146,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     InfoRow(
                         label: tr('checkout.vat'),
                         value: money(order.vatAmount),
-                        valueColor: amountColor(order.vatAmount, kInk)),
+                        zeroLine: isZeroAmount(order.vatAmount)),
                     if (order.vatAmount > 0)
                       Text(
                           order.vatAdded == 0

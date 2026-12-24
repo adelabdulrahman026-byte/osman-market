@@ -5,49 +5,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/core/format.dart';
 import 'package:osman_market/core/theme.dart';
+import 'package:osman_market/widgets/ui.dart';
 
 void main() {
-  test('a zero amount takes the red, any other keeps its own colour', () {
-    expect(kZeroAmountsInRed, isTrue);
-    expect(amountColor(0, kInk), kZeroAmountRed);
-    expect(amountColor(0.0, kInk), kZeroAmountRed);
-    expect(amountColor(240, kInk), kInk);
-    expect(amountColor(0.5, kMuted), kMuted);
-
+  test('a zero amount is a whole-row red line, any other row is left alone', () {
+    expect(isZeroAmount(0), isTrue);
+    expect(isZeroAmount(0.0), isTrue);
+    expect(isZeroAmount(240), isFalse);
+    expect(isZeroAmount(0.5), isFalse);
   });
 
-  testWidgets('the checkout VAT row paints a zero in red and keeps its number',
+  testWidgets('the row with a zero amount carries the red line under it',
       (tester) async {
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(const MaterialApp(
       home: Scaffold(
-        body: Builder(builder: (context) {
-          return InfoRowForTest(
-            amount: 0,
-            label: 'ضريبة القيمة المضافة',
-          );
-        }),
+        body: Column(children: [
+          InfoRow(label: 'ضريبة القيمة المضافة', value: '0 ج.م', zeroLine: true),
+          InfoRow(label: 'الإجمالي', value: '260 ج.م'),
+        ]),
       ),
     ));
-    final text = tester.widget<Text>(find.textContaining('ج.م'));
-    expect(text.style?.color, kZeroAmountRed);
+    final boxes = tester.widgetList<Container>(find.byType(Container)).toList();
+    final bordered = boxes.where((c) {
+      final d = c.decoration;
+      return d is BoxDecoration && d.border?.bottom.color == kZeroAmountRed;
+    });
+    expect(bordered.length, 1);
+    // The text keeps its own colour: only the line under the row changes.
+    final label = tester.widget<Text>(find.text('ضريبة القيمة المضافة'));
+    expect(label.style?.color, kMuted);
   });
-}
-
-/// The same shape the checkout screen uses: the row's value takes
-/// [amountColor].
-class InfoRowForTest extends StatelessWidget {
-  const InfoRowForTest({super.key, required this.amount, required this.label});
-  final double amount;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(label),
-        Text('${amount.toStringAsFixed(0)} ج.م',
-            style: TextStyle(color: amountColor(amount, kInk))),
-      ],
-    );
-  }
 }

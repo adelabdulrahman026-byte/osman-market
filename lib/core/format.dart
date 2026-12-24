@@ -1,4 +1,4 @@
-import 'dart:ui' show Color;
+import 'package:flutter/painting.dart' show Color, TextStyle, TextDecoration;
 
 import 'dart:math' as math;
 
@@ -263,15 +263,10 @@ String packSizeLabel(double pieces, String unit) {
 
 // ─────────────────────────────  Zero amounts  ─────────────────────────────
 
-/// While this is true, any amount that renders as zero is painted in
-/// [kZeroAmountRed] so a line that costs nothing stands out. A non-zero amount
-/// on the same row keeps its own colour, and the numbers themselves are never
-/// touched. Turn the whole treatment off by flipping this one flag.
-const bool kZeroAmountsInRed = true;
-
+/// A row whose amount is zero is drawn with a red line under the whole row,
+/// label and amount together, so it stands out to the customer in the normal
+/// app. The text keeps its own colour and the amount keeps its own value.
+/// This is the one place the treatment is defined.
 const Color kZeroAmountRed = Color(0xFFE23D3D);
 
-/// The colour an amount should be painted in: red when it is zero and the rule
-/// is on, otherwise the colour the row would have used anyway.
-Color amountColor(double amount, Color normal) =>
-    kZeroAmountsInRed && amount == 0 ? kZeroAmountRed : normal;
+bool isZeroAmount(double amount) => amount == 0;

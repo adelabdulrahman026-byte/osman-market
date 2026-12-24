@@ -1751,6 +1751,8 @@ class InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.valueColor = kInk,
+    this.valueStyle,
+    this.zeroLine = false,
     this.bold = false,
     this.icon,
   });
@@ -1758,13 +1760,28 @@ class InfoRow extends StatelessWidget {
   final String label;
   final String value;
   final Color valueColor;
+
+  /// Applied over the row's own value style, for a treatment that is not a
+  /// plain colour.
+  final TextStyle? valueStyle;
+
+  /// The amount on this row is zero: the whole row gets a red line under it,
+  /// label and amount together. See kZeroAmountRed.
+  final bool zeroLine;
   final bool bold;
   final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return Container(
       padding: const EdgeInsets.symmetric(vertical: 5),
+      decoration: zeroLine
+          ? const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: kZeroAmountRed, width: 2),
+              ),
+            )
+          : null,
       child: Row(
         children: [
           if (icon != null) ...[
@@ -1790,7 +1807,7 @@ class InfoRow extends StatelessWidget {
                 fontSize: bold ? 15 : 12,
                 color: valueColor,
                 fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
-              ),
+              ).merge(valueStyle),
             ),
           ),
         ],

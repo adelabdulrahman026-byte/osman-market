@@ -771,7 +771,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           InfoRow(
             label: tr('checkout.vat'),
             value: money(state.vatAmount),
-            valueColor: amountColor(state.vatAmount, kInk),
+            zeroLine: isZeroAmount(state.vatAmount),
           ),
           if (state.vatAmount > 0)
             Text(
@@ -787,7 +787,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           InfoRow(
             label: tr('cart.subtotal'),
             value: money(state.subtotal),
-            valueColor: amountColor(state.subtotal, kInk),
+            zeroLine: isZeroAmount(state.subtotal),
           ),
           if (state.discount > 0)
             InfoRow(
