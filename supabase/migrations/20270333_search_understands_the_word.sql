@@ -190,7 +190,7 @@ begin
             end if;
           end if;
           v_k := v_k + 1;
-        end while;
+        end loop;
         if v_hit then
           v_alive := v_alive || v_rq;
         end if;
