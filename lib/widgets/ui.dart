@@ -1774,7 +1774,12 @@ class InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      // A zero row's line hugs the words: the bottom padding that keeps rows
+      // apart is what made it read as a divider, so it is taken away and the
+      // line sits right under the label and the amount.
+      padding: zeroLine
+          ? const EdgeInsets.only(top: 5, bottom: 1)
+          : const EdgeInsets.symmetric(vertical: 5),
       decoration: zeroLine
           ? const BoxDecoration(
               border: Border(

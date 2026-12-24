@@ -794,6 +794,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               label: tr('cart.discount', vars: {'code': state.promoCode ?? ''}),
               value: signedMoney(-state.discount),
               valueColor: kMint,
+              zeroLine: isZeroAmount(state.discount),
             ),
           InfoRow(
             label: state.splitDrivers > 1
@@ -804,6 +805,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ? tr('cart.free')
                 : money(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
+            zeroLine: isZeroAmount(state.deliveryFee),
           ),
           if (state.splitNote != null)
             Padding(
@@ -836,6 +838,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
             value: money(state.total),
             valueColor: kBlue,
             bold: true,
+            zeroLine: isZeroAmount(state.total),
           ),
           if (state.promoCode != null &&
               state.discount <= 0 &&

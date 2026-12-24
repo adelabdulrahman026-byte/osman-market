@@ -142,7 +142,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     const SoftDivider(),
                     SizedBox(height: 8),
                     InfoRow(
-                        label: tr('cart.subtotal'), value: money(order.subtotal)),
+                        label: tr('cart.subtotal'),
+                        value: money(order.subtotal),
+                        zeroLine: isZeroAmount(order.subtotal)),
                     InfoRow(
                         label: tr('checkout.vat'),
                         value: money(order.vatAmount),
@@ -160,6 +162,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                             vars: {'code': order.promoCode ?? ''}),
                         value: signedMoney(-order.discount),
                         valueColor: kMint,
+                        zeroLine: isZeroAmount(order.discount),
                       ),
                     InfoRow(
                       label: tr('cart.delivery'),
@@ -167,6 +170,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                           ? tr('cart.free')
                           : money(order.deliveryFee),
                       valueColor: order.deliveryFee == 0 ? kMint : kInk,
+                      zeroLine: isZeroAmount(order.deliveryFee),
                     ),
                     Padding(
                       padding: EdgeInsets.symmetric(vertical: 6),
@@ -177,6 +181,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       value: money(order.total),
                       valueColor: kBlue,
                       bold: true,
+                      zeroLine: isZeroAmount(order.total),
                     ),
                   ],
                 ),

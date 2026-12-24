@@ -451,12 +451,24 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(
-            money(balance),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 26,
-              fontWeight: FontWeight.w900,
+          // A wallet sitting at zero gets the same red line the money rows
+          // get, drawn under the balance itself.
+          Container(
+            padding: const EdgeInsets.only(bottom: 3),
+            decoration: isZeroAmount(balance)
+                ? const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: kZeroAmountRed, width: 2),
+                    ),
+                  )
+                : null,
+            child: Text(
+              money(balance),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 26,
+                fontWeight: FontWeight.w900,
+              ),
             ),
           ),
           const SizedBox(height: 4),
