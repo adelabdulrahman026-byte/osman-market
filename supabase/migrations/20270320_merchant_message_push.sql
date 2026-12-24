@@ -122,6 +122,9 @@ begin
   return new;
 end $$;
 
+-- EXECUTE goes to PUBLIC by default and the API roles inherit it: without this, anyone with the anon key can call it.
+revoke execute on function public.push_customer_message() from public, anon, authenticated, service_role;
+
 drop trigger if exists push_customer_message on public.order_messages;
 create trigger push_customer_message
 after insert on public.order_messages
