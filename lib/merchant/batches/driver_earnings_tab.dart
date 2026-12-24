@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/ui.dart';
+import '../../core/l10n.dart';
 
 /// The driver's earnings account: what he is owed from delivery fees and
 /// bonuses, and the payouts the merchant has already handed over.
@@ -284,7 +285,7 @@ class _DriverEarningsTabState extends State<DriverEarningsTab> {
 
   static String _date(Object? iso) {
     final t = DateTime.tryParse(iso?.toString() ?? '');
-    return t == null ? '—' : shortDate(t.toLocal());
+    return t == null ? '—' : dateText(t.toLocal());
   }
 }
 
@@ -361,7 +362,7 @@ class _EarningsSheetState extends State<_EarningsSheet> {
                           child: Row(children: [
                             Expanded(
                               child: Text(
-                                'دفعة ${shortDate(DateTime.tryParse(p['paid_at']?.toString() ?? '')?.toLocal() ?? DateTime.now())}',
+                                'دفعة ${dateText(DateTime.tryParse(p['paid_at']?.toString() ?? '')?.toLocal() ?? DateTime.now())}',
                                 style: const TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700),

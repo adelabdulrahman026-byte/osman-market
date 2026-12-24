@@ -13,6 +13,7 @@ import '../widgets/order_tracking_map.dart';
 import 'scan_page.dart';
 import 'order_split_page.dart';
 import 'state.dart';
+import '../core/l10n.dart';
 
 class MerchantOrderDetailPage extends StatefulWidget {
   const MerchantOrderDetailPage({super.key, required this.order});
@@ -410,7 +411,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
               'العنوان: ${order.address.fullDetails} • ${order.address.zoneName}',
               style: style),
           Text(
-              '${clockTime(order.createdAt)} • ${egp(order.total)} • ${order.customerDisplayPhone}',
+              '${clockText(order.createdAt)} • ${egp(order.total)} • ${order.customerDisplayPhone}',
               style: style),
           if (order.note.isNotEmpty) ...[
             const SizedBox(height: 6),

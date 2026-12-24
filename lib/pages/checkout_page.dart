@@ -783,7 +783,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
           if (state.discount > 0)
             InfoRow(
               label: tr('cart.discount', vars: {'code': state.promoCode ?? ''}),
-              value: '- ${money(state.discount)}',
+              value: signedMoney(-state.discount),
               valueColor: kMint,
             ),
           InfoRow(

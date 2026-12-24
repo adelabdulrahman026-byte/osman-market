@@ -907,7 +907,9 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               Expanded(child: Container(height: 1, color: kLine)),
               const SizedBox(width: 8),
               Text(
-                label,
+                // The month heading carries a year, so it follows the same
+                // numeral system as the rows under it.
+                trNum(label),
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -1468,9 +1470,10 @@ class _PayRow extends StatelessWidget {
       PayKind.priceUp => (kAmber, Icons.arrow_upward_rounded),
       PayKind.priceDown => (kMint, Icons.arrow_downward_rounded),
     };
-    // money() already carries «ج.م», and the sign goes outside the number.
+    // The sign belongs to the number, isolated with it, or Arabic reads it at
+    // the far end: «٣١٢٫٥٠-» instead of «−٣١٢٫٥٠».
     final amountText =
-        '${entry.incoming ? '+' : '-'}${money(entry.amount.abs())}';
+        signedMoney(entry.incoming ? entry.amount.abs() : -entry.amount.abs());
     final month = payMonthLabel(entry.at).split(' ').first;
     final subtitle = [
       if (entry.items > 0) _itemsLabel(entry.items),
@@ -1478,7 +1481,7 @@ class _PayRow extends StatelessWidget {
       tr('pay.dateLine', vars: {
         'd': trNum(entry.at.day),
         'm': month,
-        't': clockTime(entry.at)
+        't': clockText(entry.at)
       }),
     ].join(' · ');
 

@@ -19,6 +19,7 @@ import 'scan_page.dart';
 import 'inbox_door.dart';
 import 'merchant_inbox_page.dart';
 import 'state.dart';
+import '../core/l10n.dart';
 
 /// Dial a customer from an order card. Same cleaning the detail pane does:
 /// keep digits and a leading plus, drop everything else.
@@ -1115,7 +1116,7 @@ class _OrderCard extends StatelessWidget {
                 Text('${order.itemCount} قطعة',
                     style: const TextStyle(fontSize: 11, color: kInkSoft)),
                 const SizedBox(width: 10),
-                Text(clockTime(order.createdAt),
+                Text(clockText(order.createdAt),
                     style: const TextStyle(fontSize: 11, color: kMuted)),
                 const Spacer(),
                 Text(egp(order.total),
@@ -1318,7 +1319,7 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                   StatusChip(
                       label: order.status.label, color: isNew ? kRose : kBlue),
                   const SizedBox(width: 8),
-                  Text(clockTime(order.createdAt),
+                  Text(clockText(order.createdAt),
                       style: const TextStyle(fontSize: 11, color: kMuted)),
                 ],
               ),
@@ -1335,7 +1336,7 @@ class _OrderDetailsPaneState extends State<_OrderDetailsPane> {
                   StatusChip(
                       label: order.status.label, color: isNew ? kRose : kBlue),
                   const SizedBox(width: 8),
-                  Text(clockTime(order.createdAt),
+                  Text(clockText(order.createdAt),
                       style: const TextStyle(fontSize: 11, color: kMuted)),
                 ],
               ),

@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
 import 'state.dart';
+import '../core/l10n.dart';
 
 /// The driver's own screen: whether he is available, his score and batch, his
 /// bonus progress and his earnings.
@@ -150,7 +151,7 @@ class _DriverScorePageState extends State<DriverScorePage> {
               Text(
                 workMessage ??
                     (_onShift
-                        ? 'الشيفت بدأ ${started != null ? clockTime(DateTime.parse(started.toString()).toLocal()) : 'دلوقتي'}'
+                        ? 'الشيفت بدأ ${started != null ? clockText(DateTime.parse(started.toString()).toLocal()) : 'دلوقتي'}'
                         : 'لما تبقى متاح، الطلبات تيجي عليك والشيفت يبدأ.'),
                 style: const TextStyle(
                     color: Colors.white70, fontSize: 12, height: 1.5),
@@ -346,7 +347,7 @@ class _DriverScorePageState extends State<DriverScorePage> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'اتدفع ${shortDate(DateTime.tryParse(p['paid_at']?.toString() ?? '')?.toLocal() ?? DateTime.now())}',
+                      'اتدفع ${dateText(DateTime.tryParse(p['paid_at']?.toString() ?? '')?.toLocal() ?? DateTime.now())}',
                       style: const TextStyle(fontSize: 11.5, color: kInkSoft),
                     ),
                   ),

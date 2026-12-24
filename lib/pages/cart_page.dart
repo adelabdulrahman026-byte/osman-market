@@ -581,7 +581,7 @@ class _CartPageState extends State<CartPage> {
           if (state.discount > 0)
             InfoRow(
               label: tr('cart.discount', vars: {'code': state.promoCode ?? ''}),
-              value: '- ${money(state.discount)}',
+              value: signedMoney(-state.discount),
               valueColor: kMint,
             ),
           InfoRow(

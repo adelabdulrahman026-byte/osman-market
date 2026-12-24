@@ -548,7 +548,7 @@ class _OrderCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${shortDate(order.createdAt)} • ${clockTime(order.createdAt)}',
+                        '${dateText(order.createdAt)} • ${clockText(order.createdAt)}',
                         style: const TextStyle(fontSize: 9, color: kMuted),
                       ),
                     ],

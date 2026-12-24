@@ -156,7 +156,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       InfoRow(
                         label: tr('cart.discount',
                             vars: {'code': order.promoCode ?? ''}),
-                        value: '- ${money(order.discount)}',
+                        value: signedMoney(-order.discount),
                         valueColor: kMint,
                       ),
                     InfoRow(
@@ -1001,7 +1001,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       money(order.total),
                       order.capturedAt == null
                           ? null
-                          : clockTime(order.capturedAt!),
+                          : clockText(order.capturedAt!),
                     ),
                   ),
                 PaymentState.cashOnDelivery => (

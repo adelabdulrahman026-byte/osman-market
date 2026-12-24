@@ -9,6 +9,7 @@ import 'merchant_order_detail_page.dart';
 import 'merchant_stock_shortage_page.dart';
 import 'safety_feed.dart';
 import 'state.dart';
+import '../core/l10n.dart';
 
 /// The market's safety notifications: every driver safety row on any order,
 /// newest first, with the unread ones marked until they are opened.
@@ -241,7 +242,7 @@ class _MerchantNotificationsPageState extends State<MerchantNotificationsPage> {
                     Row(
                       children: [
                         Text(
-                          '${clockTime(event.occurredAt)} • ${timeAgo(event.occurredAt)}',
+                          '${clockText(event.occurredAt)} • ${agoText(event.occurredAt)}',
                           style: const TextStyle(fontSize: 11, color: kMuted),
                         ),
                         const Spacer(),

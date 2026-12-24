@@ -5,6 +5,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/ui.dart';
+import '../../core/l10n.dart';
 
 /// Shifts come from the driver turning availability on and off. This is the
 /// merchant's view of that: who worked, how long, and any shift left open.
@@ -99,7 +100,7 @@ class _DriverShiftsTabState extends State<DriverShiftsTab> {
     if (iso == null) return '—';
     final t = DateTime.tryParse(iso.toString());
     if (t == null) return '—';
-    return '${clockTime(t.toLocal())} • ${shortDate(t.toLocal())}';
+    return '${clockText(t.toLocal())} • ${dateText(t.toLocal())}';
   }
 
   static String _duration(num minutes) {

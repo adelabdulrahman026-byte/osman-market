@@ -387,8 +387,8 @@ class _PointsScanPageState extends State<PointsScanPage> {
                         ),
                         if (entry.at != null)
                           Text(
-                            '${trNum(shortDate(entry.at!))} · '
-                            '${clockTime(entry.at!)}',
+                            '${trNum(dateText(entry.at!))} · '
+                            '${clockText(entry.at!)}',
                             style: const TextStyle(
                               fontSize: 10,
                               color: kMuted,

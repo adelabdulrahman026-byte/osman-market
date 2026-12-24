@@ -149,7 +149,7 @@ class OrderChatBubble extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              clockTime(message.createdAt),
+              clockText(message.createdAt),
               style: TextStyle(
                 fontSize: 8.5,
                 color: mine ? Colors.white70 : kMuted,
@@ -235,7 +235,7 @@ class OrderChatBubble extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             Text(
-              clockTime(message.createdAt),
+              clockText(message.createdAt),
               style: const TextStyle(fontSize: 8.5, color: kMuted),
             ),
           ],

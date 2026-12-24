@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:osman_market/core/l10n.dart';
 import 'package:osman_market/merchant/points_rate_card.dart';
 import 'package:osman_market/merchant/points_scan_page.dart';
 import 'package:osman_market/merchant/state.dart';
@@ -63,6 +64,35 @@ void main() {
     expect(find.textContaining('٢٥ ج.م'), findsOneWidget);
   });
   _confirmTests();
+  _formatTests();
+}
+
+/// Money and clock on one page must agree on the numeral system, and a
+/// negative amount has to keep its sign in front of the digits: Arabic puts a
+/// bare minus at the far end of the number.
+void _formatTests() {
+  test('a signed amount keeps the sign with the number', () {
+    LanguageController.instance.setForTests(AppLang.ar);
+    final text = signedMoney(-312.5);
+    expect(text.startsWith('\u2066\u2212'), isTrue);
+    expect(text.contains('٣١٢٫٥'), isTrue);
+    expect(signedMoney(24).contains('+'), isTrue);
+    LanguageController.instance.setForTests(AppLang.en);
+    expect(signedMoney(-312.5), contains('312.5'));
+    expect(signedMoney(-312.5), contains('EGP'));
+    LanguageController.instance.setForTests(AppLang.ar);
+  });
+
+  test('a time and a date follow the screen language', () {
+    LanguageController.instance.setForTests(AppLang.ar);
+    final at = DateTime(2026, 12, 23, 6, 20);
+    expect(clockText(at), '٦:٢٠ ص');
+    expect(dateText(at), '٢٣/١٢/٢٠٢٦');
+    LanguageController.instance.setForTests(AppLang.en);
+    expect(clockText(at), '6:20 AM');
+    expect(dateText(at), '23/12/2026');
+    LanguageController.instance.setForTests(AppLang.ar);
+  });
 }
 
 /// The counter moves a number the customer can see, so the award is written

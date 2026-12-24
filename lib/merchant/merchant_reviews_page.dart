@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
 import 'state.dart';
+import '../core/l10n.dart';
 
 /// Customer reviews, as the merchant sees them: every review anyone left,
 /// newest first, with a delete for the ones that should not be on the market.
@@ -166,7 +167,7 @@ class _MerchantReviewsPageState extends State<MerchantReviewsPage> {
                                   ),
                                 ),
                                 if (at != null)
-                                  Text(clockTime(at),
+                                  Text(clockText(at),
                                       style: const TextStyle(
                                           fontSize: 10.5, color: kMuted)),
                               ],

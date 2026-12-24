@@ -283,6 +283,67 @@ String listSep() =>
 /// Money as the customer's language writes it: Arabic-Indic digits with the
 /// currency after the amount in Arabic, Western digits in English and French.
 /// Use this rather than [egp] on any screen the customer reads.
+/// A signed amount: the sign in front of the digits, isolated left to right so
+/// Arabic does not push it to the far end. «−٣١٢٫٥٠ ج.م», «+٢٤٫٠٠ ج.م».
+String signedMoney(num value) {
+  final arabic = LanguageController.instance.lang == AppLang.ar;
+  final number =
+      arabic ? amountNumberAr(value.abs()) : amountNumberLatin(value.abs());
+  final sign = value < 0 ? '−' : '+';
+  return '\u2066$sign$number\u2069 ${arabic ? 'ج.م' : 'EGP'}';
+}
+
+/// The clock in the digits of the screen: «6:20 م» in English, «٦:٢٠ م» in
+/// Arabic. One page never mixes the two numeral systems.
+/// The clock in the digits of the screen: «6:20 م» in Arabic, «6:20 PM» in
+/// English and French. One page never mixes the two numeral systems, and an
+/// English screen never carries an Arabic ص.
+String clockText(DateTime time) {
+  final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
+  final minute = time.minute.toString().padLeft(2, '0');
+  final morning = time.hour < 12;
+  final suffix = switch (LanguageController.instance.lang) {
+    AppLang.ar => morning ? 'ص' : 'م',
+    AppLang.en || AppLang.fr => morning ? 'AM' : 'PM',
+  };
+  return trNum('$hour:$minute $suffix');
+}
+
+/// A short date in the digits of the screen: 24/12/2026 or ٢٤/١٢/٢٠٢٦.
+String dateText(DateTime time) => trNum(shortDate(time));
+
+/// How long ago, in the screen's own words: «منذ ٣ دقيقة», «3 minutes ago»,
+/// «il y a 3 minutes».
+String agoText(DateTime time) {
+  final diff = DateTime.now().difference(time);
+  final arabic = LanguageController.instance.lang == AppLang.ar;
+  final french = LanguageController.instance.lang == AppLang.fr;
+  if (diff.inSeconds < 50) return tr('order.now');
+  if (diff.inMinutes < 60) {
+    return trNum(arabic
+        ? 'منذ ${diff.inMinutes} دقيقة'
+        : french
+            ? 'il y a ${diff.inMinutes} min'
+            : '${diff.inMinutes} minutes ago');
+  }
+  if (diff.inHours < 24) {
+    return trNum(arabic
+        ? 'منذ ${diff.inHours} ساعة'
+        : french
+            ? 'il y a ${diff.inHours} h'
+            : '${diff.inHours} hours ago');
+  }
+  if (diff.inDays == 1) return arabic ? 'أمس' : (french ? 'hier' : 'yesterday');
+  if (diff.inDays < 7) {
+    return trNum(arabic
+        ? 'منذ ${diff.inDays} أيام'
+        : french
+            ? 'il y a ${diff.inDays} jours'
+            : '${diff.inDays} days ago');
+  }
+  return dateText(time);
+}
+
 String money(num value) =>
     LanguageController.instance.lang == AppLang.ar ? egpAr(value) : egpLatin(value);
 

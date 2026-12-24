@@ -21,11 +21,25 @@ String stockText(num value) {
 /// ٥١٠ ج.م، ١٢٧٫٥٠ ج.م. Same rounding as [egp], only the digits and the
 /// decimal separator change.
 String egpAr(num value) {
+  final text = toArabicDigits(_plainNumber(value)).replaceAll('.', '٫');
+  // A negative amount is isolated left to right, or Arabic puts the minus at
+  // the far end of the number and the customer reads «٣١٢٫٥٠-».
+  return '${value < 0 ? '\u2066$text\u2069' : text} ج.م';
+}
+
+/// The number alone, no currency: 312.5, or ٣١٢٫٥ with Arabic digits. Used by
+/// [signedMoney], which owns the sign and the currency word.
+String amountNumberAr(num value) =>
+    toArabicDigits(_plainNumber(value.abs())).replaceAll('.', '٫');
+
+String amountNumberLatin(num value) => _plainNumber(value.abs());
+
+String _plainNumber(num value) {
   final rounded = value.roundToDouble();
   final text = (value - rounded).abs() < .01
       ? rounded.toInt().toString()
       : value.toStringAsFixed(2);
-  return '${toArabicDigits(text).replaceAll('.', '٫')} ج.م';
+  return value < 0 ? '-$text' : text;
 }
 
 /// Money the way English and French write it: Western digits with the
