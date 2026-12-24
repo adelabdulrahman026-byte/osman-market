@@ -114,7 +114,7 @@ as $$
            when coalesce(word, '') = '' then ''
            when length(word) >= 5 and left(word, 2) = 'ال' then substr(word, 3)
            when length(word) >= 6 and left(word, 3) in ('بال', 'وال', 'كال') then substr(word, 4)
-           when length(word) >= 6 and left(word, 2) = 'لل' then substr(word, 3)
+           when length(word) >= 5 and left(word, 2) = 'لل' then substr(word, 3)
            else coalesce(word, '')
          end;
 $$;
