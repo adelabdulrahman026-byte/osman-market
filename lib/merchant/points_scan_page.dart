@@ -24,7 +24,9 @@ Future<bool> confirmPointsAward(
       title: const Text('تأكيد النقاط'),
       content: Text(
         'هتدّي ${trNum(points)} نقطة لـ $name.\n'
-        'هيبقى عنده ${trNum(total)} نقطة.',
+        // Not «هيبقى عنده»: Tajawal's final ه reads as م at dialog size, so the
+        // sentence says the balance instead of the letter.
+        'الرصيد هيبقى ${trNum(total)} نقطة.',
         style: const TextStyle(height: 1.6),
       ),
       actions: [
@@ -249,8 +251,8 @@ class _PointsScanPageState extends State<PointsScanPage> {
       builder: (dialogContext) => AlertDialog(
         title: const Text('تم'),
         content: Text(
-          '${result.name.isEmpty ? 'العميل' : result.name} بقى عنده '
-          '${trNum(result.points)} نقطة.\n'
+          '${result.name.isEmpty ? 'العميل' : result.name} — '
+          'الرصيد بقى ${trNum(result.points)} نقطة.\n'
           'لو الرقم غلط، ارجعها من «آخر الحركات» تحت.',
           style: const TextStyle(height: 1.6),
         ),

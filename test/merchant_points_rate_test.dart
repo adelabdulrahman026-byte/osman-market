@@ -91,7 +91,7 @@ void _confirmTests() {
 
     expect(find.text('تأكيد النقاط'), findsOneWidget);
     expect(find.textContaining('هتدّي ٥٠ نقطة لـ أحمد.'), findsOneWidget);
-    expect(find.textContaining('هيبقى عنده ١٥٠ نقطة.'), findsOneWidget);
+    expect(find.textContaining('الرصيد هيبقى ١٥٠ نقطة.'), findsOneWidget);
 
     await tester.tap(find.text('أيوه، سجّلها'));
     await tester.pumpAndSettle();
