@@ -123,15 +123,123 @@ const Map<String, List<String>> kUnitWords = {
   'صغير': ['صغير', 'Small', 'Petit'],
   '١/٢ فرخة': ['١/٢ فرخة', 'half chicken', 'demi poulet'],
   '١/٤ فرخة': ['١/٤ فرخة', 'quarter chicken', 'quart de poulet'],
+  // The rest of the words the live catalogue actually carries, found by
+  // reading every distinct unit and unit2_label on the rows rather than by
+  // waiting for one of them to show up in Arabic on an English page.
+  'طبق': ['طبق', 'plate', 'assiette'],
+  'كرتون': ['كرتون', 'carton', 'carton'],
+  'كرتونه Pure': ['كرتونه Pure', 'Pure carton', 'carton Pure'],
+  'بالتة': ['بالتة', 'pallet', 'palette'],
+  'كانز': ['كانز', 'can', 'canette'],
+  'فرد': ['فرد', 'piece', 'pièce'],
+  'ق': ['ق', 'pc', 'pc'],
+  // Eggs are sold by the piece in the shop's own word, and the pack line
+  // counts them, so the word has to be here for «6 pieces» to read right.
+  'بيضة': ['بيضة', 'egg', 'œuf'],
+  'بيض': ['بيض', 'eggs', 'œufs'],
+};
+
+/// The words inside a label the till built out of several: «عرض 4 قطع» is an
+/// offer of four pieces, and only «قطع» needs a word of its own.
+const Map<String, List<String>> kUnitPhraseWords = {
+  'قطع': ['قطع', 'pcs', 'pcs'],
+  'قطعة': ['قطعة', 'pcs', 'pcs'],
+  'قطعه': ['قطعه', 'pcs', 'pcs'],
+  'كيلو': ['كيلو', 'kilo', 'kilo'],
+  'كجم': ['كجم', 'kg', 'kg'],
+  'جرام': ['جرام', 'g', 'g'],
+  'جم': ['جم', 'g', 'g'],
 };
 
 /// A stored unit or size word in the customer's language, or as stored when it
 /// is a word this table does not know.
+///
+/// Arabic answers with the till's own word, untouched: the Arabic page must
+/// read exactly as the merchant typed it, whatever this table says.
 String displayUnitWord(String raw) {
   final word = raw.trim();
+  final lang = LanguageController.instance.lang;
+  if (lang == AppLang.ar) return word;
+  return unitWordIn(word, lang);
+}
+
+/// One unit word in [lang]: the table first, then the two shapes the till
+/// builds out of a number and a word, and the word itself when neither knows
+/// it. A word the table does not know is never guessed at.
+String unitWordIn(String word, AppLang lang) {
   final entry = kUnitWords[word];
-  if (entry == null) return word;
-  return entry[LanguageController.instance.lang.index];
+  if (entry != null) return entry[lang.index];
+
+  // An offer: «عرض 4 قطع», «عرض 5+1», «عرض 3», «عرض2 قطعة».
+  final offer = RegExp(r'^عرض\s*(.*)$').firstMatch(word);
+  if (offer != null) {
+    final head = lang == AppLang.en ? 'Offer' : 'Offre';
+    final rest = offer.group(1)!.trim();
+    return rest.isEmpty ? head : '$head ${_phraseIn(rest, lang)}';
+  }
+
+  // A count and a unit: «1/2 كيلو», «1 كجم», «4 قطع».
+  final count = RegExp(r'^([0-9]+(?:[./][0-9]+)?)\s*(\S.*)$').firstMatch(word);
+  if (count != null) {
+    final tail = unitWordIn(count.group(2)!.trim(), lang);
+    return '${count.group(1)} $tail';
+  }
+
+  return word;
+}
+
+/// The words inside a phrase, each in its own language, with a space put back
+/// where the till wrote «4قطع» as one word.
+String _phraseIn(String phrase, AppLang lang) {
+  var out = phrase;
+  // Longest word first: «قطعة» has to win over «قطع», or replacing the short
+  // one leaves its last letter behind.
+  final words = kUnitPhraseWords.keys.toList()
+    ..sort((a, b) => b.length.compareTo(a.length));
+  for (final word in words) {
+    out = out.replaceAll(word, kUnitPhraseWords[word]![lang.index]);
+  }
+  return out.replaceAllMapped(RegExp(r'(?<=[0-9])(?=[A-Za-z])'), (_) => ' ');
+}
+
+/// A count of units in the customer's language: «١٢ ظرف» in Arabic, «12
+/// sachets» in the other two. The Arabic form is the one the shop has always
+/// printed, so it is left to [packSizeLabel] rather than rebuilt here.
+String packSizeText(double pieces, String unit) {
+  final lang = LanguageController.instance.lang;
+  if (lang == AppLang.ar) return packSizeLabel(pieces, unit);
+  final word = unit.trim();
+  final count = pieces == pieces.roundToDouble()
+      ? pieces.toStringAsFixed(0)
+      : pieces.toString();
+  final single = unitWordIn(word.isEmpty ? 'حبة' : word, lang);
+  return '$count ${_pluralIn(single, lang)}';
+}
+
+/// The plural of a unit word, which a count needs in English and French and
+/// Arabic does not (it keeps the singular after a number).
+String _pluralIn(String word, AppLang lang) {
+  const invariant = {'kg', 'g', 'pcs', 'pc', 'kilo'};
+  if (invariant.contains(word)) return word;
+  if (lang == AppLang.en) {
+    if (word.endsWith('s') ||
+        word.endsWith('x') ||
+        word.endsWith('ch') ||
+        word.endsWith('sh')) {
+      return '${word}es';
+    }
+    if (word.endsWith('y') &&
+        word.length > 1 &&
+        !'aeiou'.contains(word[word.length - 2])) {
+      return '${word.substring(0, word.length - 1)}ies';
+    }
+    return '${word}s';
+  }
+  if (word.endsWith('s') || word.endsWith('x') || word.endsWith('z')) {
+    return word;
+  }
+  if (word.endsWith('al')) return '${word.substring(0, word.length - 2)}aux';
+  return '${word}s';
 }
 
 /// A number as the customer's language writes it: Arabic-Indic digits in

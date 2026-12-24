@@ -739,7 +739,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       Expanded(
                         child: Text(
                           '${line.product.displayName} × ${trNum(line.quantity)}'
-                          '${line.product.unit.trim().isEmpty ? '' : ' ${line.product.unit.trim()}'}',
+                          '${line.product.unit.trim().isEmpty ? '' : ' ${displayUnitWord(line.product.unit)}' }',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

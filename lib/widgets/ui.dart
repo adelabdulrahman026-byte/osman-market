@@ -1222,7 +1222,9 @@ class ProductCard extends StatelessWidget {
                       sizeLine == product.unit.trim())) ...[
                 const SizedBox(height: 3),
                 Text(
-                  sizeLine,
+                  // The till's word for the size, said in the customer's
+                  // language: «قطعة» is «piece», «كبير» is «Large».
+                  displayUnitWord(sizeLine),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: kInkSoft),

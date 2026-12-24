@@ -706,7 +706,7 @@ class _ProductPageState extends State<ProductPage> {
             child: _UnitCard(
               title: displayUnitWord(product.unit2Label),
               inside: pieces > 1
-                  ? packSizeLabel(pieces, unitWord)
+                  ? packSizeText(pieces, unitWord)
                   : _insideWord(unitWord),
               price: product.unit2Price ?? 0,
               selected: _byUnit2,

@@ -514,7 +514,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       ),
                       SizedBox(height: 2),
                       Text(
-                        '${line.product.unit} • ${money(line.product.price)}',
+                        '${displayUnitWord(line.product.unit)} • ${money(line.product.price)}',
                         style: const TextStyle(fontSize: 9.5, color: kMuted),
                       ),
                       if (line.lineStatus == 'substituted')

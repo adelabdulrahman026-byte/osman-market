@@ -689,8 +689,8 @@ class _CartTile extends StatelessWidget {
                     [
                       if (product.unit.trim().isNotEmpty)
                         product.piecesPerUnit > 1
-                            ? '${product.unit.trim()} • ${packSizeLabel(product.piecesPerUnit, product.unit)}'
-                            : product.unit.trim(),
+                            ? '${displayUnitWord(product.unit)} • ${packSizeText(product.piecesPerUnit, product.unit)}'
+                            : displayUnitWord(product.unit),
                       if (product.subtitle.trim().isNotEmpty) product.subtitle,
                     ].join(' • '),
                     maxLines: 1,
