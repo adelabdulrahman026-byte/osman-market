@@ -30,10 +30,39 @@ byte, and the program serves it from `127.0.0.1`:
 - First run: writes `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` so it
   starts with Windows (no administrator needed), and puts
   «عثمان ماركت — شاشة الأسعار» on the desktop with the program's icon.
-- Opens the page as an Edge or Chrome app window, fullscreen. A second copy
-  started by hand finds the first and just brings the screen up.
+- Opens the page in kiosk mode, which is the mode that truly fills the screen:
+  no title bar, no toolbar, no address bar. A second copy started by hand finds
+  the first and just brings the screen up.
 - The program's icon, version info and the desktop shortcut's icon are the
   shop's transparent logo (`page/logo.png`, from `assets/othman_logo.png`).
+
+## Getting out of the screen
+
+Two ways, both deliberate:
+
+- **The small × in the bottom-left corner.** It is drawn by the program, not
+  the page, and it closes the window and the program together.
+- **Alt+F4**, which is what any Windows window answers to.
+
+Either one ends the program; it does not reopen by itself, and it comes back
+at the next Windows login. If the window falls over on its own instead — a
+browser crash, a killed process — the program opens it again.
+
+## The launch chain
+
+Printed by `OsmanScan.exe --print-launch`, in this order, first one that stays
+up wins:
+
+1. Edge, `--kiosk <url> --no-first-run --no-default-browser-check`
+2. Edge, `--app=<url> --start-fullscreen --no-first-run`
+3. Chrome, kiosk, same flags as 1
+4. Chrome, app mode, same flags as 2
+5. `rundll32 url.dll,FileProtocolHandler <url>` — whatever Windows opens a
+   link with, not fullscreen
+
+A browser that exits within two seconds without showing a window (because it
+handed the page to an instance that was already running) is treated as "did not
+open" and the next step is tried.
 
 ## Build
 

@@ -33,6 +33,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -71,8 +72,14 @@ type app struct {
 func main() {
 	noBrowser := flag.Bool("nobrowser", false, "serve only, do not open a window")
 	noInstall := flag.Bool("noinstall", false, "do not write the autostart entry or the desktop shortcut")
+	printLaunch := flag.Bool("print-launch", false, "print the launch chain and exit")
 	flag.Bool("boot", false, "started by Windows at login")
 	flag.Parse()
+
+	if *printLaunch {
+		printLaunchChain("http://127.0.0.1:47821/")
+		return
+	}
 
 	dir, err := cacheDir()
 	if err != nil {
@@ -115,6 +122,20 @@ func main() {
 
 // ── the screen ─────────────────────────────────────────────────────────────
 
+// closeButton is the only thing added to the page besides the database address
+// and the icon line. It is drawn by the program, so the page he approved keeps
+// its design.
+const closeButton = `<style>
+#osman-close{position:fixed;left:10px;bottom:10px;width:34px;height:34px;padding:0;
+border-radius:50%;border:1px solid rgba(15,42,80,.14);background:rgba(255,255,255,.55);
+color:#0f2a50;font:400 20px/1 system-ui,-apple-system,Segoe UI,sans-serif;
+display:flex;align-items:center;justify-content:center;cursor:pointer;
+opacity:.5;transition:opacity .15s ease,background .15s ease;z-index:2147483647;
+-webkit-tap-highlight-color:transparent}
+#osman-close:hover,#osman-close:focus{opacity:.85;background:rgba(15,42,80,.10);outline:none}
+</style><button id="osman-close" type="button" title="إغلاق" aria-label="إغلاق"
+onclick="this.disabled=true;this.style.opacity='0.2';fetch('/close',{method:'POST'}).catch(function(){})">&#215;</button>`
+
 func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
@@ -125,6 +146,20 @@ func (a *app) routes() http.Handler {
 		w.Header().Set("Content-Type", "image/png")
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 		_, _ = w.Write(logoPNG)
+	})
+	mux.HandleFunc("/close", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, "closing")
+		// Answer first, then go: the page shows the button dim while the
+		// window and this program come down together.
+		go func() {
+			time.Sleep(120 * time.Millisecond)
+			closeScreen()
+		}()
 	})
 	mux.HandleFunc("/", a.serve)
 	return mux
@@ -146,6 +181,13 @@ func (a *app) servePage(w http.ResponseWriter) {
 	if at := bytes.Index(body, []byte("<head>")); at >= 0 {
 		cut := at + len("<head>")
 		body = append(body[:cut], append(link, body[cut:]...)...)
+	}
+	// The way out of a kiosk window, without touching the page: a small, quiet
+	// corner button that asks this program to close. It sits in the bottom-left
+	// corner, which carries nothing the shop reads — the clock and the logo are
+	// along the top, the barcode box bottom-right, the price on the right.
+	if at := bytes.LastIndex(body, []byte("</body>")); at >= 0 {
+		body = append(body[:at], append([]byte(closeButton), body[at:]...)...)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -340,25 +382,154 @@ func runningPort() int {
 	return 0
 }
 
+// win is the window this program opened, and the flag that says the shop asked
+// for it to close. The supervisor reads the flag, so closing never fights the
+// reopening.
+var win = struct {
+	mu      sync.Mutex
+	cmd     *exec.Cmd
+	closing bool
+}{}
+
+func setWindow(cmd *exec.Cmd) {
+	win.mu.Lock()
+	win.cmd = cmd
+	win.mu.Unlock()
+}
+
+func isClosing() bool {
+	win.mu.Lock()
+	defer win.mu.Unlock()
+	return win.closing
+}
+
+// closeScreen is the shop pressing the corner button: the window goes, and the
+// program with it, cleanly.
+func closeScreen() {
+	win.mu.Lock()
+	win.closing = true
+	cmd := win.cmd
+	win.mu.Unlock()
+
+	if cmd != nil && cmd.Process != nil {
+		if runtime.GOOS == "windows" {
+			// The whole tree: the browser started for the screen may be a
+			// parent whose children own the actual window.
+			_ = exec.Command("taskkill", "/PID", strconv.Itoa(cmd.Process.Pid), "/T", "/F").Run()
+		} else {
+			_ = cmd.Process.Kill()
+		}
+	}
+	log.Printf("closed by the shop")
+	os.Exit(0)
+}
+
+// step is one way to put the screen on this machine, in the order they are
+// tried.
+type step struct {
+	mode string
+	exe  string
+	args []string
+}
+
+// launchPlan is the whole chain, and it is printed by --print-launch so what
+// the program will do is a fact rather than a guess.
+//
+// kiosk first: it is the only mode that fills the screen with no title bar and
+// no toolbar. App mode with --start-fullscreen is kept behind it, because it
+// is what opened a window (not a fullscreen one) on the shop's machine before,
+// and it is better than nothing. The last step is whatever Windows opens a
+// link with.
+func launchPlan(target string) []step {
+	var plan []step
+	for _, exe := range browserCandidates() {
+		if _, err := os.Stat(exe); err != nil {
+			continue
+		}
+		plan = append(plan,
+			step{"kiosk", exe, []string{"--kiosk", target, "--no-first-run", "--no-default-browser-check"}},
+			step{"app", exe, []string{"--app=" + target, "--start-fullscreen", "--no-first-run"}})
+	}
+	return append(plan, step{"default", "rundll32", []string{"url.dll,FileProtocolHandler", target}})
+}
+
+// printLaunchChain writes the whole chain, including the paths that are not on
+// this machine, so the flags can be read without a Windows box.
+func printLaunchChain(target string) {
+	n := 0
+	for _, exe := range browserCandidates() {
+		here := "not here"
+		if _, err := os.Stat(exe); err == nil {
+			here = "present"
+		}
+		for _, args := range [][]string{
+			{"--kiosk", target, "--no-first-run", "--no-default-browser-check"},
+			{"--app=" + target, "--start-fullscreen", "--no-first-run"},
+		} {
+			n++
+			mode := "kiosk"
+			if strings.HasPrefix(args[0], "--app=") {
+				mode = "app"
+			}
+			fmt.Printf("%d. %-6s %s  [%s]  %s\n", n, mode, exe, here, strings.Join(args, " "))
+		}
+	}
+	n++
+	fmt.Printf("%d. %-6s rundll32  [always]  url.dll,FileProtocolHandler %s\n", n, "default", target)
+}
+
 func openWindow(target string) {
 	if runtime.GOOS != "windows" {
 		log.Printf("no window on %s — the screen is at %s", runtime.GOOS, target)
 		return
 	}
-	for _, exe := range browserCandidates() {
-		if _, err := os.Stat(exe); err != nil {
+	for _, s := range launchPlan(target) {
+		cmd := exec.Command(s.exe, s.args...)
+		if err := cmd.Start(); err != nil {
+			log.Printf("%s: %s did not start (%v)", s.mode, s.exe, err)
 			continue
 		}
-		// Edge and Chrome both open a page as a bare window with no address
-		// bar, which is what a screen on a counter should be.
-		cmd := exec.Command(exe, "--app="+target, "--start-fullscreen", "--no-first-run")
-		if err := cmd.Start(); err == nil {
-			log.Printf("window: %s", exe)
+		if s.mode == "default" {
+			return
+		}
+		// A browser that hands the page to an instance that is already running
+		// exits at once without ever showing a window. Two seconds tells the
+		// two apart, so the next mode in the chain gets its turn.
+		done := make(chan error, 1)
+		go func(c *exec.Cmd) { done <- c.Wait() }(cmd)
+		select {
+		case err := <-done:
+			log.Printf("%s: %s exited at once (%v), trying the next", s.mode, filepath.Base(s.exe), err)
+		case <-time.After(2 * time.Second):
+			log.Printf("window: %s, %s", filepath.Base(s.exe), s.mode)
+			setWindow(cmd)
+			supervise(s, target)
 			return
 		}
 	}
-	// Last resort: whatever this machine opens a link with.
-	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", target).Start()
+	log.Printf("no browser to open — the screen is at %s", target)
+}
+
+// supervise keeps the screen up while the program runs. A clean exit is the
+// shop closing the window (Alt+F4 on a kiosk window is the way out), and that
+// is respected: the program stops with it. A window that falls over comes back.
+func supervise(s step, target string) {
+	for i := 0; i < 5; i++ {
+		if isClosing() {
+			return
+		}
+		cmd := exec.Command(s.exe, s.args...)
+		if err := cmd.Start(); err != nil {
+			return
+		}
+		setWindow(cmd)
+		err := cmd.Wait()
+		if err == nil || isClosing() {
+			return // closed on purpose
+		}
+		log.Printf("the window closed badly (%v), opening it again", err)
+		time.Sleep(3 * time.Second)
+	}
 }
 
 func browserCandidates() []string {
