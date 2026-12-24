@@ -57,8 +57,8 @@ jobs:
       - name: Deploy the functions
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ inputs.project_ref }}
-          FUNCTIONS: ${{ inputs.functions }}
+          PROJECT_REF: ${{ inputs.project_ref || 'jswandwvasileehciyyt' }}
+          FUNCTIONS: ${{ inputs.functions || 'merchant/nudge-substitution,send-push,merchant/propose-substitute' }}
         run: |
           set -euo pipefail
           IFS=',' read -ra LIST <<< "$FUNCTIONS"
@@ -72,5 +72,5 @@ jobs:
       - name: Say what is live now
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          PROJECT_REF: ${{ inputs.project_ref }}
+          PROJECT_REF: ${{ inputs.project_ref || 'jswandwvasileehciyyt' }}
         run: supabase functions list --project-ref "$PROJECT_REF"
