@@ -85,10 +85,14 @@ end $$;
 revoke all privileges on function public.enqueue_product_name() from public, anon, authenticated, service_role;
 revoke all privileges on function public.dequeue_product_name() from public, anon, authenticated, service_role;
 
+-- Active only, on every path. The sync inserts a hidden product as inactive,
+-- and a hidden import is not on the customer's menu: queueing it would inflate
+-- the merchant's card with rows nobody is waiting to read.
 drop trigger if exists product_name_enqueue on public.products;
 create trigger product_name_enqueue
 after insert on public.products
 for each row
+when (coalesce(new.is_active, true))
 execute function public.enqueue_product_name();
 
 drop trigger if exists product_name_enqueue_on_activate on public.products;
