@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../core/format.dart';
 import '../core/l10n.dart';
 import '../core/pay_ledger.dart';
 import '../core/saved_cards.dart';
@@ -452,89 +451,100 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             ],
           ),
           const SizedBox(height: 10),
-          // The balance on one side and the till animation in the space the
-          // card had empty beside it.
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
+          // The owner drew the block he wants the till to fill: the whole left
+          // column of the card, from the top edge down to just above the
+          // button. So the balance, the points line and the button keep their
+          // own column and the till gets a column of its own, centred in the
+          // full height of that column instead of hugging the corner.
+          IntrinsicHeight(
+            child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  // No red zero line here: on the wallet card it drew as a rule
-                  // across the card instead of hugging the amount, so the owner
-                  // asked for it gone. Every other zero row keeps its stroke.
-                  child: Text(
-                    money(balance),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      // No red zero line here: on the wallet card it drew as a
+                      // rule across the card instead of hugging the amount, so
+                      // the owner asked for it gone. Every other zero row keeps
+                      // its stroke.
+                      child: Text(
+                        money(balance),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 4),
+                    Text(
+                      tr('wallet.pointsLine', vars: {'points': trNum(points)}),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .85),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 40,
+                      child: FilledButton(
+                        onPressed: points > 0 ? () => _convertSheet() : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          disabledBackgroundColor: Colors.white24,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        // White while the button is not usable, so the label
+                        // stays legible on the blue card; blue on the solid
+                        // white button once there are points to convert.
+                        child: Text(
+                          tr('wallet.convert'),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: points > 0 ? kBlue : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               // The artwork paints about half its own box in every frame (the
-              // file is 1600x1600 with wide empty margins), so the box is grown
-              // to 86 px and the scale set to 1.9: the drawing then fills it at
-              // 96% of its width and 90% of its height, whole at every frame of
-              // the loop, and 34% larger than the 62 px version that read as a
-              // speck. Scaling further only crops it, which is what he saw.
+              // file is 1600x1600 with wide empty margins), so the box is 86 px
+              // at scale 1.9: the drawing fills it at 96% of its width and 90%
+              // of its height, whole at every frame of the loop. Scaling further
+              // only crops it, which is what he saw. Centred in the column, so
+              // it sits in the block he drew rather than in the corner.
               SizedBox(
                 width: 86,
-                height: 86,
-                child: ClipRect(
-                  child: Transform.scale(
-                    scale: 1.9,
-                    child: const LottieArt(
-                      'assets/lottie/pos_machine.json',
-                      size: 86,
-                      fallback: SizedBox.shrink(),
+                child: Center(
+                  child: SizedBox(
+                    width: 86,
+                    height: 86,
+                    child: ClipRect(
+                      child: Transform.scale(
+                        scale: 1.9,
+                        child: const LottieArt(
+                          'assets/lottie/pos_machine.json',
+                          size: 86,
+                          fallback: SizedBox.shrink(),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            tr('wallet.pointsLine', vars: {'points': trNum(points)}),
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: .85),
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
             ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: SizedBox(
-                  height: 40,
-                  child: FilledButton(
-                    onPressed: points > 0 ? () => _convertSheet() : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.white24,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    // White while the button is not usable, so the label
-                    // stays legible on the blue card; blue on the solid white
-                    // button once there are points to convert.
-                    child: Text(
-                      tr('wallet.convert'),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w900,
-                        color: points > 0 ? kBlue : Colors.white,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ],
       ),
