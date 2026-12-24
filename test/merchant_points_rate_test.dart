@@ -62,4 +62,99 @@ void main() {
     await tester.pump();
     expect(find.textContaining('٢٥ ج.م'), findsOneWidget);
   });
+  _confirmTests();
+}
+
+/// The counter moves a number the customer can see, so the award is written
+/// only after a step that names him and repeats both numbers back.
+void _confirmTests() {
+  testWidgets('the award confirm names the customer and both numbers',
+      (tester) async {
+    bool? answer;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => answer = await confirmPointsAward(
+              context,
+              name: 'أحمد',
+              points: 50,
+              total: 150,
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تأكيد النقاط'), findsOneWidget);
+    expect(find.textContaining('هتدّي ٥٠ نقطة لـ أحمد.'), findsOneWidget);
+    expect(find.textContaining('هيبقى عنده ١٥٠ نقطة.'), findsOneWidget);
+
+    await tester.tap(find.text('أيوه، سجّلها'));
+    await tester.pumpAndSettle();
+    expect(answer, isTrue);
+  });
+
+  testWidgets('cancelling the award confirm writes nothing', (tester) async {
+    bool? answer;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => answer = await confirmPointsAward(
+              context,
+              name: 'أحمد',
+              points: 50,
+              total: 150,
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إلغاء'));
+    await tester.pumpAndSettle();
+    expect(answer, isFalse);
+  });
+
+  testWidgets('the reversal confirm says whose points and how many',
+      (tester) async {
+    bool? answer;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => answer = await confirmPointsReversal(
+              context,
+              name: 'أحمد',
+              points: 50,
+            ),
+            child: const Text('go'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('تراجع عن النقاط'), findsOneWidget);
+    expect(find.textContaining('هنشيل ٥٠ نقطة من رصيد أحمد؟'), findsOneWidget);
+    expect(find.textContaining('مش بتتمسح'), findsOneWidget);
+
+    await tester.tap(find.text('أيوه، ارجعها'));
+    await tester.pumpAndSettle();
+    expect(answer, isTrue);
+  });
+
+  test('ledger kinds are named the way the counter says them', () {
+    expect(counterKindLabel('qr_credit'), 'نقاط من الفرع');
+    expect(counterKindLabel('convert'), 'تحويل للمحفظة');
+    expect(counterKindLabel('order_payment'), 'دفع من المحفظة');
+    expect(counterKindLabel('adjust'), 'تسوية');
+  });
 }

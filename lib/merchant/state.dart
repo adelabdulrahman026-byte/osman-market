@@ -96,6 +96,25 @@ class MerchantAuth {
   }
 }
 
+/// One ledger row as the counter sees it: what it moved, when, and whether it
+/// can still be taken back.
+typedef CounterEntry = ({
+  String id,
+  String kind,
+  int points,
+  DateTime? at,
+  bool reversible,
+});
+
+/// The customer behind a scanned code, and the last few things the ledger did
+/// to his points.
+typedef CounterCustomer = ({
+  bool found,
+  String name,
+  int points,
+  List<CounterEntry> entries,
+});
+
 class MerchantState extends ChangeNotifier {
   MerchantState._();
 
@@ -885,6 +904,55 @@ class MerchantState extends ChangeNotifier {
     if (row == null) return null;
     final total = (row['points_total'] as num?)?.toInt() ?? 0;
     return (points: total, name: row['customer_name']?.toString() ?? '');
+  }
+
+  /// What the counter sees about the customer behind a scanned phone: the name
+  /// to read out loud, his points, and his last few ledger rows so a mistyped
+  /// award is visible before he walks away. Null only when the server could not
+  /// be reached; `found: false` means nobody has that phone.
+  Future<CounterCustomer?> customerPointsByPhone(String phone) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return null;
+    final rows = await supabase.rpcRows('merchant_customer_points', {
+      'p_phone': phone,
+    });
+    if (rows == null) return null;
+    if (rows.isEmpty) {
+      return (found: false, name: '', points: 0, entries: const <CounterEntry>[]);
+    }
+    final first = rows.first;
+    return (
+      found: true,
+      name: first['customer_name']?.toString() ?? '',
+      points: (first['points_total'] as num?)?.toInt() ?? 0,
+      entries: [
+        for (final row in rows)
+          (
+            id: row['entry_id']?.toString() ?? '',
+            kind: row['kind']?.toString() ?? '',
+            points: (row['entry_points'] as num?)?.toInt() ?? 0,
+            at: DateTime.tryParse(row['entry_at']?.toString() ?? '')?.toLocal(),
+            reversible: row['reversible'] == true,
+          ),
+      ],
+    );
+  }
+
+  /// Undo one counter award. The server writes a reversal row beside the
+  /// original and refuses when the customer already spent the points; the
+  /// sentence it refused with is left in [SupabaseService.lastServerMessage].
+  Future<({int points, String name})?> reversePoints(String entryId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || entryId.isEmpty) return null;
+    final rows = await supabase.rpcRows('merchant_reverse_points', {
+      'p_entry': entryId,
+    });
+    final row = (rows == null || rows.isEmpty) ? null : rows.first;
+    if (row == null) return null;
+    return (
+      points: (row['points_total'] as num?)?.toInt() ?? 0,
+      name: row['customer_name']?.toString() ?? '',
+    );
   }
 
   /// The name of one product, read from the server when the loaded catalogue
