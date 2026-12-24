@@ -13,6 +13,11 @@
 --      decided it. A name that starts with what was asked now outranks one
 --      that merely contains it: the product, not a product with it inside.
 --
+-- The lead bonus uses the same stem as the match. An earlier draft of this
+-- file matched through the stem but tested the lead word exactly, so «جاموسة»
+-- could reach «جاموسي» and still score 60. Supersedes
+-- f4055d6219db25875ae094d4068cd1ee.
+--
 -- Everything else is 20270325: the gate, the unit words, the letter fallback,
 -- floor 60, the half-of-best cut, the shorter-name tie-break. Safe to re-run.
 
@@ -46,10 +51,8 @@ declare
   v_unit_words text[] := array['جرام','جم','كيلو','ك','كجم','كيلوجرام','مل','ملل',
                               'لتر','علبه','عبوه','باكت','باكيت','قطعه','عدد','كيس',
                               'شريط','برطمان','زجاجه','عرض'];
-  v_stems text[] := array[]::text[];
   v_lead text;
   v_w text;
-  v_stem text;
   v_floor numeric := 60;
 begin
   if v_folded is null or v_folded = '' then
@@ -72,19 +75,9 @@ begin
     v_content := array[v_folded];
   end if;
 
-  -- The same words with the family ending taken off: جاموسي -> جاموس.
-  -- Only used when the word itself does not appear.
-  foreach v_w in array v_content loop
-    if length(v_w) >= 4 then
-      v_stem := v_w;
-      while length(v_stem) > 2 and right(v_stem, 1) in ('ه', 'ي') loop
-        v_stem := left(v_stem, length(v_stem) - 1);
-      end loop;
-      if v_stem <> v_w then
-        v_stems := v_stems || v_stem;
-      end if;
-    end if;
-  end loop;
+  -- The family ending taken off the first word: جاموسي / جاموسى / جاموسة all
+  -- lead with جاموس. The lead test below uses the same stem as the match, so
+  -- the two halves cannot disagree about what counts as the same word.
   v_lead := v_content[1];
 
   return query
@@ -147,6 +140,12 @@ begin
                                               and c.pnorm like '% ' || left(k, length(k) - 1) || '%'))
                            from unnest(v_content) k)
                     then case when left(ltrim(c.pnorm), length(v_lead)) = v_lead
+                               -- Same stem, so «جاموسة» still leads «جاموسي»:
+                               -- the match accepted it, so the bonus must too.
+                               or (length(v_lead) >= 4 and right(v_lead, 1) in ('ه', 'ي')
+                                   and left(ltrim(c.pnorm),
+                                            length(left(v_lead, length(v_lead) - 1)))
+                                       = left(v_lead, length(v_lead) - 1))
                               then 100 else 60 end
                     else 0 end
              + coalesce((select max(40) from unnest(v_content) k
