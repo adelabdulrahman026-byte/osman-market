@@ -2612,6 +2612,13 @@ class AppState extends ChangeNotifier {
   /// four departments called «عناية …» do not become four identical tiles. A
   /// leading «قسم» is dropped: «قسم الشيكولاتة» reads «شيكولاتة».
   static Map<String, String> categoryLabels(List<Category> items) {
+    // English and French read the department's own name from the row. The
+    // shortening below is Arabic's: it trims a long Arabic name to the word
+    // that tells it apart, which has no equivalent here.
+    if (LanguageController.instance.lang != AppLang.ar) {
+      return {for (final item in items) item.id: item.displayName};
+    }
+
     List<String> wordsOf(String name) {
       final arabic = name.split(RegExp(r'[A-Za-z]')).first.trim();
       final source = arabic.isEmpty ? name.trim() : arabic;

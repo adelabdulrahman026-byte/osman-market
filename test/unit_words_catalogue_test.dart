@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/core/format.dart';
 import 'package:osman_market/core/l10n.dart';
+import 'package:osman_market/models.dart';
+import 'package:osman_market/state/app_state.dart';
 
 /// Every distinct unit and unit2_label on the live catalogue, read off the
 /// products table on 24 December 2026: 8,000 rows, 27 distinct labels. The
@@ -111,5 +114,43 @@ void main() {
     LanguageController.instance.setForTests(AppLang.fr);
     expect(packSizeText(12, 'ظرف'), '12 sachets');
     expect(packSizeText(2, 'علبة'), '2 boîtes');
+  });
+
+  test('a department reads in the customer language, and Arabic keeps its '
+      'short label', () {
+    const cats = [
+      Category(
+          id: 'pos-cat-baladi',
+          name: 'لحوم بلدي',
+          emoji: '🛒',
+          colors: [Colors.blue, Colors.blue],
+          nameEn: 'Local meat',
+          nameFr: 'Viande locale'),
+      Category(
+          id: 'pos-cat-36de7526c0',
+          name: 'مياه معدنية',
+          emoji: '🛒',
+          colors: [Colors.blue, Colors.blue],
+          nameEn: 'Mineral water',
+          nameFr: 'Eau minérale'),
+    ];
+
+    LanguageController.instance.setForTests(AppLang.ar);
+    expect(AppState.categoryLabels(cats), {
+      'pos-cat-baladi': 'لحوم',
+      'pos-cat-36de7526c0': 'مياه',
+    });
+
+    LanguageController.instance.setForTests(AppLang.en);
+    expect(AppState.categoryLabels(cats), {
+      'pos-cat-baladi': 'Local meat',
+      'pos-cat-36de7526c0': 'Mineral water',
+    });
+
+    LanguageController.instance.setForTests(AppLang.fr);
+    expect(AppState.categoryLabels(cats), {
+      'pos-cat-baladi': 'Viande locale',
+      'pos-cat-36de7526c0': 'Eau minérale',
+    });
   });
 }
