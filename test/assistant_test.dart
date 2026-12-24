@@ -55,17 +55,17 @@ void main() {
     await tester.tap(find.text('اسأل عثمان'));
     await tester.settleFor();
     expect(tester.takeException(), isNull);
-    expect(find.text('عثمان'), findsWidgets);
-
-    await tester.tap(find.text('التوصيل بكام؟'));
-    await tester.settleFor();
-    expect(tester.takeException(), isNull);
-    expect(find.textContaining('التوصيل'), findsWidgets);
+    // One screen since the merge: the title names it, and the quick questions
+    // the old assistant page carried are gone with it.
+    expect(find.widgetWithText(AppBar, 'اسأل عثمان'), findsOneWidget);
+    expect(find.text('التوصيل بكام؟'), findsNothing);
 
     await tester.enterText(find.byType(TextField).last, 'فين أوردری؟');
     await tester.testTextInput.receiveAction(TextInputAction.send);
     await tester.settleFor();
     expect(tester.takeException(), isNull);
+    // What he typed is on the screen as his own message, straight away.
+    expect(find.text('فين أوردری؟'), findsWidgets);
     expect(find.byType(Scaffold), findsWidgets);
   });
 }
