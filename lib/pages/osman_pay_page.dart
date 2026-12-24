@@ -519,24 +519,24 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               ),
               const SizedBox(width: 10),
               // The artwork paints about half its own box in every frame (the
-              // file is 1600x1600 with wide empty margins), so the box is 112 px
+              // file is 1600x1600 with wide empty margins), so the box is 137 px
               // at scale 1.9: the drawing fills it at 96% of its width and 90%
               // of its height, whole at every frame of the loop. The block grows
               // to hold it rather than the drawing being scaled into a box that
               // crops it, and it is centred in the column, so it sits in the
               // block he drew rather than in the corner.
               SizedBox(
-                width: 112,
+                width: 137,
                 child: Center(
                   child: SizedBox(
-                    width: 112,
-                    height: 112,
+                    width: 137,
+                    height: 137,
                     child: ClipRect(
                       child: Transform.scale(
                         scale: 1.9,
                         child: const LottieArt(
                           'assets/lottie/pos_machine.json',
-                          size: 112,
+                          size: 137,
                           fallback: SizedBox.shrink(),
                         ),
                       ),
