@@ -12,6 +12,7 @@ import '../state/app_scope.dart';
 import '../widgets/motion_extra.dart';
 import '../state/app_state.dart';
 import '../widgets/current_place_banner.dart';
+import '../widgets/lottie_art.dart';
 import '../widgets/auto_scroll_row.dart';
 import '../widgets/remote_image.dart';
 import '../widgets/zone_status_strip.dart';
@@ -605,14 +606,30 @@ class _HomePageState extends State<HomePage> {
         onTap: () => _openOrder(order),
         child: Row(
           children: [
+            // On the way: the owner's scooter animation sits where the static
+            // icon sat, on a solid white disc so its blue body stays visible on
+            // the blue strip. Every other status keeps the icon and the tile.
             Container(
               width: 42,
               height: 42,
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .18),
+                color: order.status == OrderStatus.onTheWay
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: .18),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(order.status.icon, color: Colors.white, size: 21),
+              child: order.status == OrderStatus.onTheWay
+                  ? Transform.scale(
+                      scale: 1.35,
+                      child: const LottieArt(
+                        'assets/lottie/scooter_delivery.json',
+                        size: 42,
+                        fallback: Icon(Icons.delivery_dining_rounded,
+                            color: kBlue, size: 21),
+                      ),
+                    )
+                  : Icon(order.status.icon, color: Colors.white, size: 21),
             ),
             const SizedBox(width: 11),
             Expanded(
