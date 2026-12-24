@@ -72,12 +72,12 @@ type app struct {
 func main() {
 	noBrowser := flag.Bool("nobrowser", false, "serve only, do not open a window")
 	noInstall := flag.Bool("noinstall", false, "do not write the autostart entry or the desktop shortcut")
-	printLaunch := flag.Bool("print-launch", false, "print the launch chain and exit")
+	showLaunch := flag.Bool("print-launch", false, "print the launch command and exit")
 	flag.Bool("boot", false, "started by Windows at login")
 	flag.Parse()
 
-	if *printLaunch {
-		printLaunchChain("http://127.0.0.1:47821/")
+	if *showLaunch {
+		printLaunch("http://127.0.0.1:47821/")
 		return
 	}
 
@@ -92,11 +92,22 @@ func main() {
 		client:   &http.Client{Timeout: upstreamTimeout},
 	}
 
+	// One instance, one window: a second copy — the shortcut pressed twice, or
+	// the autostart entry running while the screen is already up — must not
+	// start a second browser. This has to be asked before binding, because the
+	// second copy would otherwise simply take the next free port.
+	if ours := runningPort(); ours != 0 {
+		log.Printf("already running on port %d — not opening a second window", ours)
+		return
+	}
+
 	ln, port, err := listen()
 	if err != nil {
-		// A second copy: the screen is already up, so show it and stop.
+		// One instance, one window. A second copy — the shortcut pressed twice,
+		// or the autostart entry running while the screen is already up — must
+		// not open a second browser, so it says so and stops.
 		if ours := runningPort(); ours != 0 {
-			openWindow(fmt.Sprintf("http://127.0.0.1:%d/", ours))
+			log.Printf("already running on port %d — not opening a second window", ours)
 			return
 		}
 		log.Fatalf("cannot listen: %v", err)
@@ -424,124 +435,101 @@ func closeScreen() {
 	os.Exit(0)
 }
 
-// step is one way to put the screen on this machine, in the order they are
-// tried.
-type step struct {
-	mode string
-	exe  string
-	args []string
-}
-
-// launchPlan is the whole chain, and it is printed by --print-launch so what
-// the program will do is a fact rather than a guess.
+// pickBrowser is the one browser this program uses, chosen once and not
+// reconsidered. Edge if it is installed, Chrome only when it is not.
 //
-// kiosk first: it is the only mode that fills the screen with no title bar and
-// no toolbar. App mode with --start-fullscreen is kept behind it, because it
-// is what opened a window (not a fullscreen one) on the shop's machine before,
-// and it is better than nothing. The last step is whatever Windows opens a
-// link with.
-func launchPlan(target string) []step {
-	var plan []step
-	for _, exe := range browserCandidates() {
-		if _, err := os.Stat(exe); err != nil {
-			continue
-		}
-		plan = append(plan,
-			step{"kiosk", exe, []string{"--kiosk", target, "--no-first-run", "--no-default-browser-check"}},
-			step{"app", exe, []string{"--app=" + target, "--start-fullscreen", "--no-first-run"}})
-	}
-	return append(plan, step{"default", "rundll32", []string{"url.dll,FileProtocolHandler", target}})
-}
-
-// printLaunchChain writes the whole chain, including the paths that are not on
-// this machine, so the flags can be read without a Windows box.
-func printLaunchChain(target string) {
-	n := 0
-	for _, exe := range browserCandidates() {
-		here := "not here"
-		if _, err := os.Stat(exe); err == nil {
-			here = "present"
-		}
-		for _, args := range [][]string{
-			{"--kiosk", target, "--no-first-run", "--no-default-browser-check"},
-			{"--app=" + target, "--start-fullscreen", "--no-first-run"},
-		} {
-			n++
-			mode := "kiosk"
-			if strings.HasPrefix(args[0], "--app=") {
-				mode = "app"
+// It deliberately does not watch the process to see whether a window appeared.
+// A browser that hands the page to an instance already running in the
+// background exits immediately while the window opens perfectly well, and
+// reading that exit as "did not open" walked the old code from Edge to Chrome
+// to the default handler on the shop's machine — three launches for one screen.
+func pickBrowser() string {
+	for _, group := range [][]string{edgeCandidates(), chromeCandidates()} {
+		for _, exe := range group {
+			if _, err := os.Stat(exe); err == nil {
+				return exe
 			}
-			fmt.Printf("%d. %-6s %s  [%s]  %s\n", n, mode, exe, here, strings.Join(args, " "))
 		}
 	}
-	n++
-	fmt.Printf("%d. %-6s rundll32  [always]  url.dll,FileProtocolHandler %s\n", n, "default", target)
+	return ""
 }
 
+func kioskArgs(target string) []string {
+	return []string{"--kiosk", target, "--no-first-run", "--no-default-browser-check"}
+}
+
+// printLaunch writes the one thing this machine would do, so it can be read
+// without a Windows box.
+func printLaunch(target string) {
+	exe := pickBrowser()
+	if exe == "" {
+		fmt.Printf("no Edge and no Chrome found — rundll32 url.dll,FileProtocolHandler %s\n", target)
+		return
+	}
+	fmt.Printf("%s %s\n", exe, strings.Join(kioskArgs(target), " "))
+}
+
+// openWindow starts exactly one browser, once.
 func openWindow(target string) {
 	if runtime.GOOS != "windows" {
 		log.Printf("no window on %s — the screen is at %s", runtime.GOOS, target)
 		return
 	}
-	for _, s := range launchPlan(target) {
-		cmd := exec.Command(s.exe, s.args...)
-		if err := cmd.Start(); err != nil {
-			log.Printf("%s: %s did not start (%v)", s.mode, s.exe, err)
-			continue
-		}
-		if s.mode == "default" {
-			return
-		}
-		// A browser that hands the page to an instance that is already running
-		// exits at once without ever showing a window. Two seconds tells the
-		// two apart, so the next mode in the chain gets its turn.
-		done := make(chan error, 1)
-		go func(c *exec.Cmd) { done <- c.Wait() }(cmd)
-		select {
-		case err := <-done:
-			log.Printf("%s: %s exited at once (%v), trying the next", s.mode, filepath.Base(s.exe), err)
-		case <-time.After(2 * time.Second):
-			log.Printf("window: %s, %s", filepath.Base(s.exe), s.mode)
-			setWindow(cmd)
-			supervise(s, target)
-			return
-		}
+	exe := pickBrowser()
+	if exe == "" {
+		log.Printf("no Edge and no Chrome — opening the link with the machine's own browser")
+		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", target).Start()
+		return
 	}
-	log.Printf("no browser to open — the screen is at %s", target)
+	cmd := exec.Command(exe, kioskArgs(target)...)
+	if err := cmd.Start(); err != nil {
+		log.Printf("%s did not start: %v", exe, err)
+		return
+	}
+	setWindow(cmd)
+	log.Printf("window: %s, kiosk", exe)
+	supervise(exe, target, cmd)
 }
 
 // supervise keeps the screen up while the program runs. A clean exit is the
-// shop closing the window (Alt+F4 on a kiosk window is the way out), and that
-// is respected: the program stops with it. A window that falls over comes back.
-func supervise(s step, target string) {
+// shop closing the window — the corner button or Alt+F4 — and that is
+// respected: the program stops with it. A window that falls over comes back.
+func supervise(exe, target string, cmd *exec.Cmd) {
 	for i := 0; i < 5; i++ {
-		if isClosing() {
-			return
-		}
-		cmd := exec.Command(s.exe, s.args...)
-		if err := cmd.Start(); err != nil {
-			return
-		}
-		setWindow(cmd)
 		err := cmd.Wait()
 		if err == nil || isClosing() {
-			return // closed on purpose
+			return
 		}
 		log.Printf("the window closed badly (%v), opening it again", err)
 		time.Sleep(3 * time.Second)
+		if isClosing() {
+			return
+		}
+		next := exec.Command(exe, kioskArgs(target)...)
+		if err := next.Start(); err != nil {
+			return
+		}
+		setWindow(next)
+		cmd = next
 	}
 }
 
-func browserCandidates() []string {
+func edgeCandidates() []string {
+	return underBrowsers(`Microsoft\Edge\Application\msedge.exe`)
+}
+
+func chromeCandidates() []string {
+	return underBrowsers(`Google\Chrome\Application\chrome.exe`)
+}
+
+// underBrowsers looks in both the machine-wide install folders and the
+// per-user one, because Edge can be installed either way.
+func underBrowsers(rel string) []string {
 	var out []string
 	for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
-		dir := os.Getenv(env)
-		if dir == "" {
-			continue
+		if dir := os.Getenv(env); dir != "" {
+			out = append(out, filepath.Join(dir, rel))
 		}
-		out = append(out,
-			filepath.Join(dir, `Microsoft\Edge\Application\msedge.exe`),
-			filepath.Join(dir, `Google\Chrome\Application\chrome.exe`))
 	}
 	return out
 }

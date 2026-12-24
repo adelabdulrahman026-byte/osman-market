@@ -48,21 +48,28 @@ Either one ends the program; it does not reopen by itself, and it comes back
 at the next Windows login. If the window falls over on its own instead — a
 browser crash, a killed process — the program opens it again.
 
-## The launch chain
+## Which browser it opens, and how many times
 
-Printed by `OsmanScan.exe --print-launch`, in this order, first one that stays
-up wins:
+Exactly one browser, chosen once, kiosk mode, and no second guess:
 
-1. Edge, `--kiosk <url> --no-first-run --no-default-browser-check`
-2. Edge, `--app=<url> --start-fullscreen --no-first-run`
-3. Chrome, kiosk, same flags as 1
-4. Chrome, app mode, same flags as 2
-5. `rundll32 url.dll,FileProtocolHandler <url>` — whatever Windows opens a
-   link with, not fullscreen
+1. **Edge**, if `msedge.exe` is installed — `--kiosk <url> --no-first-run
+   --no-default-browser-check`. Nothing else is tried after it.
+2. **Chrome**, only if Edge is not installed at all, with the same flags.
+3. **The machine's own browser** (`rundll32 url.dll,FileProtocolHandler`), only
+   if neither is installed. Not fullscreen; there is nothing else left.
 
-A browser that exits within two seconds without showing a window (because it
-handed the page to an instance that was already running) is treated as "did not
-open" and the next step is tried.
+`OsmanScan.exe --print-launch` prints the one command this machine would run.
+
+The program does not watch the browser process to decide whether a window
+appeared. A browser that hands the page to an instance already running in the
+background exits immediately while the window opens perfectly well, and an
+earlier version read that exit as a failure and walked on to the next browser —
+so the shop's machine got Edge, then Chrome, then the default handler for one
+screen.
+
+**One instance, one window.** A second launch — the shortcut pressed twice, or
+the autostart entry running while the screen is already up — finds the first
+copy on its port, says so in the log, and stops without opening anything.
 
 ## Build
 
