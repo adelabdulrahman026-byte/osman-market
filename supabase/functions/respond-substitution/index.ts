@@ -110,6 +110,24 @@ Deno.serve(async (req) => {
     } else if (error) {
       return json({ ok: false, error: error.message }, 400);
     }
+
+    // The customer's answer is a message in the same chat, tied to the card by
+    // line_id: that is what closes the card for both sides. Without it the card
+    // stayed open on screen after the line had already been settled.
+    await admin.from("order_messages").insert({
+      order_id: order.id,
+      sender_id: user.id,
+      sender_role: "customer",
+      body: `وافقت على «${pickedName}»`,
+      kind: "substitute_answer",
+      payload: {
+        accepted: true,
+        name: pickedName,
+        product_id: pickedProductId ?? null,
+        price: pickedPrice,
+      },
+      line_id: line.id,
+    });
   } else {
     let { error } = await admin.from("order_lines")
       .update({ status: "removed", substitute_options: [] })
@@ -120,6 +138,16 @@ Deno.serve(async (req) => {
         .eq("id", line.id));
     }
     if (error) return json({ ok: false, error: error.message }, 400);
+
+    await admin.from("order_messages").insert({
+      order_id: order.id,
+      sender_id: user.id,
+      sender_role: "customer",
+      body: "رفضت البدائل",
+      kind: "substitute_answer",
+      payload: { accepted: false },
+      line_id: line.id,
+    });
   }
 
   // Recompute totals from the surviving lines.
