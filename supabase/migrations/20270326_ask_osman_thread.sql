@@ -300,11 +300,13 @@ begin
       select m.created_at as at, m.body, m.kind, m.sender_role as role
         from public.customer_thread_messages m
        where m.thread_id = t.id
-         -- A closed conversation keeps its whole record with the shop, so its
-         -- last line is the last thing said before it was closed.
-         and (t.closed_at is not null
-              or m.created_at > coalesce(t.visible_from, '-infinity'::timestamptz))
-       order by m.created_at desc
+       -- The shop always sees a preview. A visible message wins; when there is
+       -- none — a closed conversation, or one the shop reopened and has not
+       -- answered yet — the newest line of the record stands in for it, since
+       -- the shop can read that record in full anyway. The customer's own read
+       -- is not this query and still shows nothing before the cutoff.
+       order by (m.created_at > coalesce(t.visible_from, '-infinity'::timestamptz)) desc,
+                m.created_at desc
        limit 1
     ) last_msg on true
     left join lateral (
