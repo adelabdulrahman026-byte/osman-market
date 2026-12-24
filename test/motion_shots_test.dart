@@ -11,7 +11,7 @@ import 'package:osman_market/core/theme.dart';
 import 'package:osman_market/data/server_catalog.dart';
 import 'package:osman_market/models.dart';
 import 'package:osman_market/pages/app_shell.dart';
-import 'package:osman_market/pages/assistant_page.dart';
+import 'package:osman_market/pages/ask_osman_page.dart';
 import 'package:osman_market/services/assistant_service.dart';
 import 'package:osman_market/pages/cart_page.dart';
 import 'package:osman_market/pages/order_detail_page.dart';
@@ -239,12 +239,21 @@ void main() {
     await tester.settleFor(400);
     await snap(tester, 'm_skeleton');
 
-    // 6. assistant thinking
-    await tester.pumpWidget(app(const AssistantPage()));
+    // 6. «اسأل عثمان» waiting for the shop
+    await tester.pumpWidget(app(AskOsmanPage(
+      debugMessages: [
+        AskMessage(
+          id: 'm1',
+          role: 'customer',
+          kind: 'text',
+          body: 'الطلب وصل ناقص',
+          createdAt: DateTime(2026, 12, 24, 17, 10),
+        ),
+      ],
+      debugWaitingSince: DateTime.now().subtract(const Duration(minutes: 3)),
+    )));
     await tester.settleFor(600);
-    await tester.tap(find.text(AssistantService.suggestions.first));
-    await tester.pump(const Duration(milliseconds: 260));
-    await snap(tester, 'm_assistant');
+    await snap(tester, 'm_ask_waiting');
 
     // 7. thank-you motion after a review or a complaint
     await tester.pumpWidget(app(const Scaffold(

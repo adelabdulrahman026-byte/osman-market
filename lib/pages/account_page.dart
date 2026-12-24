@@ -21,9 +21,8 @@ import '../services/biometric_service.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/ui.dart';
-import 'assistant_page.dart';
 import 'notifications_page.dart';
-import 'support_page.dart';
+import 'ask_osman_page.dart';
 import 'legal_page.dart';
 import 'zone_page.dart';
 
@@ -159,7 +158,7 @@ class AccountPage extends StatelessWidget {
                         subtitle: tr('account.askOthmanSub'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => const AssistantPage(),
+                            builder: (_) => const AskOsmanPage(),
                           ),
                         ),
                       ),
@@ -171,7 +170,7 @@ class AccountPage extends StatelessWidget {
                         subtitle: tr('account.supportSub'),
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => const SupportPage(),
+                            builder: (_) => const AskOsmanPage(),
                           ),
                         ),
                       ),

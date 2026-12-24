@@ -20,7 +20,7 @@ import '../services/storage_service.dart';
 import '../widgets/ui.dart';
 import '../widgets/home_reviews.dart';
 import '../widgets/othman_logo.dart';
-import 'assistant_page.dart';
+import 'ask_osman_page.dart';
 import 'brands_page.dart';
 import 'notifications_page.dart';
 import 'order_detail_page.dart';
@@ -375,7 +375,7 @@ class _HomePageState extends State<HomePage> {
                     borderRadius: BorderRadius.circular(18),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => const AssistantPage(),
+                        builder: (_) => const AskOsmanPage(),
                       ),
                     ),
                     child: Container(

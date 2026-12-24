@@ -19,7 +19,7 @@ import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
 import '../widgets/driver_rating_summary.dart';
 import 'payment_checkout_page.dart';
-import 'support_page.dart';
+import 'ask_osman_page.dart';
 
 class OrderDetailPage extends StatefulWidget {
   const OrderDetailPage({super.key, required this.orderId});
@@ -363,7 +363,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const SupportPage(),
+                    builder: (_) => const AskOsmanPage(),
                   ),
                 ),
               ),
@@ -1399,8 +1399,13 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   icon: Icons.report_problem_outlined,
                   color: kRose,
                   height: 50,
-                  onTap: () =>
-                      showComplaintSheet(context, orderCode: order.code),
+                  // One screen for questions, complaints and support: the
+                  // conversation with the shop, not a separate form.
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AskOsmanPage(),
+                    ),
+                  ),
                 ),
                 SizedBox(width: 9),
               ],

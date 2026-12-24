@@ -13,7 +13,7 @@ import '../widgets/motion.dart';
 import '../widgets/ui.dart';
 import '../chat/chat_page.dart';
 import 'notifications_page.dart';
-import 'support_page.dart';
+import 'ask_osman_page.dart';
 import 'order_detail_page.dart';
 
 class OrdersPage extends StatefulWidget {
@@ -178,8 +178,13 @@ class _OrdersPageState extends State<OrdersPage> {
                                   state.selectTab(2);
                                 }
                               : null,
-                          onComplain: () => showComplaintSheet(context,
-                              orderCode: order.code),
+                          // Complaints are a message to the shop now, in the
+                          // same conversation as everything else.
+                          onComplain: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const AskOsmanPage(),
+                            ),
+                          ),
                           onChat: () => _openChat(order),
                           unreadChat:
                               OrderChatBadges.instance.unreadFor(order.id),
