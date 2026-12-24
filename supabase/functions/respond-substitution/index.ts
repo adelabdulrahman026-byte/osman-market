@@ -111,6 +111,15 @@ Deno.serve(async (req) => {
       return json({ ok: false, error: error.message }, 400);
     }
 
+    // One answer per card, and only if the card is there: the same guard as
+    // the offer, so a second answer never stacks another message.
+    const { data: alreadyAnswered } = await admin
+      .from("order_messages")
+      .select("id")
+      .eq("line_id", line.id)
+      .eq("kind", "substitute_answer")
+      .limit(1);
+    if (!Array.isArray(alreadyAnswered) || alreadyAnswered.length === 0) {
     // The customer's answer is a message in the same chat, tied to the card by
     // line_id: that is what closes the card for both sides. Without it the card
     // stayed open on screen after the line had already been settled.
@@ -128,6 +137,7 @@ Deno.serve(async (req) => {
       },
       line_id: line.id,
     });
+    }
   } else {
     let { error } = await admin.from("order_lines")
       .update({ status: "removed", substitute_options: [] })
@@ -139,7 +149,13 @@ Deno.serve(async (req) => {
     }
     if (error) return json({ ok: false, error: error.message }, 400);
 
-    await admin.from("order_messages").insert({
+    const { data: rejectAnswered } = await admin
+      .from("order_messages")
+      .select("id")
+      .eq("line_id", line.id)
+      .eq("kind", "substitute_answer")
+      .limit(1);
+    if (!Array.isArray(rejectAnswered) || rejectAnswered.length === 0) await admin.from("order_messages").insert({
       order_id: order.id,
       sender_id: user.id,
       sender_role: "customer",

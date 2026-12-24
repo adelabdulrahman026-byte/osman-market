@@ -229,7 +229,17 @@ Deno.serve(async (req) => {
   // nothing: the proposal has to be a message in the thread, not a line status
   // the chat never reads. kind 'substitute_offer' is what draws the card, and
   // line_id is what lets the customer's answer close exactly this one.
-  const { error: cardError } = await admin.from("order_messages").insert({
+  // One card per line, whoever writes it: the live system already had a card
+  // in some of these threads before this function wrote one, and two cards for
+  // one offer would ask the customer to answer twice.
+  const { data: existingCard } = await admin
+    .from("order_messages")
+    .select("id")
+    .eq("line_id", line.id)
+    .eq("kind", "substitute_offer")
+    .limit(1);
+  const alreadyCarded = Array.isArray(existingCard) && existingCard.length > 0;
+  const { error: cardError } = alreadyCarded ? { error: null } : await admin.from("order_messages").insert({
     order_id: order.id,
     sender_id: guard.user.id,
     sender_role: "merchant",
