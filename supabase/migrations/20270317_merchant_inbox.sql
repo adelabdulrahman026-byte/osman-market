@@ -22,6 +22,11 @@
 -- a customer we know, 'p:<phone>' for one we only know by phone.
 --
 -- Safe to re-run: create table if not exists, create or replace function.
+--
+-- The privilege statements are part of this file on purpose. They were once run
+-- by hand at apply time, which left a fresh deploy from the repo open to anon
+-- and service_role while the live database was closed. Anyone applying this
+-- file gets the same grants the live database has.
 
 create table if not exists public.merchant_thread_reads (
   thread_key text primary key,
@@ -29,6 +34,12 @@ create table if not exists public.merchant_thread_reads (
   read_by uuid references public.profiles (id) on delete set null,
   updated_at timestamptz not null default now()
 );
+
+-- Privileges by hand: the public schema's default ACL would otherwise hand
+-- anon and service_role broad table rights, and a fresh deploy would come up
+-- insecure even though the policy is right.
+revoke all privileges on table public.merchant_thread_reads from public, anon, authenticated, service_role;
+grant select, insert, update on table public.merchant_thread_reads to authenticated;
 
 alter table public.merchant_thread_reads enable row level security;
 
@@ -194,7 +205,7 @@ begin
 end;
 $$;
 
-revoke all on function public.merchant_inbox(text) from public;
+revoke all privileges on function public.merchant_inbox(text) from public, anon, authenticated, service_role;
 grant execute on function public.merchant_inbox(text) to authenticated;
 
 -- Mark a thread read up to now. Called when the store opens the thread.
@@ -227,5 +238,5 @@ begin
 end;
 $$;
 
-revoke all on function public.merchant_mark_thread_read(text) from public;
+revoke all privileges on function public.merchant_mark_thread_read(text) from public, anon, authenticated, service_role;
 grant execute on function public.merchant_mark_thread_read(text) to authenticated;

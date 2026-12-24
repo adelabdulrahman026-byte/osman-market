@@ -15,6 +15,7 @@ import 'orders_export.dart';
 import 'merchant_stock_shortage_page.dart';
 import 'safety_feed.dart';
 import 'scan_page.dart';
+import 'inbox_door.dart';
 import 'state.dart';
 
 /// Dial a customer from an order card. Same cleaning the detail pane does:
@@ -78,6 +79,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
       unawaited(MerchantSafetyFeed.instance.start());
       // The shortage count behind the same bell, kept fresh the same way.
       unawaited(MerchantLowStockFeed.instance.refresh());
+      // The unread count on the inbox door in the chips row.
+      unawaited(MerchantInboxFeed.instance.start());
     });
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
@@ -558,6 +561,14 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                       selected: _onlyActive,
                       onSelected: (_) =>
                           setState(() => OrdersListFilter.onlyActive = true),
+                    ),
+                    // The inbox door rides with the chips, not the toolbar:
+                    // nothing in the top bar moves and the count has room.
+                    AnimatedBuilder(
+                      animation: MerchantInboxFeed.instance,
+                      builder: (_, __) => InboxDoorChip(
+                        unread: MerchantInboxFeed.instance.unread,
+                      ),
                     ),
                   ],
                 ),
