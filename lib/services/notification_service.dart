@@ -22,6 +22,16 @@ const String kOrderSound = 'delivery_alert_8_soft_triple_beep';
 /// The shop's nudge about a pending substitution offer: the same ringing loop
 /// the customer app already ships, on its own channel.
 const String kRingingChannelId = 'osman_ringing_v1';
+
+/// The ringing channel that plays the phone's own ringtone.
+///
+/// A channel's sound is fixed the moment it is created, so borrowing the
+/// device ringtone needs a channel of its own rather than a change to v1: v1
+/// carries the siren and stays where it is. `content://settings/system/ringtone`
+/// is the system's default ringtone, which is what people mean when they say
+/// "make it sound like a phone ringing" - it is their phone ringing.
+const String kRingingChannelIdV2 = 'osman_ringing_v2';
+const String kDeviceRingtoneUri = 'content://settings/system/ringtone';
 const String kRingingSound = 'alert_loop';
 const String kOrderChannelId = 'osman_delivery_orders_v2';
 const String kNudgeChannelId = 'osman_nudge_v2';
@@ -195,8 +205,8 @@ class NotificationService {
           ),
         ];
       default:
-        return const [
-          AndroidNotificationChannel(
+        return [
+          const AndroidNotificationChannel(
             'osman_updates',
             'تحديثات عثمان ماركت',
             description: 'تحديثات الطلبات والعروض والزون',
@@ -213,13 +223,17 @@ class NotificationService {
           // Its own channel so its ringing sound can change without touching
           // any other notification, and max importance so it can take the
           // screen when the customer has allowed full-screen notifications.
+          // The nudge rings with the phone's own ringtone. Vibration is set
+          // on the channel as well as on the notification, so a phone whose
+          // ringtone is silent still shakes instead of arriving unnoticed.
           AndroidNotificationChannel(
-            kRingingChannelId,
+            kRingingChannelIdV2,
             'البديل مستني ردك',
             description: 'المتجر بينبهك إن فيه بديل مستني ردك',
             importance: Importance.max,
-            sound: RawResourceAndroidNotificationSound(kRingingSound),
+            sound: UriAndroidNotificationSound(kDeviceRingtoneUri),
             enableVibration: true,
+            vibrationPattern: Int64List.fromList(const <int>[0, 900, 400, 900, 400, 900]),
           ),
         ];
     }
@@ -422,14 +436,16 @@ class NotificationService {
         body,
         NotificationDetails(
           android: AndroidNotificationDetails(
-            kRingingChannelId,
+            kRingingChannelIdV2,
             'البديل مستني ردك',
             channelDescription: 'المتجر بينبهك إن فيه بديل مستني ردك',
             importance: Importance.max,
             priority: Priority.max,
             icon: '@mipmap/ic_launcher',
             color: const Color(0xFF1F5EFF),
-            sound: const RawResourceAndroidNotificationSound(kRingingSound),
+            // The phone's own ringtone, not a bundled tone: the channel above
+            // sets it, and this keeps a fresh install on the same sound.
+            sound: const UriAndroidNotificationSound(kDeviceRingtoneUri),
             fullScreenIntent: true,
             category: AndroidNotificationCategory.call,
             // It stays until it is dealt with, and it never disappears by
