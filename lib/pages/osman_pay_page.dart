@@ -479,10 +479,21 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                 ),
               ),
               const SizedBox(width: 8),
-              const LottieArt(
-                'assets/lottie/pos_machine.json',
-                size: 62,
-                fallback: SizedBox.shrink(),
+              // Zoomed inside the same 62 px slot: the artwork carries wide
+              // empty margins, so at its own scale it read as a speck.
+              SizedBox(
+                width: 62,
+                height: 62,
+                child: ClipRect(
+                  child: Transform.scale(
+                    scale: 1.9,
+                    child: const LottieArt(
+                      'assets/lottie/pos_machine.json',
+                      size: 62,
+                      fallback: SizedBox.shrink(),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
