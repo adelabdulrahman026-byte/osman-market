@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../chat/chat_page.dart';
 import '../core/format.dart';
 import '../models.dart';
+import '../services/push_service.dart';
 import '../core/theme.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
@@ -16,6 +17,7 @@ import 'merchant_stock_shortage_page.dart';
 import 'safety_feed.dart';
 import 'scan_page.dart';
 import 'inbox_door.dart';
+import 'merchant_inbox_page.dart';
 import 'state.dart';
 
 /// Dial a customer from an order card. Same cleaning the detail pane does:
@@ -85,11 +87,33 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
+    // This page owns the inbox door, so it owns the tap a customer-message
+    // push comes through. A tap that arrived before this page existed is
+    // taken here, once.
+    PushService.onOpen = _openFromPush;
+    final pending = PushService.takePendingOpen();
+    if (pending != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openFromPush(pending);
+      });
+    }
+  }
+
+  /// A customer wrote: the push opens the inbox, which is the same door the
+  /// chips row has. Any other type is not this page's to open.
+  void _openFromPush(Map<String, dynamic> data) {
+    final type = (data['type'] ?? '').toString().toLowerCase();
+    if (type != 'customer_message') return;
+    if (!mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const MerchantInboxPage()),
+    );
   }
 
   @override
   void dispose() {
     _clock?.cancel();
+    if (identical(PushService.onOpen, _openFromPush)) PushService.onOpen = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
