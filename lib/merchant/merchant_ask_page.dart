@@ -11,6 +11,7 @@ import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
+import '../pages/ask_media.dart';
 
 /// One customer conversation in the shop's «اسأل عثمان» list.
 class AskThread {
@@ -393,7 +394,7 @@ class _AskThreadPageState extends State<_AskThreadPage> {
       _sending = false;
       _sendingMedia = false;
       if (id == null) {
-        _replyError = SupabaseService.instance.lastServerMessage ?? 'الرسالة ماوصلتش.';
+        _replyError = askErrorText(SupabaseService.instance.lastServerMessage);
       } else {
         _replyError = '';
       }
@@ -607,11 +608,19 @@ class _AskThreadPageState extends State<_AskThreadPage> {
     final kind = row['kind']?.toString() ?? 'text';
     final body = row['body']?.toString() ?? '';
     final at = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
-    final label = switch (kind) {
-      'voice' => 'فويس نوت',
-      'photo' => 'صورة',
-      'product' => 'منتج من الكتالوج',
-      _ => body,
+    final mediaPath = row['media_path']?.toString() ?? '';
+    final productId = row['product_id']?.toString() ?? '';
+    final durationMs = (row['duration_ms'] as num?)?.toInt() ?? 0;
+    // The same three things the customer sees: the photo itself, a voice note
+    // that plays, and a product card that opens the product.
+    final content = switch (kind) {
+      'photo' => AskRemotePhoto(path: mediaPath),
+      'voice' => AskVoiceBubble(path: mediaPath, durationMs: durationMs, mine: mine),
+      'product' => AskProductCard(productId: productId, mine: mine, opens: false),
+      _ => Text(
+          body,
+          style: TextStyle(fontSize: 13, height: 1.5, color: mine ? Colors.white : kInk),
+        ),
     };
     return Align(
       alignment: mine ? Alignment.centerLeft : Alignment.centerRight,
@@ -627,10 +636,7 @@ class _AskThreadPageState extends State<_AskThreadPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              label,
-              style: TextStyle(fontSize: 13, height: 1.5, color: mine ? Colors.white : kInk),
-            ),
+            content,
             const SizedBox(height: 4),
             Text(
               at == null ? '' : clockText(at),
@@ -680,7 +686,10 @@ class _ProductPickerState extends State<_ProductPicker> {
     );
     if (!mounted) return;
     setState(() {
-      _rows = rows ?? const [];
+      // The send refuses a hidden product, so the list never offers one.
+      _rows = (rows ?? const [])
+          .where((row) => row['is_active'] != false)
+          .toList(growable: false);
       _loading = false;
     });
   }

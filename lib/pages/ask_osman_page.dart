@@ -13,6 +13,7 @@ import '../state/app_scope.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
+import 'ask_media.dart';
 import 'product_page.dart';
 
 /// One message in the customer's conversation with the shop.
@@ -415,7 +416,7 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (message.isProduct)
-              _ProductCard(productId: message.productId)
+              AskProductCard(productId: message.productId, mine: mine)
             else if (message.isPhoto)
               _RemotePhoto(path: message.mediaPath)
             else if (message.isVoice)
@@ -489,83 +490,6 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
       );
 }
 
-/// A product the shop sent: the picture, the name and the price, and the card
-/// itself is the way into that product's page.
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({required this.productId});
-
-  final String productId;
-
-  @override
-  Widget build(BuildContext context) {
-    final catalogue = AppScope.of(context, listen: false).products;
-    Product? product;
-    for (final candidate in catalogue) {
-      if (candidate.id == productId) {
-        product = candidate;
-        break;
-      }
-    }
-    if (product == null) {
-      return const Text(
-        'منتج من الكتالوج',
-        style: TextStyle(fontSize: 12, color: kMuted),
-      );
-    }
-    final found = product;
-    return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => ProductPage(product: found)),
-      ),
-      child: Container(
-        width: 240,
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: kLine),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: found.imageUrl.isEmpty
-                  ? Container(
-                      width: 48,
-                      height: 48,
-                      color: kBg,
-                      child: const Icon(Icons.shopping_bag_outlined, color: kMuted),
-                    )
-                  : Image.network(found.imageUrl, width: 48, height: 48, fit: BoxFit.cover),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    found.displayName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: kInk),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    money(found.price),
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: kMint),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// A photo in the conversation. The bucket is private, so the picture is read
-/// through a signed URL that lasts an hour.
 class _RemotePhoto extends StatefulWidget {
   const _RemotePhoto({required this.path});
 
