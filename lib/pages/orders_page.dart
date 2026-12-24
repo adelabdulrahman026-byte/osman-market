@@ -9,6 +9,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../services/order_chat_badges.dart';
 import '../services/push_service.dart';
+import '../widgets/lottie_art.dart';
 import '../widgets/motion.dart';
 import '../widgets/ui.dart';
 import '../chat/chat_page.dart';
@@ -294,20 +295,32 @@ class _OrdersPageState extends State<OrdersPage> {
         gradient: kHeroGradient,
         child: Row(
           children: [
+            // The scooter sits on a soft translucent disc so its own blue
+            // body has something to stand against on the blue banner. Same
+            // 48 px footprint as the icon it replaces: nothing else moves.
             Container(
               width: 48,
               height: 48,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .14),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: .16),
-                ),
-              ),
-              child: const Icon(
-                Icons.delivery_dining_rounded,
+              decoration: const BoxDecoration(
                 color: Colors.white,
-                size: 25,
+                shape: BoxShape.circle,
+              ),
+              // The artwork is drawn with empty margins around it, so it is
+              // scaled up inside the disc and clipped to it: the scooter reads
+              // bigger without the disc growing into the banner's text.
+              child: ClipOval(
+                child: Transform.scale(
+                  scale: 1.3,
+                  child: const LottieArt(
+                    'assets/lottie/scooter_banner.json',
+                    size: 48,
+                    fallback: Icon(
+                      Icons.delivery_dining_rounded,
+                      color: Colors.white,
+                      size: 25,
+                    ),
+                  ),
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -528,7 +541,24 @@ class _OrderCard extends StatelessWidget {
                     color: _statusColor.withValues(alpha: .1),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Icon(order.status.icon, color: _statusColor, size: 21),
+                  child: order.status == OrderStatus.onTheWay
+                      // Same 42 px tile, but the courier is zoomed to fill it:
+                      // at his own scale the detail and the road under him
+                      // were too small to read.
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Transform.scale(
+                            scale: 1.7,
+                            child: const LottieArt(
+                              'assets/lottie/scooter_delivery.json',
+                              size: 42,
+                              fallback: Icon(Icons.two_wheeler_rounded,
+                                  color: kSky, size: 21),
+                            ),
+                          ),
+                        )
+                      : Icon(order.status.icon,
+                          color: _statusColor, size: 21),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
