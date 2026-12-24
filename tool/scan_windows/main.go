@@ -165,6 +165,12 @@ func main() {
 // Arabic suffix. This is a text transformation on bytes the program already
 // holds: no script is appended, nothing can block it, and the page renders the
 // time it is told to render.
+// The page's rule that hides the pointer, and the same rule showing it.
+const (
+	pageCursorNone    = `cursor:none;`
+	pageCursorDefault = `cursor:default;`
+)
+
 const clockFrom = `$('clock').innerHTML = pad2(d.getHours()) + '<span class="sep">:</span>' + pad2(d.getMinutes()) + '<span class="sep">:</span>' + pad2(d.getSeconds());`
 
 const clockTo = `(function(){var h=d.getHours(),h12=h%12;if(h12===0)h12=12;
@@ -175,22 +181,24 @@ const clockTo = `(function(){var h=d.getHours(),h12=h%12;if(h12===0)h12=12;
 // its design.
 // buildNumber is what is on the wall, so a photograph of the screen says which
 // build is running. It goes up by one on every build handed over.
-const buildNumber = "9"
+const buildNumber = "10"
 
 const versionLabel = "نسخة " + buildNumber
 
 const closeButton = `<style>
-#osman-close{position:fixed;left:14px;bottom:14px;width:46px;height:46px;padding:0;
-border-radius:50%;border:1px solid rgba(15,42,80,.30);background:#fff;color:#0f2a50;
-font:400 26px/1 system-ui,-apple-system,Segoe UI,sans-serif;
-display:flex;align-items:center;justify-content:center;cursor:pointer;
-box-shadow:0 2px 10px rgba(15,42,80,.20);opacity:.92;
-transition:opacity .15s ease,transform .15s ease,background .15s ease;
-z-index:2147483647;-webkit-tap-highlight-color:transparent}
-#osman-close:hover,#osman-close:focus{opacity:1;background:#f4f6fa;outline:none;transform:scale(1.04)}
-#osman-close:active{transform:scale(.97)}
+/* The × is a 46 px circle inside a 62 px button: the circle is what he sees,
+   the button is what he clicks, so a near miss still closes the screen. */
+#osman-close{position:fixed;left:6px;bottom:6px;width:62px;height:62px;padding:0;border:0;
+background:transparent;display:flex;align-items:center;justify-content:center;
+cursor:pointer;z-index:2147483647;-webkit-tap-highlight-color:transparent}
+#osman-close-face{width:46px;height:46px;border-radius:50%;border:1px solid rgba(15,42,80,.30);
+background:#fff;color:#0f2a50;font:400 26px/1 system-ui,-apple-system,Segoe UI,sans-serif;
+display:flex;align-items:center;justify-content:center;box-shadow:0 2px 10px rgba(15,42,80,.20);
+opacity:.92;transition:opacity .15s ease,transform .15s ease,background .15s ease}
+#osman-close:hover #osman-close-face,#osman-close:focus #osman-close-face{opacity:1;background:#f4f6fa;transform:scale(1.04)}
+#osman-close:active #osman-close-face{transform:scale(.97)}
 </style><button id="osman-close" type="button" title="إغلاق" aria-label="إغلاق"
-onclick="this.disabled=true;this.style.opacity='0.4';fetch('/close',{method:'POST'}).catch(function(){})">&#215;</button><div id="osman-version" style="position:fixed;right:16px;bottom:14px;z-index:2147483646;pointer-events:none;font:700 18px/1 system-ui,-apple-system,Segoe UI,sans-serif;color:rgba(15,42,80,.55);letter-spacing:.02em">` + versionLabel + `</div><script>
+onclick="this.disabled=true;document.getElementById('osman-close-face').style.opacity='0.4';fetch('/close',{method:'POST'}).catch(function(){})"><span id="osman-close-face">&#215;</span></button><div id="osman-version" style="position:fixed;right:16px;bottom:14px;z-index:2147483646;pointer-events:none;font:700 18px/1 system-ui,-apple-system,Segoe UI,sans-serif;color:rgba(15,42,80,.55);letter-spacing:.02em">` + versionLabel + `</div><script>
 /* tells the program a screen is really on the wall, so a second copy can tell
    a live instance from one that only holds the port */
 (function(){function beat(){fetch('/alive',{method:'POST'}).catch(function(){})}
@@ -262,6 +270,15 @@ func (a *app) servePage(w http.ResponseWriter) {
 	if at := bytes.Index(body, []byte("<head>")); at >= 0 {
 		cut := at + len("<head>")
 		body = append(body[:cut], append(link, body[cut:]...)...)
+	}
+	// The page hides the mouse pointer, because it was written as a display and
+	// not as something you click. On this machine it is clicked: the × has to be
+	// reachable with a mouse. The rule is rewritten rather than overridden, so
+	// nothing is left hiding the pointer anywhere.
+	if !bytes.Contains(body, []byte(pageCursorNone)) {
+		log.Printf("the page no longer hides the pointer — nothing to undo")
+	} else {
+		body = bytes.ReplaceAll(body, []byte(pageCursorNone), []byte(pageCursorDefault))
 	}
 	// The clock, rewritten in the page's own script so the page itself renders
 	// twelve hours. Nothing runs afterwards and nothing has to be observed: if

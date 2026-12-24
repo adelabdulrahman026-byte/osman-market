@@ -57,14 +57,24 @@ the screen therefore says which build is running, and a second copy of a
 an older copy left running was how an old screen kept appearing after a new
 build had been installed.
 
+## The mouse pointer
+
+The page hides the pointer (`cursor:none` on `body`) because it was written as a
+display, not as something you click. The program rewrites that rule to
+`cursor:default` in the bytes it serves, so the pointer behaves like an ordinary
+Windows pointer everywhere: an arrow over the page, a text caret in the barcode
+box, a hand over the ×. Nothing in the program touches the cursor itself — no
+`SetCursor`, no `ShowCursor`, and none in the WebView2 library either.
+
 ## Getting out of the screen
 
 Two ways, both deliberate:
 
-- **The × in the bottom-left corner.** A white circle with a dark ×, 46 px,
-  drawn by the program rather than the page, and it closes the window and the
-  program together. It sits clear of the clock, the logo, the price and the
-  barcode box.
+- **The × in the bottom-left corner.** A white circle with a dark ×, 46 px
+  drawn inside a 62 px button: what he sees is the circle, what he clicks is the
+  larger button, so a near miss still closes the screen. It closes the window
+  and the program together, and sits clear of the clock, the logo, the price and
+  the barcode box.
 - **Alt+F4**, which is what any Windows window answers to.
 
 Either one ends the program; it does not reopen by itself, and it comes back
