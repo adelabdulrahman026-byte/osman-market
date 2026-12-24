@@ -45,48 +45,51 @@ comment on table public.search_family is
   'Customer word -> the words this catalogue uses for it. Read by search_products only; never written by a client.';
 
 insert into public.search_family (term, members) values
-  -- الأرز مكتوب «ارز» (49) — و«رز» وحدها في الكتالوج ورق شجر (2).
+  -- الأرز مكتوب «ارز» (49) — و«رز» وحدها في الكتالوج ورق شجر (2)، فمش عضو هنا.
   ('رز',       array['ارز']),
   -- المكرونة مكتوبة «مكرونه» (99).
-  ('معكرونه',  array['مكرونه']),
+  ('معكرونه',  array['معكرونه', 'مكرونه']),
   -- الباذنجان مكتوب «باذنجان» (4).
-  ('بتنجان',   array['باذنجان']),
+  ('بتنجان',   array['بتنجان', 'باذنجان']),
   -- الدقيق مكتوب «دقيق» (36) و«طحين» لا يوجد.
-  ('طحين',     array['دقيق']),
+  ('طحين',     array['طحين', 'دقيق']),
   -- المياه مكتوبة «مياه» (33).
-  ('ميه',      array['مياه']),
+  ('ميه',      array['ميه', 'مياه']),
   -- الطماطم مكتوبة «طماطم» (42).
-  ('طماطه',    array['طماطم']),
+  ('طماطه',    array['طماطه', 'طماطم']),
   -- الكوسة مكتوبة «كوسه» (1).
-  ('كوسا',     array['كوسه']),
+  ('كوسا',     array['كوسا', 'كوسه']),
   -- البرتقال مكتوب «برتقال» (68).
-  ('برتقان',   array['برتقال']),
+  ('برتقان',   array['برتقان', 'برتقال']),
   -- المانجا مكتوبة «مانجا» (9).
-  ('مانجو',    array['مانجا']),
+  ('مانجو',    array['مانجو', 'مانجا']),
   -- الزبادي مكتوب «زبادي» (122) و«روب» لا يوجد.
-  ('روب',      array['زبادي']),
+  ('روب',      array['روب', 'زبادي']),
   -- التمر مكتوب «تمر» (56) و«بلح» (15) في الكتالوج للصنفين.
-  ('بلح',      array['تمر']),
-  ('تمر',      array['بلح']),
+  ('بلح',      array['بلح', 'تمر']),
+  ('تمر',      array['تمر', 'بلح']),
   -- الفراخ مكتوبة «فراخ» (47) و«دجاج» (39) للصنفين.
-  ('فراخ',     array['دجاج']),
-  ('دجاج',     array['فراخ']),
+  ('فراخ',     array['فراخ', 'دجاج']),
+  ('دجاج',     array['دجاج', 'فراخ']),
   -- العيش مكتوب «عيش» (9) و«خبز» (29).
-  ('عيش',      array['خبز']),
-  ('خبز',      array['عيش']),
+  ('عيش',      array['عيش', 'خبز']),
+  ('خبز',      array['خبز', 'عيش']),
   -- الشيبسي مكتوب «شيبسي» (106) و«شيبس» (58).
-  ('شيبسي',    array['شيبس']),
+  ('شيبسي',    array['شيبسي', 'شيبس']),
   -- اللبن مكتوب «لبن» (53) و«حليب» (64).
-  ('لبن',      array['حليب']),
-  ('حليب',     array['لبن']),
+  ('لبن',      array['لبن', 'حليب']),
+  ('حليب',     array['حليب', 'لبن']),
   -- اللبنة مكتوبة «لبنه» — و«لبن» وحدها لا تصل إليها لأن الكلمة أطول.
-  ('لبنه',     array['لبن']),
+  ('لبنه',     array['لبنه', 'لبن']),
   -- اللحمة مكتوبة «لحمه» (21) و«لحم» (17).
-  ('لحمه',     array['لحم']),
-  -- البيضة مكتوبة «بيضه» (9) و«بيض» (8).
-  ('بيضه',     array['بيض']),
+  ('لحمه',     array['لحمه', 'لحم']),
+  -- البيض في الكتالوج اسمين بس: «بالعدد بيض أحمر» و«بالعدد بيض بلدي».
+  -- كل اللي فيه «بيض» غيره شيكولاتة وبيض تيكا (٢١ صنف)، فالكلمة لوحدها
+  -- مش عضو هنا — الدكان بيسمي البيض «بالعدد».
+  ('بيض',      array['بالعدد بيض']),
+  ('بيضه',     array['بالعدد بيض']),
   -- البطاطس مكتوبة «بطاطس» (23) و«بطاطا» (5).
-  ('بطاطا',    array['بطاطس']),
+  ('بطاطا',    array['بطاطا', 'بطاطس']),
   -- الجبنة الرومي: مفيش صنف اسمه «جبنة رومي»، الجبنة اسمها «رومي» (28).
   -- العبارة كلها كلمة واحدة، فالاسم اللي بيبدأ بـ«رومي» هو الجبنة نفسها.
   ('جبنه رومي', array['رومي']),
@@ -137,7 +140,10 @@ as $$
           and coalesce(pnorm, '') like '% ' || left(w, length(w) - 1) || '%')
 $$;
 
--- The same word, whole: the name carries «خل», not «خلة».
+-- The same word, whole: the name carries «خل», not «خلة». It is the same
+-- word the match used, so «البيض» is tested as «بيض» here too — otherwise the
+-- eggs that carry بيض whole never earn the whole-word bonus and a toy named
+-- «بيضة» wins on the lead instead.
 create or replace function public.search_word_exact(pnorm text, w text)
 returns boolean
 language sql
@@ -145,6 +151,34 @@ immutable
 as $$
   select coalesce(pnorm, '') like '% ' || w || ' %'
       or right(coalesce(pnorm, ''), length(w) + 1) = ' ' || w
+      or coalesce(pnorm, '') like '% ' || public.strip_al(w) || ' %'
+      or right(coalesce(pnorm, ''), length(public.strip_al(w)) + 1) = ' ' || public.strip_al(w)
+      or (length(w) >= 4 and right(w, 1) in ('ه', 'ي')
+          and (   coalesce(pnorm, '') like '% ' || left(w, length(w) - 1) || ' %'
+               or right(coalesce(pnorm, ''), length(left(w, length(w) - 1)) + 1)
+                    = ' ' || left(w, length(w) - 1)))
+$$;
+
+-- Does the name begin with this word? 2 when it begins with the word itself,
+-- 1 when it begins with the same word in another ending (جاموسي / جاموسة),
+-- 0 when it only begins with a longer word that starts the same way: a toy
+-- called «بيضة» is not eggs, so «بيض» cannot take the lead there.
+create or replace function public.search_word_lead(pnorm text, w text)
+returns int
+language sql
+immutable
+as $$
+  with f as (select split_part(ltrim(coalesce(pnorm, '')), ' ', 1) as fw)
+  select case
+           when f.fw = w or f.fw = public.strip_al(w) then 2
+           when length(w) >= 4 and right(w, 1) in ('ه', 'ي')
+                and (   f.fw = left(w, length(w) - 1)
+                     or (length(f.fw) >= 4 and right(f.fw, 1) in ('ه', 'ي')
+                         and left(f.fw, length(f.fw) - 1) = left(w, length(w) - 1)))
+             then 1
+           else 0
+         end
+    from f
 $$;
 
 -- ── the search itself ──────────────────────────────────────────────────────
@@ -235,12 +269,20 @@ begin
       v_i := v_i + 2;
     else
       v_nreq := v_nreq + 1;
-      v_req_ix := v_req_ix || v_nreq;
-      v_mem := v_mem || v_content[v_i];
       v_members := null;
+      -- The map replaces the word, it does not add to it: when the catalogue
+      -- does not call the thing by this word, a row carrying the word is
+      -- something else. «رز» is rosemary here, so rice must come from «ارز»
+      -- alone; a family that should still match its own word lists it.
       select f.members into v_members
-        from public.search_family f where f.term = v_content[v_i];
-      if v_members is not null then
+        from public.search_family f
+       where f.term = v_content[v_i]
+          or f.term = public.strip_al(v_content[v_i])
+       limit 1;
+      if v_members is null then
+        v_req_ix := v_req_ix || v_nreq;
+        v_mem := v_mem || v_content[v_i];
+      else
         foreach v_w in array v_members loop
           v_req_ix := v_req_ix || v_nreq;
           v_mem := v_mem || v_w;
@@ -314,13 +356,11 @@ begin
              where public.search_word_hit(c.pboth, r.member)) as hit,
            (select count(distinct r.req_ix) from reqs r
              where public.search_word_exact(c.pboth, r.member)) as hit_exact,
-           -- Does the name begin with the first thing he asked for? Same three
-           -- tests as the match, so «جاموسة» still leads «جاموسي».
-           (public.search_word_hit(' ' || split_part(ltrim(c.pnorm), ' ', 1), v_lead)
-            or exists (select 1 from reqs r
-                        where r.req_ix = 1
-                          and public.search_word_hit(' ' || split_part(ltrim(c.pnorm), ' ', 1), r.member)))
-             as lead_hit
+           -- How strongly the name begins with the first thing he asked for:
+           -- the word itself, the same word in another ending, or not at all.
+           greatest(public.search_word_lead(c.pnorm, v_lead),
+                    coalesce((select max(public.search_word_lead(c.pnorm, r.member))
+                                from reqs r where r.req_ix = 1), 0)) as lead_lvl
       from candidates c
   ), ranked as (
     select s.id,
@@ -336,12 +376,12 @@ begin
              -- on a full match only, so a row that starts with one word and
              -- misses the others cannot climb over the row he meant.
              + case when s.hit >= v_nreq
-                    then case when s.lead_hit then 100 else 60 end
+                    then case s.lead_lvl when 2 then 100 when 1 then 80 else 60 end
                     else 0 end
              + case when s.hit > 0 then 40 else 0 end
              -- Half an answer still beats nothing: «عسل ابيض» finds the honey
              -- by the word it begins with even when no jar says ابيض.
-             + case when s.hit < v_nreq and s.lead_hit then 20 else 0 end
+             + case when s.hit < v_nreq and s.lead_lvl >= 1 then 20 else 0 end
              -- His own word beats the catalogue's word for it: «فراخ بهارات»
              -- over «دجاج مرقه» when he asked for فراخ, even though the map
              -- says both mean chicken.
@@ -350,8 +390,10 @@ begin
                                     and public.search_word_hit(s.pboth, r.member))
                     then 10 else 0 end
              -- Every word whole, not just at the start of a longer word:
-             -- «خل هاينز» over «خلة بذر».
-             + case when s.hit >= v_nreq and s.hit_exact >= v_nreq then 20 else 0 end
+             -- «خل هاينز» over «خلة بذر». Heavy enough that a name carrying
+             -- the word whole beats a name that merely begins with a longer
+             -- word built on it.
+             + case when s.hit >= v_nreq and s.hit_exact >= v_nreq then 40 else 0 end
              -- A unit word says how much, not what: it can add to a row that
              -- already matched, and on its own it stays far under the floor.
              + coalesce((select max(10) from unnest(v_units) u
