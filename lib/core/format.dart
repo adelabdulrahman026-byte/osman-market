@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'dart:math' as math;
 
 String egp(num value) {
@@ -258,3 +260,18 @@ String packSizeLabel(double pieces, String unit) {
   final word = unit.trim();
   return '${toArabicDigits(count)} ${word.isEmpty ? 'حبة' : word}';
 }
+
+// ─────────────────────────────  Zero amounts  ─────────────────────────────
+
+/// While this is true, any amount that renders as zero is painted in
+/// [kZeroAmountRed] so a line that costs nothing stands out. A non-zero amount
+/// on the same row keeps its own colour, and the numbers themselves are never
+/// touched. Turn the whole treatment off by flipping this one flag.
+const bool kZeroAmountsInRed = true;
+
+const Color kZeroAmountRed = Color(0xFFE23D3D);
+
+/// The colour an amount should be painted in: red when it is zero and the rule
+/// is on, otherwise the colour the row would have used anyway.
+Color amountColor(double amount, Color normal) =>
+    kZeroAmountsInRed && amount == 0 ? kZeroAmountRed : normal;

@@ -768,7 +768,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   vars: {'count': trNum(state.cart.length - 4)}),
               style: const TextStyle(fontSize: 9, color: kMuted),
             ),
-          InfoRow(label: tr('checkout.vat'), value: money(state.vatAmount)),
+          InfoRow(
+            label: tr('checkout.vat'),
+            value: money(state.vatAmount),
+            valueColor: amountColor(state.vatAmount, kInk),
+          ),
           if (state.vatAmount > 0)
             Text(
                 state.vatAdded == 0
@@ -780,7 +784,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SoftDivider(),
           ),
-          InfoRow(label: tr('cart.subtotal'), value: money(state.subtotal)),
+          InfoRow(
+            label: tr('cart.subtotal'),
+            value: money(state.subtotal),
+            valueColor: amountColor(state.subtotal, kInk),
+          ),
           if (state.discount > 0)
             InfoRow(
               label: tr('cart.discount', vars: {'code': state.promoCode ?? ''}),
