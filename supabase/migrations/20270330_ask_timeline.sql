@@ -21,6 +21,12 @@
 -- a phone number is matched to that profile by phone, and stands on its own
 -- only when no profile has that number.
 --
+-- Both functions decide who a row belongs to with the same rule, so a row
+-- cannot appear in the list and vanish when the customer is opened. A closed
+-- conversation's history is still part of the record the shop can read, but it
+-- is not unread: everything at or before `visible_from` is left out of the
+-- count, exactly as merchant_ask_threads does.
+--
 -- Read-only: nothing here writes, and both refuse a caller who is not the shop.
 
 -- ── one row per customer ───────────────────────────────────────────────────
@@ -97,6 +103,11 @@ begin
        and btrim(pr.phone) = btrim(c.phone)
   ),
   -- The general conversation, which had a list of its own until now.
+  --
+  -- `visible` is the close: everything written at or before it is history the
+  -- customer can no longer see, so it cannot be unread for the shop either.
+  -- merchant_ask_threads has always drawn that line; the merged list must draw
+  -- the same one or a closed thread with a stale cursor keeps counting.
   ask as (
     select 'c:' || m.customer_id::text     as t_key,
            m.customer_id                   as t_customer,
@@ -106,13 +117,15 @@ begin
            m.body                          as body,
            m.kind                          as kind,
            m.sender_role                   as role,
-           'ask'::text                     as source
+           'ask'::text                     as source,
+           m.created_at > coalesce(t.visible_from, '-infinity'::timestamptz) as visible
       from public.customer_thread_messages m
+      left join public.customer_threads t on t.id = m.thread_id
   ),
   all_rows as (
-    select * from msg
+    select *, true as visible from msg
     union all
-    select * from cmp
+    select *, true from cmp
     union all
     select * from ask
   ),
@@ -125,6 +138,7 @@ begin
            bool_or(r.source = 'ask')                          as has_ask,
            count(*) filter (
              where r.role in ('customer', 'complaint')
+               and r.visible
                and r.at > coalesce(rd.read_at, '-infinity'::timestamptz)
            )                                                  as unread
       from all_rows r
@@ -215,6 +229,8 @@ begin
   -- number, which happens when a complaint carried nothing else.
   if v_key like 'c:%' then
     v_customer := nullif(substr(v_key, 3), '')::uuid;
+    select nullif(btrim(pr.phone), '') into v_phone
+      from public.profiles pr where pr.id = v_customer;
   elsif v_key like 'p:%' then
     v_phone := btrim(substr(v_key, 3));
     select pr.id into v_customer from public.profiles pr
@@ -242,7 +258,7 @@ begin
       from public.order_messages om
       join public.orders o on o.id = om.order_id
      where (v_customer is not null and o.user_id = v_customer)
-        or (v_customer is null and v_phone is not null and btrim(o.customer_phone) = v_phone)
+        or (v_phone is not null and btrim(o.customer_phone) = v_phone)
     union all
     -- Complaints, which have no thread of their own.
     select c.id,
@@ -261,7 +277,7 @@ begin
         on nullif(btrim(c.order_code), '') is not null
        and o.code = btrim(c.order_code)
      where (v_customer is not null and o.user_id = v_customer)
-        or (v_customer is null and v_phone is not null and btrim(c.phone) = v_phone)
+        or (v_phone is not null and btrim(c.phone) = v_phone)
     union all
     -- The general conversation.
     select m.id,
