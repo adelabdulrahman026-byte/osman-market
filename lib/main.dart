@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -10,11 +12,34 @@ import 'merchant/merchant_main.dart';
 import 'pages/app_shell.dart';
 import 'pages/auth_page.dart';
 import 'pages/lock_screen.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+
+import 'services/notification_service.dart';
 import 'services/push_service.dart';
 import 'state/app_scope.dart';
 import 'services/storage_service.dart';
 import 'state/app_state.dart';
 import 'widgets/splash_intro.dart';
+
+/// A nudge about a pending substitute offer, arriving while the app is not in
+/// the foreground. FCM hands a data-only message to this handler even when the
+/// app is closed, and this is the only place a full-screen intent notification
+/// can be built from: a notification payload cannot carry one.
+@pragma('vm:entry-point')
+Future<void> nudgeBackgroundHandler(RemoteMessage message) async {
+  if ((message.data['nudge'] ?? '').toString() != '1') return;
+  await Firebase.initializeApp();
+  await NotificationService.instance.init(appVariant: 'customer');
+  final n = message.notification;
+  await NotificationService.instance.showRinging(
+    id: message.sentTime?.millisecondsSinceEpoch.remainder(1 << 31) ??
+        DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
+    title: n?.title ?? 'عثمان ماركت بيسألك على طلبك',
+    body: n?.body ?? 'فيه بديل مستني ردك',
+    payload: jsonEncode(message.data),
+  );
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +65,7 @@ Future<void> main() async {
     runApp(const DeliveryApp());
     return;
   }
+  FirebaseMessaging.onBackgroundMessage(nudgeBackgroundHandler);
   // The language is decided before the first frame: the phone's language on a
   // first open, the customer's own choice on every open after that.
   await StorageService.init();

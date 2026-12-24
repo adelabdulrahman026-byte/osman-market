@@ -129,6 +129,9 @@ Deno.serve(async (req) => {
         ? `فيه بديل مستني ردك: ${firstName}`
         : "فيه بديل مستني ردك على الطلب",
       channel_id: "osman_ringing_v1",
+      // Data-only so the app itself builds the ringing notification with a
+      // full-screen intent; a notification payload cannot carry one.
+      data_only: true,
       data: {
         type: "substitution",
         order_id: orderId,

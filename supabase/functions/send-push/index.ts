@@ -188,6 +188,7 @@ interface PushRequest {
   title: string;
   body: string;
   channel_id: string;
+  data_only?: boolean;
   sound?: string;
   data: Record<string, string>;
   notification_id?: string;
@@ -263,7 +264,7 @@ Deno.serve(async (req) => {
   const raw = await req.json().catch(() => ({}));
   const parsed = parseRequest(raw);
   if ("error" in parsed) return json({ ok: false, error: parsed.error }, 400);
-  const { app, title, body, channel_id, sound, data } = parsed;
+  const { app, title, body, channel_id, sound, data, data_only } = parsed;
 
   const admin = adminClient();
 
@@ -365,15 +366,23 @@ Deno.serve(async (req) => {
             body: JSON.stringify({
               message: {
                 token,
-                notification: { title, body },
+                // A data-only message is delivered to the app itself even in
+                // the background, which is the only way it can build a
+                // full-screen intent notification: FCM cannot draw one from a
+                // notification payload.
+                ...(data_only
+                  ? {}
+                  : { notification: { title, body } }),
                 data,
-                android: {
-                  priority: "high",
-                  notification: {
-                    channel_id,
-                    ...(sound ? { sound } : {}),
+                android: data_only
+                  ? { priority: "high" as const }
+                  : {
+                    priority: "high" as const,
+                    notification: {
+                      channel_id,
+                      ...(sound ? { sound } : {}),
+                    },
                   },
-                },
               },
             }),
           },
