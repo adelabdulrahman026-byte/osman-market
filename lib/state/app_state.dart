@@ -577,6 +577,26 @@ class AppState extends ChangeNotifier {
 
   Future<void> _runSearch(String query) async {
     final supabase = SupabaseService.instance;
+
+    // The ranked server search first: it folds the Arabic spellings, reads the
+    // customer's word through the family map («تركي» is «رومي», «رز» is
+    // «ارز»), tolerates a swapped letter and puts the exact match on top. The
+    // ilike filter below never knew any of that, which is why «بيض أبيض»
+    // answered nothing while the server already knew how to answer it.
+    final ranked = await searchNear(query);
+    if (query != _searchText.trim()) return; // a newer query won
+    if (ranked.isNotEmpty) {
+      _searchRunning = false;
+      _searchHits = ranked;
+      _searchNextPage = 1;
+      // The ranked answer is a single page of the best rows, so there is no
+      // more to scroll for: the filter's paging cannot continue it.
+      _searchEnded = true;
+      _searchTotal = ranked.length;
+      notifyListeners();
+      return;
+    }
+
     final filter = _searchFilter(query);
     if (!supabase.isReady || filter.isEmpty) {
       _searchRunning = false;
