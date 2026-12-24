@@ -6,6 +6,11 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The shop's "alert me again" nudge about a substitution offer. Android
+         14 only grants this by default to calling and alarm apps; for this app
+         the customer may have to allow "full-screen notifications" in settings,
+         and the notification is still a loud heads-up when they have not. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- A voice note in «اسأل عثمان» is recorded on the phone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />

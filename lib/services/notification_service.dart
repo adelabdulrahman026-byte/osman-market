@@ -18,6 +18,11 @@ const String kNudgeSound = 'delivery_nudge_12_triple_tick';
 /// The new-order sound for the delivery app, same rule: one line to swap, and
 /// a new channel id with it, because Android keeps a channel's first sound.
 const String kOrderSound = 'delivery_alert_8_soft_triple_beep';
+
+/// The shop's nudge about a pending substitution offer: the same ringing loop
+/// the customer app already ships, on its own channel.
+const String kRingingChannelId = 'osman_ringing_v1';
+const String kRingingSound = 'alert_loop';
 const String kOrderChannelId = 'osman_delivery_orders_v2';
 const String kNudgeChannelId = 'osman_nudge_v2';
 
@@ -204,6 +209,18 @@ class NotificationService {
             importance: Importance.high,
             sound: RawResourceAndroidNotificationSound('order_confirmed'),
           ),
+          // The shop nudging the customer about a pending substitution offer.
+          // Its own channel so its ringing sound can change without touching
+          // any other notification, and max importance so it can take the
+          // screen when the customer has allowed full-screen notifications.
+          AndroidNotificationChannel(
+            kRingingChannelId,
+            'البديل مستني ردك',
+            description: 'المتجر بينبهك إن فيه بديل مستني ردك',
+            importance: Importance.max,
+            sound: RawResourceAndroidNotificationSound(kRingingSound),
+            enableVibration: true,
+          ),
         ];
     }
   }
@@ -375,6 +392,68 @@ class NotificationService {
       );
     } catch (error) {
       debugPrint('Show push notification failed: $error');
+    }
+  }
+
+  /// The shop nudging the customer again about a pending substitution offer.
+  ///
+  /// It is a full-screen intent: on a phone that has allowed it, this takes the
+  /// screen and looks like an incoming call, which is the point, because a
+  /// customer who ignored the offer push is not reading a banner. It carries no
+  /// answer and no decline action: the offer is answered in the chat, where the
+  /// alternative and its price are in front of them.
+  ///
+  /// Where the phone does not allow a full-screen intent (Android 14 restricts
+  /// it to calling and alarm apps, so most installs will need the customer to
+  /// switch on "full-screen notifications"), the same notification is still a
+  /// loud heads-up with the ringing sound. On iOS a ringing screen cannot be
+  /// faked at all, so this is a time-sensitive alert and nothing more.
+  Future<void> showRinging({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+  }) async {
+    if (!_initialized) return;
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        NotificationDetails(
+          android: AndroidNotificationDetails(
+            kRingingChannelId,
+            'البديل مستني ردك',
+            channelDescription: 'المتجر بينبهك إن فيه بديل مستني ردك',
+            importance: Importance.max,
+            priority: Priority.max,
+            icon: '@mipmap/ic_launcher',
+            color: const Color(0xFF1F5EFF),
+            sound: const RawResourceAndroidNotificationSound(kRingingSound),
+            fullScreenIntent: true,
+            category: AndroidNotificationCategory.call,
+            // It stays until it is dealt with, and it never disappears by
+            // itself into the shade as if nothing happened.
+            ongoing: true,
+            autoCancel: false,
+            enableVibration: true,
+            vibrationPattern:
+                Int64List.fromList(const <int>[0, 900, 400, 900, 400, 900]),
+            // A ringing screen that never ends is a trap: after a minute it
+            // steps down to an ordinary notification in the shade.
+            timeoutAfter: 60000,
+          ),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentSound: true,
+            presentBadge: true,
+            interruptionLevel: InterruptionLevel.timeSensitive,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (error) {
+      debugPrint('Show ringing nudge failed: $error');
     }
   }
 
