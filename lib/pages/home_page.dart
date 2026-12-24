@@ -20,6 +20,7 @@ import '../services/storage_service.dart';
 import '../widgets/ui.dart';
 import '../widgets/home_reviews.dart';
 import '../widgets/othman_logo.dart';
+import 'assistant_page.dart';
 import 'brands_page.dart';
 import 'notifications_page.dart';
 import 'order_detail_page.dart';
@@ -360,22 +361,39 @@ class _HomePageState extends State<HomePage> {
                       height: 62, fit: BoxFit.contain),
                 ),
               ),
+              // The assistant entry. One tap, one destination: «اسأل عثمان».
               Container(
                 height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Colors.white,
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: kShadowSoft,
-                  border: Border.all(color: const Color(0xFFE3EEFB)),
                 ),
-                child: const Text(
-                  'اسألني',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: kBlueDeep,
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AssistantPage(),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFE3EEFB)),
+                      ),
+                      child: const Text(
+                        'اسألني',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: kBlueDeep,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
