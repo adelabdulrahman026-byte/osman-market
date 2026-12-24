@@ -222,6 +222,36 @@ class _MerchantStatsState extends State<MerchantStats> {
     ('سنة', 365)
   ];
   int period = 1;
+
+  /// Active products with no English or French name yet. It is the only signal
+  /// the shop has that a product arrived from the till and was never named:
+  /// the app falls back to Arabic silently, so without this the gap is
+  /// invisible until a customer reads an Arabic name in English mode.
+  int _missingNames = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMissingNames();
+  }
+
+  Future<void> _loadMissingNames() async {
+    final rows = await SupabaseService.instance
+        .rpcRows('name_translation_counts', const {});
+    if (!mounted || rows == null) return;
+    for (final row in rows) {
+      if ((row['kind'] ?? '').toString() != 'products') continue;
+      final total = int.tryParse('${row['total'] ?? 0}') ?? 0;
+      final en = int.tryParse('${row['with_english'] ?? 0}') ?? 0;
+      final fr = int.tryParse('${row['with_french'] ?? 0}') ?? 0;
+      final missing = [total - en, total - fr].reduce((a, b) => a > b ? a : b);
+      if (mounted && missing != _missingNames) {
+        setState(() => _missingNames = missing < 0 ? 0 : missing);
+      }
+      return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: MerchantState.instance,
@@ -357,7 +387,17 @@ class _MerchantStatsState extends State<MerchantStats> {
                                 '$cancelled',
                                 'طلبات ملغية',
                                 kRose
-                              )
+                              ),
+                              // Only when there is something to fix: a shop
+                              // with every name translated sees the four cards
+                              // it has always seen.
+                              if (_missingNames > 0)
+                                (
+                                  Icons.translate_rounded,
+                                  '$_missingNames',
+                                  'أسماء ناقصة',
+                                  kRose
+                                ),
                             ])
                               SizedBox(
                                   width: (constraints.maxWidth - 10) / 2,

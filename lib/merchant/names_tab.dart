@@ -29,6 +29,9 @@ class _NamesTabState extends State<NamesTab> {
   final Set<String> _saving = {};
   String _counter = '';
 
+  /// Active products with no name in at least one of the two languages.
+  int _missing = 0;
+
   @override
   void initState() {
     super.initState();
@@ -61,8 +64,16 @@ class _NamesTabState extends State<NamesTab> {
 
     final total = find('products', 'total');
     final done = find('products', 'with_english');
+    final french = find('products', 'with_french');
     if (total != null && done != null) {
-      setState(() => _counter = '$done من $total');
+      final t = int.tryParse(total) ?? 0;
+      final en = int.tryParse(done) ?? 0;
+      final fr = int.tryParse(french ?? done) ?? en;
+      setState(() {
+        _counter = '$done من $total';
+        final gap = [t - en, t - fr].reduce((a, b) => a > b ? a : b);
+        _missing = gap < 0 ? 0 : gap;
+      });
     }
   }
 
@@ -155,7 +166,8 @@ class _NamesTabState extends State<NamesTab> {
                 child: Text(
                   _counter.isEmpty
                       ? 'الأسماء اللي اتترجمت هتظهر هنا'
-                      : 'اتترجم $_counter منتج للإنجليزي',
+                      : 'اتترجم $_counter منتج للإنجليزي'
+                          '${_missing > 0 ? ' • ناقص $_missing' : ''}',
                   style: const TextStyle(fontSize: 11, color: kMuted),
                 ),
               ),
