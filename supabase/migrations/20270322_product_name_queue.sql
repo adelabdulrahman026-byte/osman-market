@@ -99,7 +99,7 @@ drop trigger if exists product_name_enqueue_on_activate on public.products;
 create trigger product_name_enqueue_on_activate
 after update of is_active on public.products
 for each row
-when (new.is_active)
+when (coalesce(new.is_active, true))
 execute function public.enqueue_product_name();
 
 drop trigger if exists product_name_dequeue on public.products;
