@@ -90,6 +90,64 @@ void main() {
 
   });
 
+  testWidgets('the first answer opens the conversation instead of dead-ending',
+      (tester) async {
+    final opened = <String>[];
+    final sent = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(isMerchant: true),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: MerchantCustomerPage(
+          customerKey: 'c:c903c4bd',
+          customerName: 'abo',
+          debugRows: rows,
+          debugOpenThread: (customerId) async {
+            opened.add(customerId);
+            return 'thread-9';
+          },
+          debugReply: (threadId, body) async {
+            sent.add('$threadId|$body');
+            return 'message-1';
+          },
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // A customer who has only ever written on orders still gets a reply box.
+    expect(find.text('رد على العميل…'), findsOneWidget);
+    expect(find.text('العميل ده معروف برقمه بس، مفيش محادثة تتفتح.'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'تمام يا فندم');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // The conversation is opened for that customer first, and the answer goes
+    // into the thread the server handed back.
+    expect(opened, ['c903c4bd']);
+    expect(sent, ['thread-9|تمام يا فندم']);
+  });
+
+  testWidgets('a customer known only by number says so instead of a dead box',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(isMerchant: true),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: MerchantCustomerPage(
+          customerKey: 'p:01091234567',
+          customerName: '01091234567',
+          debugRows: rows,
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('العميل ده معروف برقمه بس، مفيش محادثة تتفتح.'), findsOneWidget);
+    expect(find.text('رد على العميل…'), findsNothing);
+  });
+
   testWidgets('the inbox row shows one customer and a message preview',
       (tester) async {
     await tester.pumpWidget(MaterialApp(

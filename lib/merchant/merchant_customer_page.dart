@@ -6,7 +6,6 @@ import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../pages/ask_media.dart';
 import '../services/supabase_service.dart';
-import 'merchant_ask_page.dart';
 
 /// One customer's whole conversation: the general «اسأل عثمان» chat, the order
 /// chats and the complaints, in time order, with the order number carried on
@@ -21,6 +20,8 @@ class MerchantCustomerPage extends StatefulWidget {
     required this.customerName,
     this.debugRows,
     this.debugThreadId,
+    this.debugOpenThread,
+    this.debugReply,
   });
 
   /// `c:<profile id>` for a customer we know, `p:<phone>` for one we only know
@@ -34,6 +35,11 @@ class MerchantCustomerPage extends StatefulWidget {
   /// Test seam: the reply box is drawn without looking the thread up.
   final String? debugThreadId;
 
+  /// Test seams for the two calls the reply box makes, so a test can prove the
+  /// first answer opens the conversation instead of dead-ending.
+  final Future<String> Function(String customerId)? debugOpenThread;
+  final Future<String?> Function(String threadId, String body)? debugReply;
+
   @override
   State<MerchantCustomerPage> createState() => _MerchantCustomerPageState();
 }
@@ -46,6 +52,14 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
   bool _sending = false;
   String _error = '';
   String _threadId = '';
+
+  /// `c:<profile id>` is a customer we know, and only a customer we know has a
+  /// conversation that can be opened. `p:<phone>` is one we know by number
+  /// only, which has no profile and therefore no conversation.
+  String get _customerId =>
+      widget.customerKey.startsWith('c:') ? widget.customerKey.substring(2) : '';
+
+  bool get _canReply => _threadId.isNotEmpty || _customerId.isNotEmpty;
 
   @override
   void initState() {
@@ -102,20 +116,57 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
 
   Future<void> _send() async {
     final body = _reply.text.trim();
-    if (body.isEmpty || _sending || _threadId.isEmpty) return;
+    if (body.isEmpty || _sending || !_canReply) return;
     setState(() => _sending = true);
+
+    // A customer whose whole history is order chats and complaints has never
+    // written in «اسأل عثمان», so there is no conversation to answer into yet.
+    // The shop's first answer opens it, which is what keeps the box from
+    // dead-ending on exactly the customers the shop most wants to reach.
+    if (_threadId.isEmpty) {
+      final opened = await _openThread();
+      if (!mounted) return;
+      if (opened.isEmpty) {
+        setState(() {
+          _sending = false;
+          _error = askErrorText(SupabaseService.instance.lastServerMessage);
+        });
+        return;
+      }
+      _threadId = opened;
+    }
+
     _reply.clear();
-    final id = await SupabaseService.instance.rpcRows('merchant_ask_reply', {
+    final sent = await _replyTo(body);
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _error = sent == null ? askErrorText(SupabaseService.instance.lastServerMessage) : '';
+    });
+    if (sent != null) await _load();
+  }
+
+  /// The customer's conversation, opened if this is the first answer.
+  Future<String> _openThread() async {
+    final seam = widget.debugOpenThread;
+    if (seam != null) return seam(_customerId);
+    final rows = await SupabaseService.instance
+        .rpcRows('merchant_ask_thread_for', {'p_customer': _customerId});
+    if (rows == null || rows.isEmpty) return '';
+    return rows.first['thread_id']?.toString() ?? '';
+  }
+
+  /// Writes the answer. Null means the server refused it.
+  Future<List<Map<String, dynamic>>?> _replyTo(String body) {
+    final seam = widget.debugReply;
+    if (seam != null) {
+      return seam(_threadId, body).then((id) => id == null ? null : const []);
+    }
+    return SupabaseService.instance.rpcRows('merchant_ask_reply', {
       'p_thread': _threadId,
       'p_kind': 'text',
       'p_body': body,
     });
-    if (!mounted) return;
-    setState(() {
-      _sending = false;
-      _error = id == null ? askErrorText(SupabaseService.instance.lastServerMessage) : '';
-    });
-    if (id != null) await _load();
   }
 
   @override
@@ -254,12 +305,12 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
   }
 
   Widget _composer() {
-    if (_threadId.isEmpty) {
+    if (!_canReply) {
       return Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
         color: Colors.white,
         child: const Text(
-          'الرد على العميل من «اسأل عثمان».',
+          'العميل ده معروف برقمه بس، مفيش محادثة تتفتح.',
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 11.5, color: kMuted),
         ),
