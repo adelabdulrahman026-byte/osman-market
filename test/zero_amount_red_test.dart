@@ -25,12 +25,12 @@ void main() {
         ]),
       ),
     ));
-    final boxes = tester.widgetList<Container>(find.byType(Container)).toList();
-    final bordered = boxes.where((c) {
-      final d = c.decoration;
-      return d is BoxDecoration && d.border?.bottom.color == kZeroAmountRed;
-    });
-    expect(bordered.length, 1);
+    // One painted pen stroke for the zero row, none for the row that has an
+    // amount. It hangs over the row, so it cannot move the text.
+    final strokes = tester
+        .widgetList<CustomPaint>(find.byType(CustomPaint))
+        .where((c) => c.painter is PenStrokePainter);
+    expect(strokes.length, 1);
     // The text keeps its own colour: only the line under the row changes.
     final label = tester.widget<Text>(find.text('ضريبة القيمة المضافة'));
     expect(label.style?.color, kMuted);

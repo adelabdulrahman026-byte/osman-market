@@ -1745,6 +1745,48 @@ class StatusChip extends StatelessWidget {
   }
 }
 
+/// The red mark on a zero-amount row: a single hand-drawn stroke struck
+/// through the label and the amount at text height, slightly angled and with
+/// rounded ends, so it reads as a pen crossing the line out. One painter, so
+/// every zero row matches at any width.
+class PenStrokePainter extends CustomPainter {
+  const PenStrokePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    if (w <= 4) return;
+    final stroke = Paint()
+      ..color = kZeroAmountRed.withValues(alpha: .9)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    // Through the middle of the text, a touch higher on the right, with a
+    // shallow wobble so it never looks ruled.
+    final path = Path()
+      ..moveTo(2, h * .54)
+      ..cubicTo(w * .3, h * .50, w * .62, h * .47, w - 2, h * .49);
+    canvas.drawPath(path, stroke);
+    // A lighter second pass so the pen has a taper at its start.
+    final tail = Paint()
+      ..color = kZeroAmountRed.withValues(alpha: .85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(
+      Path()
+        ..moveTo(3, h * .55)
+        ..quadraticBezierTo(w * .1, h * .55, w * .18, h * .53),
+      tail,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant PenStrokePainter oldDelegate) => false;
+}
+
 class InfoRow extends StatelessWidget {
   const InfoRow({
     super.key,
@@ -1773,50 +1815,56 @@ class InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      // A zero row's line hugs the words: the bottom padding that keeps rows
-      // apart is what made it read as a divider, so it is taken away and the
-      // line sits right under the label and the amount.
-      padding: zeroLine
-          ? const EdgeInsets.only(top: 5, bottom: 1)
-          : const EdgeInsets.symmetric(vertical: 5),
-      decoration: zeroLine
-          ? const BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: kZeroAmountRed, width: 2),
-              ),
-            )
-          : null,
-      child: Row(
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 15, color: kMuted),
-            const SizedBox(width: 6),
-          ],
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: bold ? 13 : 12,
-                color: bold ? kInk : kMuted,
-                fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.left,
-              style: TextStyle(
-                fontSize: bold ? 15 : 12,
-                color: valueColor,
-                fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
-              ).merge(valueStyle),
-            ),
-          ),
+    final row = Row(
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 15, color: kMuted),
+          const SizedBox(width: 6),
         ],
-      ),
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: bold ? 13 : 12,
+              color: bold ? kInk : kMuted,
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.left,
+            style: TextStyle(
+              fontSize: bold ? 15 : 12,
+              color: valueColor,
+              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+            ).merge(valueStyle),
+          ),
+        ),
+      ],
+    );
+    if (!zeroLine) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: row,
+      );
+    }
+    // The line is painted, not laid out: it hangs in the row's bottom padding
+    // so its thickness can never push the label or the amount up.
+    return Stack(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          child: row,
+        ),
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(painter: const PenStrokePainter()),
+          ),
+        ),
+      ],
     );
   }
 }
