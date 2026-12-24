@@ -80,7 +80,27 @@ class AssistantService {
       );
     }
 
-    if (has(['التوصيل', 'الشحن', 'الزون', 'منطقة', 'منطقه', 'بكام', 'رسوم'])) {
+    // A question that names a product, or asks what one costs or whether it is
+    // there, is a product question and is answered before delivery. «بكام» is
+    // a price word, not a delivery word; and a weight in the question narrows
+    // the match instead of breaking it, because the till writes «900 جم» where
+    // the customer types «٩٠٠ جرام».
+    final productQuery = _productQuery(text);
+    if (productQuery.isNotEmpty) {
+      final reply = await _productReply(state, productQuery, _numberIn(text));
+      if (reply != null) return reply;
+      if (!has(_deliveryWords)) {
+        return AssistantReply(
+          'مالقيتش «$productQuery» في الماركت دلوقتي. '
+          'ممكن تكتب اسم تاني، أو تسأل الدعم لو محتاج حاجة مخصوصة.',
+          action: 'support',
+        );
+      }
+    }
+
+    // Delivery is only ever about these words. «بكام» used to be here, which
+    // sent every price question ("البيض بكام") down the delivery path.
+    if (has(_deliveryWords)) {
       final zone = state.zone;
       if (zone == null) {
         return const AssistantReply(
@@ -138,41 +158,6 @@ class AssistantService {
       );
     }
 
-    final productQuery = _productQuery(text);
-    if (productQuery.isNotEmpty) {
-      var results = state.search(productQuery);
-      if (results.isEmpty) {
-        // The catalogue is paged now, so a product the customer has not
-        // scrolled to yet is not in memory. Ask the server before saying no.
-        results = await state.searchServerOnce(productQuery);
-      }
-      if (results.isNotEmpty) {
-        final list = results
-            .take(3)
-            .map((p) => '• ${p.displayName} — ${egp(p.price)} / ${p.unit}')
-            .join('\n');
-        return AssistantReply('لقيت لك دي في الماركت:\n$list');
-      }
-      // Nothing matched letter for letter. Ask the ranked search, which
-      // tolerates a swapped letter or a different spelling, and offer what it
-      // finds as a suggestion rather than as an answer.
-      final near = await state.searchNear(productQuery);
-      if (near.isNotEmpty) {
-        final list = near
-            .take(3)
-            .map((p) => '• ${p.displayName} — ${egp(p.price)} / ${p.unit}')
-            .join('\n');
-        return AssistantReply(
-          'مالقيتش «$productQuery» بالظبط. قصدك واحد من دول؟\n$list',
-        );
-      }
-      return AssistantReply(
-        'مالقيتش «$productQuery» في الماركت دلوقتي. '
-        'ممكن تكتب اسم تاني، أو تسأل الدعم لو محتاج حاجة مخصوصة.',
-        action: 'support',
-      );
-    }
-
     return const AssistantReply(
       'مش متأكد إني فهمت. أقدر أساعدك في: فين طلبك، حساب التوصيل، '
       'العروض، أو أدور لك على منتج. ولو محتاج حد من الفريق، ابعت من شاشة الدعم.',
@@ -180,10 +165,127 @@ class AssistantService {
     );
   }
 
+  /// Words that ask what something costs. They are stripped before a product
+  /// is looked up, and they must never route a question to delivery.
+  static const List<String> _priceWords = [
+    'بكام',
+    'بكم',
+    'كام',
+    'سعر',
+    'أسعار',
+    'اسعار',
+    'ثمن',
+  ];
+
+  /// Delivery is only ever about these words.
+  static const List<String> _deliveryWords = [
+    'التوصيل',
+    'توصيل',
+    'الشحن',
+    'شحن',
+    'الزون',
+    'زون',
+    'منطقة',
+    'منطقه',
+    'رسوم',
+  ];
+
+  /// Units and pack words. They describe how much, never which product, so
+  /// they are taken out of the search words and the number is kept as a hint.
+  static const List<String> _unitWords = [
+    'جرام',
+    'جرامات',
+    'غرام',
+    'جم',
+    'كيلو',
+    'كيلوجرام',
+    'كجم',
+    'لتر',
+    'مللي',
+    'ملل',
+    'مل',
+    'علبة',
+    'علبه',
+    'قطعة',
+    'قطعه',
+    'باكت',
+    'كرتونة',
+    'كرتونه',
+    'شكارة',
+    'شكاره',
+  ];
+
+  static const String _arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+
+  /// Arabic-Indic digits to ASCII, so «٩٠٠» and «900» are the same number.
+  String _foldDigits(String text) {
+    var out = text;
+    for (var i = 0; i < _arabicDigits.length; i++) {
+      out = out.replaceAll(_arabicDigits[i], '$i');
+    }
+    return out;
+  }
+
+  /// The first number in the question, or '' when there is none. It narrows a
+  /// match to the pack size the customer asked about.
+  String _numberIn(String text) {
+    final match = RegExp(r'\d+').firstMatch(_foldDigits(text));
+    return match?.group(0) ?? '';
+  }
+
+  List<Product> _narrowToNumber(List<Product> products, String number) {
+    if (number.isEmpty) return products;
+    return products
+        .where((p) =>
+            _foldDigits(p.name).contains(number) ||
+            _foldDigits(p.displayName).contains(number))
+        .toList();
+  }
+
+  AssistantReply _listReply(String lead, List<Product> products) {
+    final list = products
+        .take(3)
+        .map((p) => '• ${p.displayName} — ${egp(p.price)} / ${p.unit}')
+        .join('\n');
+    return AssistantReply('$lead\n$list');
+  }
+
+  /// The product answer, or null when nothing in the catalogue comes close.
+  Future<AssistantReply?> _productReply(
+    AppState state,
+    String query,
+    String number,
+  ) async {
+    var results = state.search(query);
+    if (results.isEmpty) {
+      // The catalogue is paged, so a product the customer has not scrolled to
+      // yet is not in memory. Ask the server before saying no.
+      results = await state.searchServerOnce(query);
+    }
+    if (results.isNotEmpty) {
+      final narrowed = _narrowToNumber(results, number);
+      return _listReply(
+        'لقيت لك دي في الماركت:',
+        narrowed.isEmpty ? results : narrowed,
+      );
+    }
+    // Nothing matched letter for letter. Ask the ranked search, which tolerates
+    // a swapped letter or a different spelling, and offer what it finds as a
+    // suggestion rather than as an answer.
+    final near = await state.searchNear(query);
+    if (near.isNotEmpty) {
+      return _listReply('مالقيتش «$query» بالظبط. قصدك واحد من دول؟', near);
+    }
+    return null;
+  }
+
   String _productQuery(String text) {
     // The words a customer puts round the product name, never the name
     // itself: «اي سنة اللي موجودة» asks about «سنة», and the question around
     // it must not be searched for as if it were part of the name.
+    //
+    // The stop words are matched whole, never as fragments: «كيلو» holds «لو»,
+    // and cutting «لو» out of it left «كي» and lost the product.
     const noise = [
       'عندكم',
       'عندك',
@@ -213,13 +315,36 @@ class AssistantService {
       'سمحت',
       'محتاج',
       'محتاجة',
+      'و',
+      'يا',
     ];
-    var out = text;
-    for (final word in noise) {
-      out = out.replaceAll(word, ' ');
+    final stop = <String>{
+      ...noise,
+      ..._priceWords,
+      ..._unitWords,
+      ..._deliveryWords,
+    };
+    // A word is normalised before it is judged: «والتوصيل» is «توصيل» with a
+    // conjunction and the article on the front, and «البيض» is «بيض», which is
+    // how the till writes it.
+    String bare(String word) {
+      var out = word;
+      if (out.length > 3 && out.startsWith('و')) out = out.substring(1);
+      if (out.length > 3 && out.startsWith('ال')) out = out.substring(2);
+      return out;
     }
-    out = out.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (out.isEmpty || out.split(' ').length > 4) return '';
-    return out;
+
+    final words = _foldDigits(text)
+        .replaceAll(RegExp(r'[^\p{L}\p{N} ]', unicode: true), ' ')
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .map(bare)
+        .where((word) => word.isNotEmpty && !stop.contains(word))
+        // A bare number is the pack size, kept as a hint by _numberIn, never a
+        // search word on its own.
+        .where((word) => !RegExp(r'^\d+$').hasMatch(word))
+        .toList();
+    if (words.isEmpty || words.length > 4) return '';
+    return words.join(' ');
   }
 }
