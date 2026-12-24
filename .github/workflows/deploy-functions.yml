@@ -1,9 +1,10 @@
 # Deploy Supabase edge functions from the repository.
 #
-# It needs one repository secret, SUPABASE_ACCESS_TOKEN, and nobody has
-# confirmed it exists. So the first step checks for it and stops before doing
-# anything else: a run with no token is a one-line answer, not a half-run. Once
-# the answer is known this trigger goes back to manual only.
+# It needs one repository secret, SUPABASE_ACCESS_TOKEN, and it is NOT set on
+# this repository today: run 1 on cdcaa3a stopped at the check below and
+# deployed nothing. So this stays manual only until the credential exists; the
+# first step checks for it and stops before doing anything else, because a run
+# with no token should be a one-line answer, not a half-run.
 #
 # The token is a personal access token (sbp_...), not the service role key: the
 # service role key can call functions but cannot deploy them.
@@ -27,13 +28,6 @@ on:
         description: Supabase project ref
         type: string
         default: jswandwvasileehciyyt
-  # Temporary: a push that touches the functions (or this file) answers the
-  # token question by itself. Removed again once we know.
-  push:
-    branches: [main]
-    paths:
-      - 'supabase/functions/**'
-      - '.github/workflows/deploy-functions.yml'
 
 permissions:
   contents: read
