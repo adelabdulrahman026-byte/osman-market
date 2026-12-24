@@ -64,17 +64,16 @@ class _NamesTabState extends State<NamesTab> {
 
     final total = find('products', 'total');
     final done = find('products', 'with_english');
-    final french = find('products', 'with_french');
     if (total != null && done != null) {
-      final t = int.tryParse(total) ?? 0;
-      final en = int.tryParse(done) ?? 0;
-      final fr = int.tryParse(french ?? done) ?? en;
-      setState(() {
-        _counter = '$done من $total';
-        final gap = [t - en, t - fr].reduce((a, b) => a > b ? a : b);
-        _missing = gap < 0 ? 0 : gap;
-      });
+      setState(() => _counter = '$done من $total');
     }
+    // The gap is the queue depth, the same number the stats tab shows: a row
+    // leaves it when both names are written, whoever wrote them.
+    final raw = await SupabaseService.instance.client
+        ?.rpc('merchant_missing_names');
+    final gap = raw is int ? raw : int.tryParse(raw?.toString() ?? '');
+    if (!mounted || gap == null) return;
+    setState(() => _missing = gap < 0 ? 0 : gap);
   }
 
   TextEditingController _controller(Map<String, TextEditingController> map,

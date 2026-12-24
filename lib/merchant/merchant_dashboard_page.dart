@@ -236,20 +236,14 @@ class _MerchantStatsState extends State<MerchantStats> {
   }
 
   Future<void> _loadMissingNames() async {
-    final rows = await SupabaseService.instance
-        .rpcRows('name_translation_counts', const {});
-    if (!mounted || rows == null) return;
-    for (final row in rows) {
-      if ((row['kind'] ?? '').toString() != 'products') continue;
-      final total = int.tryParse('${row['total'] ?? 0}') ?? 0;
-      final en = int.tryParse('${row['with_english'] ?? 0}') ?? 0;
-      final fr = int.tryParse('${row['with_french'] ?? 0}') ?? 0;
-      final missing = [total - en, total - fr].reduce((a, b) => a > b ? a : b);
-      if (mounted && missing != _missingNames) {
-        setState(() => _missingNames = missing < 0 ? 0 : missing);
-      }
-      return;
-    }
+    // The queue, not a count over the catalogue: a row leaves it the moment
+    // both names are written, so the number falls as the names land and grows
+    // if the daily naming run stops working.
+    final raw = await SupabaseService.instance.client
+        ?.rpc('merchant_missing_names');
+    final value = raw is int ? raw : int.tryParse(raw?.toString() ?? '');
+    if (!mounted || value == null || value == _missingNames) return;
+    setState(() => _missingNames = value < 0 ? 0 : value);
   }
 
   @override
