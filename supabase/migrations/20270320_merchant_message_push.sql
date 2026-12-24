@@ -18,6 +18,13 @@
 -- function: the notification row is written here, in the same transaction as
 -- the message, and send-push writes the delivery row from the id.
 --
+-- The notification is written with kind 'order' on purpose. The live check
+-- constraint on public.notifications allows order, offer, account, zone,
+-- payment, promo, system and substitution, and nothing for messages; altering
+-- a live constraint for a label is not worth doing in this migration. When
+-- that constraint is next touched, add 'message' to it and switch this row to
+-- the new kind.
+--
 -- Only the customer's own messages fire it. The store's replies are
 -- sender_role 'merchant' and never come back to the store as a push.
 --
