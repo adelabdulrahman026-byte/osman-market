@@ -42,9 +42,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: supabase/setup-cli@v1
-        with:
-          version: latest
+      # The action resolves "latest" through the GitHub API, which rate-limited
+      # this runner once and failed the job before it did anything. npm has no
+      # such limit, and the CLI is the same binary.
+      - name: Install the Supabase CLI
+        run: |
+          npm install -g supabase@2
+          supabase --version
 
       - name: Refuse to run without a token
         env:
