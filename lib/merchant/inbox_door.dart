@@ -105,7 +105,7 @@ class InboxDoorChip extends StatelessWidget {
           MaterialPageRoute<void>(builder: (_) => const MerchantInboxPage()),
         ),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: has ? kBlue : kLine),
