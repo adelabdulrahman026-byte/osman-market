@@ -30,9 +30,25 @@
 --     answer still beats nothing: «عسل ابيض» finds the honey by the word it
 --     begins with even when no jar says ابيض.
 --
--- Everything else is 20270328: the stems, the lead bonus, the gate, the unit
--- words, floor 60, the half-of-best cut, the shorter-name tie-break. Safe to
--- re-run, and it must land after 20270328.
+-- SPEED, because the first version of this file cost too much on live: the
+-- per-row normalisation, the strip, the doubled string and the family words
+-- were computed for all 7,992 names on every search, and the heaviest question
+-- went from 1.8 s to 4.5 s and hit the statement ceiling. Nothing is scored
+-- that has not been paid for before the query runs:
+--
+--   * product_search_terms holds one row per word of a name and per adjacent
+--     pair, article already taken off, with a btree on the term
+--     (text_pattern_ops) so a prefix lookup walks the index instead of the
+--     catalogue.
+--   * The candidate set is that lookup, nothing else. Units and letter
+--     signatures can no longer drag the whole catalogue into scoring.
+--   * The signature scan survives only as a fallback when the index finds
+--     nothing at all — that is the typo path, and it is rare.
+--   * Scoring is untouched: same rules, same order, applied to a short list.
+--
+-- Everything else is 20270328: the stems, the lead bonus, the unit words,
+-- floor 60, the half-of-best cut, the shorter-name tie-break. Safe to re-run,
+-- and it must land after 20270328.
 
 -- ── the map ────────────────────────────────────────────────────────────────
 
@@ -181,6 +197,84 @@ as $$
     from f
 $$;
 
+-- ── the words of every name, where an index can find them ─────────────────
+
+create table if not exists public.product_search_terms (
+  product_id text not null,
+  term       text not null,
+  primary key (product_id, term)
+);
+
+comment on table public.product_search_terms is
+  'Every word of every product name, and every adjacent pair, with the article already taken off. Built by trigger from products.name_norm; read by search_products so a search walks an index instead of the catalogue.';
+
+create index if not exists product_search_terms_term_idx
+  on public.product_search_terms (term text_pattern_ops);
+
+revoke all on table public.product_search_terms from public, anon, authenticated, service_role;
+
+create or replace function public.set_product_terms()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_words text[] := string_to_array(coalesce(new.name_norm, public.arabic_norm(new.name)), ' ');
+begin
+  delete from public.product_search_terms where product_id = new.id;
+
+  insert into public.product_search_terms (product_id, term)
+  select distinct new.id, s.term
+    from (
+      select public.strip_al(w) as term
+        from unnest(v_words) w
+      union all
+      select public.strip_al(a.w) || ' ' || public.strip_al(b.w)
+        from unnest(v_words) with ordinality a(w, i)
+        join unnest(v_words) with ordinality b(w, j) on j = i + 1
+    ) s
+   where length(s.term) >= 2
+  on conflict do nothing;
+
+  return null;
+end;
+$$;
+
+drop trigger if exists products_search_terms on public.products;
+create trigger products_search_terms
+  after insert or update of name on public.products
+  for each row execute function public.set_product_terms();
+
+-- One pass for the rows that were here before the trigger.
+create or replace function public.rebuild_product_terms()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from public.product_search_terms;
+  insert into public.product_search_terms (product_id, term)
+  select distinct p.id, s.term
+    from public.products p
+    cross join lateral (
+      select public.strip_al(w) as term
+        from unnest(string_to_array(coalesce(p.name_norm, public.arabic_norm(p.name)), ' ')) w
+      union all
+      select public.strip_al(a.w) || ' ' || public.strip_al(b.w)
+        from unnest(string_to_array(coalesce(p.name_norm, public.arabic_norm(p.name)), ' ')) with ordinality a(w, i)
+        join unnest(string_to_array(coalesce(p.name_norm, public.arabic_norm(p.name)), ' ')) with ordinality b(w, j)
+          on j = i + 1
+    ) s
+   where length(s.term) >= 2
+  on conflict do nothing;
+end;
+$$;
+
+revoke all on function public.rebuild_product_terms() from public, anon, authenticated;
+grant execute on function public.rebuild_product_terms() to service_role;
+
 -- ── the search itself ──────────────────────────────────────────────────────
 
 create or replace function public.search_products(
@@ -219,6 +313,10 @@ declare
   v_phrase_mapped boolean := false;
   v_lead text;
   v_i int;
+  v_prefix text;
+  v_where text;
+  v_ids text[] := array[]::text[];
+  v_patterns text[] := array[]::text[];
   v_phrase text;
   v_members text[];
   v_w text;
@@ -295,10 +393,53 @@ begin
   -- What the name should begin with: the first thing he asked for.
   v_lead := v_mem[1];
 
+  -- ── who is worth scoring ────────────────────────────────────────────────
+  -- The prefixes the index is asked for: each family word, article taken off,
+  -- and its stem when it has a family ending. Literal patterns, because a
+  -- parameterised LIKE cannot use a btree.
+  foreach v_w in array v_mem loop
+    v_prefix := public.strip_al(v_w);
+    if length(v_prefix) >= 2 then
+      v_patterns := v_patterns || v_prefix;
+    end if;
+    if length(v_prefix) >= 4 and right(v_prefix, 1) in ('ه', 'ي') then
+      v_patterns := v_patterns || left(v_prefix, length(v_prefix) - 1);
+    end if;
+  end loop;
+
+  if coalesce(array_length(v_patterns, 1), 0) > 0 then
+    select string_agg('t.term like ' || quote_literal(p || '%'), ' or ')
+      into v_where
+      from unnest(v_patterns) p;
+    execute 'select array_agg(distinct t.product_id)
+               from public.product_search_terms t
+              where ' || v_where
+      into v_ids;
+  end if;
+
+  -- Nothing by name at all: fall back to the letter signature, which is what
+  -- rescues a swapped letter («سنمه» → «سمنة»). It scans, so it runs only
+  -- when the index found nothing.
+  if coalesce(array_length(v_ids, 1), 0) = 0 then
+    select string_agg('coalesce(p.name_sig, '''') like '
+                      || quote_literal('%' || public.word_sig(k) || '%'), ' or ')
+      into v_where
+      from unnest(v_content) k
+     where length(k) >= 3;
+    if v_where is not null then
+      execute 'select array_agg(p.id::text) from public.products p where ' || v_where
+        into v_ids;
+    end if;
+  end if;
+
+  if coalesce(array_length(v_ids, 1), 0) = 0 then
+    return;
+  end if;
+
   return query
   with reqs as (
     select * from unnest(v_req_ix, v_mem) as t(req_ix, member)
-  ), normed as (
+  ), cand as (
     select p.id::text as id,
            p.name,
            case
@@ -310,40 +451,15 @@ begin
            end as display_name,
            coalesce(p.name_norm, public.arabic_norm(p.name)) as norm,
            ' ' || coalesce(p.name_norm, public.arabic_norm(p.name)) as pnorm,
-           coalesce(p.name_sig, public.word_sig(coalesce(p.name_norm, public.arabic_norm(p.name)))) as sig,
+           -- The name as it is, and the same name with its ال taken off, so
+           -- «بالملح» reaches «الملح». Computed for the short list only.
+           ' ' || coalesce(p.name_norm, public.arabic_norm(p.name))
+               || replace(' ' || coalesce(p.name_norm, public.arabic_norm(p.name)), ' ال', ' ')
+             as pboth,
            coalesce(p.stock, 0)::numeric as stock
       from public.products p
-     where coalesce(p.is_active, true)
-  ), candidates as (
-    select n.id,
-           n.name,
-           n.display_name,
-           n.norm,
-           n.pnorm,
-           n.stock,
-           -- The name as it is, and the same name with its ال taken off, so
-           -- «بالملح» reaches «الملح» without a second pass over the table.
-           n.pnorm || replace(n.pnorm, ' ال', ' ') as pboth
-      from normed n
-     -- The gate: plain string tests, no function call per pair. A row is worth
-     -- the letter comparison only if a word starts in it, or its letters are
-     -- the same in another order.
-     where exists (
-             select 1 from reqs r
-              where r.member <> ''
-                and (   (n.pnorm || replace(n.pnorm, ' ال', ' ')) like '% ' || r.member || '%'
-                     or (n.pnorm || replace(n.pnorm, ' ال', ' ')) like '% ' || public.strip_al(r.member) || '%'
-                     or (length(r.member) >= 4 and right(r.member, 1) in ('ه', 'ي')
-                         and (n.pnorm || replace(n.pnorm, ' ال', ' '))
-                               like '% ' || left(r.member, length(r.member) - 1) || '%')
-                     or (length(r.member) >= 3
-                         and n.sig like '%' || public.word_sig(r.member) || '%')
-                    )
-           )
-        or exists (
-             select 1 from unnest(v_units) u
-              where u <> '' and n.pnorm like '% ' || u || '%'
-           )
+     where p.id = any(v_ids)
+       and coalesce(p.is_active, true)
   ), scored as (
     select c.id,
            c.name,
@@ -361,7 +477,7 @@ begin
            greatest(public.search_word_lead(c.pnorm, v_lead),
                     coalesce((select max(public.search_word_lead(c.pnorm, r.member))
                                 from reqs r where r.req_ix = 1), 0)) as lead_lvl
-      from candidates c
+      from cand c
   ), ranked as (
     select s.id,
            s.name,
@@ -448,3 +564,6 @@ comment on function public.search_products(text, text, int) is
 revoke all privileges on function public.search_products(text, text, int)
   from public;
 grant execute on function public.search_products(text, text, int) to anon, authenticated;
+
+-- Build the words for the rows that were already here.
+select public.rebuild_product_terms();
