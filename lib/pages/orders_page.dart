@@ -541,24 +541,7 @@ class _OrderCard extends StatelessWidget {
                     color: _statusColor.withValues(alpha: .1),
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: order.status == OrderStatus.onTheWay
-                      // Same 42 px tile, but the courier is zoomed to fill it:
-                      // at his own scale the detail and the road under him
-                      // were too small to read.
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Transform.scale(
-                            scale: 1.7,
-                            child: const LottieArt(
-                              'assets/lottie/scooter_delivery.json',
-                              size: 42,
-                              fallback: Icon(Icons.two_wheeler_rounded,
-                                  color: kSky, size: 21),
-                            ),
-                          ),
-                        )
-                      : Icon(order.status.icon,
-                          color: _statusColor, size: 21),
+                  child: _statusArt(order, _statusColor),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -889,4 +872,38 @@ class _MiniTracker extends StatelessWidget {
       }),
     );
   }
+}
+
+/// The status tile's picture. Each of the owner's animations sits in the same
+/// 42 px tile, zoomed to fill it, and anything without one keeps its icon.
+Widget _statusArt(Order order, Color color) {
+  final (asset, fallback) = switch (order.status) {
+    OrderStatus.onTheWay => (
+        'assets/lottie/scooter_delivery.json',
+        Icons.two_wheeler_rounded
+      ),
+    OrderStatus.awaitingMerchant => (
+        'assets/lottie/timer.json',
+        Icons.hourglass_empty_rounded
+      ),
+    OrderStatus.confirmed => (
+        'assets/lottie/task_checklist.json',
+        Icons.check_circle_outline_rounded
+      ),
+    _ => (null, null),
+  };
+  if (asset == null) {
+    return Icon(order.status.icon, color: color, size: 21);
+  }
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(12),
+    child: Transform.scale(
+      scale: 1.7,
+      child: LottieArt(
+        asset,
+        size: 42,
+        fallback: Icon(fallback, color: color, size: 21),
+      ),
+    ),
+  );
 }

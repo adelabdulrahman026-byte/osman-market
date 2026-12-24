@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
 import '../state/app_state.dart';
+import '../widgets/lottie_art.dart';
 import '../widgets/ui.dart';
 import 'checkout_page.dart';
 
@@ -185,10 +186,28 @@ class _CartPageState extends State<CartPage> {
               borderRadius: BorderRadius.circular(15),
               boxShadow: kShadowBlue,
             ),
-            child: const Icon(
-              Icons.shopping_bag_rounded,
-              color: Colors.white,
-              size: 21,
+            // The basket animation sits on a white disc so its own blue reads
+            // against the tile's blue gradient.
+            child: Center(
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: ClipOval(
+                  child: Transform.scale(
+                    scale: 1.3,
+                    child: const LottieArt(
+                      'assets/lottie/shopping_basket.json',
+                      size: 34,
+                      fallback: Icon(Icons.shopping_bag_rounded,
+                          color: kBlue, size: 18),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           const SizedBox(width: 11),

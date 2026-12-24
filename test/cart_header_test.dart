@@ -15,6 +15,7 @@ import 'package:osman_market/pages/cart_page.dart';
 import 'package:osman_market/services/storage_service.dart';
 import 'package:osman_market/state/app_scope.dart';
 import 'package:osman_market/state/app_state.dart';
+import 'package:osman_market/widgets/lottie_art.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'pump_helper.dart';
@@ -72,8 +73,9 @@ void main() {
     expect(tester.takeException(), isNull);
 
     final title = tester.getRect(find.text('السلة'));
-    final button = tester.getRect(
-        find.byIcon(Icons.shopping_bag_rounded).first);
+    // The header's round button now carries the basket animation, so it is
+    // measured by the animation's own box.
+    final button = tester.getRect(find.byType(LottieArt).first);
     // RTL: the title sits to the left of the button, so its right edge must
     // stop before the button starts.
     expect(title.right, lessThanOrEqualTo(button.left - 4),

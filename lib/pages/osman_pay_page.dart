@@ -6,6 +6,7 @@ import '../core/pay_ledger.dart';
 import '../core/saved_cards.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
+import '../widgets/lottie_art.dart';
 import '../state/app_scope.dart';
 import '../widgets/ui.dart';
 
@@ -451,25 +452,39 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             ],
           ),
           const SizedBox(height: 10),
-          // A wallet sitting at zero gets the same red line the money rows
-          // get, drawn under the balance itself.
-          Container(
-            padding: const EdgeInsets.only(bottom: 3),
-            decoration: isZeroAmount(balance)
-                ? const BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: kZeroAmountRed, width: 2),
+          // The balance on one side and the till animation in the space the
+          // card had empty beside it.
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  decoration: isZeroAmount(balance)
+                      ? const BoxDecoration(
+                          border: Border(
+                            bottom:
+                                BorderSide(color: kZeroAmountRed, width: 2),
+                          ),
+                        )
+                      : null,
+                  child: Text(
+                    money(balance),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 26,
+                      fontWeight: FontWeight.w900,
                     ),
-                  )
-                : null,
-            child: Text(
-              money(balance),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
+                  ),
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              const LottieArt(
+                'assets/lottie/pos_machine.json',
+                size: 62,
+                fallback: SizedBox.shrink(),
+              ),
+            ],
           ),
           const SizedBox(height: 4),
           Text(
@@ -714,7 +729,18 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
               color: kBlue.withValues(alpha: .08),
               borderRadius: BorderRadius.circular(18),
             ),
-            child: Icon(Icons.credit_card_rounded, color: kBlue, size: 26),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Transform.scale(
+                scale: 1.25,
+                child: const LottieArt(
+                  'assets/lottie/bank_capital.json',
+                  size: 54,
+                  fallback: Icon(Icons.credit_card_rounded,
+                      color: kBlue, size: 26),
+                ),
+              ),
+            ),
           ),
           SizedBox(height: 12),
           Text(
