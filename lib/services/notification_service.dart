@@ -21,6 +21,16 @@ const String kOrderSound = 'delivery_alert_8_soft_triple_beep';
 const String kOrderChannelId = 'osman_delivery_orders_v2';
 const String kNudgeChannelId = 'osman_nudge_v2';
 
+/// The merchant's customer-message sound: the double ding he picked on
+/// 24 December, kept as its own raw file and its own channel.
+///
+/// Its own channel is not a detail. Android freezes the sound of a channel id
+/// at the moment it is created, so a message sound put on the orders channel
+/// would either never play or permanently replace the order marimba. A new
+/// sound means a new channel id, the same rule the nudge follows.
+const String kMerchantMessageSound = 'merchant_message_5_double_ding';
+const String kMerchantMessageChannelId = 'osman_merchant_messages_v1';
+
 /// System notifications (shown outside the app UI) + the hook for remote push.
 ///
 /// * In-app notifications are stored by `AppState` and rendered in the
@@ -148,6 +158,15 @@ class NotificationService {
             description: 'صافرة تنبيه لما كابتن يبعت إنه في خطر',
             importance: Importance.max,
             sound: RawResourceAndroidNotificationSound('safety_alert'),
+          ),
+          // Customer messages: its own sound, never the order marimba and
+          // never the safety siren.
+          AndroidNotificationChannel(
+            kMerchantMessageChannelId,
+            'رسائل العملاء',
+            description: 'رسالة جديدة من عميل',
+            importance: Importance.high,
+            sound: RawResourceAndroidNotificationSound(kMerchantMessageSound),
           ),
         ];
       case 'delivery':
@@ -433,6 +452,48 @@ class NotificationService {
       );
     } catch (error) {
       debugPrint('Show alert notification failed: $error');
+    }
+  }
+
+  /// A customer message for the merchant, on its own channel and its own
+  /// sound. High importance so it heads up, but nothing like the order alert:
+  /// no alarm stream, no looping, one short double ding.
+  Future<void> showMerchantMessage({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+  }) async {
+    debugRecorder?.call(id, title, body);
+    if (!_initialized) return;
+    try {
+      await _plugin.show(
+        id,
+        title,
+        body,
+        NotificationDetails(
+          android: const AndroidNotificationDetails(
+            kMerchantMessageChannelId,
+            'رسائل العملاء',
+            channelDescription: 'رسالة جديدة من عميل',
+            importance: Importance.high,
+            priority: Priority.high,
+            icon: '@mipmap/ic_launcher',
+            color: Color(0xFF1F5EFF),
+            sound:
+                RawResourceAndroidNotificationSound(kMerchantMessageSound),
+            enableVibration: true,
+          ),
+          iOS: const DarwinNotificationDetails(
+            presentAlert: true,
+            presentBadge: true,
+            presentSound: true,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (error) {
+      debugPrint('Show merchant message notification failed: $error');
     }
   }
 
