@@ -52,7 +52,7 @@ jobs:
 
       - name: Refuse to run without a token
         env:
-          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          TOKEN: ${{ secrets.SUPABASE_PAT || secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           if [ -z "$TOKEN" ]; then
             echo "SUPABASE_ACCESS_TOKEN is not set on this repository; nothing was deployed."
@@ -61,7 +61,7 @@ jobs:
 
       - name: Deploy the functions
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_PAT || secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ inputs.project_ref || 'jswandwvasileehciyyt' }}
           FUNCTIONS: ${{ inputs.functions || 'merchant/nudge-substitution,send-push,merchant/propose-substitute' }}
         run: |
@@ -93,6 +93,6 @@ jobs:
 
       - name: Say what is live now
         env:
-          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_PAT || secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ inputs.project_ref || 'jswandwvasileehciyyt' }}
         run: supabase functions list --project-ref "$PROJECT_REF"
