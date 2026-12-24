@@ -1,19 +1,20 @@
 # Deploy Supabase edge functions from the repository.
 #
-# It needs one repository secret, SUPABASE_ACCESS_TOKEN, and it is NOT set on
-# this repository today: run 1 on cdcaa3a stopped at the check below and
-# deployed nothing. So this stays manual only until the credential exists; the
-# first step checks for it and stops before doing anything else, because a run
-# with no token should be a one-line answer, not a half-run.
+# It needs one repository secret, SUPABASE_ACCESS_TOKEN, which was added on
+# 2026-12-25. The first step still checks for it and stops before doing
+# anything else, because a run with no token should be a one-line answer, not
+# a half-run.
 #
 # The token is a personal access token (sbp_...), not the service role key: the
 # service role key can call functions but cannot deploy them.
 #
-# Function names must match what the apps actually call. The merchant app
-# invokes 'merchant/propose-substitute' and 'merchant/nudge-substitution', so
-# the slugs below are the ones the CLI has to produce; check that against the
-# dashboard's function list before the first run, because a deploy under a
-# different slug answers 404 to the app while looking successful here.
+# Function names must match what the apps actually call. The app's invoke()
+# turns 'merchant/propose-substitute' into 'merchant-propose-substitute' before
+# calling, and the CLI refuses a name containing a slash ("Invalid Function
+# name"), so the deploy runs from a staged copy of supabase/functions where
+# those nested folders are flat and hyphenated. The repo keeps its own layout;
+# only the staging copy is flat. A deploy under any other slug answers 404 to
+# the app while looking successful here, which is why the list step is last.
 
 name: Deploy Supabase functions
 
@@ -61,12 +62,28 @@ jobs:
           FUNCTIONS: ${{ inputs.functions || 'merchant/nudge-substitution,send-push,merchant/propose-substitute' }}
         run: |
           set -euo pipefail
+          # Stage a copy with the nested folders flattened to the hyphen slugs
+          # the app calls, and rewrite the one relative import that changes
+          # depth. Nothing in the repo moves.
+          STAGE="$(mktemp -d)"
+          cp -r supabase "$STAGE/supabase"
+          for d in "$STAGE"/supabase/functions/*/*/; do
+            [ -d "$d" ] || continue
+            parent="$(basename "$(dirname "$d")")"
+            name="$(basename "$d")"
+            flat="$STAGE/supabase/functions/$parent-$name"
+            mv "$d" "$flat"
+            find "$flat" -name '*.ts' -print0 \
+              | xargs -0 sed -i 's|\.\./\.\./_shared|../_shared|g'
+          done
           IFS=',' read -ra LIST <<< "$FUNCTIONS"
+          cd "$STAGE"
           for fn in "${LIST[@]}"; do
             fn="$(echo "$fn" | xargs)"
             [ -z "$fn" ] && continue
-            echo "== deploying $fn"
-            supabase functions deploy "$fn" --project-ref "$PROJECT_REF"
+            slug="${fn//\//-}"
+            echo "== deploying $fn as $slug"
+            supabase functions deploy "$slug" --project-ref "$PROJECT_REF"
           done
 
       - name: Say what is live now
