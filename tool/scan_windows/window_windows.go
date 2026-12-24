@@ -47,7 +47,7 @@ func ownWindow(target string) webview2.WebView {
 		},
 	})
 	if w == nil {
-		log.Printf("no WebView2 runtime on this machine — falling back to a browser in kiosk mode")
+		noRuntimeNotice()
 		return nil
 	}
 	hwnd := uintptr(w.Window())
@@ -58,6 +58,25 @@ func ownWindow(target string) webview2.WebView {
 		w.Dispatch(func() { w.Destroy() })
 	}
 	return w
+}
+
+// noRuntimeNotice says, in Arabic and in the log, why a browser is about to
+// appear. A browser on the screen looks like the program failing; it is not,
+// and the person in front of it should be able to read why.
+func noRuntimeNotice() {
+	const body = "شاشة الأسعار بتشتغل جوه البرنامج نفسه لما يكون WebView2 متسطب على الجهاز.\n\n" +
+		"مش لاقيه هنا، فهفتح الشاشة في المتصفح بدل منه — نفس الشاشة، بس بمتصفح.\n\n" +
+		"سطّب Microsoft Edge WebView2 Runtime، وبعدها شغّل البرنامج تاني، وهيفتح لوحده من غير متصفح."
+	const title = "عثمان ماركت — شاشة الأسعار"
+	log.Printf("WebView2 runtime is not installed — the screen will open in a browser instead")
+	log.Printf("سطّب Microsoft Edge WebView2 Runtime وبعدها شغّل البرنامج تاني")
+	t, errT := windows.UTF16PtrFromString(body)
+	c, errC := windows.UTF16PtrFromString(title)
+	if errT != nil || errC != nil {
+		return
+	}
+	procMessageBoxW.Call(0, uintptr(unsafe.Pointer(t)), uintptr(unsafe.Pointer(c)),
+		mbOK|mbIconInformation|mbSetForeground)
 }
 
 // fullscreen gives the window no frame at all and covers the whole screen.
@@ -141,6 +160,7 @@ var (
 	procSetWindowPos      = user32.NewProc("SetWindowPos")
 	procMonitorFromWindow = user32.NewProc("MonitorFromWindow")
 	procGetMonitorInfoW   = user32.NewProc("GetMonitorInfoW")
+	procMessageBoxW       = user32.NewProc("MessageBoxW")
 )
 
 type winRect struct{ left, top, right, bottom int32 }
@@ -158,6 +178,10 @@ const (
 	swpFrameChanged         = 0x0020
 	swpShowWindow           = 0x0040
 	hwndTop                 = 0
+
+	mbOK              = 0x00000000
+	mbIconInformation = 0x00000040
+	mbSetForeground   = 0x00010000
 )
 
 func webviewDataPath() string {
@@ -202,8 +226,34 @@ func pickBrowser() string {
 	return ""
 }
 
+// kioskArgs is the browser fallback, and it is kiosk every time.
+//
+// The profile is the program's own, and that is the part that matters: a
+// browser already running on the machine takes the URL from a new launch and
+// opens it as an ordinary window with tabs and an address bar, which is
+// exactly what the shop saw. A launch with its own profile has no instance to
+// hand off to, so it opens its own window, in kiosk, with nothing around it.
 func kioskArgs(target string) []string {
-	return []string{"--kiosk", target, "--no-first-run", "--no-default-browser-check"}
+	args := []string{
+		"--kiosk", target,
+		"--no-first-run",
+		"--no-default-browser-check",
+		"--disable-features=Translate",
+	}
+	if dir := browserProfileDir(); dir != "" {
+		args = append(args, "--user-data-dir="+dir)
+	}
+	return args
+}
+
+func browserProfileDir() string {
+	base := os.Getenv("LOCALAPPDATA")
+	if base == "" {
+		return ""
+	}
+	dir := filepath.Join(base, appName, "browser")
+	_ = os.MkdirAll(dir, 0o755)
+	return dir
 }
 
 // openWindow starts exactly one browser, once.

@@ -74,9 +74,16 @@ alongside Edge, and the program drives it directly through its COM interfaces.
   The library owns the window procedure, so this is a comparison rather than a
   `WM_DISPLAYCHANGE` hook — same effect, no subclassing of someone else's
   window.
-- **No runtime on the machine.** `NewWithOptions` returns nil and the program
-  falls back to a browser in kiosk mode — Edge first, Chrome only if Edge is
-  absent, the machine's own browser last. `--print-launch` prints both paths.
+- **No runtime on the machine.** `NewWithOptions` returns nil, the program says
+  so in Arabic in a message box and in the log, and falls back to a browser in
+  kiosk mode — Edge first, Chrome only if Edge is absent, the machine's own
+  browser last. `--print-launch` prints both paths.
+- **The browser fallback is kiosk every time.** It launches with a profile of
+  its own (`%LOCALAPPDATA%\OsmanScan\browser`). Without that, a browser already
+  running on the machine takes the URL from the new launch and opens it as an
+  ordinary window with tabs and an address bar — which is what the shop saw the
+  first time the runtime was missing. A launch with its own profile has no
+  instance to hand off to, so it opens its own window, in kiosk.
 - **One instance, one window.** A second launch asks the first whether a screen
   is really on the wall, and answers differently for a live copy and for one
   that only holds the port (see below).
