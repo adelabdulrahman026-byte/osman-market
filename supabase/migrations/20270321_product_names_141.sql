@@ -29,7 +29,7 @@ update public.products set name_en = 'Mixed hawawshi, large', name_fr = 'Hawawsh
 -- hany-85 | حواوشي سكنتين كبير
 update public.products set name_en = 'Sakantin hawawshi, large', name_fr = 'Hawawshi sakantin, grand' where id = 'hany-85' and name_en is null;
 -- hany-90 | طاجن عكاوي لسان عصفور كبير
-update public.products set name_en = 'Akawi tagine with orzo, large', name_fr = 'Tajine akawi à l'orzo, grand' where id = 'hany-90' and name_en is null;
+update public.products set name_en = 'Akawi tagine with orzo, large', name_fr = 'Tajine akawi à l''orzo, grand' where id = 'hany-90' and name_en is null;
 -- hany-92 | طاجن عكاوي كبير
 update public.products set name_en = 'Akawi tagine, large', name_fr = 'Tajine akawi, grand' where id = 'hany-92' and name_en is null;
 -- hany-94 | طاجن كوارع كبير
