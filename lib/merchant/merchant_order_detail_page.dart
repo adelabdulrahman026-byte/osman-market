@@ -637,8 +637,9 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                               // phone dials the number already on the order.
                               TextButton.icon(
                                 onPressed: order.customerPhoneDialable
-                                    ? () =>
-                                        dialPhone(order.customerDisplayPhone)
+                                    ? () => dialPhone(
+                                        order.customerDisplayPhone,
+                                        context: context)
                                     : null,
                                 icon: const Icon(Icons.call_rounded, size: 16),
                                 label: const Text('اتصل',

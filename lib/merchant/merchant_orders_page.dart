@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../chat/chat_page.dart';
@@ -23,10 +24,72 @@ import '../core/l10n.dart';
 
 /// Dial a customer from an order card. Same cleaning the detail pane does:
 /// keep digits and a leading plus, drop everything else.
-Future<void> dialPhone(String phone) async {
+///
+/// A desktop build has no dialer, so a failed launch must not be silent: with
+/// a context the number is shown so it can be copied, and WhatsApp is offered
+/// when a number can be turned into a wa.me link. Android and iOS simply place
+/// the call and never reach the fallback.
+Future<void> dialPhone(String phone, {BuildContext? context}) async {
   final digits = phone.replaceAll(RegExp(r'[^0-9+]'), '');
   if (digits.isEmpty) return;
-  await launchUrl(Uri.parse('tel:$digits'));
+  var launched = false;
+  try {
+    launched = await launchUrl(Uri.parse('tel:$digits'));
+  } catch (_) {
+    launched = false;
+  }
+  if (launched) return;
+  if (context == null || !context.mounted) return;
+  await _showNumber(context, phone.trim(), digits);
+}
+
+/// The number, and the two things that work without a dialer: copy it, or open
+/// it in WhatsApp. Egypt first, because that is where the shop is: a leading
+/// zero becomes the country code.
+Future<void> _showNumber(
+    BuildContext context, String shown, String digits) async {
+  final wa = _whatsappNumber(digits);
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('رقم العميل', style: TextStyle(fontSize: 15)),
+      content: SelectableText(
+        shown,
+        style: const TextStyle(
+            fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: shown));
+            if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+          },
+          child: const Text('انسخ الرقم'),
+        ),
+        if (wa != null)
+          TextButton(
+            onPressed: () async {
+              await launchUrl(Uri.parse('https://wa.me/$wa'),
+                  mode: LaunchMode.externalApplication);
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+            },
+            child: const Text('واتساب'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('قفل'),
+        ),
+      ],
+    ),
+  );
+}
+
+/// An international number for wa.me, or null when it cannot be one.
+String? _whatsappNumber(String digits) {
+  var d = digits.replaceAll('+', '');
+  if (d.startsWith('00')) d = d.substring(2);
+  if (d.startsWith('0')) d = '20${d.substring(1)}';
+  return d.length >= 10 ? d : null;
 }
 
 /// The merchant's orders filter, kept for the whole session: the choice
@@ -812,7 +875,8 @@ class _SplitTile extends StatelessWidget {
                     constraints: const BoxConstraints(),
                     icon:
                         const Icon(Icons.call_rounded, size: 17, color: kRose),
-                    onPressed: () => dialPhone(order.customerDisplayPhone),
+                    onPressed: () => dialPhone(order.customerDisplayPhone,
+                        context: context),
                   ),
                 ),
               ),
@@ -1147,7 +1211,7 @@ class _OrderCard extends StatelessWidget {
                 icon: Icons.call_rounded,
                 color: kRose,
                 height: 38,
-                onTap: () => dialPhone(order.customerDisplayPhone),
+                onTap: () => dialPhone(order.customerDisplayPhone, context: context),
               ),
             ],
           ],
