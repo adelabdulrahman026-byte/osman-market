@@ -83,7 +83,8 @@ jobs:
             [ -z "$fn" ] && continue
             slug="${fn//\//-}"
             echo "== deploying $fn as $slug"
-            supabase functions deploy "$slug" --project-ref "$PROJECT_REF"
+            # --yes: the runner has no terminal to answer the confirm prompt.
+            supabase functions deploy "$slug" --project-ref "$PROJECT_REF" --yes
           done
 
       - name: Say what is live now
