@@ -8,9 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 import 'package:video_player/video_player.dart';
 
 import '../core/l10n.dart';
+import '../models.dart';
+import '../state/app_scope.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
+import 'product_page.dart';
 
 /// One message in the customer's conversation with the shop.
 class AskMessage {
@@ -22,6 +25,7 @@ class AskMessage {
     required this.createdAt,
     this.mediaPath = '',
     this.durationMs = 0,
+    this.productId = '',
   });
 
   factory AskMessage.fromRow(Map<String, dynamic> row) => AskMessage(
@@ -30,6 +34,7 @@ class AskMessage {
         kind: row['kind']?.toString() ?? 'text',
         body: row['body']?.toString() ?? '',
         mediaPath: row['media_path']?.toString() ?? '',
+        productId: row['product_id']?.toString() ?? '',
         durationMs: (row['duration_ms'] as num?)?.toInt() ?? 0,
         createdAt:
             DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal() ??
@@ -42,11 +47,13 @@ class AskMessage {
   final String body;
   final String mediaPath;
   final int durationMs;
+  final String productId;
   final DateTime createdAt;
 
   bool get mine => role == 'customer';
   bool get isPhoto => kind == 'photo';
   bool get isVoice => kind == 'voice';
+  bool get isProduct => kind == 'product';
 }
 
 /// «اسأل عثمان» — one screen for questions, complaints and support.
@@ -407,7 +414,9 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (message.isPhoto)
+            if (message.isProduct)
+              _ProductCard(productId: message.productId)
+            else if (message.isPhoto)
               _RemotePhoto(path: message.mediaPath)
             else if (message.isVoice)
               _VoiceBubble(path: message.mediaPath, durationMs: message.durationMs, mine: mine)
@@ -478,6 +487,81 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
           ],
         ),
       );
+}
+
+/// A product the shop sent: the picture, the name and the price, and the card
+/// itself is the way into that product's page.
+class _ProductCard extends StatelessWidget {
+  const _ProductCard({required this.productId});
+
+  final String productId;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogue = AppScope.of(context, listen: false).products;
+    Product? product;
+    for (final candidate in catalogue) {
+      if (candidate.id == productId) {
+        product = candidate;
+        break;
+      }
+    }
+    if (product == null) {
+      return const Text(
+        'منتج من الكتالوج',
+        style: TextStyle(fontSize: 12, color: kMuted),
+      );
+    }
+    final found = product;
+    return InkWell(
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ProductPage(product: found)),
+      ),
+      child: Container(
+        width: 240,
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: kLine),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: found.imageUrl.isEmpty
+                  ? Container(
+                      width: 48,
+                      height: 48,
+                      color: kBg,
+                      child: const Icon(Icons.shopping_bag_outlined, color: kMuted),
+                    )
+                  : Image.network(found.imageUrl, width: 48, height: 48, fit: BoxFit.cover),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    found.displayName,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: kInk),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    money(found.price),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: kMint),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 /// A photo in the conversation. The bucket is private, so the picture is read

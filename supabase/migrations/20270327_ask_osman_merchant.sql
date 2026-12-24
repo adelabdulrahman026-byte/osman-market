@@ -14,6 +14,8 @@
 
 -- The messages of one conversation, newest rule first: only what the shop can
 -- still see, which is what was written after it last closed the thread.
+drop function if exists public.merchant_ask_messages(uuid);
+
 create or replace function public.merchant_ask_messages(p_thread uuid)
 returns table (
   message_id uuid,
@@ -22,6 +24,7 @@ returns table (
   body text,
   media_path text,
   duration_ms integer,
+  product_id text,
   created_at timestamptz
 )
 language plpgsql
@@ -44,9 +47,13 @@ begin
   end if;
 
   return query
-  select m.id, m.sender_role, m.kind, m.body, m.media_path, m.duration_ms, m.created_at
+  select m.id, m.sender_role, m.kind, m.body, m.media_path, m.duration_ms,
+         m.product_id, m.created_at
     from public.customer_thread_messages m
    where m.thread_id = v_thread.id
+     -- The message must belong to the customer this thread is about, so a row
+     -- that ever pointed elsewhere is not shown as this customer's words.
+     and m.customer_id = v_thread.customer_id
      and m.created_at > coalesce(v_thread.visible_from, '-infinity'::timestamptz)
    order by m.created_at asc
    limit 300;
@@ -57,12 +64,16 @@ revoke all privileges on function public.merchant_ask_messages(uuid)
   from public, anon, authenticated, service_role;
 grant execute on function public.merchant_ask_messages(uuid) to authenticated;
 
--- The shop's answer. It belongs to the customer's thread, and the customer's
--- waiting clock stops on it because a non-customer message is now in the
--- stretch.
+-- The shop's answer: text, a photo or a voice note, the same three the
+-- customer can send. The media lives in the customer's own folder in the
+-- private bucket, so the customer can read it back through a signed URL.
 create or replace function public.merchant_ask_reply(
   p_thread uuid,
-  p_body text
+  p_kind text default 'text',
+  p_body text default '',
+  p_media_path text default null,
+  p_duration_ms integer default null,
+  p_product_id text default null
 )
 returns uuid
 language plpgsql
@@ -78,8 +89,19 @@ begin
   if v_role is null or v_role not in ('merchant', 'staff', 'admin') then
     raise exception 'only the shop can answer here';
   end if;
-  if coalesce(btrim(p_body), '') = '' then
+  if p_kind not in ('text', 'voice', 'photo', 'product') then
+    raise exception 'a message is text, a voice note, a photo or a product';
+  end if;
+  if p_kind = 'text' and coalesce(btrim(p_body), '') = '' then
     raise exception 'write something first';
+  end if;
+  if p_kind in ('voice', 'photo') and coalesce(btrim(p_media_path), '') = '' then
+    raise exception 'the file did not arrive';
+  end if;
+  if p_kind = 'product' and not exists (
+       select 1 from public.products p where p.id = p_product_id
+     ) then
+    raise exception 'pick a product from the catalogue';
   end if;
 
   select t.customer_id into v_customer
@@ -89,15 +111,38 @@ begin
   end if;
 
   insert into public.customer_thread_messages
-    (thread_id, customer_id, sender_id, sender_role, kind, body)
+    (thread_id, customer_id, sender_id, sender_role, kind, body, media_path,
+     duration_ms, product_id)
   values
-    (p_thread, v_customer, auth.uid(), v_role, 'text', btrim(p_body))
+    (p_thread, v_customer, auth.uid(), v_role, p_kind,
+     coalesce(btrim(p_body), ''), nullif(btrim(p_media_path), ''), p_duration_ms,
+     case when p_kind = 'product' then p_product_id end)
   returning id into v_id;
 
   return v_id;
 end;
 $$;
 
-revoke all privileges on function public.merchant_ask_reply(uuid, text)
+-- The two-argument shape from the first draft is gone: one function, one
+-- signature, so nothing can reach the text-only path by habit.
+drop function if exists public.merchant_ask_reply(uuid, text);
+drop function if exists public.merchant_ask_reply(uuid, text, text, text, integer);
+
+revoke all privileges on function public.merchant_ask_reply(uuid, text, text, text, integer, text)
   from public, anon, authenticated, service_role;
-grant execute on function public.merchant_ask_reply(uuid, text) to authenticated;
+grant execute on function public.merchant_ask_reply(uuid, text, text, text, integer, text) to authenticated;
+
+-- ── the shop may write into the customer's folder ──────────────────────────
+--
+-- 20270326 lets every signed-in user write only in their own folder. A merchant
+-- answering with a photo has to write into the customer's folder, which is what
+-- makes the file readable by that customer afterwards.
+
+drop policy if exists "chat_media_merchant_write" on storage.objects;
+create policy "chat_media_merchant_write" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'chat-media'
+    and exists (select 1 from public.profiles p
+                 where p.id = auth.uid() and p.role in ('merchant', 'staff', 'admin'))
+  );

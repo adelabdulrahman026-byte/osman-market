@@ -1,6 +1,11 @@
 import 'dart:async';
 
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:record/record.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../core/l10n.dart';
 import '../core/theme.dart';
@@ -11,6 +16,7 @@ import '../widgets/ui.dart';
 class AskThread {
   AskThread.fromRow(Map<String, dynamic> row)
       : id = row['thread_id']?.toString() ?? '',
+        customerId = row['customer_id']?.toString() ?? '',
         customerName = row['customer_name']?.toString() ?? '',
         customerPhone = row['customer_phone']?.toString() ?? '',
         isOpen = row['is_open'] == true,
@@ -21,6 +27,7 @@ class AskThread {
         lastAt = DateTime.tryParse(row['last_at']?.toString() ?? '')?.toLocal();
 
   final String id;
+  final String customerId;
   final String customerName;
   final String customerPhone;
   final bool isOpen;
@@ -212,9 +219,14 @@ class _AskThreadPage extends StatefulWidget {
 class _AskThreadPageState extends State<_AskThreadPage> {
   final TextEditingController _reply = TextEditingController();
   final ScrollController _scroll = ScrollController();
+  AudioRecorder? _recorder;
+  bool _recording = false;
+  DateTime? _recordingStarted;
+  bool _sendingMedia = false;
   List<Map<String, dynamic>> _messages = const [];
   bool _loading = true;
   bool _sending = false;
+  String _replyError = '';
 
   @override
   void initState() {
@@ -226,7 +238,130 @@ class _AskThreadPageState extends State<_AskThreadPage> {
   void dispose() {
     _reply.dispose();
     _scroll.dispose();
+    _recorder?.dispose();
     super.dispose();
+  }
+
+  /// A photo or a voice note from the shop lands in the customer's own folder,
+  /// which is what lets him open it with a signed URL afterwards.
+  Future<String?> _upload(String name, File file, String contentType) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return null;
+    final folder = widget.thread.customerId.isEmpty
+        ? (supabase.userId ?? '')
+        : widget.thread.customerId;
+    try {
+      await supabase.client!.storage.from('chat-media').uploadBinary(
+            '$folder/$name',
+            await file.readAsBytes(),
+            fileOptions: FileOptions(contentType: contentType),
+          );
+      return '$folder/$name';
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _sendPhoto() async {
+    if (_sendingMedia) return;
+    final picked = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 85,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _sendingMedia = true);
+    final path = await _upload(
+      'shop_${DateTime.now().millisecondsSinceEpoch}.jpg',
+      File(picked.path),
+      'image/jpeg',
+    );
+    if (path == null) {
+      if (mounted) setState(() => _sendingMedia = false);
+      return;
+    }
+    await _post(kind: 'photo', mediaPath: path);
+  }
+
+  /// The shop picks a product out of its own catalogue and sends the card.
+  Future<void> _pickProduct() async {
+    if (_sendingMedia) return;
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      builder: (_) => const _ProductPicker(),
+    );
+    if (picked == null || !mounted) return;
+    setState(() => _sendingMedia = true);
+    await _post(kind: 'product', productId: picked['id']?.toString() ?? '');
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_sendingMedia) return;
+    if (!_recording) {
+      final recorder = _recorder ??= AudioRecorder();
+      if (!await recorder.hasPermission()) return;
+      final path =
+          '${Directory.systemTemp.path}/shop_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
+      if (!mounted) return;
+      setState(() {
+        _recording = true;
+        _recordingStarted = DateTime.now();
+      });
+      return;
+    }
+    final started = _recordingStarted;
+    final path = await _recorder?.stop();
+    if (!mounted) return;
+    setState(() => _recording = false);
+    if (path == null) return;
+    final ms = started == null ? 0 : DateTime.now().difference(started).inMilliseconds;
+    if (ms < 800) return;
+    setState(() => _sendingMedia = true);
+    final stored = await _upload(
+      'shop_${DateTime.now().millisecondsSinceEpoch}.m4a',
+      File(path),
+      'audio/mp4',
+    );
+    if (stored == null) {
+      if (mounted) setState(() => _sendingMedia = false);
+      return;
+    }
+    await _post(kind: 'voice', mediaPath: stored, durationMs: ms);
+  }
+
+  Future<void> _post({
+    String kind = 'text',
+    String body = '',
+    String mediaPath = '',
+    int durationMs = 0,
+    String productId = '',
+  }) async {
+    final id = await SupabaseService.instance.rpcRows('merchant_ask_reply', {
+      'p_thread': widget.thread.id,
+      'p_kind': kind,
+      'p_body': body,
+      'p_media_path': mediaPath,
+      'p_duration_ms': durationMs == 0 ? null : durationMs,
+      'p_product_id': productId.isEmpty ? null : productId,
+    });
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _sendingMedia = false;
+      if (id == null) {
+        _replyError = SupabaseService.instance.lastServerMessage ?? 'الرسالة ماوصلتش.';
+      } else {
+        _replyError = '';
+      }
+    });
+    if (id == null) return;
+    await _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
   }
 
   Future<void> _load() async {
@@ -245,23 +380,8 @@ class _AskThreadPageState extends State<_AskThreadPage> {
     final body = _reply.text.trim();
     if (body.isEmpty || _sending) return;
     setState(() => _sending = true);
-    final id = await SupabaseService.instance.rpcRows(
-      'merchant_ask_reply',
-      {'p_thread': widget.thread.id, 'p_body': body},
-    );
-    if (!mounted) return;
-    setState(() => _sending = false);
-    if (id == null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(SupabaseService.instance.lastServerMessage ?? 'الرد ماوصلش.')));
-      return;
-    }
     _reply.clear();
-    await _load();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
-    });
+    await _post(body: body);
   }
 
   Future<void> _close() async {
@@ -341,6 +461,14 @@ class _AskThreadPageState extends State<_AskThreadPage> {
                 ],
               ),
             ),
+            if (_replyError.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  _replyError,
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kRose),
+                ),
+              ),
             Container(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               decoration: const BoxDecoration(
@@ -349,6 +477,24 @@ class _AskThreadPageState extends State<_AskThreadPage> {
               ),
               child: Row(
                 children: [
+                  IconButton(
+                    onPressed: _sendingMedia ? null : _pickProduct,
+                    icon: const Icon(Icons.inventory_2_outlined, color: kBlueDeep),
+                    tooltip: 'منتج',
+                  ),
+                  IconButton(
+                    onPressed: _sendingMedia ? null : _sendPhoto,
+                    icon: const Icon(Icons.photo_camera_outlined, color: kBlueDeep),
+                    tooltip: 'صورة',
+                  ),
+                  IconButton(
+                    onPressed: _sendingMedia ? null : _toggleRecording,
+                    icon: Icon(
+                      _recording ? Icons.stop_circle_rounded : Icons.mic_none_rounded,
+                      color: _recording ? kRose : kBlueDeep,
+                    ),
+                    tooltip: _recording ? 'وقف التسجيل' : 'فويس نوت',
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _reply,
@@ -383,6 +529,7 @@ class _AskThreadPageState extends State<_AskThreadPage> {
     final label = switch (kind) {
       'voice' => 'فويس نوت',
       'photo' => 'صورة',
+      'product' => 'منتج من الكتالوج',
       _ => body,
     };
     return Align(
@@ -407,6 +554,100 @@ class _AskThreadPageState extends State<_AskThreadPage> {
             Text(
               at == null ? '' : clockText(at),
               style: TextStyle(fontSize: 9, color: mine ? Colors.white70 : kMuted),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// The shop's catalogue in a sheet: type a few letters, tap the product, and
+/// the card goes into the conversation.
+class _ProductPicker extends StatefulWidget {
+  const _ProductPicker();
+
+  @override
+  State<_ProductPicker> createState() => _ProductPickerState();
+}
+
+class _ProductPickerState extends State<_ProductPicker> {
+  final TextEditingController _q = TextEditingController();
+  List<Map<String, dynamic>> _rows = const [];
+  bool _loading = true;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_search(''));
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search(String query) async {
+    setState(() => _loading = true);
+    final rows = await SupabaseService.instance.rpcRows(
+      'merchant_search_products',
+      {'q': query, 'lim': 30, 'off': 0},
+    );
+    if (!mounted) return;
+    setState(() {
+      _rows = rows ?? const [];
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: SizedBox(
+        height: 460,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: TextField(
+                controller: _q,
+                autofocus: true,
+                onChanged: (value) {
+                  _debounce?.cancel();
+                  _debounce = Timer(const Duration(milliseconds: 300), () => _search(value));
+                },
+                decoration: const InputDecoration(
+                  hintText: 'دوّر على منتج…',
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+            if (_loading) const LinearProgressIndicator(minHeight: 2),
+            Expanded(
+              child: ListView.builder(
+                itemCount: _rows.length,
+                itemBuilder: (context, index) {
+                  final row = _rows[index];
+                  return ListTile(
+                    title: Text(
+                      row['name']?.toString() ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(
+                      money((row['price'] as num?)?.toDouble() ?? 0),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    onTap: () => Navigator.of(context).pop(row),
+                  );
+                },
+              ),
             ),
           ],
         ),

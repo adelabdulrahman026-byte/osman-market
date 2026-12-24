@@ -44,10 +44,13 @@ create table if not exists public.customer_thread_messages (
   customer_id uuid not null references public.profiles (id) on delete cascade,
   sender_id uuid not null,
   sender_role text not null check (sender_role in ('customer', 'merchant', 'staff', 'admin')),
-  kind text not null default 'text' check (kind in ('text', 'voice', 'photo')),
+  kind text not null default 'text' check (kind in ('text', 'voice', 'photo', 'product')),
   body text not null default '',
   media_path text,
   duration_ms integer,
+  -- A product the shop sent into the conversation: the customer taps the card
+  -- and lands on that product's own page.
+  product_id text references public.products (id) on delete set null,
   created_at timestamptz not null default now()
 );
 
@@ -62,8 +65,13 @@ revoke all privileges on table public.customer_threads
   from public, anon, authenticated, service_role;
 revoke all privileges on table public.customer_thread_messages
   from public, anon, authenticated, service_role;
-grant select, insert, update on table public.customer_threads to authenticated;
-grant select, insert on table public.customer_thread_messages to authenticated;
+-- Read only, on purpose. A message is written by send_ask_message() and an
+-- answer by merchant_ask_reply(); both are SECURITY DEFINER and both set the
+-- thread and the customer themselves. Handing the client INSERT on these
+-- tables would let a row name any thread it liked, and a policy that only
+-- checks sender_id = auth.uid() cannot tell whose thread that is.
+grant select on table public.customer_threads to authenticated;
+grant select on table public.customer_thread_messages to authenticated;
 
 alter table public.customer_threads enable row level security;
 alter table public.customer_thread_messages enable row level security;
@@ -77,33 +85,16 @@ create policy "customer_threads_own" on public.customer_threads
                 where p.id = auth.uid() and p.role in ('merchant', 'staff', 'admin'))
   );
 
-drop policy if exists "customer_threads_open_own" on public.customer_threads;
-create policy "customer_threads_open_own" on public.customer_threads
-  for insert with check (customer_id = auth.uid());
-
-drop policy if exists "customer_thread_messages_own" on public.customer_thread_messages;
-create policy "customer_thread_messages_own" on public.customer_thread_messages
-  for select using (
-    customer_id = auth.uid()
-    or exists (select 1 from public.profiles p
-                where p.id = auth.uid() and p.role in ('merchant', 'staff', 'admin'))
-  );
-
-drop policy if exists "customer_thread_messages_send_own" on public.customer_thread_messages;
-create policy "customer_thread_messages_send_own" on public.customer_thread_messages
-  for insert with check (
-    sender_id = auth.uid()
-    and (
-      (sender_role = 'customer' and customer_id = auth.uid())
-      or exists (select 1 from public.profiles p
-                  where p.id = auth.uid() and p.role in ('merchant', 'staff', 'admin'))
-    )
-  );
+-- No INSERT policy on either table for the client, by design: writes happen
+-- only inside the two functions below, which are the only place that knows
+-- which thread belongs to which customer.
 
 -- ── the customer's side ────────────────────────────────────────────────────
 
 -- The conversation the app draws: the thread, whether it is open, and every
 -- message written after the shop last closed it.
+drop function if exists public.my_ask_thread();
+
 create or replace function public.my_ask_thread()
 returns table (
   thread_id uuid,
@@ -114,6 +105,7 @@ returns table (
   body text,
   media_path text,
   duration_ms integer,
+  product_id text,
   created_at timestamptz
 )
 language plpgsql
@@ -142,9 +134,14 @@ begin
          m.body,
          m.media_path,
          m.duration_ms,
+         m.product_id,
          m.created_at
     from public.customer_thread_messages m
    where m.thread_id = v_thread.id
+     -- Both, not one: the thread is the caller's and the message must say so
+     -- as well, so a row that points at somebody else's thread never reaches
+     -- a customer screen even if one ever gets written.
+     and m.customer_id = v_me
      and m.created_at > coalesce(v_thread.visible_from, '-infinity'::timestamptz)
    order by m.created_at asc
    limit 300;
@@ -178,6 +175,7 @@ begin
   if v_me is null then
     raise exception 'sign in first';
   end if;
+  -- A product card is the shop's to send, so it is not on this list.
   if p_kind not in ('text', 'voice', 'photo') then
     raise exception 'a message is text, a voice note or a photo';
   end if;
