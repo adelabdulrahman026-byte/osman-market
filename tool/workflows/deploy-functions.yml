@@ -1,0 +1,78 @@
+# Deploy Supabase edge functions from the repository.
+#
+# This is a TEMPLATE, deliberately not under .github/workflows yet: it needs a
+# repository secret that nobody has confirmed exists, and a workflow that runs
+# and fails on a missing secret is worse than no workflow.
+#
+# To activate: confirm the repository has SUPABASE_ACCESS_TOKEN (Settings ->
+# Secrets and variables -> Actions). If it does, move this file to
+# .github/workflows/deploy-functions.yml and dispatch it by hand with the
+# function list you want. If it does not, create the token in the Supabase
+# dashboard (Account -> Access Tokens) and add it as that secret first.
+#
+# The token is a personal access token (sbp_...), not the service role key: the
+# service role key can call functions but cannot deploy them.
+#
+# Function names must match what the apps actually call. The merchant app
+# invokes 'merchant/propose-substitute' and 'merchant/nudge-substitution', so
+# the slugs below are the ones the CLI has to produce; check that against the
+# dashboard's function list before the first run, because a deploy under a
+# different slug answers 404 to the app while looking successful here.
+
+name: Deploy Supabase functions
+
+on:
+  workflow_dispatch:
+    inputs:
+      functions:
+        description: Comma-separated function paths, as the apps call them
+        type: string
+        default: merchant/nudge-substitution,send-push,merchant/propose-substitute
+      project_ref:
+        description: Supabase project ref
+        type: string
+        default: jswandwvasileehciyyt
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Refuse to run without a token
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then
+            echo "SUPABASE_ACCESS_TOKEN is not set on this repository; nothing was deployed."
+            exit 1
+          fi
+
+      - name: Deploy the functions
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ inputs.project_ref }}
+          FUNCTIONS: ${{ inputs.functions }}
+        run: |
+          set -euo pipefail
+          IFS=',' read -ra LIST <<< "$FUNCTIONS"
+          for fn in "${LIST[@]}"; do
+            fn="$(echo "$fn" | xargs)"
+            [ -z "$fn" ] && continue
+            echo "== deploying $fn"
+            supabase functions deploy "$fn" --project-ref "$PROJECT_REF"
+          done
+
+      - name: Say what is live now
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          PROJECT_REF: ${{ inputs.project_ref }}
+        run: supabase functions list --project-ref "$PROJECT_REF"
