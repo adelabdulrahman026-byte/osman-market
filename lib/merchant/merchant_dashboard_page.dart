@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
@@ -9,7 +11,9 @@ import '../widgets/othman_logo.dart';
 import '../services/push_service.dart';
 import '../services/supabase_service.dart';
 import 'batches/drivers_hub_page.dart';
+import 'inbox_door.dart';
 import 'merchant_content_page.dart';
+import 'merchant_inbox_page.dart';
 import 'merchant_orders_page.dart';
 import 'merchant_products_page.dart';
 import 'merchant_reviews_page.dart';
@@ -31,8 +35,25 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
   int _tab = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // The messages tab carries the unread count, so the same feed the orders
+    // header uses is started here: one number for both, read from the server.
+    unawaited(MerchantInboxFeed.instance.start());
+  }
+
+  @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: Listenable.merge(
+          [MerchantState.instance, MerchantInboxFeed.instance]),
+      builder: (_, __) => _build(),
+    );
+  }
+
+  Widget _build() {
     final state = MerchantState.instance;
+    final unread = MerchantInboxFeed.instance.unread;
     final all = <(IconData, IconData, String, String, Widget)>[
       (
         Icons.receipt_long_rounded,
@@ -40,6 +61,16 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         'الطلبات',
         'orders',
         const MerchantOrdersPage()
+      ),
+      // Customer messages, in one tap: the same inbox the orders header opens,
+      // with the same unread count on the icon. A complaint on an order still
+      // shows inside that customer's chat, because this is the same screen.
+      (
+        Icons.forum_rounded,
+        Icons.forum_outlined,
+        'الرسائل',
+        'inbox',
+        const MerchantInboxPage()
       ),
       (
         Icons.inventory_2_rounded,
@@ -90,7 +121,12 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
     // A staff member only sees what their permissions allow.
     final tabs = [
       for (final tab in all)
-        if (tab.$4 == 'staff' || state.can(tab.$4)) tab,
+        if (tab.$4 == 'staff'
+            ? true
+            : tab.$4 == 'inbox'
+                ? state.can('orders')
+                : state.can(tab.$4))
+          tab,
     ];
     final index = tabs.isEmpty ? 0 : _tab.clamp(0, tabs.length - 1);
     final pushProblem = PushService.problem;
@@ -108,7 +144,7 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
           ),
         ],
       ),
-      bottomNavigationBar: _navBar(tabs, index),
+      bottomNavigationBar: _navBar(tabs, index, unread),
     );
   }
 
@@ -139,8 +175,14 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
       );
 
   /// Floating pill nav matching the customer app's bottom bar.
-  Widget _navBar(
-          List<(IconData, IconData, String, String, Widget)> tabs, int index) =>
+  Widget _navBar(List<(IconData, IconData, String, String, Widget)> tabs,
+          int index, int unread) =>
+      // A seventh and eighth tab make the same bar tight, so the icon and the
+      // label step down a notch rather than the labels wrapping or clipping.
+      _navBarBody(tabs, index, unread, tabs.length > 6);
+
+  Widget _navBarBody(List<(IconData, IconData, String, String, Widget)> tabs,
+          int index, int unread, bool tight) =>
       SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: 6),
@@ -165,7 +207,14 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
               final active = index == i;
               return Expanded(
                 child: PressableScale(
-                  onTap: () => setState(() => _tab = i),
+                  onTap: () {
+                    setState(() => _tab = i);
+                    // Coming back to the inbox re-reads the count, so the
+                    // badge cannot sit stale after messages were read.
+                    if (item.$4 == 'inbox') {
+                      unawaited(MerchantInboxFeed.instance.refresh());
+                    }
+                  },
                   scale: .94,
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
@@ -180,16 +229,20 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
+                        _tabIcon(
                           active ? item.$1 : item.$2,
-                          size: 21,
-                          color: active ? kBlue : kMuted,
+                          active ? kBlue : kMuted,
+                          tight ? 19 : 21,
+                          // The same rule as the bell: a number up to nine, a
+                          // plain dot beyond that, so the badge stays a signal.
+                          showBadge: item.$4 == 'inbox' && unread > 0,
+                          count: unread,
                         ),
                         const SizedBox(height: 2),
                         Text(
                           item.$3,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: tight ? 9 : 10,
                             fontWeight:
                                 active ? FontWeight.w800 : FontWeight.w600,
                             color: active ? kBlue : kMuted,
@@ -204,6 +257,17 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
           ),
         ),
       );
+}
+
+/// The tab's icon, with the unread badge the owner asked for: a red count that
+/// is there without opening anything and disappears once the messages are read.
+Widget _tabIcon(IconData icon, Color color, double size,
+    {bool showBadge = false, int count = 0}) {
+  final child = Icon(icon, size: size, color: color);
+  if (!showBadge) return child;
+  return count <= 9
+      ? Badge(label: Text('$count'), child: child)
+      : Badge(child: child);
 }
 
 class MerchantStats extends StatefulWidget {
