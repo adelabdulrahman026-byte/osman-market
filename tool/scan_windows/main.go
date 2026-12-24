@@ -29,6 +29,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -71,6 +72,7 @@ type app struct {
 }
 
 func main() {
+	openLog()
 	noBrowser := flag.Bool("nobrowser", false, "serve only, do not open a window")
 	noInstall := flag.Bool("noinstall", false, "do not write the autostart entry or the desktop shortcut")
 	showLaunch := flag.Bool("print-launch", false, "print the launch command and exit")
@@ -149,6 +151,7 @@ func main() {
 		}
 	}()
 	log.Printf("%s %s on %s — database %s — prices kept in %s", appName, buildNumber, a.local, a.upstream, a.cacheDir)
+	go a.upstreamCheck()
 
 	if *noBrowser {
 		select {}
@@ -171,6 +174,25 @@ const (
 	pageCursorDefault = `cursor:default;`
 )
 
+// The page's own sentence when a scan cannot reach the server, and the same
+// place asking the program what actually happened. The program answers only
+// what it saw: a refused key, no DNS, a TLS handshake that did not verify, a
+// server that did not answer in time.
+const (
+	scanFailedFrom = `  } catch (e){
+    toast('مش قادر أوصل للسيرفر — جرّب تاني');
+  } finally { busy = false; }`
+
+	scanFailedTo = `  } catch (e){
+    var _say = 'مش قادر أوصل للسيرفر — جرّب تاني';
+    try {
+      var _d = await fetch('/diag').then(function(r){ return r.json(); });
+      if (_d && _d.say) _say = _d.say;
+    } catch (_) {}
+    toast(_say);
+  } finally { busy = false; }`
+)
+
 const clockFrom = `$('clock').innerHTML = pad2(d.getHours()) + '<span class="sep">:</span>' + pad2(d.getMinutes()) + '<span class="sep">:</span>' + pad2(d.getSeconds());`
 
 const clockTo = `(function(){var h=d.getHours(),h12=h%12;if(h12===0)h12=12;
@@ -181,7 +203,7 @@ const clockTo = `(function(){var h=d.getHours(),h12=h%12;if(h12===0)h12=12;
 // its design.
 // buildNumber is what is on the wall, so a photograph of the screen says which
 // build is running. It goes up by one on every build handed over.
-const buildNumber = "10"
+const buildNumber = "12"
 
 const versionLabel = "نسخة " + buildNumber
 
@@ -223,6 +245,14 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("/state", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"app":%q,"version":%q,"pid":%d,"window":%t}`, appName, buildNumber, os.Getpid(), windowUp())
+	})
+	mux.HandleFunc("/diag", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if f := currentFailure(); f != nil {
+			_ = json.NewEncoder(w).Encode(f)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(failure{Kind: "none"})
 	})
 	mux.HandleFunc("/stop", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -280,6 +310,13 @@ func (a *app) servePage(w http.ResponseWriter) {
 	} else {
 		body = bytes.ReplaceAll(body, []byte(pageCursorNone), []byte(pageCursorDefault))
 	}
+	// What the screen says when a scan cannot reach the server: the page's own
+	// sentence unless the program knows something truer.
+	if !bytes.Contains(body, []byte(scanFailedFrom)) {
+		log.Printf("the page no longer has the scan failure sentence — it was not rewritten")
+	} else {
+		body = bytes.Replace(body, []byte(scanFailedFrom), []byte(scanFailedTo), 1)
+	}
 	// The clock, rewritten in the page's own script so the page itself renders
 	// twelve hours. Nothing runs afterwards and nothing has to be observed: if
 	// this replacement does not match, the page has changed and the log says so.
@@ -304,7 +341,8 @@ func (a *app) servePage(w http.ResponseWriter) {
 
 func (a *app) proxy(w http.ResponseWriter, r *http.Request) {
 	key := cacheKey(r.URL.RequestURI())
-	req, err := http.NewRequest(r.Method, a.upstream+r.URL.RequestURI(), nil)
+	target := a.upstream + r.URL.RequestURI()
+	req, err := http.NewRequest(r.Method, target, nil)
 	if err != nil {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
@@ -324,6 +362,15 @@ func (a *app) proxy(w http.ResponseWriter, r *http.Request) {
 
 	if err == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		ctype := resp.Header.Get("Content-Type")
+		// A code the page cannot find on the barcode column alone: the product
+		// may carry it as a second or third barcode, or the code may have
+		// arrived with something extra on it.
+		if r.Method == http.MethodGet && isProductLookup(r.URL.RawQuery) && isEmptyArray(body) {
+			if found, how, ok := a.lookupOtherCodes(r, body); ok {
+				body = found
+				log.Printf("lookup: %s was not on a barcode — found by %s", lookupCode(r.URL.RawQuery), how)
+			}
+		}
 		body = a.localize(body, ctype)
 		if r.Method == http.MethodGet {
 			a.writeCache(key, ctype, body)
@@ -346,10 +393,29 @@ func (a *app) proxy(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	status := http.StatusBadGateway
+	answered := 0
 	if resp != nil {
-		status = resp.StatusCode
+		answered = resp.StatusCode
 	}
+	kind, say := classify(answered, err)
+	status := answered
+	if status == 0 {
+		status = http.StatusBadGateway
+	}
+	detail := ""
+	if err != nil {
+		detail = err.Error()
+	} else if resp != nil {
+		detail = "the server answered " + statusText(resp.StatusCode)
+	}
+	noteFailure(&failure{
+		Kind:   kind,
+		Say:    say,
+		URL:    target,
+		Status: status,
+		Detail: fmt.Sprintf("%s | apikey header: %s | authorization: %s",
+			detail, present(r.Header.Get("apikey")), present(r.Header.Get("Authorization"))),
+	})
 	http.Error(w, "upstream unavailable", status)
 }
 
@@ -558,6 +624,123 @@ var win = struct {
 	launched time.Time
 }{}
 
+// ── saying what actually went wrong ────────────────────────────────────────
+
+// failure is the last upstream call that did not work, in the words that make
+// it useful: what was asked, what came back, and what the sentence on the
+// screen should say. It is never a guess: the kind comes from the error Go
+// returned or the status the server sent.
+type failure struct {
+	Kind   string `json:"kind"`
+	Say    string `json:"say"`
+	URL    string `json:"url"`
+	Status int    `json:"status"`
+	Detail string `json:"detail"`
+	At     string `json:"at"`
+}
+
+var lastFailure struct {
+	mu sync.Mutex
+	f  *failure
+}
+
+func noteFailure(f *failure) {
+	f.At = time.Now().Format(time.RFC3339)
+	lastFailure.mu.Lock()
+	lastFailure.f = f
+	lastFailure.mu.Unlock()
+	log.Printf("upstream failed: %s %s | %s | %s", f.Kind, f.URL, statusText(f.Status), f.Detail)
+}
+
+func currentFailure() *failure {
+	lastFailure.mu.Lock()
+	defer lastFailure.mu.Unlock()
+	return lastFailure.f
+}
+
+func statusText(code int) string {
+	if code == 0 {
+		return "no response"
+	}
+	return fmt.Sprintf("HTTP %d", code)
+}
+
+// classify turns a transport error or a status into a kind and a sentence the
+// shop can read. Nothing here invents a cause: an unknown error keeps the
+// page's own sentence.
+func classify(status int, err error) (kind, say string) {
+	// A transport error says more than the status this program invents for it:
+	// no answer is not the same as a server that answered badly.
+	if err != nil {
+		text := err.Error()
+		var dnsErr *net.DNSError
+		switch {
+		case errors.As(err, &dnsErr):
+			return "dns", "الشبكة مش لاقية السيرفر — اتأكد من الإنترنت"
+		case strings.Contains(text, "x509:") || strings.Contains(text, "tls:"):
+			return "tls", "الاتصال بالسيرفر مش آمن — في حاجة في الشبكة بتعترضه"
+		case strings.Contains(text, "connection refused"):
+			return "refused", "الجهاز مش قادر يفتح اتصال بالسيرفر"
+		}
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			return "timeout", "السيرفر مش بيرد — جرّب تاني"
+		}
+		return "other", ""
+	}
+	switch {
+	case status == 401 || status == 403:
+		return "auth", "السيرفر رفض المفتاح — محتاج مراجعة"
+	case status >= 500:
+		return "server", "السيرفر فيه مشكلة دلوقتي — جرّب بعد شوية"
+	case status >= 400:
+		return "http", fmt.Sprintf("السيرفر رفض الطلب (%d)", status)
+	}
+	return "other", ""
+}
+
+// openLog puts the log beside the program, where the shop can find it, and
+// falls back to the user's own folder if that place is not writable.
+func openLog() {
+	name := appName + ".log"
+	var paths []string
+	if exe, err := os.Executable(); err == nil {
+		paths = append(paths, filepath.Join(filepath.Dir(exe), name))
+	}
+	if base := os.Getenv("LOCALAPPDATA"); base != "" {
+		paths = append(paths, filepath.Join(base, appName, name))
+	}
+	for _, path := range paths {
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+		if err != nil {
+			continue
+		}
+		log.SetOutput(io.MultiWriter(os.Stderr, f))
+		log.Printf("── %s %s starting, log at %s", appName, buildNumber, path)
+		return
+	}
+}
+
+// upstreamCheck asks the shop's database one question at startup, so the log
+// says on the first line whether this machine can reach it at all. No key is
+// sent, so 401 is the answer that means "reachable".
+func (a *app) upstreamCheck() {
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(a.upstream + "/rest/v1/")
+	if err != nil {
+		kind, _ := classify(0, err)
+		log.Printf("upstream check: cannot reach %s — %s (%v)", a.upstream, kind, err)
+		return
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<10))
+	if resp.StatusCode == 401 || resp.StatusCode == 403 {
+		log.Printf("upstream check: reachable, %s without a key (expected)", statusText(resp.StatusCode))
+		return
+	}
+	log.Printf("upstream check: reachable, %s", statusText(resp.StatusCode))
+}
+
 // stopScreen is set by the platform layer when the screen is the program's own
 // window rather than a browser's: it closes that window.
 var stopScreen func()
@@ -679,6 +862,140 @@ func (a *app) makeShortcut(exe string) {
 const shortcutName = "عثمان ماركت — شاشة الأسعار.lnk"
 
 // ── small things ───────────────────────────────────────────────────────────
+
+// isProductLookup says whether this is the screen asking for a product by a
+// code, which is the only question the extra lookups apply to.
+func isProductLookup(rawQuery string) bool {
+	q, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return false
+	}
+	return q.Get("barcode") != ""
+}
+
+func lookupCode(rawQuery string) string {
+	q, _ := url.ParseQuery(rawQuery)
+	v := q.Get("barcode")
+	if i := strings.Index(v, "."); i >= 0 {
+		v = v[i+1:]
+	}
+	return strings.Trim(v, "*")
+}
+
+func isEmptyArray(body []byte) bool {
+	return strings.TrimSpace(string(body)) == "[]"
+}
+
+// lookupOtherCodes asks the same database the questions the page does not:
+//
+//  1. is this code the product's second or third barcode — the carton code on
+//     the box rather than the one on the single item;
+//  2. with every non-digit taken out, does it find the product now — which is
+//     what a scanner that prefixes letters needs.
+//
+// Exact first, then contains, for both. The row that comes back has the code
+// it was found by added to its barcode list, so the page's own check accepts
+// it: the page splits that field on commas and looks for an exact element, and
+// without this it would find the product and then throw it away.
+func (a *app) lookupOtherCodes(r *http.Request, _ []byte) ([]byte, string, bool) {
+	q, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return nil, "", false
+	}
+	code := lookupCode(r.URL.RawQuery)
+	if code == "" {
+		return nil, "", false
+	}
+	sel := q.Get("select")
+	if sel == "" {
+		sel = "*"
+	}
+	digits := onlyDigits(code)
+
+	type attempt struct {
+		label  string
+		filter string
+	}
+	var tries []attempt
+	tries = append(tries,
+		attempt{"the second barcode", fmt.Sprintf("or=(unit2_barcode.eq.%s,unit3_barcode.eq.%s)", esc(code), esc(code))},
+		attempt{"the second barcode, by contains", fmt.Sprintf("or=(unit2_barcode.like.*%s*,unit3_barcode.like.*%s*)", esc(code), esc(code))},
+	)
+	if digits != "" && digits != code {
+		tries = append(tries,
+			attempt{"the digits alone", fmt.Sprintf("or=(barcode.eq.%s,unit2_barcode.eq.%s,unit3_barcode.eq.%s)", esc(digits), esc(digits), esc(digits))},
+			attempt{"the digits alone, by contains", fmt.Sprintf("barcode=like.*%s*", esc(digits))},
+		)
+	}
+
+	for _, t := range tries {
+		url := fmt.Sprintf("%s/rest/v1/products?select=%s&%s&limit=1", a.upstream, esc(sel), t.filter)
+		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if err != nil {
+			continue
+		}
+		copyHeaders(req.Header, r.Header)
+		req.Header.Del("Accept-Encoding")
+		req.Header.Del("Host")
+		resp, err := a.client.Do(req)
+		if err != nil {
+			continue
+		}
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			continue
+		}
+		var rows []map[string]any
+		if json.Unmarshal(raw, &rows) != nil || len(rows) == 0 {
+			continue
+		}
+		rows[0]["barcode"] = withCode(rows[0]["barcode"], code)
+		out, err := json.Marshal(rows)
+		if err != nil {
+			continue
+		}
+		return out, t.label, true
+	}
+	return nil, "", false
+}
+
+// withCode puts the code the product was found by into its barcode list.
+func withCode(existing any, code string) string {
+	text := ""
+	if v, ok := existing.(string); ok {
+		text = strings.TrimSpace(v)
+	}
+	for _, part := range strings.Split(text, ",") {
+		if strings.TrimSpace(part) == code {
+			return text
+		}
+	}
+	if text == "" {
+		return code
+	}
+	return text + "," + code
+}
+
+func onlyDigits(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func esc(s string) string { return url.QueryEscape(s) }
+
+// present says whether a header arrived, never what it held.
+func present(v string) string {
+	if strings.TrimSpace(v) == "" {
+		return "missing"
+	}
+	return fmt.Sprintf("present (%d chars)", len(v))
+}
 
 func copyHeaders(dst, src http.Header) {
 	for name, values := range src {

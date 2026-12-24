@@ -133,6 +133,26 @@ beats are recent.
 - **A copy too old to answer `/state`**: the second launch puts a window up for
   it with a browser, which outlives the second copy, and exits.
 
+## When the server cannot be reached
+
+The program writes `OsmanScan.log` beside the `.exe` (or in
+`%LOCALAPPDATA%\OsmanScan\` when that folder is not writable), and it says
+what happened rather than leaving it to be inferred:
+
+- on startup, one keyless request to the database: `upstream check: reachable,
+  HTTP 401 without a key (expected)`, or `upstream check: cannot reach … — dns
+  (…)`. That single line separates "this machine cannot reach Supabase" from
+  everything else.
+- on every failed read: the kind, the full URL, the status if there was one,
+  the transport error text, and whether the `apikey` and `Authorization`
+  headers arrived (present and how long, or missing — never the value).
+
+`GET /diag` returns the same thing as JSON. The page's own failure sentence is
+rewritten to ask the program first, so the screen says what is true when the
+program knows it: a refused key, no DNS, a TLS handshake that did not verify, a
+server that did not answer in time, or a server error. When the program does
+not know, the page's own «مش قادر أوصل للسيرفر — جرّب تاني» stays.
+
 ## Build
 
 ```
