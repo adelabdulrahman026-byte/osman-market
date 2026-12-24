@@ -170,7 +170,8 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                           ? tr('cart.free')
                           : money(order.deliveryFee),
                       valueColor: order.deliveryFee == 0 ? kMint : kInk,
-                      zeroLine: isZeroAmount(order.deliveryFee),
+                      // Free delivery reads «مجاني», a word, so it keeps no
+                      // stroke.
                     ),
                     Padding(
                       padding: EdgeInsets.symmetric(vertical: 6),

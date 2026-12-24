@@ -269,4 +269,8 @@ String packSizeLabel(double pieces, String unit) {
 /// This is the one place the treatment is defined.
 const Color kZeroAmountRed = Color(0xFFE23D3D);
 
+/// A row takes the pen stroke when its amount is zero **and it shows that
+/// amount as a number**. A row that shows a word instead - «مجاني» on a free
+/// delivery line, or any other wording - stays clean: a word is not a zero
+/// being hidden, so there is nothing to cross out.
 bool isZeroAmount(double amount) => amount == 0;

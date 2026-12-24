@@ -805,7 +805,8 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ? tr('cart.free')
                 : money(state.deliveryFee),
             valueColor: state.deliveryFee == 0 ? kMint : kInk,
-            zeroLine: isZeroAmount(state.deliveryFee),
+            // A free delivery reads «مجاني», a word rather than an amount, so
+            // it is left clean: no stroke on a word.
           ),
           if (state.splitNote != null)
             Padding(
