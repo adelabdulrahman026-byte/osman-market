@@ -6,6 +6,7 @@ import '../chat/chat_page.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
+import 'inbox_door.dart';
 import 'inbox_threads.dart';
 
 /// The store's inbox: one list of customers, however many orders each has.
@@ -74,6 +75,10 @@ class _MerchantInboxPageState extends State<MerchantInboxPage> {
         'merchant_mark_thread_read',
         {'p_thread_key': thread.key},
       );
+      // The door is behind this screen. It counts the same rows, so it is
+      // re-read now rather than left up to a minute out of date after the
+      // merchant has already read the thread.
+      unawaited(MerchantInboxFeed.instance.refresh());
     }
     if (!mounted) return;
     setState(() {

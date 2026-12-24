@@ -519,6 +519,31 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
         ),
       );
 
+  /// How wide a ChoiceChip is for [label] at this layout's type scale.
+  ///
+  /// The inbox door is not a ChoiceChip, so it cannot inherit that width: it is
+  /// told it, so it lines up with the two filters above it in the stacked
+  /// layout instead of sticking out as the widest chip on the pane.
+  double _chipWidth(BuildContext context, List<String> labels, bool compact) {
+    final style = TextStyle(
+      fontSize: compact ? 10 : 14,
+      fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+    );
+    var widest = 0.0;
+    for (final label in labels) {
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.rtl,
+        textScaler: MediaQuery.textScalerOf(context),
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+    }
+    // Chip chrome: its own padding plus the label padding, both sides, plus
+    // the outline. Taken from the rendered chip, not guessed: at the small
+    // scale the two filters come out 96.7 and 99.3 wide.
+    return widest + (compact ? 38 : 42);
+  }
+
   Widget _listPane(MerchantState state, List<Order> orders,
       {required bool wide, bool split = false}) {
     final awaiting = state.orders
@@ -568,6 +593,14 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                       animation: MerchantInboxFeed.instance,
                       builder: (_, __) => InboxDoorChip(
                         unread: MerchantInboxFeed.instance.unread,
+                        compact: split,
+                        width: _chipWidth(
+                            context,
+                            [
+                              'كل الطلبات (${state.orders.length})',
+                              'الشغال ($live)',
+                            ],
+                            split),
                       ),
                     ),
                   ],

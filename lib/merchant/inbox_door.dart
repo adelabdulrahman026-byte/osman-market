@@ -68,14 +68,6 @@ class MerchantInboxFeed extends ChangeNotifier {
     }
   }
 
-  /// The count the store has cleared: called when the inbox is closed, so the
-  /// badge does not wait a minute to catch up with what was just read.
-  Future<void> cleared() async {
-    if (unread == 0) return;
-    unread = 0;
-    notifyListeners();
-  }
-
   @visibleForTesting
   void setUnreadForTests(int value) {
     unread = value;
@@ -88,14 +80,30 @@ class MerchantInboxFeed extends ChangeNotifier {
 ///
 /// It sits with the chips rather than in the top bar, so nothing in the toolbar
 /// moves and the count has room to grow to two digits without pushing anything.
+/// In the stacked layout the pane is thin and the two filter chips shrink; this
+/// one is given their width, so the row reads as three chips of one size
+/// instead of two thin ones and a wide one.
 class InboxDoorChip extends StatelessWidget {
-  const InboxDoorChip({super.key, required this.unread});
+  const InboxDoorChip({
+    super.key,
+    required this.unread,
+    this.compact = false,
+    this.width,
+  });
 
   final int unread;
+
+  /// True in the stacked (split-pane) layout, where the chips use the small
+  /// type scale.
+  final bool compact;
+
+  /// The width the filter chips take in this layout, when it is known.
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
     final has = unread > 0;
+    final fontSize = compact ? 10.0 : 14.0;
     return Material(
       color: has ? kBlue : Colors.white,
       borderRadius: BorderRadius.circular(20),
@@ -105,41 +113,56 @@ class InboxDoorChip extends StatelessWidget {
           MaterialPageRoute<void>(builder: (_) => const MerchantInboxPage()),
         ),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          width: width,
+          // The same height as the ChoiceChips beside it, so the three sit on
+          // one baseline instead of the door reading as a smaller control.
+          constraints: BoxConstraints(minHeight: compact ? 33 : 40),
+          alignment: Alignment.center,
+          padding: EdgeInsets.symmetric(
+              horizontal: compact ? 4 : 11, vertical: compact ? 4 : 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: has ? kBlue : kLine),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 Icons.forum_rounded,
-                size: 16,
+                size: compact ? 13 : 16,
                 color: has ? Colors.white : kBlueDeep,
               ),
-              const SizedBox(width: 6),
-              Text(
-                'الرسائل',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: has ? Colors.white : kInk,
+              SizedBox(width: compact ? 4 : 6),
+              // The label never wraps: if the count grew the row would have to
+              // give, and the count is the part that has to stay readable.
+              Flexible(
+                child: Text(
+                  'الرسائل',
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.clip,
+                  style: TextStyle(
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w800,
+                    color: has ? Colors.white : kInk,
+                  ),
                 ),
               ),
               if (has) ...[
-                const SizedBox(width: 6),
+                SizedBox(width: compact ? 4 : 6),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 4 : 6, vertical: 1),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
                     unread > 99 ? '${trNum(99)}+' : trNum(unread),
+                    maxLines: 1,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: compact ? 9.5 : 11,
                       fontWeight: FontWeight.w900,
                       color: kBlueDeep,
                     ),
