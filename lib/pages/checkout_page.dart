@@ -446,10 +446,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       child: Text(
                         zone == null
                             ? a.zoneName
-                            : tr('checkout.zoneLine', vars: {
+                            // The fee is in the totals below, once. Repeating
+                            // it here was the same number twice on one screen.
+                            : tr('checkout.zoneLineNoFee', vars: {
                                 'zone': zone.name,
                                 'minutes': trNum(zone.etaMinutes),
-                                'fee': money(zone.deliveryFee),
                               }),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

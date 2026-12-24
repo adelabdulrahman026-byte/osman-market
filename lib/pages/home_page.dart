@@ -923,9 +923,12 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ],
-      // No extra spacer here: the bar draws itself inside the bottom area and
-      // the one trailing gap in build() already clears it. Two gaps stacked
-      // was the wide empty band under the last card.
+      // The bar floats over the page, and on this tab it carries the offers
+      // strip as well: the last row needs room for both, or it ends up behind
+      // them.
+      SliverToBoxAdapter(
+        child: SizedBox(height: shellBottomRoom(context, offerBar: true)),
+      ),
     ];
   }
 

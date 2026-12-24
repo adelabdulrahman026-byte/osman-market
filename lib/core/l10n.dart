@@ -1747,6 +1747,11 @@ const Map<String, List<String>> kStrings = {
     '{zone} • {minutes} min • {fee}',
     '{zone} • {minutes} min • {fee}',
   ],
+  'checkout.zoneLineNoFee': [
+    '{zone} • {minutes} دقيقة',
+    '{zone} • {minutes} min',
+    '{zone} • {minutes} min',
+  ],
   'checkout.protectedPayment': [
     'حماية الدفع على عثمان',
     'Payment protection at Osman',

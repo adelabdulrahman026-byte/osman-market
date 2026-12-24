@@ -55,6 +55,30 @@ const kVioletGradient = LinearGradient(
   colors: [Color(0xFFB794FF), Color(0xFF7C4DFF)],
 );
 
+/// The bottom bar's own row, matching the SizedBox in the shell's _NavBar.
+const double kNavBarHeight = 62;
+
+/// The offers strip that sits above the bar, on the shop front only.
+const double kOfferBarHeight = 58;
+
+/// Room to leave at the end of a page that scrolls under the shell's bar, so
+/// the last card — or the button that finishes the screen — can be scrolled
+/// clear of it and read whole.
+///
+/// The bar floats over the page (`extendBody: true`), so a page that ends with
+/// a small gap has its last few dozen pixels hidden behind the bar and its
+/// raised cart disc. This is that gap, measured rather than guessed.
+double shellBottomRoom(BuildContext context, {bool offerBar = false}) {
+  // Inside the shell, the Scaffold already reports the whole bottom area — the
+  // bar, and the offers strip when it is there — as the page's bottom padding,
+  // because the bar floats over the page (`extendBody`). So this is that
+  // padding plus a gap; adding the bar's height again would leave a band of
+  // empty page above it.
+  final reported = MediaQuery.paddingOf(context).bottom;
+  final bar = kNavBarHeight + 4 + (offerBar ? kOfferBarHeight : 0);
+  return (reported > bar ? reported : bar) + 20;
+}
+
 const kShadowSoft = <BoxShadow>[
   BoxShadow(color: Color(0x10122B6B), blurRadius: 26, offset: Offset(0, 12)),
 ];
