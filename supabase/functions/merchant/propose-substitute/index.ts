@@ -224,33 +224,5 @@ Deno.serve(async (req) => {
     order_id: order.id,
   });
 
-  // The card in the order's chat. Without this row the offer lived only on the
-  // line and in a notification, so the customer opened the chat and saw
-  // nothing: the proposal has to be a message in the thread, not a line status
-  // the chat never reads. kind 'substitute_offer' is what draws the card, and
-  // line_id is what lets the customer's answer close exactly this one.
-  const { error: cardError } = await admin.from("order_messages").insert({
-    order_id: order.id,
-    sender_id: guard.user.id,
-    sender_role: "merchant",
-    body: bodyText,
-    kind: "substitute_offer",
-    payload: {
-      product_name: line.name,
-      options: options.map((option) => ({
-        product_id: option.product_id,
-        name: option.name,
-        price: option.price,
-        image_url: option.image_url,
-      })),
-    },
-    line_id: line.id,
-  });
-  if (cardError) {
-    // The offer is already on the line, so the customer can still answer it
-    // from the order; say so instead of pretending the chat has it.
-    console.error("substitute card not written:", cardError.message);
-  }
-
-  return json({ ok: true, options, chat_card: !cardError });
+  return json({ ok: true, options });
 });
