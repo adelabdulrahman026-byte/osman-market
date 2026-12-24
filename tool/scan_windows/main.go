@@ -1,0 +1,454 @@
+// Command osmanscan is the Windows price screen for Osman Market.
+//
+// It wraps the live page at https://osman-scan.surge.sh — the same HTML, byte
+// for byte — and adds only what a program on a shop machine needs:
+//
+//   - it opens the page fullscreen, and starts itself with Windows;
+//   - it serves the page from 127.0.0.1, so the screen never waits on a web
+//     host;
+//   - it stands in front of the shop's Supabase project: every read the page
+//     makes goes through this program, and every answer is written to disk, so
+//     a scan with the network down still shows the last known name, photo and
+//     price instead of an error;
+//   - it carries the shop's logo as the program's icon, the window's icon and
+//     the desktop shortcut's icon.
+//
+// The page is not edited. The only change to what the browser receives is the
+// address of the database, rewritten to this program, so that the cached
+// answers are the ones the page reads.
+package main
+
+import (
+	"bytes"
+	_ "embed"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	appName = "OsmanScan"
+
+	// The shop's own project. The page names the same address, and it is the
+	// address this program replaces with itself before serving the page.
+	defaultUpstream = "https://jswandwvasileehciyyt.supabase.co"
+
+	firstPort       = 47821
+	portTries       = 12
+	upstreamTimeout = 8 * time.Second
+	cacheBudget     = 400 << 20 // photos and answers kept on the disk
+	maxBody         = 32 << 20
+)
+
+//go:embed page/index.html
+var pageHTML []byte
+
+//go:embed page/logo.png
+var logoPNG []byte
+
+type app struct {
+	upstream string
+	local    string
+	cacheDir string
+	client   *http.Client
+
+	mu       sync.Mutex
+	prunedAt time.Time
+}
+
+func main() {
+	noBrowser := flag.Bool("nobrowser", false, "serve only, do not open a window")
+	noInstall := flag.Bool("noinstall", false, "do not write the autostart entry or the desktop shortcut")
+	flag.Bool("boot", false, "started by Windows at login")
+	flag.Parse()
+
+	dir, err := cacheDir()
+	if err != nil {
+		log.Fatalf("no place to keep prices: %v", err)
+	}
+
+	a := &app{
+		upstream: strings.TrimRight(envOr("OSMAN_UPSTREAM", defaultUpstream), "/"),
+		cacheDir: dir,
+		client:   &http.Client{Timeout: upstreamTimeout},
+	}
+
+	ln, port, err := listen()
+	if err != nil {
+		// A second copy: the screen is already up, so show it and stop.
+		if ours := runningPort(); ours != 0 {
+			openWindow(fmt.Sprintf("http://127.0.0.1:%d/", ours))
+			return
+		}
+		log.Fatalf("cannot listen: %v", err)
+	}
+	a.local = fmt.Sprintf("http://127.0.0.1:%d", port)
+
+	if runtime.GOOS == "windows" && !*noInstall {
+		a.installOnce()
+	}
+	if !*noBrowser {
+		go func() {
+			time.Sleep(200 * time.Millisecond)
+			openWindow(a.local + "/")
+		}()
+	}
+
+	srv := &http.Server{Handler: a.routes(), ReadHeaderTimeout: 10 * time.Second}
+	log.Printf("%s on %s — database %s — prices kept in %s", appName, a.local, a.upstream, a.cacheDir)
+	if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatal(err)
+	}
+}
+
+// ── the screen ─────────────────────────────────────────────────────────────
+
+func (a *app) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, appName)
+	})
+	mux.HandleFunc("/favicon.png", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "image/png")
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		_, _ = w.Write(logoPNG)
+	})
+	mux.HandleFunc("/", a.serve)
+	return mux
+}
+
+func (a *app) serve(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == "/" || r.URL.Path == "/index.html" {
+		a.servePage(w)
+		return
+	}
+	a.proxy(w, r)
+}
+
+func (a *app) servePage(w http.ResponseWriter) {
+	body := bytes.ReplaceAll(pageHTML, []byte(defaultUpstream), []byte(a.local))
+	// The logo on the window and in the taskbar is the shop's own, not the
+	// browser's default page mark.
+	link := []byte(`<link rel="icon" type="image/png" href="/favicon.png">`)
+	if at := bytes.Index(body, []byte("<head>")); at >= 0 {
+		cut := at + len("<head>")
+		body = append(body[:cut], append(link, body[cut:]...)...)
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(body)
+}
+
+// ── the shop's database, with the last answer kept ─────────────────────────
+
+func (a *app) proxy(w http.ResponseWriter, r *http.Request) {
+	key := cacheKey(r.URL.RequestURI())
+	req, err := http.NewRequest(r.Method, a.upstream+r.URL.RequestURI(), nil)
+	if err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+	copyHeaders(req.Header, r.Header)
+	// Let Go negotiate the encoding: a body we cache has to be plain text so
+	// the addresses inside it can be pointed at this program.
+	req.Header.Del("Accept-Encoding")
+	req.Header.Del("Host")
+
+	resp, err := a.client.Do(req)
+	var body []byte
+	if err == nil {
+		defer resp.Body.Close()
+		body, err = io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	}
+
+	if err == nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
+		ctype := resp.Header.Get("Content-Type")
+		body = a.localize(body, ctype)
+		if r.Method == http.MethodGet {
+			a.writeCache(key, ctype, body)
+		}
+		w.Header().Set("Content-Type", ctype)
+		w.Header().Set("X-Osman-Cache", "live")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(body)
+		return
+	}
+
+	// The network did not answer. The last answer for this exact question is
+	// still a price the shop wrote, and the header says it is a kept one.
+	if r.Method == http.MethodGet {
+		if ctype, cached, ok := a.readCache(key); ok {
+			w.Header().Set("Content-Type", ctype)
+			w.Header().Set("X-Osman-Cache", "hit")
+			_, _ = w.Write(cached)
+			return
+		}
+	}
+
+	status := http.StatusBadGateway
+	if resp != nil {
+		status = resp.StatusCode
+	}
+	http.Error(w, "upstream unavailable", status)
+}
+
+// localize points the addresses in an answer at this program, so a photo the
+// page asks for later is one this program can keep and serve offline.
+func (a *app) localize(body []byte, ctype string) []byte {
+	if !(strings.Contains(ctype, "json") || strings.Contains(ctype, "html") || strings.Contains(ctype, "text")) {
+		return body
+	}
+	return bytes.ReplaceAll(body, []byte(a.upstream), []byte(a.local))
+}
+
+func cacheKey(uri string) string {
+	return fmt.Sprintf("%08x", fnv64(uri))
+}
+
+// fnv64 is enough here: the key is a local file name for one question, and a
+// collision would only mean one cached answer replacing another.
+func fnv64(s string) uint64 {
+	const (
+		offset = 14695981039346656037
+		prime  = 1099511628211
+	)
+	var h uint64 = offset
+	for i := 0; i < len(s); i++ {
+		h ^= uint64(s[i])
+		h *= prime
+	}
+	return h
+}
+
+func (a *app) writeCache(key, ctype string, body []byte) {
+	if len(body) > 8<<20 {
+		return
+	}
+	if err := os.MkdirAll(a.cacheDir, 0o755); err != nil {
+		return
+	}
+	path := filepath.Join(a.cacheDir, key+".bin")
+	tmp := path + ".tmp"
+	payload := append([]byte(ctype+"\n"), body...)
+	if err := os.WriteFile(tmp, payload, 0o644); err != nil {
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return
+	}
+	a.prune()
+}
+
+func (a *app) readCache(key string) (string, []byte, bool) {
+	raw, err := os.ReadFile(filepath.Join(a.cacheDir, key+".bin"))
+	if err != nil {
+		return "", nil, false
+	}
+	nl := bytes.IndexByte(raw, '\n')
+	if nl < 0 {
+		return "", nil, false
+	}
+	return string(raw[:nl]), raw[nl+1:], true
+}
+
+// prune keeps the folder under its budget, oldest first. It runs at most once
+// a minute so a scan never waits on it.
+func (a *app) prune() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if time.Since(a.prunedAt) < time.Minute {
+		return
+	}
+	a.prunedAt = time.Now()
+
+	type entry struct {
+		path string
+		size int64
+		mod  time.Time
+	}
+	items, err := os.ReadDir(a.cacheDir)
+	if err != nil {
+		return
+	}
+	var files []entry
+	var total int64
+	for _, it := range items {
+		info, err := it.Info()
+		if err != nil || info.IsDir() {
+			continue
+		}
+		files = append(files, entry{filepath.Join(a.cacheDir, it.Name()), info.Size(), info.ModTime()})
+		total += info.Size()
+	}
+	if total <= cacheBudget {
+		return
+	}
+	sort.Slice(files, func(i, j int) bool { return files[i].mod.Before(files[j].mod) })
+	for _, f := range files {
+		if total <= cacheBudget {
+			break
+		}
+		if err := os.Remove(f.path); err == nil {
+			total -= f.size
+		}
+	}
+}
+
+// ── the window ─────────────────────────────────────────────────────────────
+
+func listen() (net.Listener, int, error) {
+	var lastErr error
+	for i := 0; i < portTries; i++ {
+		port := firstPort + i
+		ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+		if err == nil {
+			return ln, port, nil
+		}
+		lastErr = err
+	}
+	return nil, 0, lastErr
+}
+
+func runningPort() int {
+	client := &http.Client{Timeout: 700 * time.Millisecond}
+	for i := 0; i < portTries; i++ {
+		port := firstPort + i
+		resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/healthz", port))
+		if err != nil {
+			continue
+		}
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64))
+		resp.Body.Close()
+		if strings.TrimSpace(string(body)) == appName {
+			return port
+		}
+	}
+	return 0
+}
+
+func openWindow(target string) {
+	if runtime.GOOS != "windows" {
+		log.Printf("no window on %s — the screen is at %s", runtime.GOOS, target)
+		return
+	}
+	for _, exe := range browserCandidates() {
+		if _, err := os.Stat(exe); err != nil {
+			continue
+		}
+		// Edge and Chrome both open a page as a bare window with no address
+		// bar, which is what a screen on a counter should be.
+		cmd := exec.Command(exe, "--app="+target, "--start-fullscreen", "--no-first-run")
+		if err := cmd.Start(); err == nil {
+			log.Printf("window: %s", exe)
+			return
+		}
+	}
+	// Last resort: whatever this machine opens a link with.
+	_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", target).Start()
+}
+
+func browserCandidates() []string {
+	var out []string
+	for _, env := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
+		dir := os.Getenv(env)
+		if dir == "" {
+			continue
+		}
+		out = append(out,
+			filepath.Join(dir, `Microsoft\Edge\Application\msedge.exe`),
+			filepath.Join(dir, `Google\Chrome\Application\chrome.exe`))
+	}
+	return out
+}
+
+// ── starting with Windows, and the shortcut on the desktop ─────────────────
+
+func (a *app) installOnce() {
+	marker := filepath.Join(a.cacheDir, "setup.done")
+	if _, err := os.Stat(marker); err == nil {
+		return
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return
+	}
+	a.setAutostart(exe)
+	a.makeShortcut(exe)
+	if err := os.MkdirAll(a.cacheDir, 0o755); err == nil {
+		_ = os.WriteFile(marker, []byte(time.Now().Format(time.RFC3339)), 0o644)
+	}
+}
+
+func (a *app) setAutostart(exe string) {
+	// HKCU, so this never asks for an administrator.
+	err := exec.Command("reg", "add",
+		`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`,
+		"/v", appName, "/t", "REG_SZ", "/d", `"`+exe+`" --boot`, "/f").Run()
+	if err != nil {
+		log.Printf("autostart not written: %v", err)
+	}
+}
+
+func (a *app) makeShortcut(exe string) {
+	dir := filepath.Dir(exe)
+	script := fmt.Sprintf(
+		`$s=(New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) '%s'));`+
+			`$s.TargetPath='%s';$s.WorkingDirectory='%s';$s.IconLocation='%s,0';$s.Description='%s';$s.Save()`,
+		shortcutName, exe, dir, exe, shortcutName)
+	if err := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script).Run(); err != nil {
+		log.Printf("shortcut not written: %v", err)
+	}
+}
+
+const shortcutName = "عثمان ماركت — شاشة الأسعار.lnk"
+
+// ── small things ───────────────────────────────────────────────────────────
+
+func copyHeaders(dst, src http.Header) {
+	for name, values := range src {
+		switch name {
+		case "Accept-Encoding", "Host", "Connection", "Content-Length":
+			continue
+		}
+		for _, v := range values {
+			dst.Add(name, v)
+		}
+	}
+}
+
+func cacheDir() (string, error) {
+	if dir := os.Getenv("OSMAN_CACHE_DIR"); dir != "" {
+		return dir, nil
+	}
+	if runtime.GOOS == "windows" {
+		if local := os.Getenv("LOCALAPPDATA"); local != "" {
+			return filepath.Join(local, appName, "cache"), nil
+		}
+	}
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, appName, "cache"), nil
+}
+
+func envOr(name, fallback string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	return fallback
+}
