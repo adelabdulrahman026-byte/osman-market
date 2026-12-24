@@ -1307,6 +1307,22 @@ class MerchantState extends ChangeNotifier {
 
   /// Take a substitute offer back and leave the line as a plain item, so the
   /// order can be confirmed or a different offer made.
+  /// The shop alerts the customer again about a substitution offer that is
+  /// still waiting. The server owns the rules — one nudge per offer, and one
+  /// per order every ten minutes — so a second tap comes back with the reason
+  /// instead of ringing the customer twice. Returns an error message or null.
+  Future<String?> nudgeSubstitution(String orderId, String lineId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'التنبيه بيشتغل مع السيرفر بس';
+    final result = await supabase.invoke('merchant/nudge-substitution', {
+      'order_id': orderId,
+      'line_id': lineId,
+    });
+    if (result?['ok'] == true) return null;
+    return result?['error']?.toString() ??
+        'مش قادرين نبعت التنبيه: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+  }
+
   Future<String?> withdrawSubstitute(String lineId,
       {bool reload = true}) async {
     final supabase = SupabaseService.instance;

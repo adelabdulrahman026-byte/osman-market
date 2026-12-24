@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../chat/chat_page.dart';
@@ -43,8 +45,23 @@ class _RingingNudgePageState extends State<RingingNudgePage>
     duration: const Duration(milliseconds: 1600),
   )..repeat();
 
+  /// The only way out that is not the chat: the same 60 seconds the
+  /// notification itself times out after. There is no dismiss button on
+  /// purpose, so the screen cannot be swiped away without a decision and
+  /// cannot sit there forever either.
+  Timer? _timeout;
+
+  @override
+  void initState() {
+    super.initState();
+    _timeout = Timer(const Duration(seconds: 60), () {
+      if (mounted) Navigator.of(context).maybePop();
+    });
+  }
+
   @override
   void dispose() {
+    _timeout?.cancel();
     _pulse.dispose();
     super.dispose();
   }
@@ -187,18 +204,7 @@ class _RingingNudgePageState extends State<RingingNudgePage>
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
-                TextButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  child: Text(
-                    'مش دلوقتي',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .85),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+
               ],
             ),
           ),

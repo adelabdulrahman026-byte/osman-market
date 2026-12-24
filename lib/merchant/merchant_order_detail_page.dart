@@ -10,6 +10,7 @@ import '../core/weight.dart';
 import '../models.dart';
 import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
+import 'merchant_orders_page.dart';
 import 'scan_page.dart';
 import 'order_split_page.dart';
 import 'state.dart';
@@ -88,6 +89,24 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
           ),
         );
     }
+  }
+
+  /// The customer has not answered the offer, so the shop presses once more:
+  /// the server rings their phone once per offer and refuses a repeat with the
+  /// reason, which is what this shows.
+  Future<void> _nudgeCustomer(Order order, CartLine line) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('بنبعت التنبيه…')));
+    final error =
+        await MerchantState.instance.nudgeSubstitution(order.id, line.lineId);
+    if (!mounted) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(error ?? 'العميل اتنبّه — هيوصله تنبيه زي مكالمة'),
+      ));
   }
 
   Future<void> _withdrawOffer(CartLine line) async {
@@ -574,16 +593,51 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                             'بانتظار رد العميل على البديل: ${line.substituteName}',
                             kAmber,
                           ),
-                          TextButton.icon(
-                            onPressed: () => _withdrawOffer(line),
-                            icon: const Icon(Icons.undo_rounded, size: 16),
-                            label: const Text('اسحب العرض',
-                                style: TextStyle(fontSize: 11)),
-                            style: TextButton.styleFrom(
-                              foregroundColor: kRose,
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(0, 28),
-                            ),
+                          Row(
+                            children: [
+                              // The free route he agreed to: the merchant's own
+                              // phone dials the number already on the order.
+                              TextButton.icon(
+                                onPressed: order.customerPhoneDialable
+                                    ? () =>
+                                        dialPhone(order.customerDisplayPhone)
+                                    : null,
+                                icon: const Icon(Icons.call_rounded, size: 16),
+                                label: const Text('اتصل',
+                                    style: TextStyle(fontSize: 11)),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: kMint,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(0, 28),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              TextButton.icon(
+                                onPressed: () => _nudgeCustomer(order, line),
+                                icon: const Icon(
+                                    Icons.notifications_active_rounded,
+                                    size: 16),
+                                label: const Text('نبّه العميل تاني',
+                                    style: TextStyle(fontSize: 11)),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: kBlue,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(0, 28),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              TextButton.icon(
+                                onPressed: () => _withdrawOffer(line),
+                                icon: const Icon(Icons.undo_rounded, size: 16),
+                                label: const Text('اسحب العرض',
+                                    style: TextStyle(fontSize: 11)),
+                                style: TextButton.styleFrom(
+                                  foregroundColor: kRose,
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: const Size(0, 28),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       )
