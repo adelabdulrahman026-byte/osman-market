@@ -14,6 +14,14 @@
 //   - and at most one nudge per order per 10 minutes, so two offers in a row
 //     cannot ring the same customer twice inside a minute.
 //
+// Column names are the live ones, checked against public.orders and
+// public.order_lines and against what merchant/propose-substitute already
+// writes: the customer on an order is user_id (there is no customer_id), and a
+// line's state is status (there is no line_status; lineStatus is only the Dart
+// model's name for it). Both rows are read with select("*") so a future rename
+// shows up as a missing value here rather than a query that fails before the
+// guard runs.
+//
 // Request : { "order_id": "...", "line_id": "..." }
 // Response: { "ok": true, "sent": 1 } | { ok: false, error } with 409/429.
 import { adminClient, corsHeaders, json, requireMerchant } from "../../_shared/utils.ts";
@@ -36,19 +44,19 @@ Deno.serve(async (req) => {
 
   const { data: order } = await admin
     .from("orders")
-    .select("id, code, customer_id, merchant_confirmed, status")
+    .select("*")
     .eq("id", orderId)
     .maybeSingle();
   if (!order) return json({ ok: false, error: "الطلب مش موجود" }, 404);
 
   const { data: line } = await admin
     .from("order_lines")
-    .select("id, line_status, substitute_product_id, substitute_name, substitute_options")
+    .select("*")
     .eq("id", lineId)
     .eq("order_id", orderId)
     .maybeSingle();
   if (!line) return json({ ok: false, error: "السطر مش موجود" }, 404);
-  if (line.line_status !== "substitute_offered") {
+  if (line.status !== "substitute_offered") {
     return json({ ok: false, error: "مفيش بديل مستني رد العميل" }, 409);
   }
 
@@ -123,7 +131,7 @@ Deno.serve(async (req) => {
     },
     body: JSON.stringify({
       app: "customer",
-      user_ids: [order.customer_id],
+      user_ids: [order.user_id],
       title: "عثمان ماركت بيسألك على طلبك",
       body: firstName
         ? `فيه بديل مستني ردك: ${firstName}`

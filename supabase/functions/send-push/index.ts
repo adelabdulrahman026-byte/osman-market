@@ -225,6 +225,9 @@ function parseRequest(raw: any): PushRequest | { error: string } {
     title,
     body,
     channel_id,
+    // Carried through as a strict boolean. Without this the field never left
+    // parseRequest, so every send took the ordinary notification path.
+    data_only: raw?.data_only === true || raw?.data_only === "true",
     sound: raw?.sound ? String(raw.sound) : undefined,
     data,
     notification_id: raw?.notification_id ? String(raw.notification_id) : undefined,
@@ -369,9 +372,21 @@ Deno.serve(async (req) => {
                 // A data-only message is delivered to the app itself even in
                 // the background, which is the only way it can build a
                 // full-screen intent notification: FCM cannot draw one from a
-                // notification payload.
+                // notification payload. That is Android only. iOS has no such
+                // thing, so it gets an ordinary alert through the apns block
+                // instead of silence.
                 ...(data_only
-                  ? {}
+                  ? {
+                    apns: {
+                      payload: {
+                        aps: {
+                          alert: { title, body },
+                          sound: "default",
+                          "interruption-level": "time-sensitive",
+                        },
+                      },
+                    },
+                  }
                   : { notification: { title, body } }),
                 data,
                 android: data_only

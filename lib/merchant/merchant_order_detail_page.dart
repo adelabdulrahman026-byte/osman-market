@@ -105,7 +105,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(error ?? 'العميل اتنبّه — هيوصله تنبيه زي مكالمة'),
+        content: Text(error ?? 'اتبعت التنبيه ✅ — لو موبايله متصل هيوصله زي مكالمة'),
       ));
   }
 
