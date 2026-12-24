@@ -132,11 +132,25 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
         );
       return;
     }
+    // The stock in the list is the stock on the shelf, not what the app was
+    // holding when it opened: offering a customer something the store does not
+    // have is the one mistake this picker must not allow. The refresh runs
+    // behind the sheet rather than in front of it, so the tap opens it at once
+    // and the rows correct themselves a moment later.
+    unawaited(MerchantState.instance.refresh());
     final chosen = await showModalBottomSheet<List<Product>>(
       context: context,
       isScrollControlled: true,
       builder: (sheetContext) {
-        final products = MerchantState.instance.products;
+        // Available first, out of stock after it: he picks from what is on the
+        // shelf, and the empty ones are there to be seen, not to be offered.
+        final catalogue = MerchantState.instance.products;
+        final products = <Product>[
+          for (final p in catalogue)
+            if (p.stock > 0) p,
+          for (final p in catalogue)
+            if (p.stock <= 0) p,
+        ];
         final picked = <String>{};
         // Search box: the catalogue is long, so the merchant types the name
         // instead of scrolling. Matches on the product name.
@@ -181,7 +195,9 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                     ),
                   ),
                   Expanded(
-                    child: Builder(builder: (_) {
+                    child: AnimatedBuilder(
+                      animation: MerchantState.instance,
+                      builder: (_, __) {
                       final needle = search.text.trim().toLowerCase();
                       final visible = needle.isEmpty
                           ? products
@@ -202,41 +218,63 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                         itemCount: visible.length,
                         itemBuilder: (_, i) {
                           final product = visible[i];
-                          final on = picked.contains(product.id);
+                          final out = product.stock <= 0;
+                          final on = !out && picked.contains(product.id);
+                          final unit =
+                              product.unit.isEmpty ? '' : ' ${product.unit}';
+                          // A whole number reads as a count, a weighed line as
+                          // kilos to the gram: «14» and not «14.0».
+                          final qty =
+                              product.stock == product.stock.roundToDouble()
+                                  ? product.stock.toStringAsFixed(0)
+                                  : product.stock.toString();
                           return CheckboxListTile(
                             value: on,
                             dense: true,
                             activeColor: kViolet,
+                            onChanged: out
+                                ? null
+                                : (v) => setSheet(() {
+                                      if (v == true) {
+                                        picked.add(product.id);
+                                      } else {
+                                        picked.remove(product.id);
+                                      }
+                                    }),
                             controlAffinity: ListTileControlAffinity.leading,
                             title: Text(
                               product.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
+                                color: out ? kMuted : kInk,
                               ),
                             ),
                             subtitle: Text(
-                              '${egp(product.price)} • المخزون ${product.stock}'
-                              '${product.unit.isEmpty ? '' : ' • ${product.unit}'}',
-                              style: const TextStyle(fontSize: 10),
+                              out
+                                  ? 'مش متوفر • الكمية $qty$unit'
+                                  : '${egp(product.price)} • متوفر $qty$unit',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight:
+                                    out ? FontWeight.w600 : FontWeight.w700,
+                                color: out ? kRose : kMint,
+                              ),
                             ),
-                            secondary: Text(
-                              product.emoji,
-                              style: const TextStyle(fontSize: 20),
+                            secondary: Opacity(
+                              opacity: out ? .35 : 1,
+                              child: Text(
+                                product.emoji,
+                                style: const TextStyle(fontSize: 20),
+                              ),
                             ),
-                            onChanged: (v) => setSheet(() {
-                              if (v == true) {
-                                picked.add(product.id);
-                              } else {
-                                picked.remove(product.id);
-                              }
-                            }),
                           );
                         },
                       );
-                    }),
+                      },
+                    ),
                   ),
                   Padding(
                     padding: const EdgeInsets.all(12),
