@@ -61,6 +61,9 @@ class MerchantAskPage extends StatefulWidget {
 class _MerchantAskPageState extends State<MerchantAskPage> {
   List<AskThread> _threads = const [];
   bool _loading = true;
+  /// 'open' or 'closed'. A closed conversation is the shop's record: the
+  /// customer no longer sees it, the shop keeps it in full.
+  String _status = 'open';
 
   @override
   void initState() {
@@ -75,7 +78,8 @@ class _MerchantAskPageState extends State<MerchantAskPage> {
   }
 
   Future<void> _load() async {
-    final rows = await SupabaseService.instance.rpcRows('merchant_ask_threads', const {});
+    final rows = await SupabaseService.instance
+        .rpcRows('merchant_ask_threads', {'p_status': _status});
     if (!mounted) return;
     setState(() {
       _threads = [
@@ -105,19 +109,50 @@ class _MerchantAskPageState extends State<MerchantAskPage> {
         foregroundColor: Colors.white,
       ),
       body: SafeArea(
-        child: RefreshIndicator(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Row(
+                children: [
+                  ChoiceChip(
+                    label: const Text('مفتوحة'),
+                    selected: _status == 'open',
+                    showCheckmark: false,
+                    onSelected: (_) {
+                      setState(() => _status = 'open');
+                      unawaited(_load());
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('مقفولة'),
+                    selected: _status == 'closed',
+                    showCheckmark: false,
+                    onSelected: (_) {
+                      setState(() => _status = 'closed');
+                      unawaited(_load());
+                    },
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
           onRefresh: _load,
           child: _loading
               ? const Center(child: CircularProgressIndicator())
               : _threads.isEmpty
                   ? ListView(
-                      children: const [
+                      children: [
                         Padding(
-                          padding: EdgeInsets.symmetric(vertical: 60, horizontal: 24),
+                          padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
                           child: Text(
-                            'مفيش رسايل من العملاء لسه.',
+                            _status == 'closed'
+                                ? 'مفيش محادثات مقفولة.'
+                                : 'مفيش رسايل من العملاء لسه.',
                             textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 12, color: kMuted),
+                            style: const TextStyle(fontSize: 12, color: kMuted),
                           ),
                         ),
                       ],
@@ -201,6 +236,9 @@ class _MerchantAskPageState extends State<MerchantAskPage> {
                         );
                       },
                     ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -367,7 +405,12 @@ class _AskThreadPageState extends State<_AskThreadPage> {
   Future<void> _load() async {
     final rows = await SupabaseService.instance.rpcRows(
       'merchant_ask_messages',
-      {'p_thread': widget.thread.id},
+      {
+        'p_thread': widget.thread.id,
+        // A closed conversation opens in full: the shop keeps the whole record
+        // even though the customer's side is cleared.
+        'p_full': !widget.thread.isOpen,
+      },
     );
     if (!mounted) return;
     setState(() {
@@ -433,15 +476,26 @@ class _AskThreadPageState extends State<_AskThreadPage> {
         backgroundColor: kBlueDeep,
         foregroundColor: Colors.white,
         actions: [
-          TextButton(
-            onPressed: _close,
-            child: const Text('إغلاق المحادثة', style: TextStyle(color: Colors.white, fontSize: 12)),
-          ),
+          if (widget.thread.isOpen)
+            TextButton(
+              onPressed: _close,
+              child: const Text('إغلاق المحادثة', style: TextStyle(color: Colors.white, fontSize: 12)),
+            ),
         ],
       ),
       body: SafeArea(
         child: Column(
           children: [
+            if (!widget.thread.isOpen)
+              Container(
+                width: double.infinity,
+                color: kAmber.withValues(alpha: .12),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                child: const Text(
+                  'محادثة مقفولة — العميل مش شايفها، وهي محفوظة عندك بالسجل كامل.',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kInk),
+                ),
+              ),
             if (_loading) const LinearProgressIndicator(minHeight: 2),
             Expanded(
               child: ListView(
@@ -469,12 +523,13 @@ class _AskThreadPageState extends State<_AskThreadPage> {
                   style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kRose),
                 ),
               ),
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                border: Border(top: BorderSide(color: kLine)),
-              ),
+            if (widget.thread.isOpen)
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: kLine)),
+                ),
               child: Row(
                 children: [
                   IconButton(

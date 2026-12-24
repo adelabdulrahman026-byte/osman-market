@@ -15,8 +15,12 @@
 -- The messages of one conversation, newest rule first: only what the shop can
 -- still see, which is what was written after it last closed the thread.
 drop function if exists public.merchant_ask_messages(uuid);
+drop function if exists public.merchant_ask_messages(uuid, boolean);
 
-create or replace function public.merchant_ask_messages(p_thread uuid)
+create or replace function public.merchant_ask_messages(
+  p_thread uuid,
+  p_full boolean default false
+)
 returns table (
   message_id uuid,
   sender_role text,
@@ -54,15 +58,19 @@ begin
      -- The message must belong to the customer this thread is about, so a row
      -- that ever pointed elsewhere is not shown as this customer's words.
      and m.customer_id = v_thread.customer_id
-     and m.created_at > coalesce(v_thread.visible_from, '-infinity'::timestamptz)
+     -- p_full is the closed conversation: the shop keeps the whole record,
+     -- including everything written before it was closed. The customer's read
+     -- never takes this path and stays cleared after the close.
+     and (p_full
+          or m.created_at > coalesce(v_thread.visible_from, '-infinity'::timestamptz))
    order by m.created_at asc
    limit 300;
 end;
 $$;
 
-revoke all privileges on function public.merchant_ask_messages(uuid)
+revoke all privileges on function public.merchant_ask_messages(uuid, boolean)
   from public, anon, authenticated, service_role;
-grant execute on function public.merchant_ask_messages(uuid) to authenticated;
+grant execute on function public.merchant_ask_messages(uuid, boolean) to authenticated;
 
 -- The shop's answer: text, a photo or a voice note, the same three the
 -- customer can send. The media lives in the customer's own folder in the

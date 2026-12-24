@@ -220,13 +220,18 @@ grant execute on function public.send_ask_message(text, text, text, integer) to 
 
 -- ── the shop's side ────────────────────────────────────────────────────────
 
-create or replace function public.merchant_ask_threads()
+drop function if exists public.merchant_ask_threads();
+
+create or replace function public.merchant_ask_threads(
+  p_status text default 'open'
+)
 returns table (
   thread_id uuid,
   customer_id uuid,
   customer_name text,
   customer_phone text,
   is_open boolean,
+  closed_at timestamptz,
   last_at timestamptz,
   last_body text,
   last_kind text,
@@ -245,6 +250,9 @@ begin
   if v_role is null or v_role not in ('merchant', 'staff', 'admin') then
     raise exception 'only the shop can read the inbox';
   end if;
+  if p_status not in ('open', 'closed', 'all') then
+    raise exception 'a conversation is open, closed or both';
+  end if;
 
   return query
   select t.id,
@@ -252,6 +260,7 @@ begin
          p.name,
          p.phone,
          t.closed_at is null,
+         t.closed_at,
          last_msg.at,
          last_msg.body,
          last_msg.kind,
@@ -263,7 +272,10 @@ begin
       select m.created_at as at, m.body, m.kind, m.sender_role as role
         from public.customer_thread_messages m
        where m.thread_id = t.id
-         and m.created_at > coalesce(t.visible_from, '-infinity'::timestamptz)
+         -- A closed conversation keeps its whole record with the shop, so its
+         -- last line is the last thing said before it was closed.
+         and (t.closed_at is not null
+              or m.created_at > coalesce(t.visible_from, '-infinity'::timestamptz))
        order by m.created_at desc
        limit 1
     ) last_msg on true
@@ -279,14 +291,17 @@ begin
              ), '-infinity'::timestamptz)
     ) unread on true
    where last_msg.at is not null
+     and (p_status = 'all'
+          or (p_status = 'closed' and t.closed_at is not null)
+          or (p_status = 'open' and t.closed_at is null))
    order by last_msg.at desc
    limit 200;
 end;
 $$;
 
-revoke all privileges on function public.merchant_ask_threads()
+revoke all privileges on function public.merchant_ask_threads(text)
   from public, anon, authenticated, service_role;
-grant execute on function public.merchant_ask_threads() to authenticated;
+grant execute on function public.merchant_ask_threads(text) to authenticated;
 
 -- Closing. The shop does it from its side; both sides stop seeing the
 -- conversation at once, because every read compares against `visible_from`.
