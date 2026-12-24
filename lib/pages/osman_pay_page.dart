@@ -474,18 +474,21 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                 ),
               ),
               const SizedBox(width: 8),
-              // Zoomed inside the same 62 px slot: the artwork carries wide
-              // empty margins, so at its own scale it read as a speck, and the
-              // owner asked for it bigger still.
+              // The artwork paints about half its own box in every frame (the
+              // file is 1600x1600 with wide empty margins), so the box is grown
+              // to 86 px and the scale set to 1.9: the drawing then fills it at
+              // 96% of its width and 90% of its height, whole at every frame of
+              // the loop, and 34% larger than the 62 px version that read as a
+              // speck. Scaling further only crops it, which is what he saw.
               SizedBox(
-                width: 62,
-                height: 62,
+                width: 86,
+                height: 86,
                 child: ClipRect(
                   child: Transform.scale(
-                    scale: 2.6,
+                    scale: 1.9,
                     child: const LottieArt(
                       'assets/lottie/pos_machine.json',
-                      size: 62,
+                      size: 86,
                       fallback: SizedBox.shrink(),
                     ),
                   ),
