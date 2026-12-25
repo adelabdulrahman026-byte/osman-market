@@ -3,6 +3,7 @@ package com.osmanmarket.osman_market
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.app.NotificationManager
 import android.media.AudioAttributes
 import android.media.Ringtone
 import android.media.RingtoneManager
@@ -36,6 +37,17 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Android 14 and later let the customer refuse the full-screen ringing
+        // screen. There is no prompt to show: the switch lives in the app's own
+        // settings page, so this reports the real state and opens that page.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "osman/fsi")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "status" -> result.success(canUseFullScreenIntent())
+                    "open" -> result.success(openFullScreenIntentSetting())
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "osman/ringtone")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -64,6 +76,23 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** True when a notification may take the whole screen (Android 14+). */
+    private fun canUseFullScreenIntent(): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return true
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return nm.canUseFullScreenIntent()
+    }
+
+    private fun openFullScreenIntentSetting(): Boolean {
+        if (Build.VERSION.SDK_INT < 34) return true
+        return tryStart(
+            Intent(
+                Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                Uri.parse("package:$packageName")
+            )
+        )
     }
 
     /** The phone's own ringtone, looping while the ringing screen is up. */

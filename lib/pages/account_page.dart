@@ -22,6 +22,7 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/ui.dart';
 import 'notifications_page.dart';
+import '../services/full_screen_intent.dart';
 import 'ask_osman_page.dart';
 import 'legal_page.dart';
 import 'zone_page.dart';
@@ -87,6 +88,10 @@ class AccountPage extends StatelessWidget {
                 ),
               ),
             ),
+            // The ringing screen needs one switch from the phone, and it is
+            // off until the customer turns it on. It is shown here, honestly,
+            // instead of failing silently the night the shop is waiting.
+            SliverToBoxAdapter(child: _fullScreenCard(context)),
             // One state only: a signed-in customer sees the profile card, a
             // guest sees the sign-in card. Never both.
             if (state.profile == null)
@@ -247,6 +252,10 @@ class AccountPage extends StatelessWidget {
 
   /// What a guest sees where the profile card would be: the app is usable
   /// without an account, and this says what an account adds.
+
+  /// «إذن الشاشة الكاملة»: on or off, and one button to the switch.
+  Widget _fullScreenCard(BuildContext context) => const _FullScreenCard();
+
   Widget _guestCard(BuildContext context, AppState state) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
@@ -1763,3 +1772,86 @@ class _ProfilePhoto extends StatelessWidget {
     );
   }
 }
+
+/// The full-screen permission row: its own widget so it can re-read the state
+/// after the customer comes back from the system settings.
+class _FullScreenCard extends StatefulWidget {
+  const _FullScreenCard();
+
+  @override
+  State<_FullScreenCard> createState() => _FullScreenCardState();
+}
+
+class _FullScreenCardState extends State<_FullScreenCard>
+    with WidgetsBindingObserver {
+  bool? _allowed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _read();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from the system settings: read the switch again rather than
+    // trusting what it was before.
+    if (state == AppLifecycleState.resumed) _read();
+  }
+
+  Future<void> _read() async {
+    final allowed = await FullScreenIntent.allowed();
+    if (mounted) setState(() => _allowed = allowed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allowed = _allowed;
+    if (allowed == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(allowed ? Icons.fullscreen_rounded : Icons.fullscreen_exit_rounded,
+                color: allowed ? kMint : kRose),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('إشعار الشاشة الكاملة',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 2),
+                  Text(
+                    allowed
+                        ? 'مسموح — شاشة البديل هتظهر لوحدها'
+                        : 'مش مسموح — الشاشة مش هتظهر لوحدها، بس الرنة هتشتغل',
+                    style: const TextStyle(fontSize: 11, color: kInkSoft),
+                  ),
+                ],
+              ),
+            ),
+            if (!allowed)
+              TextButton(
+                onPressed: () async {
+                  await FullScreenIntent.openSettings();
+                  await _read();
+                },
+                child: const Text('فعّلها'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
