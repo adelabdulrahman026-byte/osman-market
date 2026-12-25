@@ -145,6 +145,11 @@ Deno.serve(async (req) => {
         order_id: orderId,
         line_id: lineId,
         nudge: "1",
+        // The app builds the ringing notification itself from this, and it
+        // picks the channel by this name: without it a nudge that arrives
+        // while the app is in the background landed on the ordinary chime
+        // channel, which never rings and cannot take the screen.
+        channel_id: "osman_ringing_v2",
       },
     }),
   }).catch(() => null);

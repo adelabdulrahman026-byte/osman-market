@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../chat/chat_page.dart';
 import '../core/theme.dart';
+import '../services/ringtone_player.dart';
 import '../widgets/othman_logo.dart';
 
 /// The screen the customer lands on when the shop nudges them about a
@@ -54,6 +55,10 @@ class _RingingNudgePageState extends State<RingingNudgePage>
   @override
   void initState() {
     super.initState();
+    // The screen is the ring: the phone's own ringtone plays while it is up,
+    // so a channel that stays silent cannot leave the customer with a quiet
+    // notification and no idea the shop is waiting.
+    unawaited(RingtonePlayer.play());
     _timeout = Timer(const Duration(seconds: 60), () {
       if (mounted) Navigator.of(context).maybePop();
     });
@@ -61,6 +66,7 @@ class _RingingNudgePageState extends State<RingingNudgePage>
 
   @override
   void dispose() {
+    unawaited(RingtonePlayer.stop());
     _timeout?.cancel();
     _pulse.dispose();
     super.dispose();

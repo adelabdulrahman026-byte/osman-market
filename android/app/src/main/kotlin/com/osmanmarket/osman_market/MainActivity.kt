@@ -3,6 +3,9 @@ package com.osmanmarket.osman_market
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.Ringtone
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -24,8 +27,26 @@ import io.flutter.plugin.common.MethodChannel
 // this phone", so the next candidate or the app's own settings page is used.
 class MainActivity : FlutterFragmentActivity() {
 
+    // The ringing screen owns its sound. A notification channel keeps the sound
+    // it was created with, and a channel pointed at the phone's own ringtone
+    // plays nothing on some phones; playing the default ringtone from here,
+    // while the screen is up, works the same everywhere and stops the moment
+    // the screen goes.
+    private var ringtone: Ringtone? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "osman/ringtone")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "play" -> result.success(playRingtone())
+                    "stop" -> {
+                        stopRingtone()
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "osman/power")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -43,6 +64,40 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /** The phone's own ringtone, looping while the ringing screen is up. */
+    private fun playRingtone(): Boolean {
+        stopRingtone()
+        return try {
+            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                ?: return false
+            val sound = RingtoneManager.getRingtone(applicationContext, uri) ?: return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) sound.isLooping = true
+            sound.audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+            sound.play()
+            ringtone = sound
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun stopRingtone() {
+        try {
+            ringtone?.stop()
+        } catch (_: Exception) {
+        }
+        ringtone = null
+    }
+
+    override fun onDestroy() {
+        stopRingtone()
+        super.onDestroy()
     }
 
     private fun isBatteryExempt(): Boolean {
