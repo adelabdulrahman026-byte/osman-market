@@ -373,6 +373,16 @@ class _OrderChatPageState extends State<OrderChatPage> {
   }
 
   Future<void> _load() async {
+    // This page can be opened straight from a notification, on a cold start,
+    // before the session exists. A read at that moment answers nothing, and
+    // the page used to sit on «start the conversation» for ever — a customer
+    // looking at an order with a substitute waiting and no sign of it. Wait
+    // for the client, then read; the pull-to-refresh below is the manual way
+    // out of the same corner.
+    for (var i = 0; i < 40 && !SupabaseService.instance.isReady; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (!mounted) return;
+    }
     final rows = await SupabaseService.instance.select(
       'order_messages',
       eqColumn: 'order_id',
@@ -522,10 +532,13 @@ class _OrderChatPageState extends State<OrderChatPage> {
                         title: tr('chat.startTitle'),
                         body: tr('chat.startBody'),
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                        itemCount: _messages.length,
-                        itemBuilder: (_, i) => _bubble(_messages[i]),
+                    : RefreshIndicator(
+                        onRefresh: _load,
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                          itemCount: _messages.length,
+                          itemBuilder: (_, i) => _bubble(_messages[i]),
+                        ),
                       ),
           ),
           SafeArea(
