@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
@@ -128,6 +129,20 @@ enum StatsLayout {
   control,
 }
 
+/// What a stats response means.
+///
+/// One jsonb object is an answer, not the absence of one. The screen used to
+/// read the call through a row-reader that treats a single object as "nothing
+/// came back", so a perfectly good payload landed on the failure screen; this
+/// keeps the two apart and is what the test pins down.
+@visibleForTesting
+({bool failed, MerchantStatsData? data}) readStatsResponse(
+  Map<String, dynamic>? payload,
+) =>
+    payload == null
+        ? (failed: true, data: null)
+        : (failed: false, data: MerchantStatsData(payload));
+
 class MerchantStatsPage extends StatefulWidget {
   const MerchantStatsPage({
     super.key,
@@ -196,20 +211,31 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
 
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
-    final rows = await SupabaseService.instance.rpcRows('merchant_stats', {
+    // The tab can be built while the saved session is still restoring, and a
+    // read at that moment has no client behind it — the same corner the order
+    // chat fell into. Wait for the session, then ask.
+    for (var i = 0; i < 40 && !SupabaseService.instance.isReady; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      if (!mounted) return;
+    }
+    // merchant_stats answers one jsonb object, not a list of rows. rpcRows
+    // treats anything that is not a list as "nothing came back", which turned a
+    // good answer into the failure screen: the shop saw «مش عارفين نجيب أرقام
+    // المتجر» while the function was returning its figures correctly. rpc()
+    // returns the object as it is.
+    final payload = await SupabaseService.instance.rpc('merchant_stats', {
       'p_days': _days,
-      if (_from != null && _to != null) ...{
-        'p_from': _isoDate(_from!),
-        'p_to': _isoDate(_to!),
-      },
+      // Sent every time, null when no range is picked: the function's own
+      // defaults are then not in play and the call matches its signature.
+      'p_from': _from == null ? null : _isoDate(_from!),
+      'p_to': _to == null ? null : _isoDate(_to!),
     });
     if (!mounted) return;
+    final read = readStatsResponse(payload);
     setState(() {
       _loading = false;
-      _failed = rows == null || rows.isEmpty;
-      if (rows != null && rows.isNotEmpty) {
-        _data = MerchantStatsData(rows.first);
-      }
+      _failed = read.failed;
+      if (read.data != null) _data = read.data;
     });
   }
 

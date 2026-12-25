@@ -179,4 +179,19 @@ void main() {
     expect(find.text('منطقة 11'), findsOneWidget);
     expect(find.text('منطقة 6'), findsOneWidget);
   });
+
+  // The bug he hit on his phone: merchant_stats answers one jsonb object, and
+  // the screen read it through a row-reader that calls a single object "no
+  // rows" — so a correct answer showed as «مش عارفين نجيب أرقام المتجر».
+  test('a jsonb answer is an answer, not a failure', () {
+    final read = readStatsResponse(liveStats);
+    expect(read.failed, isFalse);
+    expect(read.data, isNotNull);
+    expect(read.data!.revenue, 15);
+    expect(read.data!.votedZones.single['name'], 'سبورتينج');
+
+    final none = readStatsResponse(null);
+    expect(none.failed, isTrue);
+    expect(none.data, isNull);
+  });
 }
