@@ -99,6 +99,7 @@ begin
               -- payload, so a name that only travelled at the top level left
               -- the foreground copy to guess — and it guessed the order
               -- xylophone.
+              'channel_id', 'osman_merchant_messages_v1'
             )
           ),
           timeout_milliseconds := 5000
