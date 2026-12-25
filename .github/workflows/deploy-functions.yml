@@ -26,7 +26,7 @@ on:
       functions:
         description: Comma-separated function paths, as the apps call them
         type: string
-        default: merchant/nudge-substitution,send-push,merchant/propose-substitute
+        default: merchant/nudge-substitution,send-push,merchant/propose-substitute,merchant/export
       project_ref:
         description: Supabase project ref
         type: string
@@ -63,7 +63,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_PAT || secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ inputs.project_ref || 'jswandwvasileehciyyt' }}
-          FUNCTIONS: ${{ inputs.functions || 'merchant/nudge-substitution,send-push,merchant/propose-substitute' }}
+          FUNCTIONS: ${{ inputs.functions || 'merchant/nudge-substitution,send-push,merchant/propose-substitute,merchant/export' }}
         run: |
           set -euo pipefail
           # Stage a copy with the nested folders flattened to the hyphen slugs

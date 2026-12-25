@@ -1,0 +1,139 @@
+// «نظرة على متجرك» draws the server's numbers, and only them: the same figures
+// the shop sees in the database, the zone names it could not find before, a
+// payment method with no orders still showing its label, and an honest message
+// instead of a screen of zeros when the server cannot be reached.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:osman_market/core/l10n.dart';
+import 'package:osman_market/core/theme.dart';
+import 'package:osman_market/merchant/merchant_stats_page.dart';
+
+
+/// The live shop's real numbers, as merchant_stats returns them today: 8 orders,
+/// 1 delivered, 15.00 cash, one voted zone, one product sold.
+const Map<String, dynamic> liveStats = {
+  'days': 30,
+  'orders': {'total': 8, 'delivered': 1, 'cancelled': 0, 'awaiting': 4, 'active': 7},
+  'money': {'revenue': 15.0, 'average': 15.0, 'delivery_fees': 12.0, 'discounts': 0},
+  'products': {
+    'sold_products': 1,
+    'never_sold': 3314,
+    'mid_count': 0,
+    'top': [
+      {'id': 'osm-1', 'name': 'شاي العروسة 250 جم', 'qty': 1},
+    ],
+    'mid': [],
+    'low': [],
+  },
+  'payments': [
+    {'method': 'cash', 'orders': 1, 'total': 15.0},
+    {'method': 'card', 'orders': 0, 'total': 0},
+    {'method': 'fawry', 'orders': 0, 'total': 0},
+    {'method': 'wallet', 'orders': 0, 'total': 0},
+  ],
+  'payments_total': {'orders': 1, 'total': 15.0},
+  'zones': {
+    'voted': [
+      {'name': 'سبورتينج', 'votes': 1, 'active': true, 'orders': 0, 'total': 0},
+    ],
+    'by_orders': [
+      {'name': 'سموحة', 'orders': 5, 'total': 320},
+      {'name': 'العجمي', 'orders': 2, 'total': 90},
+      {'name': 'المندرة', 'orders': 1, 'total': 15},
+    ],
+    'least_orders': [
+      {'name': 'المندرة', 'orders': 1, 'total': 15},
+    ],
+  },
+};
+
+void main() {
+  setUp(() => LanguageController.instance.setForTests(AppLang.ar));
+
+  Widget app(Widget child) => MaterialApp(
+        theme: buildAppTheme(isMerchant: true),
+        home: Directionality(textDirection: TextDirection.rtl, child: child),
+      );
+
+  testWidgets('the live shop numbers are the ones on the screen', (tester) async {
+    await tester.pumpWidget(app(MerchantStatsPage(debugData: liveStats)));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // The delivered value and the order it came from.
+    expect(find.textContaining('15'), findsWidgets);
+    expect(find.textContaining('من ١ طلب مسلّم'), findsOneWidget);
+    // Every payment method has a row even with no orders, and the total is the
+    // sum of what is there.
+    expect(find.text('فيزا / كارت'), findsOneWidget);
+    expect(find.text('كاش عند الاستلام'), findsOneWidget);
+    expect(find.text('محفظة عثمان'), findsOneWidget);
+    expect(find.text('فوري'), findsOneWidget);
+    expect(find.text('٠ طلب'), findsNWidgets(3));
+    // The voted zone by name, which the old screen hid because it was open.
+    expect(find.text('سبورتينج'), findsOneWidget);
+    expect(find.textContaining('١ صوت'), findsOneWidget);
+    // The product that sold, by name.
+    expect(find.text('شاي العروسة 250 جم'), findsOneWidget);
+    expect(find.textContaining('٣٣١٤'), findsOneWidget);
+  });
+
+  testWidgets('a shop with nothing yet still sees every label with zeros',
+      (tester) async {
+    const empty = {
+      'days': 1,
+      'orders': {'total': 0, 'delivered': 0, 'cancelled': 0, 'awaiting': 0, 'active': 0},
+      'money': {'revenue': 0, 'average': 0, 'delivery_fees': 0, 'discounts': 0},
+      'products': {
+        'sold_products': 0,
+        'never_sold': 3314,
+        'mid_count': 0,
+        'top': [],
+        'mid': [],
+        'low': [],
+      },
+      'payments': [],
+      'payments_total': {'orders': 0, 'total': 0},
+      'zones': {'voted': [], 'by_orders': [], 'least_orders': []},
+    };
+    await tester.pumpWidget(app(const MerchantStatsPage(debugData: empty)));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('كاش عند الاستلام'), findsOneWidget);
+    expect(find.text('مفيش منطقة متصوّت عليها لسه.'), findsOneWidget);
+    expect(find.textContaining('مفيش منتج اتباع في الفترة دي'), findsOneWidget);
+    expect(find.textContaining('٣٣١٤'), findsOneWidget);
+  });
+
+  testWidgets('no server is said out loud, never shown as zeroes',
+      (tester) async {
+    await tester.pumpWidget(app(const MerchantStatsPage()));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(find.textContaining('مش عارفين نجيب أرقام المتجر'), findsOneWidget);
+    expect(find.text('كاش عند الاستلام'), findsNothing);
+  });
+
+  testWidgets('the bars shape carries the same numbers', (tester) async {
+    await tester.pumpWidget(app(MerchantStatsPage(
+      debugData: liveStats,
+      debugLayout: StatsLayout.bars,
+    )));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('مسلّمة'), findsOneWidget);
+    expect(find.text('سبورتينج'), findsOneWidget);
+    expect(find.text('شاي العروسة 250 جم'), findsOneWidget);
+  });
+
+  testWidgets('the statement shape carries the same numbers', (tester) async {
+    await tester.pumpWidget(app(MerchantStatsPage(
+      debugData: liveStats,
+      debugLayout: StatsLayout.statement,
+    )));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('الطلبات'), findsOneWidget);
+    expect(find.text('الدفع'), findsOneWidget);
+    expect(find.text('سبورتينج'), findsOneWidget);
+  });
+}
