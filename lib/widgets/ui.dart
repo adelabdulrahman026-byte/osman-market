@@ -1082,12 +1082,13 @@ class ProductCard extends StatelessWidget {
     required double price,
     required Color color,
     required VoidCallback? onTap,
+    int? pieces,
   }) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap ?? () {},
       child: Container(
-        height: 34,
+        height: pieces != null && pieces > 1 ? 44 : 34,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
           color: color.withValues(alpha: .10),
@@ -1103,15 +1104,34 @@ class ProductCard extends StatelessWidget {
             // price and nothing else.
             if (label.trim().isNotEmpty)
               Expanded(
-                child: Text(
-                  label.trim(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    color: color,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      label.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: color,
+                      ),
+                    ),
+                    // How many pieces are in it, so he does not have to work
+                    // it out: «كرتونة» with «فيها ٣٠ حتة» under it.
+                    if (pieces != null && pieces > 1)
+                      Text(
+                        'فيها ${trNum(pieces)} حتة',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w700,
+                          color: color.withValues(alpha: .85),
+                        ),
+                      ),
+                  ],
                 ),
               )
             else
@@ -1317,6 +1337,9 @@ class ProductCard extends StatelessWidget {
                   price: product.unit2Price ?? 0,
                   color: kMint,
                   onTap: onAddUnit2,
+                  pieces: (product.unit2Factor ?? 0) > 1
+                      ? (product.unit2Factor ?? 0).round()
+                      : null,
                 ),
               ],
             ],

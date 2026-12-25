@@ -18,9 +18,13 @@ import '../widgets/weight_sheet.dart';
 /// three facts in one strip, the availability bar, the store row and the
 /// reviews row, over a navy bar that carries the price and the action.
 class ProductPage extends StatefulWidget {
-  const ProductPage({super.key, required this.product});
+  const ProductPage({super.key, required this.product, this.startByUnit2 = false});
 
   final Product product;
+
+  /// True when the customer arrived by asking for the carton: the page opens
+  /// on that unit instead of the piece price.
+  final bool startByUnit2;
 
   @override
   State<ProductPage> createState() => _ProductPageState();
@@ -53,6 +57,8 @@ class _ProductPageState extends State<ProductPage> {
   @override
   void initState() {
     super.initState();
+    // Arrived by asking for the carton: open on that unit.
+    _byUnit2 = widget.startByUnit2 && product.hasUnit2;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final state = AppScope.of(context, listen: false);

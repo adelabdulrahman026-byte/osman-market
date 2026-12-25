@@ -190,14 +190,14 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  void _openProduct(Product product) {
+  void _openProduct(Product product, {bool byUnit2 = false}) {
     _rememberSearch();
     Navigator.of(context).push(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 320),
         pageBuilder: (_, animation, __) => FadeTransition(
           opacity: animation,
-          child: ProductPage(product: product),
+          child: ProductPage(product: product, startByUnit2: byUnit2),
         ),
       ),
     );
@@ -836,7 +836,9 @@ class _HomePageState extends State<HomePage> {
                 onRemoveUnit2: product.hasUnit2
                     ? () => state.decrement(product.asUnit2())
                     : null,
-                onTap: () => _openProduct(product),
+                // Arrived by asking for the carton: the page opens on it.
+                onTap: () => _openProduct(product,
+                    byUnit2: state.searchUnitFor(product.id).isNotEmpty),
                 onAdd: () => state.increment(product),
                 onRemove: () => state.decrement(product),
                 onFavorite: () => state.toggleFavorite(product.id),

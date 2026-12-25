@@ -529,6 +529,14 @@ class AppState extends ChangeNotifier {
 
   String _searchText = '';
   List<Product> _searchHits = const <Product>[];
+
+  /// The unit the server's search matched, per product id: «كرتونة» when the
+  /// customer asked for the carton. Empty for an ordinary answer.
+  final Map<String, String> _searchUnitById = <String, String>{};
+
+  /// The unit word the search answered with for [id], empty when it did not
+  /// name one.
+  String searchUnitFor(String id) => _searchUnitById[id] ?? '';
   int? _searchTotal;
   bool _searchRunning = false;
   bool _searchEnded = true;
@@ -3076,6 +3084,13 @@ class AppState extends ChangeNotifier {
       for (final row in rows)
         (row['id'] ?? '').toString(): _productFromServerRow(row),
     };
+    // Which unit answered, straight from the server's own answer.
+    _searchUnitById.clear();
+    for (final row in ranked) {
+      final id = row['id']?.toString() ?? '';
+      final unit = (row['unit_label'] ?? '').toString().trim();
+      if (id.isNotEmpty && unit.isNotEmpty) _searchUnitById[id] = unit;
+    }
     return [
       for (final id in ids)
         if (byId[id] != null) byId[id]!,
