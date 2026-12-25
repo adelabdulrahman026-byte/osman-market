@@ -20,11 +20,20 @@ const Map<String, dynamic> liveStats = {
     'never_sold': 3314,
     'mid_count': 0,
     'top': [
-      {'id': 'osm-1', 'name': 'شاي العروسة 250 جم', 'qty': 1},
+      {
+        'id': 'osm-1',
+        'name': 'شاي العروسة 250 جم',
+        'qty': 1,
+        'image_url': 'product/osm-1.webp',
+      },
     ],
     'mid': [],
     'low': [],
   },
+  'daily': [
+    {'day': '2026-12-25', 'delivered': 1, 'revenue': 15},
+    {'day': '2026-12-26', 'delivered': 0, 'revenue': 0},
+  ],
   'payments': [
     {'method': 'cash', 'orders': 1, 'total': 15.0},
     {'method': 'card', 'orders': 0, 'total': 0},
@@ -99,8 +108,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('كاش عند الاستلام'), findsOneWidget);
-    expect(find.text('مفيش منطقة متصوّت عليها لسه.'), findsOneWidget);
-    expect(find.textContaining('مفيش منتج اتباع في الفترة دي'), findsOneWidget);
+    expect(find.textContaining('مفيش منطقة متصوّت عليها لسه'), findsOneWidget);
+    expect(find.textContaining('مفيش منتجات في المجموعة دي'), findsWidgets);
     expect(find.textContaining('٣٣١٤'), findsOneWidget);
   });
 
@@ -113,10 +122,10 @@ void main() {
     expect(find.text('كاش عند الاستلام'), findsNothing);
   });
 
-  testWidgets('the bars shape carries the same numbers', (tester) async {
+  testWidgets('the control-room shape carries the same numbers', (tester) async {
     await tester.pumpWidget(app(MerchantStatsPage(
       debugData: liveStats,
-      debugLayout: StatsLayout.bars,
+      debugLayout: StatsLayout.control,
     )));
     await tester.pump(const Duration(milliseconds: 200));
 
@@ -125,15 +134,16 @@ void main() {
     expect(find.text('شاي العروسة 250 جم'), findsOneWidget);
   });
 
-  testWidgets('the statement shape carries the same numbers', (tester) async {
+  testWidgets('the photo-led shape carries the same numbers', (tester) async {
     await tester.pumpWidget(app(MerchantStatsPage(
       debugData: liveStats,
-      debugLayout: StatsLayout.statement,
+      debugLayout: StatsLayout.photo,
     )));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('الطلبات'), findsOneWidget);
     expect(find.text('الدفع'), findsOneWidget);
     expect(find.text('سبورتينج'), findsOneWidget);
+    // Once as the big photo row at the top, once in the products list.
+    expect(find.text('شاي العروسة 250 جم'), findsWidgets);
   });
 }

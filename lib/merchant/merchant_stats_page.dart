@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -11,15 +13,14 @@ import '../services/supabase_service.dart';
 
 /// «نظرة على متجرك» — the shop's numbers, from the server.
 ///
-/// Every figure on this screen comes from `merchant_stats`, which reads the
-/// live orders, order lines, payments and zones for the chosen period. Nothing
-/// is computed from the orders this phone happens to have loaded: that is what
-/// made the screen look invented, because the phone's list is nearly empty.
+/// Every figure here comes from `merchant_stats`, which reads the live orders,
+/// order lines, payments and zones for the chosen period. Nothing is computed
+/// from the orders this phone happens to have loaded: that is what made the
+/// screen look invented, because the phone's list is nearly empty.
 ///
 /// A figure with no data shows zero with its label — never a blank, never a
-/// guess — and a payment method with no orders still gets its row, because a
-/// missing row reads as "we do not track this" instead of "nobody paid this way
-/// yet".
+/// guess — and a payment method with no orders still gets its slice of the
+/// legend, because a missing slice reads as "we do not track this".
 class MerchantStatsData {
   MerchantStatsData(this.raw);
 
@@ -50,6 +51,9 @@ class MerchantStatsData {
   List<Map<String, dynamic>> get mid => _list(_products['mid']);
   List<Map<String, dynamic>> get low => _list(_products['low']);
 
+  /// The last seven days, oldest first: the week's rhythm under the hero number.
+  List<Map<String, dynamic>> get daily => _list(raw['daily']);
+
   List<Map<String, dynamic>> get payments => _list(raw['payments']);
   Map<String, dynamic> get paymentsTotal => _map(raw['payments_total']);
 
@@ -60,18 +64,20 @@ class MerchantStatsData {
 
   /// One payment row per method, always all four, in the order the owner says
   /// them: visa, cash on delivery, wallet, then fawry.
-  List<({String method, String label, int orders, double total})> get byMethod {
-    const order = <(String, String)>[
-      ('card', 'فيزا / كارت'),
-      ('cash', 'كاش عند الاستلام'),
-      ('wallet', 'محفظة عثمان'),
-      ('fawry', 'فوري'),
+  List<({String method, String label, int orders, double total, Color color})>
+      get byMethod {
+    const order = <(String, String, Color)>[
+      ('card', 'فيزا / كارت', kBlue),
+      ('cash', 'كاش عند الاستلام', kMint),
+      ('wallet', 'محفظة عثمان', kViolet),
+      ('fawry', 'فوري', kAmber),
     ];
     return [
       for (final entry in order)
         (
           method: entry.$1,
           label: entry.$2,
+          color: entry.$3,
           orders: _int(_findPayment(entry.$1)['orders']),
           total: _num(_findPayment(entry.$1)['total']),
         ),
@@ -107,18 +113,19 @@ class MerchantStatsData {
   }
 }
 
-/// How the same numbers are laid out. The owner picks one; the difference is
-/// organisation and density, not colour.
+/// How the same numbers are drawn. The owner picks one.
 enum StatsLayout {
-  /// Numbers in a strip at the top, then small cards side by side.
-  cards,
+  /// Colour blocks: a deep-blue hero with the week drawn under it, then solid
+  /// colour tiles for the counters and coloured sections for everything else.
+  blocks,
 
-  /// One sheet: a section header and its rows, no separate cards, tightest.
-  statement,
+  /// Photo-led: the best sellers as pictures across the top, the money as one
+  /// strong band under them, everything else compact beneath.
+  photo,
 
-  /// Rows with bars: each figure drawn against the biggest one, so the shape of
-  /// the period reads before the numbers do.
-  bars,
+  /// Control room: a dark page, big figures with thin dividers, and one bar per
+  /// payment method and per zone.
+  control,
 }
 
 class MerchantStatsPage extends StatefulWidget {
@@ -127,6 +134,8 @@ class MerchantStatsPage extends StatefulWidget {
     this.debugData,
     this.debugLayout,
     this.debugSave,
+    this.debugImage,
+    this.debugPhoto,
   });
 
   /// Test seam: draw the screen from a stats payload without a server.
@@ -137,6 +146,14 @@ class MerchantStatsPage extends StatefulWidget {
 
   /// Test seam: the export call, so a render never reaches the network.
   final Future<String?> Function(String report, int days)? debugSave;
+
+  /// Test seam: product pictures, so a render shows real thumbnails instead of
+  /// the harness's broken-network placeholder.
+  final ImageProvider Function(String url)? debugImage;
+
+  /// Test seam: an already-decoded picture to draw in every product slot, so a
+  /// render shows a real thumbnail without the test's network or asset pipeline.
+  final ui.Image? debugPhoto;
 
   @override
   State<MerchantStatsPage> createState() => _MerchantStatsPageState();
@@ -153,7 +170,7 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
   ];
 
   int _days = 1;
-  StatsLayout _layout = StatsLayout.cards;
+  StatsLayout _layout = StatsLayout.blocks;
   MerchantStatsData? _data;
   bool _loading = true;
   bool _failed = false;
@@ -163,7 +180,7 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
   @override
   void initState() {
     super.initState();
-    _layout = widget.debugLayout ?? StatsLayout.cards;
+    _layout = widget.debugLayout ?? StatsLayout.blocks;
     final seed = widget.debugData;
     if (seed != null) {
       _data = MerchantStatsData(seed);
@@ -194,9 +211,8 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
       _note = '';
     });
     final seam = widget.debugSave;
-    final saved = seam != null
-        ? await seam(report, _days)
-        : await _exportThroughServer(report);
+    final saved =
+        seam != null ? await seam(report, _days) : await _exportThroughServer(report);
     if (!mounted) return;
     setState(() {
       _busyReport = '';
@@ -216,8 +232,7 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
     if (response == null) return null;
     final base64Body = response['base64']?.toString() ?? '';
     if (base64Body.isEmpty) return null;
-    final filename = response['filename']?.toString() ??
-        'osman_$report.xlsx';
+    final filename = response['filename']?.toString() ?? 'osman_$report.xlsx';
     final bytes = base64Decode(base64Body);
     final location = await getSaveLocation(suggestedName: filename);
     if (location == null) return '';
@@ -231,17 +246,26 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
     return location.path;
   }
 
+  bool get _dark => _layout == StatsLayout.control;
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
+    final background = _dark ? kBlueDeep : kBg;
     return Scaffold(
-      backgroundColor: kBg,
+      backgroundColor: background,
       appBar: AppBar(
-        backgroundColor: kBlueDeep,
+        backgroundColor: _dark ? kBlueDeep : kBlueDeep,
         foregroundColor: Colors.white,
-        title: const Text(
-          'نظرة على متجرك',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
+        title: Row(
+          children: [
+            Image.asset('assets/demo/logo.png', height: 26),
+            const SizedBox(width: 8),
+            const Text(
+              'نظرة على متجرك',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+            ),
+          ],
         ),
         actions: [
           PopupMenuButton<String>(
@@ -251,9 +275,7 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
+                        strokeWidth: 2, color: Colors.white),
                   )
                 : const Icon(Icons.download_rounded),
             onSelected: _export,
@@ -278,31 +300,34 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
             child: _failed || data == null
                 ? _failedBody()
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 20),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 22),
                     children: [
                       switch (_layout) {
-                        StatsLayout.cards => _cardsLayout(data),
-                        StatsLayout.statement => _statementLayout(data),
-                        StatsLayout.bars => _barsLayout(data),
+                        StatsLayout.blocks => _blocksLayout(data),
+                        StatsLayout.photo => _photoLayout(data),
+                        StatsLayout.control => _controlLayout(data),
                       },
                       if (_note.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         Text(
                           _note,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: kMuted,
+                            color: _dark ? Colors.white70 : kMuted,
                           ),
                         ),
                       ],
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'الأرقام من قاعدة البيانات للفترة المختارة، مش من الطلبات '
                         'المحمّلة على الجهاز. المسلّم هو اللي بيحسب فلوس، والملغي '
-                        'بيتحسب في عدّاد الطلبات وبس. القيم تشمل التوصيل والخصم '
-                        'وليست صافي ربح.',
-                        style: TextStyle(fontSize: 10, color: kMuted, height: 1.6),
+                        'بيتحسب في عدّاد الطلبات وبس.',
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.6,
+                          color: _dark ? Colors.white38 : kMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -318,18 +343,27 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.cloud_off_rounded, size: 34, color: kMuted),
-              const SizedBox(height: 10),
-              const Text(
+              Image.asset('assets/demo/mascot.png', height: 92),
+              const SizedBox(height: 12),
+              Text(
                 'مش عارفين نجيب أرقام المتجر دلوقتي.',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: _dark ? Colors.white : kInk,
+                ),
               ),
               const SizedBox(height: 4),
-              const Text(
-                'الأرقام دي بتيجي من السيرفر، مش من الجهاز، فلو النت وقع مش '
-                'بنعرض رقم قديم على إنه جديد.',
+              Text(
+                'الأرقام بتيجي من السيرفر مش من الجهاز، فلو النت وقع مش بنعرض '
+                'رقم قديم على إنه جديد.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11, color: kMuted, height: 1.5),
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.5,
+                  color: _dark ? Colors.white60 : kMuted,
+                ),
               ),
               const SizedBox(height: 12),
               FilledButton(onPressed: _load, child: const Text('جرّب تاني')),
@@ -365,7 +399,7 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? Colors.white : Colors.white.withValues(alpha: .12),
+          color: active ? kSky : Colors.white.withValues(alpha: .12),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -380,35 +414,49 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
     );
   }
 
-  // ─────────────────────────  A: numbers, then cards  ─────────────────────
+  // ─────────────────────────  A: colour blocks  ──────────────────────────
 
-  Widget _cardsLayout(MerchantStatsData data) => Column(
+  Widget _blocksLayout(MerchantStatsData data) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _kpiStrip(data),
+          _hero(data),
           const SizedBox(height: 10),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _paymentsCard(data, compact: true)),
-              const SizedBox(width: 10),
-              Expanded(child: _zonesCard(data, compact: true)),
+              _tile('${trNum(data.ordersTotal)}', 'كل الطلبات', kBlue),
+              const SizedBox(width: 8),
+              _tile('${trNum(data.delivered)}', 'مسلّمة', kMint),
+              const SizedBox(width: 8),
+              _tile('${trNum(data.awaiting)}', 'بانتظار', kViolet),
+              const SizedBox(width: 8),
+              _tile('${trNum(data.cancelled)}', 'ملغية', kRose),
             ],
           ),
-          const SizedBox(height: 10),
-          _productsCard(data, compact: true),
+          const SizedBox(height: 12),
+          _paymentsBlock(data),
+          const SizedBox(height: 12),
+          _zonesBlock(data),
+          const SizedBox(height: 12),
+          _productsBlock(data, photoFirst: true),
         ],
       );
 
-  Widget _kpiStrip(MerchantStatsData data) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+  Widget _hero(MerchantStatsData data) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [kBlue, Color(0xFF1345C2)],
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
+            colors: [Color(0xFF0B2A8C), kBlue, Color(0xFF7A5CFF)],
+            begin: Alignment.bottomRight,
+            end: Alignment.topLeft,
           ),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: kBlue.withValues(alpha: .25),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -419,526 +467,157 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                   'قيمة الطلبات المسلّمة',
                   style: TextStyle(
                     color: Colors.white70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 const Spacer(),
-                Text(
-                  'من ${trNum(data.delivered)} طلب مسلّم',
-                  style: const TextStyle(color: Colors.white70, fontSize: 10.5),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .16),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    'آخر ٧ أيام',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               egp(data.revenue),
               style: const TextStyle(
-                fontSize: 26,
+                fontSize: 34,
+                height: 1.1,
                 color: Colors.white,
                 fontWeight: FontWeight.w900,
               ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              'من ${trNum(data.delivered)} طلب مسلّم · متوسط ${egp(data.average)}',
+              style: const TextStyle(color: Colors.white70, fontSize: 10.5),
             ),
             const SizedBox(height: 10),
-            Row(
-              children: [
-                _miniKpi('${trNum(data.ordersTotal)}', 'كل الطلبات'),
-                _miniKpi('${trNum(data.awaiting)}', 'بانتظار القبول'),
-                _miniKpi('${trNum(data.cancelled)}', 'ملغية'),
-                _miniKpi(egp(data.average), 'متوسط الطلب'),
-              ],
+            SizedBox(
+              height: 54,
+              child: _WeekChart(days: data.daily, color: kSky),
             ),
           ],
         ),
       );
 
-  Widget _miniKpi(String value, String label) => Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: const TextStyle(
-                fontSize: 14,
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            Text(
-              label,
-              style: const TextStyle(color: Colors.white70, fontSize: 9.5),
-            ),
-          ],
-        ),
-      );
-
-  Widget _paymentsCard(MerchantStatsData data, {bool compact = false}) {
-    final total = data.paymentsTotal;
-    return _section(
-      icon: Icons.credit_card_rounded,
-      title: 'الدفع',
-      trailing: '${trNum(total['orders'])} طلب',
-      children: [
-        for (final row in data.byMethod)
-          _kvRow(
-            row.label,
-            row.orders == 0
-                ? '٠ طلب'
-                : '${trNum(row.orders)} · ${egp(row.total)}',
-            dim: row.orders == 0,
+  Widget _tile(String value, String label, Color color) => Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(16),
           ),
-        const Divider(height: 14),
-        _kvRow(
-          'الإجمالي',
-          '${trNum(total['orders'])} · ${egp(total['total'] ?? 0)}',
-          strong: true,
-        ),
-      ],
-    );
-  }
-
-  Widget _zonesCard(MerchantStatsData data, {bool compact = false}) {
-    final voted = data.votedZones;
-    return _section(
-      icon: Icons.how_to_vote_rounded,
-      title: 'المناطق',
-      trailing: voted.isEmpty ? 'مفيش تصويت' : '${trNum(voted.length)} متصوّت',
-      children: [
-        if (voted.isEmpty)
-          const Text(
-            'مفيش منطقة متصوّت عليها لسه.',
-            style: TextStyle(fontSize: 11, color: kMuted),
-          )
-        else
-          for (final zone in voted.take(compact ? 4 : 10))
-            _kvRow(
-              '${zone['name']}',
-              '${trNum(zone['votes'])} صوت · ${trNum(zone['orders'])} طلب',
-              strong: false,
-            ),
-        if (voted.length > (compact ? 4 : 10))
-          Text(
-            'و ${trNum(voted.length - (compact ? 4 : 10))} منطقة كمان',
-            style: const TextStyle(fontSize: 10, color: kMuted),
-          ),
-        const Divider(height: 14),
-        for (final zone in data.zonesByOrders.take(compact ? 2 : 5))
-          _kvRow(
-            '${zone['name']}',
-            '${trNum(zone['orders'])} طلب · ${egp(zone['total'] ?? 0)}',
-            dim: true,
-          ),
-      ],
-    );
-  }
-
-  Widget _productsCard(MerchantStatsData data, {bool compact = false}) {
-    // All three groups at once, two rows each: the owner asked for the product
-    // name in the best, the middle and the least selling, and a tab that hides
-    // two of them answers a different question than the one he asked.
-    Widget group(String label, List<Map<String, dynamic>> items, String empty) =>
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 19,
+                  height: 1.1,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 2),
               Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  color: kMuted,
+                  fontSize: 9.5,
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-              if (items.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    empty,
-                    style: const TextStyle(fontSize: 10.5, color: kMuted),
-                  ),
-                )
-              else
-                for (var i = 0; i < items.length && i < 2; i++)
-                  _kvRow(
-                    '${items[i]['name']}',
-                    '${trNum(items[i]['qty'])} قطعة',
-                    strong: label == 'الأكثر مبيعًا' && i == 0,
-                  ),
             ],
           ),
-        );
-
-    return _section(
-      icon: Icons.inventory_2_rounded,
-      title: 'المنتجات',
-      trailing:
-          '${trNum(data.soldProducts)} اتباع · ${trNum(data.neverSold)} بدون مبيعات',
-      children: [
-        group('الأكثر مبيعًا', data.top, 'مفيش منتج اتباع في الفترة دي لسه.'),
-        group('طلب متوسط', data.mid, 'بتظهر لما يبقى فيه منتجات مباعة كفاية.'),
-        group('طلب قليل', data.low, 'مفيش منتج بمبيعات قليلة في الفترة دي.'),
-        if (data.midCount > data.mid.length)
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              'و ${trNum(data.midCount - data.mid.length)} منتج في المجموعة المتوسطة',
-              style: const TextStyle(fontSize: 10, color: kMuted),
-            ),
-          ),
-      ],
-    );
-  }
-
-  // ─────────────────────────  B: one statement sheet  ─────────────────────
-
-  Widget _statementLayout(MerchantStatsData data) => Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: kLine),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-              child: Row(
-                children: [
-                  Text(
-                    egp(data.revenue),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: kInk,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Text(
-                    'قيمة الطلبات المسلّمة',
-                    style: TextStyle(fontSize: 10.5, color: kMuted),
-                  ),
-                  const Spacer(),
-                  Text(
-                    '${trNum(data.delivered)} مسلّم / ${trNum(data.ordersTotal)} طلب',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w800,
-                      color: kBlueDeep,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _sheetDivider(),
-            _sheetSection('الطلبات', [
-              _kvRow('كل الطلبات', trNum(data.ordersTotal)),
-              _kvRow('مسلّمة', trNum(data.delivered)),
-              _kvRow('شغالة', trNum(data.active)),
-              _kvRow('بانتظار القبول', trNum(data.awaiting)),
-              _kvRow('ملغية', trNum(data.cancelled)),
-              _kvRow('متوسط الطلب المسلّم', egp(data.average)),
-              _kvRow('التوصيل', egp(data.deliveryFees)),
-              _kvRow('الخصومات', egp(data.discounts)),
-            ]),
-            _sheetDivider(),
-            _sheetSection('الدفع', [
-              for (final row in data.byMethod)
-                _kvRow(
-                  row.label,
-                  row.orders == 0
-                      ? 'مفيش طلبات'
-                      : '${trNum(row.orders)} طلب · ${egp(row.total)}',
-                  dim: row.orders == 0,
-                ),
-              _kvRow(
-                'الإجمالي',
-                '${trNum(data.paymentsTotal['orders'])} طلب · '
-                    '${egp(data.paymentsTotal['total'] ?? 0)}',
-                strong: true,
-              ),
-            ]),
-            _sheetDivider(),
-            _sheetSection('المنتجات', [
-              _kvRow('منتجات اتباعت', trNum(data.soldProducts)),
-              _kvRow('بدون مبيعات', trNum(data.neverSold)),
-              for (final group in <(String, List<Map<String, dynamic>>)>[
-                ('الأكثر مبيعًا', data.top),
-                ('طلب متوسط', data.mid),
-                ('طلب قليل', data.low),
-              ]) ...[
-                _groupHeader(group.$1),
-                if (group.$2.isEmpty)
-                  _kvRow('—', 'مفيش منتجات', dim: true)
-                else
-                  for (final item in group.$2.take(3))
-                    _kvRow('${item['name']}', '${trNum(item['qty'])} قطعة'),
-              ],
-            ]),
-            _sheetDivider(),
-            _sheetSection('المناطق', [
-              if (data.votedZones.isEmpty)
-                _kvRow('متصوّت عليها', 'مفيش تصويت لسه', dim: true)
-              else
-                for (final zone in data.votedZones.take(6))
-                  _kvRow(
-                    '${zone['name']}',
-                    '${trNum(zone['votes'])} صوت · ${trNum(zone['orders'])} طلب',
-                  ),
-              _groupHeader('حسب الطلبات'),
-              if (data.zonesByOrders.isEmpty)
-                _kvRow('—', 'مفيش طلبات', dim: true)
-              else
-                for (final zone in data.zonesByOrders.take(3))
-                  _kvRow(
-                    '${zone['name']}',
-                    '${trNum(zone['orders'])} طلب · ${egp(zone['total'] ?? 0)}',
-                  ),
-            ]),
-          ],
         ),
       );
 
-  Widget _sheetSection(String title, List<Widget> children) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
-                color: kBlueDeep,
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-            child: Column(children: children),
-          ),
-        ],
-      );
-
-  Widget _sheetDivider() =>
-      const Divider(height: 1, thickness: 1, color: kLine);
-
-  Widget _groupHeader(String title) => Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 2),
-        child: Text(
-          title,
-          style: const TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-            color: kMuted,
-          ),
-        ),
-      );
-
-  // ─────────────────────────  C: rows with bars  ──────────────────────────
-
-  Widget _barsLayout(MerchantStatsData data) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: kLine),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      egp(data.revenue),
-                      style: const TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w900,
-                        color: kInk,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    const Text('قيمة المسلّم',
-                        style: TextStyle(fontSize: 10.5, color: kMuted)),
-                    const Spacer(),
-                    _pill('${trNum(data.ordersTotal)} طلب'),
-                    const SizedBox(width: 6),
-                    _pill('${trNum(data.delivered)} مسلّم', color: kMint),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _barRow('مسلّمة', data.delivered, data.ordersTotal, kMint),
-                _barRow('شغالة', data.active, data.ordersTotal, kBlue),
-                _barRow('بانتظار القبول', data.awaiting, data.ordersTotal, kViolet),
-                _barRow('ملغية', data.cancelled, data.ordersTotal, kRose),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          _barSection(
-            title: 'الدفع',
-            note: 'الإجمالي ${egp(data.paymentsTotal['total'] ?? 0)}',
-            rows: [
-              for (final row in data.byMethod)
-                (
-                  label: row.label,
-                  value: row.total,
-                  caption: row.orders == 0
-                      ? 'مفيش طلبات'
-                      : '${trNum(row.orders)} طلب · ${egp(row.total)}',
-                  color: const [kBlue, kMint, kViolet, kAmber][
-                      data.byMethod.indexOf(row) % 4],
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _barSection(
-            title: 'المناطق',
-            note: data.votedZones.isEmpty
-                ? 'مفيش تصويت لسه'
-                : '${trNum(data.votedZones.length)} منطقة متصوّت عليها',
-            rows: [
-              for (final zone in data.votedZones.take(6))
-                (
-                  label: '${zone['name']}',
-                  value: (zone['votes'] as num?)?.toDouble() ?? 0,
-                  caption: '${trNum(zone['votes'])} صوت · '
-                      '${trNum(zone['orders'])} طلب',
-                  color: kAmber,
-                ),
-              for (final zone in data.zonesByOrders.take(3))
-                (
-                  label: '${zone['name']}',
-                  value: (zone['orders'] as num?)?.toDouble() ?? 0,
-                  caption: '${trNum(zone['orders'])} طلب · ${egp(zone['total'] ?? 0)}',
-                  color: kBlue,
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _barSection(
-            title: 'المنتجات',
-            note: '${trNum(data.soldProducts)} اتباع · ${trNum(data.neverSold)} بدون مبيعات',
-            rows: [
-              for (final item in data.top.take(5))
-                (
-                  label: '${item['name']}',
-                  value: (item['qty'] as num?)?.toDouble() ?? 0,
-                  caption: '${trNum(item['qty'])} قطعة',
-                  color: kMint,
-                ),
-              for (final item in data.low.take(3))
-                (
-                  label: '${item['name']}',
-                  value: (item['qty'] as num?)?.toDouble() ?? 0,
-                  caption: '${trNum(item['qty'])} قطعة',
-                  color: kRose,
-                ),
-            ],
-          ),
-        ],
-      );
-
-  Widget _pill(String text, {Color color = kBlue}) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .1),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 10,
-            fontWeight: FontWeight.w900,
-            color: color,
-          ),
-        ),
-      );
-
-  Widget _barRow(String label, int value, int max, Color color) {
-    final ratio = max <= 0 ? 0.0 : (value / max).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 7),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 78,
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
-            ),
-          ),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: LinearProgressIndicator(
-                value: ratio,
-                minHeight: 7,
-                backgroundColor: kLine,
-                valueColor: AlwaysStoppedAnimation<Color>(color),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 26,
-            child: Text(
-              trNum(value),
-              textAlign: TextAlign.left,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w900,
-                color: kInk,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _barSection({
-    required String title,
-    required String note,
-    required List<({String label, double value, String caption, Color color})> rows,
-  }) {
-    final max = rows.fold<double>(0, (m, r) => r.value > m ? r.value : m);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: kLine),
-      ),
+  Widget _paymentsBlock(MerchantStatsData data) {
+    final methods = data.byMethod;
+    final total = data.paymentsTotal;
+    return _panel(
+      background: const Color(0xFFEFF4FF),
+      border: const Color(0xFFD8E4FF),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _sectionHead('الدفع', 'الإجمالي ${egp(total['total'] ?? 0)}', kBlue),
+          const SizedBox(height: 8),
+          _segmentedBar(methods),
+          const SizedBox(height: 10),
+          for (final method in methods)
+            _legendRow(
+              method.label,
+              method.color,
+              method.orders == 0
+                  ? '٠ طلب'
+                  : '${trNum(method.orders)} طلب · ${egp(method.total)}',
+            ),
+          const Divider(height: 16),
           Row(
             children: [
               Text(
-                title,
+                '${trNum(total['orders'] ?? 0)} طلب مدفوع',
                 style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: FontWeight.w900,
-                  color: kInk,
+                  color: kBlueDeep,
                 ),
               ),
               const Spacer(),
               Text(
-                note,
-                style: const TextStyle(fontSize: 10, color: kMuted),
+                egp(total['total'] ?? 0),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: kBlueDeep,
+                ),
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _zonesBlock(MerchantStatsData data) {
+    final voted = data.votedZones;
+    final maxVotes = voted.fold<int>(
+      0,
+      (m, z) => math.max(m, (z['votes'] as num?)?.toInt() ?? 0),
+    );
+    return _panel(
+      background: const Color(0xFFFFF6E8),
+      border: const Color(0xFFF6E3C4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionHead(
+            'المناطق',
+            voted.isEmpty ? 'مفيش تصويت لسه' : '${trNum(voted.length)} متصوّت',
+            kAmber,
+          ),
           const SizedBox(height: 8),
-          if (rows.isEmpty)
-            const Text('مفيش بيانات في الفترة دي.',
-                style: TextStyle(fontSize: 11, color: kMuted))
+          if (voted.isEmpty)
+            const Text(
+              'مفيش منطقة متصوّت عليها لسه. أول ما العملاء يصوّتوا هتظهر هنا.',
+              style: TextStyle(fontSize: 11, color: kMuted, height: 1.5),
+            )
           else
-            for (final row in rows)
+            for (final zone in voted.take(5))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Column(
@@ -948,17 +627,18 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                       children: [
                         Expanded(
                           child: Text(
-                            row.label,
+                            '${zone['name']}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              color: kInk,
                             ),
                           ),
                         ),
                         Text(
-                          row.caption,
+                          '${trNum(zone['votes'] ?? 0)} صوت · ${trNum(zone['orders'] ?? 0)} طلب',
                           style: const TextStyle(fontSize: 10, color: kMuted),
                         ),
                       ],
@@ -967,57 +647,519 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: LinearProgressIndicator(
-                        value: max <= 0 ? 0 : (row.value / max).clamp(0.0, 1.0),
-                        minHeight: 6,
-                        backgroundColor: kLine,
-                        valueColor: AlwaysStoppedAnimation<Color>(row.color),
+                        value: maxVotes == 0
+                            ? 0
+                            : ((zone['votes'] as num?)?.toDouble() ?? 0) / maxVotes,
+                        minHeight: 7,
+                        backgroundColor: Colors.white,
+                        valueColor: const AlwaysStoppedAnimation<Color>(kAmber),
                       ),
                     ),
                   ],
                 ),
               ),
+          const Divider(height: 14),
+          for (final zone in data.zonesByOrders.take(3))
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${zone['name']}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: kInkSoft,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${trNum(zone['orders'] ?? 0)} طلب · ${egp(zone['total'] ?? 0)}',
+                    style: const TextStyle(fontSize: 10, color: kMuted),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 
-  // ─────────────────────────  shared pieces  ──────────────────────────────
+  Widget _productsBlock(MerchantStatsData data, {bool photoFirst = false}) {
+    final items = <(String, List<Map<String, dynamic>>, Color)>[
+      ('الأكثر مبيعًا', data.top, kMint),
+      ('طلب متوسط', data.mid, kBlue),
+      ('طلب قليل', data.low, kRose),
+    ];
+    return _panel(
+      background: const Color(0xFFEDFBF4),
+      border: const Color(0xFFCFEFDF),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _sectionHead(
+            'المنتجات',
+            '${trNum(data.soldProducts)} اتباع · ${trNum(data.neverSold)} بدون مبيعات',
+            kMint,
+          ),
+          for (final group in items) ...[
+            const SizedBox(height: 8),
+            Text(
+              group.$1,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                color: group.$3,
+              ),
+            ),
+            if (group.$2.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(top: 2),
+                child: Text(
+                  'مفيش منتجات في المجموعة دي في الفترة.',
+                  style: TextStyle(fontSize: 10.5, color: kMuted),
+                ),
+              )
+            else
+              for (final item in group.$2.take(3))
+                _productRow(item, group.$3),
+          ],
+        ],
+      ),
+    );
+  }
 
-  Widget _section({
-    required IconData icon,
-    required String title,
-    String? trailing,
-    required List<Widget> children,
-  }) =>
-      Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+  // ─────────────────────────  B: photo-led  ──────────────────────────────
+
+  Widget _photoLayout(MerchantStatsData data) {
+    final hero = data.top.isNotEmpty ? data.top : data.low;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // A shop with one or two sellers would show one card and a lot of
+        // empty strip, so few sellers are drawn as wide rows instead. The
+        // picture stays the same size on the screen either way.
+        if (hero.isEmpty)
+          _photoEmpty()
+        else if (hero.length <= 2)
+          for (var i = 0; i < hero.length; i++) ...[
+            _photoRow(hero[i], i == 0),
+            if (i < hero.length - 1) const SizedBox(height: 8),
+          ]
+        else
+          SizedBox(
+            height: 168,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: hero.take(6).length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) =>
+                  _photoCard(hero[index], index == 0),
+            ),
+          ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [kBlue, Color(0xFF5B7BFF)],
+              begin: Alignment.centerRight,
+              end: Alignment.centerLeft,
+            ),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'المسلّم في الفترة',
+                    style: TextStyle(color: Colors.white70, fontSize: 10.5),
+                  ),
+                  Text(
+                    egp(data.revenue),
+                    style: const TextStyle(
+                      fontSize: 27,
+                      height: 1.15,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  Text(
+                    '${trNum(data.delivered)} طلب · متوسط ${egp(data.average)}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 10),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              SizedBox(
+                width: 120,
+                height: 56,
+                child: _WeekChart(days: data.daily, color: Colors.white),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _panel(
+          background: Colors.white,
+          border: kLine,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _sectionHead('الدفع', '${trNum(data.paymentsTotal['orders'] ?? 0)} طلب',
+                  kBlue),
+              const SizedBox(height: 8),
+              _segmentedBar(data.byMethod),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  for (final method in data.byMethod)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _dot(method.color),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${method.label} ${method.orders == 0 ? '٠' : trNum(method.orders)}',
+                          style: const TextStyle(fontSize: 10, color: kInkSoft),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _zonesBlock(data),
+        const SizedBox(height: 12),
+        _productsBlock(data),
+      ],
+    );
+  }
+
+  Widget _photoRow(Map<String, dynamic> item, bool first) => Container(
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: kLine),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: first ? kMint : kLine, width: first ? 2 : 1),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                width: 78,
+                height: 78,
+                child: _thumb('${item['image_url'] ?? ''}', item['name']),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${item['name']}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.3,
+                      fontWeight: FontWeight.w900,
+                      color: kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${trNum(item['qty'] ?? 0)} قطعة اتباعت',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: kMint,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Image.asset('assets/demo/mascot.png', height: 44),
+          ],
+        ),
+      );
+
+  Widget _photoCard(Map<String, dynamic> item, bool first) => Container(
+        width: 132,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: first ? kMint : kLine, width: first ? 2 : 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+              child: SizedBox(
+                height: 96,
+                child: _thumb('${item['image_url'] ?? ''}', item['name']),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${item['name']}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      height: 1.25,
+                      fontWeight: FontWeight.w800,
+                      color: kInk,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${trNum(item['qty'] ?? 0)} قطعة',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: kMint,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _photoEmpty() => Container(
+        height: 130,
+        decoration: BoxDecoration(
+          color: const Color(0xFFEFF4FF),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            const SizedBox(width: 12),
+            Image.asset('assets/demo/mascot.png', height: 90),
+            const SizedBox(width: 10),
+            const Expanded(
+              child: Text(
+                'لسه مفيش منتج اتباع في الفترة دي.\nأول طلب مسلّم هتلاقي صور المنتجات هنا.',
+                style: TextStyle(fontSize: 11, height: 1.5, color: kInkSoft),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  // ─────────────────────────  C: control room  ───────────────────────────
+
+  Widget _controlLayout(MerchantStatsData data) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // The money and its week in one dark tile, then the counters in rows
+          // of equal tiles: nothing is squeezed into a column beside a big one.
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .07),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: kSky.withValues(alpha: .45)),
+            ),
+            child: Row(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'قيمة الطلبات المسلّمة',
+                      style: TextStyle(fontSize: 10.5, color: Colors.white60),
+                    ),
+                    Text(
+                      egp(data.revenue),
+                      style: const TextStyle(
+                        fontSize: 28,
+                        height: 1.15,
+                        fontWeight: FontWeight.w900,
+                        color: kSky,
+                      ),
+                    ),
+                    Text(
+                      '${trNum(data.delivered)} مسلّم · متوسط ${egp(data.average)}',
+                      style: const TextStyle(fontSize: 10, color: Colors.white54),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                SizedBox(
+                  width: 130,
+                  height: 54,
+                  child: _WeekChart(days: data.daily, color: kSky, dark: true),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _controlTile('${trNum(data.ordersTotal)}', 'كل الطلبات', Colors.white)),
+              const SizedBox(width: 8),
+              Expanded(child: _controlTile('${trNum(data.delivered)}', 'مسلّمة', kMint)),
+              const SizedBox(width: 8),
+              Expanded(child: _controlTile('${trNum(data.awaiting)}', 'بانتظار', kAmber)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: _controlTile('${trNum(data.cancelled)}', 'ملغية', kRose)),
+              const SizedBox(width: 8),
+              Expanded(child: _controlTile('${trNum(data.active)}', 'شغالة', kBlue)),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _controlSection(
+            'الدفع',
+            children: [
+              _segmentedBar(data.byMethod, dark: true),
+              const SizedBox(height: 10),
+              for (final method in data.byMethod)
+                _controlRow(
+                  method.label,
+                  method.orders == 0
+                      ? '٠'
+                      : '${trNum(method.orders)} · ${egp(method.total)}',
+                  method.color,
+                ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Text(
+                    'الإجمالي',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${trNum(data.paymentsTotal['orders'] ?? 0)} طلب · '
+                    '${egp(data.paymentsTotal['total'] ?? 0)}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      color: kSky,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          _controlSection(
+            'المناطق',
+            children: [
+              if (data.votedZones.isEmpty)
+                const Text(
+                  'مفيش تصويت لسه',
+                  style: TextStyle(fontSize: 11, color: Colors.white54),
+                )
+              else
+                for (final zone in data.votedZones.take(4))
+                  _controlRow(
+                    '${zone['name']}',
+                    '${trNum(zone['votes'] ?? 0)} صوت · ${trNum(zone['orders'] ?? 0)} طلب',
+                    kAmber,
+                  ),
+            ],
+          ),
+          _controlSection(
+            'المنتجات',
+            children: [
+              if (data.top.isEmpty)
+                const Text(
+                  'مفيش منتج اتباع في الفترة دي',
+                  style: TextStyle(fontSize: 11, color: Colors.white54),
+                )
+              else
+                for (final item in data.top.take(4)) _controlProduct(item),
+              const SizedBox(height: 6),
+              Text(
+                '${trNum(data.neverSold)} منتج بدون مبيعات في الفترة',
+                style: const TextStyle(fontSize: 10, color: Colors.white54),
+              ),
+            ],
+          ),
+        ],
+      );
+
+  Widget _controlTile(String value, String label, Color color,
+          {bool big = false}) =>
+      Container(
+        padding: EdgeInsets.symmetric(vertical: big ? 16 : 10, horizontal: 10),
+        decoration: BoxDecoration(
+          color: color == Colors.white
+              ? Colors.white.withValues(alpha: .08)
+              : color.withValues(alpha: .22),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: color == Colors.white
+                ? Colors.white.withValues(alpha: .16)
+                : color.withValues(alpha: .55),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 15, color: kBlueDeep),
-                const SizedBox(width: 6),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: kInk,
-                  ),
-                ),
-                const Spacer(),
-                if (trailing != null)
-                  Text(
-                    trailing,
-                    style: const TextStyle(fontSize: 9.5, color: kMuted),
-                  ),
-              ],
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: big ? 24 : 17,
+                height: 1.1,
+                fontWeight: FontWeight.w900,
+                color: color == Colors.white ? Colors.white : color,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(fontSize: 9.5, color: Colors.white60),
+            ),
+          ],
+        ),
+      );
+
+  Widget _controlSection(String title, {required List<Widget> children}) =>
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: .05),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withValues(alpha: .12)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                color: Colors.white,
+              ),
             ),
             const SizedBox(height: 8),
             ...children,
@@ -1025,35 +1167,362 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
         ),
       );
 
-  Widget _kvRow(String label, String value,
-      {bool strong = false, bool dim = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
-                color: dim ? kMuted : kInk,
+  Widget _controlRow(String label, String value, Color color) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            _dot(color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
               ),
             ),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w900,
+                color: Colors.white70,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  Widget _controlProduct(Map<String, dynamic> item) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SizedBox(
+                width: 38,
+                height: 38,
+                child: _thumb('${item['image_url'] ?? ''}', item['name']),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${item['name']}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.25,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              '${trNum(item['qty'] ?? 0)}',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                color: kSky,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  // ─────────────────────────  shared pieces  ─────────────────────────────
+
+  Widget _panel({
+    required Color background,
+    required Color border,
+    required Widget child,
+  }) =>
+      Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: border),
+        ),
+        child: child,
+      );
+
+  Widget _sectionHead(String title, String trailing, Color color) => Row(
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
           Text(
-            value,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: strong ? FontWeight.w900 : FontWeight.w800,
-              color: dim ? kMuted : kBlueDeep,
+            title,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w900,
+              color: kInk,
             ),
           ),
+          const Spacer(),
+          Text(
+            trailing,
+            style: const TextStyle(fontSize: 9.5, color: kMuted),
+          ),
         ],
+      );
+
+  Widget _dot(Color color) => Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
+
+  Widget _legendRow(String label, Color color, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(
+          children: [
+            _dot(color),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: kInk,
+                ),
+              ),
+            ),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                color: kInkSoft,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// One bar split by method, each slice as wide as its share of the money.
+  /// When nothing has been paid yet the bar is drawn as four equal faint
+  /// segments, so the legend still has something to point at.
+  Widget _segmentedBar(
+    List<({String method, String label, int orders, double total, Color color})>
+        methods, {
+    bool dark = false,
+  }) {
+    final sum = methods.fold<double>(0, (s, m) => s + m.total);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: SizedBox(
+        height: 14,
+        child: Row(
+          children: [
+            for (final method in methods)
+              Expanded(
+                flex: sum <= 0
+                    ? 1
+                    : math.max(1, ((method.total / sum) * 1000).round()),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: .5),
+                  color: sum <= 0
+                      ? (dark
+                          ? Colors.white.withValues(alpha: .10)
+                          : method.color.withValues(alpha: .18))
+                      : method.color,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
+
+  Widget _productRow(Map<String, dynamic> item, Color accent) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(9),
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: _thumb('${item['image_url'] ?? ''}', item['name']),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${item['name']}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: kInk,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                '${trNum(item['qty'] ?? 0)} قطعة',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  color: accent,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+
+  /// The product's own picture. A URL the phone cannot load falls back to the
+  /// name's first letter on the accent colour, so a row is never a broken box.
+  Widget _thumb(String url, Object? name) {
+    final fallback = Container(
+      color: const Color(0xFFE6EEFF),
+      alignment: Alignment.center,
+      child: Text(
+        '${name ?? ''}'.characters.isEmpty
+            ? '؟'
+            : '${name ?? ''}'.characters.first,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w900,
+          color: kBlue,
+        ),
+      ),
+    );
+    final photo = widget.debugPhoto;
+    if (photo != null) {
+      return _PaintedThumb(image: photo);
+    }
+    if (url.isEmpty) return fallback;
+    final provider = widget.debugImage?.call(url);
+    if (provider != null) {
+      return Image(image: provider, fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback);
+    }
+    return Image.network(
+      url,
+      fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => fallback,
+      loadingBuilder: (context, child, progress) =>
+          progress == null ? child : fallback,
+    );
+  }
+}
+
+/// Seven bars, one per day: the week's rhythm under the hero number. Drawn, not
+/// a library, so it costs nothing and matches the accent it is given.
+class _WeekChart extends StatelessWidget {
+  const _WeekChart({required this.days, required this.color, this.dark = false});
+
+  final List<Map<String, dynamic>> days;
+  final Color color;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(
+      painter: _WeekPainter(days: days, color: color, dark: dark),
+      child: const SizedBox.expand(),
+    );
+  }
+}
+
+class _WeekPainter extends CustomPainter {
+  _WeekPainter({required this.days, required this.color, required this.dark});
+
+  final List<Map<String, dynamic>> days;
+  final Color color;
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (days.isEmpty) return;
+    final values = [
+      for (final day in days)
+        ((day['revenue'] as num?)?.toDouble() ?? 0),
+    ];
+    final maxValue = values.fold<double>(0, (m, v) => v > m ? v : m);
+    final slot = size.width / values.length;
+    final barWidth = math.min(slot * .56, 18.0);
+    final base = Paint()..color = Colors.white.withValues(alpha: dark ? .10 : .22);
+    for (var i = 0; i < values.length; i++) {
+      final left = i * slot + (slot - barWidth) / 2;
+      final rrect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(left, 0, barWidth, size.height),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(rrect, base);
+      final ratio = maxValue <= 0 ? 0.0 : (values[i] / maxValue).clamp(0.0, 1.0);
+      // A day with nothing still shows a floor of colour, so the week reads as
+      // seven days and not as five.
+      final height = math.max(size.height * (maxValue <= 0 ? .12 : .12),
+          size.height * ratio);
+      final filled = RRect.fromRectAndRadius(
+        Rect.fromLTWH(left, size.height - height, barWidth, height),
+        const Radius.circular(6),
+      );
+      canvas.drawRRect(
+        filled,
+        Paint()..color = values[i] == 0 ? color.withValues(alpha: .35) : color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WeekPainter old) =>
+      old.days != days || old.color != color || old.dark != dark;
+}
+
+
+/// A product picture drawn straight onto a canvas.
+///
+/// The render tests hand in a decoded image instead of a URL: an Image widget
+/// in a widget test waits on the engine's image pipeline, which never finishes
+/// inside the fake clock, and the screenshot then catches an empty slot.
+class _PaintedThumb extends StatelessWidget {
+  const _PaintedThumb({required this.image});
+
+  final ui.Image image;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(painter: _ThumbPainter(image), child: const SizedBox.expand());
+}
+
+class _ThumbPainter extends CustomPainter {
+  _ThumbPainter(this.image);
+
+  final ui.Image image;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    paintImage(
+      canvas: canvas,
+      rect: Rect.fromLTWH(0, 0, size.width, size.height),
+      image: image,
+      fit: BoxFit.cover,
+      alignment: Alignment.center,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_ThumbPainter old) => old.image != image;
 }
