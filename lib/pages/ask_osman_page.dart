@@ -7,6 +7,7 @@ import 'package:record/record.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 import 'package:video_player/video_player.dart';
 
+import '../chat/chat_page.dart';
 import '../core/l10n.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -27,6 +28,11 @@ class AskMessage {
     this.mediaPath = '',
     this.durationMs = 0,
     this.productId = '',
+    this.source = 'ask',
+    this.orderId = '',
+    this.orderCode = '',
+    this.payload,
+    this.lineId = '',
   });
 
   factory AskMessage.fromRow(Map<String, dynamic> row) => AskMessage(
@@ -37,6 +43,13 @@ class AskMessage {
         mediaPath: row['media_path']?.toString() ?? '',
         productId: row['product_id']?.toString() ?? '',
         durationMs: (row['duration_ms'] as num?)?.toInt() ?? 0,
+        source: row['source']?.toString() ?? 'ask',
+        orderId: row['order_id']?.toString() ?? '',
+        orderCode: row['order_code']?.toString() ?? '',
+        payload: row['payload'] is Map
+            ? Map<String, dynamic>.from(row['payload'] as Map)
+            : null,
+        lineId: row['line_id']?.toString() ?? '',
         createdAt:
             DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal() ??
                 DateTime.now(),
@@ -51,10 +64,39 @@ class AskMessage {
   final String productId;
   final DateTime createdAt;
 
-  bool get mine => role == 'customer';
+  /// Where the line came from: 'ask' (this conversation), 'order' (an order's
+  /// chat, carrying its order) or 'complaint'.
+  final String source;
+  final String orderId;
+  final String orderCode;
+
+  /// A substitution card's data: the sold-out item and the alternatives.
+  final Map<String, dynamic>? payload;
+
+  /// The order line a substitution card or its answer settles.
+  final String lineId;
+
+  /// A complaint is something he wrote, even though its sender is the record's
+  /// own 'complaint' role: it belongs on his side of the conversation.
+  bool get mine => role == 'customer' || role == 'complaint';
   bool get isPhoto => kind == 'photo';
   bool get isVoice => kind == 'voice';
   bool get isProduct => kind == 'product';
+  bool get isOrderCard => source == 'order' && kind == 'substitute_offer';
+  bool get isComplaint => source == 'complaint';
+
+  /// The same line as the order chat's own message, so a card on an order
+  /// draws with the order chat's card instead of a sentence about one.
+  ChatMessage asChat() => ChatMessage(
+        id: id,
+        senderId: '',
+        senderRole: role,
+        body: body,
+        createdAt: createdAt,
+        kind: kind,
+        payload: payload,
+        lineId: lineId,
+      );
 }
 
 /// «اسأل عثمان» — one screen for questions, complaints and support.
@@ -93,6 +135,7 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
   bool _loading = true;
   bool _sending = false;
   bool _recording = false;
+  String _busyLineId = '';
   DateTime? _recordingStarted;
   DateTime? _waitingSince;
   String _error = '';
@@ -131,7 +174,10 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
   void _workOutWaiting() {
     DateTime? firstMine;
     var answered = false;
+    // Only this conversation counts: an answer on an order is not an answer to
+    // the question he asked here, and a complaint is not a reply either.
     for (final m in _messages) {
+      if (m.source != 'ask') continue;
       if (m.mine) {
         firstMine ??= m.createdAt;
       } else if (firstMine != null) {
@@ -145,7 +191,19 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
     if (!silent && mounted && _messages.isEmpty) {
       setState(() => _loading = true);
     }
-    final rows = await SupabaseService.instance.rpcRows('my_ask_thread', const {});
+    // One conversation: his «اسأل عثمان» thread, every order chat he has, and
+    // his complaints, merged by the database in time order. Opening this screen
+    // from the home pill, from an order or from a complaint shows the same
+    // conversation, because there is only one.
+    var rows = await SupabaseService.instance
+        .rpcRows('my_messages_timeline', const {});
+    // The merged timeline is a newer server function than the app: if it is not
+    // there yet, the conversation he already had is still readable instead of
+    // the screen failing on him. This fallback goes away once the migration is
+    // applied everywhere.
+    if (rows == null) {
+      rows = await SupabaseService.instance.rpcRows('my_ask_thread', const {});
+    }
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -328,7 +386,8 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 40),
                       child: Text(
-                        'اكتب سؤالك أو شكوتك هنا، وهيتبعت لعثمان ماركت على طول.',
+                        'اكتب سؤالك أو شكوتك هنا، وهيتبعت لعثمان ماركت على طول.\n'
+                        'كل اللي بينك وبين المتجر — الأسئلة والشكاوى وشات كل طلب — بيتجمع هنا.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 12, color: kMuted),
                       ),
@@ -399,9 +458,111 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
         ),
       );
 
+  /// The customer's answer to a card, sent through the same server call the
+  /// order chat uses: one place decides a substitute, whichever screen it is
+  /// answered from.
+  AskMessage? _answerFor(String lineId) {
+    if (lineId.isEmpty) return null;
+    for (final m in _messages) {
+      if (m.kind == 'substitute_answer' && m.lineId == lineId) return m;
+    }
+    return null;
+  }
+
+  Future<void> _answerCard(
+    AskMessage card, {
+    required bool accept,
+    int optionIndex = 0,
+    String productId = '',
+  }) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || card.lineId.isEmpty || card.orderId.isEmpty) return;
+    setState(() => _busyLineId = card.lineId);
+    final response = await supabase.invoke('respond-substitution', {
+      'order_id': card.orderId,
+      'line_id': card.lineId,
+      'accept': accept,
+      if (accept && productId.isNotEmpty)
+        'option_product_id': productId
+      else if (accept)
+        'option_index': optionIndex,
+    });
+    if (!mounted) return;
+    setState(() => _busyLineId = '');
+    if (response == null) {
+      setState(() => _error = supabase.lastServerMessage ?? 'الرد ماوصلش. جرّب تاني.');
+      return;
+    }
+    await _load(silent: true);
+    _scrollToEnd();
+  }
+
+  /// The order or complaint a line belongs to, on the line itself.
+  Widget _sourceChip(AskMessage message) => Container(
+        margin: const EdgeInsets.only(bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: message.isComplaint ? kRose.withValues(alpha: .1) : kBg,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: message.isComplaint ? kRose.withValues(alpha: .35) : kLine,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              message.isComplaint
+                  ? Icons.report_gmailerrorred_rounded
+                  : Icons.receipt_long_rounded,
+              size: 11,
+              color: message.isComplaint ? kRose : kBlueDeep,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              message.isComplaint
+                  ? (message.orderCode.isEmpty
+                      ? 'شكوى'
+                      : 'شكوى · طلب ${message.orderCode}')
+                  : 'طلب ${message.orderCode}',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w900,
+                color: message.isComplaint ? kRose : kBlueDeep,
+              ),
+            ),
+          ],
+        ),
+      );
+
   Widget _bubble(AskMessage message) {
+    // A split check is the app talking to the shop about how the delivery was
+    // priced; the customer never acts on it and never saw it.
+    if (message.source == 'order' && message.kind == 'split_check') {
+      return const SizedBox.shrink();
+    }
+    // The substitution card: the sold-out item, each alternative with its
+    // price, and one answer. It is the order chat's own card, drawn here.
+    if (message.isOrderCard) {
+      final answer = _answerFor(message.lineId);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (message.orderCode.isNotEmpty) _sourceChip(message),
+          OrderChatBubble(
+            message: message.asChat(),
+            mine: message.mine,
+            answer: answer?.asChat(),
+            busy: _busyLineId == message.lineId,
+            onAccept: (index, productId) =>
+                _answerCard(message, accept: true, optionIndex: index, productId: productId),
+            onReject: answer != null ? null : () => _answerCard(message, accept: false),
+          ),
+        ],
+      );
+    }
     final mine = message.mine;
-    return Align(
+    final bubble = Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -441,6 +602,11 @@ class _AskOsmanPageState extends State<AskOsmanPage> {
           ],
         ),
       ),
+    );
+    if (message.orderCode.isEmpty && !message.isComplaint) return bubble;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [_sourceChip(message), bubble],
     );
   }
 

@@ -422,6 +422,12 @@ class PushService {
     final named = message.data['channel_id']?.toString() ?? '';
     if (named.isNotEmpty) return named;
     final type = message.data['type']?.toString().toLowerCase() ?? '';
+    // A customer's message to the shop has a channel and a sound of its own in
+    // the merchant app. Without this the foreground mirror fell through to the
+    // merchant's updates channel, which is the order xylophone: the customer's
+    // message rang like a new order. The id is ignored by a variant that does
+    // not create it, which falls back to its own updates channel as before.
+    if (type == 'customer_message') return kMerchantMessageChannelId;
     if (type == 'substitution' ||
         type == 'substitute_offer' ||
         type == 'order_confirmed') {

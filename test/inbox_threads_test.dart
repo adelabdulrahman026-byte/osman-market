@@ -146,4 +146,23 @@ void main() {
     expect(parsed.lastAt, isNotNull);
     expect(parsed.complaintBody, '');
   });
+
+  test('the newest thing on an order says what it is', () {
+    // A substitution card used to arrive as its paragraph, and an order count
+    // next to the order number read like that order's own count.
+    final card = InboxThread.fromCustomerRow({
+      'customer_key': 'c:7',
+      'customer_name': 'أحمد',
+      'last_body': 'المنتج «شاي» مش متوفر — المتجر بيقترح بديل',
+      'last_kind': 'substitute_offer',
+      'last_role': 'merchant',
+      'last_order_code': '1020',
+      'orders_count': 2,
+      'complaint_count': 0,
+      'unread_count': 0,
+    });
+    expect(card.previewLabel, 'اقتراح بديل');
+    expect(card.orderLine, contains('إجمالي'));
+    expect(card.orderLine, contains('٢ طلبات'));
+  });
 }

@@ -212,9 +212,15 @@ Deno.serve(async (req) => {
   if (error) return json({ ok: false, error: error.message }, 400);
 
   const names = options.map((option) => `«${option.name}»`);
+  // The sold-out item's name lives in order_lines.product_name: the line has
+  // no `name` column, so reading one wrote the literal string «undefined» into
+  // the notification, into the chat message and into the card's payload, which
+  // is where the customer's card reads its title from.
+  const soldOutName = (line.product_name ?? "").toString().trim() ||
+    "الصنف";
   const bodyText = options.length === 1
-    ? `المنتج «${line.name}» مش متوفر — المتجر بيقترح ${names[0]} بداله في طلب ${order.code}. وافق أو ارفض من التطبيق.`
-    : `المنتج «${line.name}» مش متوفر — المتجر بيقترح ${options.length} بدائل: ${names.join("، ")}. اختار واحد منهم أو ارفضهم من التطبيق.`;
+    ? `المنتج «${soldOutName}» مش متوفر — المتجر بيقترح ${names[0]} بداله في طلب ${order.code}. وافق أو ارفض من التطبيق.`
+    : `المنتج «${soldOutName}» مش متوفر — المتجر بيقترح ${options.length} بدائل: ${names.join("، ")}. اختار واحد منهم أو ارفضهم من التطبيق.`;
 
   await admin.from("notifications").insert({
     user_id: order.user_id,
@@ -246,7 +252,7 @@ Deno.serve(async (req) => {
     body: bodyText,
     kind: "substitute_offer",
     payload: {
-      product_name: line.name,
+      product_name: soldOutName,
       options: options.map((option) => ({
         product_id: option.product_id,
         name: option.name,

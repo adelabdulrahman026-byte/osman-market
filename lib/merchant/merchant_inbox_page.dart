@@ -8,7 +8,6 @@ import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
 import 'inbox_door.dart';
 import 'inbox_threads.dart';
-import 'merchant_ask_page.dart';
 import 'merchant_customer_page.dart';
 
 /// The store's inbox: one list of customers, however many orders each has.
@@ -172,13 +171,12 @@ class _MerchantInboxPageState extends State<MerchantInboxPage> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'اسأل عثمان',
-            icon: const Icon(Icons.support_agent_rounded),
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const MerchantAskPage()),
-            ),
-          ),
+          // There used to be a second door here, to a separate list of the
+          // general «اسأل عثمان» conversations. That list is this one: every
+          // customer's general chat, order chats and complaints are rows in
+          // this inbox, and opening a row shows all three in one conversation.
+          // A second list meant the same customer appeared twice and the order
+          // chat appeared in neither.
           IconButton(
             tooltip: 'تحديث',
             icon: const Icon(Icons.refresh_rounded),

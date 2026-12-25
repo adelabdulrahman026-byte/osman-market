@@ -90,6 +90,109 @@ void main() {
 
   });
 
+  // The offer that was in the order chat has to be in this conversation too,
+  // as the card it is: the sold-out item, each alternative with its price, and
+  // the customer's answer once he has given one. Before the timeline carried
+  // the message's real kind, payload and line id, this arrived as one sentence
+  // and the alternatives were gone.
+  testWidgets('the substitution card draws in the conversation, answered',
+      (tester) async {
+    final cardRows = <Map<String, dynamic>>[
+      {
+        'message_id': 'card-1',
+        'sender_role': 'merchant',
+        'source': 'order',
+        'kind': 'substitute_offer',
+        'body': 'المنتج «شاي العروسة 250 جم» مش متوفر — المتجر بيقترح بديل',
+        'order_code': 'OSM-1020',
+        'line_id': 'line-1',
+        'payload': {
+          'product_name': 'شاي العروسة 250 جم',
+          'options': [
+            {'product_id': 'p-a', 'name': 'شاي تاني', 'price': 18},
+          ],
+        },
+        'created_at': now.subtract(const Duration(minutes: 30)).toIso8601String(),
+      },
+      {
+        'message_id': 'ans-1',
+        'sender_role': 'customer',
+        'source': 'order',
+        'kind': 'substitute_answer',
+        'body': 'اخترت «شاي تاني»',
+        'order_code': 'OSM-1020',
+        'line_id': 'line-1',
+        'created_at': now.subtract(const Duration(minutes: 20)).toIso8601String(),
+      },
+    ];
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(isMerchant: true),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: MerchantCustomerPage(
+          customerKey: 'c:c903c4bd',
+          customerName: 'abo',
+          debugRows: cardRows,
+          debugThreadId: 'thread-1',
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // The card itself, not a paragraph about it, and it is closed: the answer
+    // he gave is on it instead of the alternatives.
+    expect(find.textContaining('مش متوفر'), findsOneWidget);
+    expect(find.textContaining('تم الرد'), findsOneWidget);
+    // The answer is on the card and as the message it is: both, the same way
+    // the order chat shows them.
+    expect(find.textContaining('اخترت «شاي تاني»'), findsWidgets);
+    // The shop never answers the offer on the customer's behalf.
+    expect(find.text('موافق'), findsNothing);
+    expect(find.text('مش عايزه'), findsNothing);
+  });
+
+  testWidgets('an offer still waiting shows its alternatives and no buttons',
+      (tester) async {
+    final pendingRows = <Map<String, dynamic>>[
+      {
+        'message_id': 'card-2',
+        'sender_role': 'merchant',
+        'source': 'order',
+        'kind': 'substitute_offer',
+        'body': 'المنتج «شاي العروسة 250 جم» مش متوفر — المتجر بيقترح بديل',
+        'order_code': 'OSM-1020',
+        'line_id': 'line-2',
+        'payload': {
+          'product_name': 'شاي العروسة 250 جم',
+          'options': [
+            {'product_id': 'p-a', 'name': 'شاي تاني', 'price': 18},
+          ],
+        },
+        'created_at': now.subtract(const Duration(minutes: 30)).toIso8601String(),
+      },
+    ];
+
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(isMerchant: true),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: MerchantCustomerPage(
+          customerKey: 'c:c903c4bd',
+          customerName: 'abo',
+          debugRows: pendingRows,
+          debugThreadId: 'thread-1',
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.textContaining('مش متوفر'), findsOneWidget);
+    expect(find.text('«شاي تاني»'), findsOneWidget);
+    expect(find.text('موافق'), findsNothing);
+    expect(find.textContaining('تم الرد'), findsNothing);
+  });
+
   testWidgets('the first answer opens the conversation instead of dead-ending',
       (tester) async {
     final opened = <String>[];

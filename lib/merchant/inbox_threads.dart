@@ -74,6 +74,10 @@ class InboxThread {
         'voice' => 'فويس نوت',
         'photo' => 'صورة',
         'product' => 'منتج من الكتالوج',
+        // The newest thing on the order was the shop's offer or the customer's
+        // answer to it: say that, not the paragraph the card carries.
+        'substitute_offer' => 'اقتراح بديل',
+        'substitute_answer' => 'رد على البديل',
         _ => preview,
       };
 
@@ -135,10 +139,15 @@ class InboxThread {
   }
 
   /// The order the row is about, when there is one.
+  ///
+  /// The count is the number of orders in this customer's conversation, and it
+  /// is spelled out as a total: next to an order number a bare «٣ طلبات» reads
+  /// as that order's count, and an Arabic-Indic ١٠ ends in a zero that reads
+  /// like nothing at all.
   String get orderLine {
     if (orderCode.isEmpty) return '';
     final parts = <String>['طلب ${trNum(orderCode)}'];
-    if (ordersCount > 1) parts.add('${trNum(ordersCount)} طلبات');
+    if (ordersCount > 1) parts.add('إجمالي ${trNum(ordersCount)} طلبات');
     return parts.join(' • ');
   }
 }

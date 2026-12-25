@@ -22,6 +22,10 @@ void main() {
     String body = '',
     int durationMs = 0,
     int minute = 10,
+    String source = 'ask',
+    String orderCode = '',
+    String lineId = '',
+    Map<String, dynamic>? payload,
   }) =>
       AskMessage(
         id: id,
@@ -29,6 +33,10 @@ void main() {
         kind: kind,
         body: body,
         durationMs: durationMs,
+        source: source,
+        orderCode: orderCode,
+        lineId: lineId,
+        payload: payload,
         createdAt: DateTime(2026, 12, 24, 17, minute),
       );
 
@@ -82,5 +90,51 @@ void main() {
 
     expect(find.textContaining('اكتب سؤالك أو شكوتك'), findsOneWidget);
     expect(find.textContaining('هيتم توجيهك'), findsNothing);
+  });
+
+  // One conversation: the question he asked here, the offer waiting on his
+  // order with the card that answers it, and the complaint he filed. All three
+  // are lines in the same screen, each saying where it came from.
+  testWidgets('an order card and a complaint sit in the same conversation',
+      (tester) async {
+    await tester.pumpWidget(app(AskOsmanPage(
+      debugMessages: [
+        message(id: 'a1', role: 'customer', body: 'فيه حاجة ناقصة', minute: 10),
+        message(
+          id: 'o1',
+          role: 'merchant',
+          kind: 'substitute_offer',
+          body: 'المنتج «شاي العروسة 250 جم» مش متوفر',
+          source: 'order',
+          orderCode: 'OSM-1020',
+          lineId: 'line-1',
+          minute: 12,
+          payload: {
+            'product_name': 'شاي العروسة 250 جم',
+            'options': [
+              {'product_id': 'p-a', 'name': 'شاي تاني', 'price': 18},
+            ],
+          },
+        ),
+        message(
+          id: 'c1',
+          role: 'complaint',
+          body: 'الأوردر اتأخر — المندوب وحش',
+          source: 'complaint',
+          orderCode: 'OSM-1020',
+          minute: 14,
+        ),
+      ],
+    )));
+    await tester.pump();
+
+    expect(find.text('فيه حاجة ناقصة'), findsOneWidget);
+    // The card, with the alternative to pick.
+    expect(find.textContaining('مش متوفر'), findsOneWidget);
+    expect(find.text('«شاي تاني»'), findsOneWidget);
+    expect(find.text('موافق'), findsOneWidget);
+    // The complaint, tagged as one and carrying its order.
+    expect(find.text('شكوى · طلب OSM-1020'), findsOneWidget);
+    expect(find.textContaining('المندوب وحش'), findsOneWidget);
   });
 }

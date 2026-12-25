@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../chat/chat_page.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../pages/ask_media.dart';
@@ -52,6 +53,10 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
   bool _sending = false;
   String _error = '';
   String _threadId = '';
+  /// Whether the customer's general conversation is open. A closed one is the
+  /// shop's record: the customer's side is cleared, so the only way back is the
+  /// shop opening it again.
+  bool _threadOpen = false;
 
   /// `c:<profile id>` is a customer we know, and only a customer we know has a
   /// conversation that can be opened. `p:<phone>` is one we know by number
@@ -64,7 +69,12 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.debugThreadId != null) _threadId = widget.debugThreadId!;
+    if (widget.debugThreadId != null) {
+      _threadId = widget.debugThreadId!;
+      // The seam draws the reply box without asking the server, so the thread
+      // it stands for is open: a closed one would hide the box instead.
+      _threadOpen = true;
+    }
     if (widget.debugRows != null) {
       _rows = widget.debugRows!;
       _loading = false;
@@ -102,10 +112,70 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
     final id = widget.customerKey.replaceFirst('c:', '');
     for (final row in rows ?? const <Map<String, dynamic>>[]) {
       if (row['customer_id']?.toString() == id) {
-        setState(() => _threadId = row['thread_id']?.toString() ?? '');
+        setState(() {
+          _threadId = row['thread_id']?.toString() ?? '';
+          _threadOpen = row['is_open'] == true;
+        });
         return;
       }
     }
+  }
+
+  /// Closing the conversation empties it for the customer and keeps the record
+  /// here. It used to live on a second screen of its own; it lives in the
+  /// conversation now, because the conversation is the only screen there is.
+  Future<void> _closeThread() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('إغلاق المحادثة'),
+        content: const Text(
+          'المحادثة هتختفي من عند العميل ومن عندك. الرسايل بتفضل محفوظة عندنا '
+          'في السجل، ولو العميل كتب تاني بتفتح محادثة جديدة.',
+          style: TextStyle(height: 1.6),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('أيوه، اقفلها'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final done = await SupabaseService.instance
+        .rpc('close_ask_thread', {'p_thread': _threadId});
+    if (!mounted) return;
+    if (done == null) {
+      setState(() => _error = SupabaseService.instance.lastServerMessage ??
+          'مقدرناش نقفلها.');
+      return;
+    }
+    setState(() {
+      _threadOpen = false;
+      _error = '';
+    });
+    await _load();
+  }
+
+  Future<void> _reopenThread() async {
+    final done = await SupabaseService.instance
+        .rpc('merchant_open_thread', {'p_thread': _threadId});
+    if (!mounted) return;
+    if (done == null) {
+      setState(() => _error = SupabaseService.instance.lastServerMessage ??
+          'مقدرناش نفتحها.');
+      return;
+    }
+    setState(() {
+      _threadOpen = true;
+      _error = '';
+    });
+    await _load();
   }
 
   void _toBottom() {
@@ -117,6 +187,9 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
   Future<void> _send() async {
     final body = _reply.text.trim();
     if (body.isEmpty || _sending || !_canReply) return;
+    // A closed conversation is read-only until the shop opens it again: the
+    // close was deliberate, so undoing it is a deliberate press too.
+    if (_threadId.isNotEmpty && !_threadOpen) return;
     setState(() => _sending = true);
 
     // A customer whose whole history is order chats and complaints has never
@@ -182,6 +255,21 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
           style: const TextStyle(
               fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
         ),
+        actions: [
+          if (_threadId.isNotEmpty)
+            IconButton(
+              tooltip: _threadOpen ? 'إغلاق المحادثة' : 'فتح المحادثة',
+              icon: Icon(_threadOpen
+                  ? Icons.lock_outline_rounded
+                  : Icons.lock_open_rounded),
+              onPressed: _threadOpen ? _closeThread : _reopenThread,
+            ),
+          IconButton(
+            tooltip: 'تحديث',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _load,
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -211,15 +299,41 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
         ),
       );
     }
+    // The answer to each substitution card, by the line it settles: the card
+    // draws itself as answered instead of offering the customer's choice again.
+    final answers = <String, ChatMessage>{};
+    for (final row in _rows) {
+      if (row['kind']?.toString() != 'substitute_answer') continue;
+      final lineId = row['line_id']?.toString() ?? '';
+      if (lineId.isNotEmpty) answers[lineId] = _asChat(row);
+    }
     return ListView.builder(
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
       itemCount: _rows.length,
-      itemBuilder: (context, index) => _bubble(_rows[index]),
+      itemBuilder: (context, index) => _bubble(_rows[index], answers),
     );
   }
 
-  Widget _bubble(Map<String, dynamic> row) {
+  /// The same row as the chat widget's message, so an order message draws with
+  /// the order chat's own bubbles — including the substitution card, which is
+  /// the reason the shop opens this conversation at all.
+  ChatMessage _asChat(Map<String, dynamic> row) => ChatMessage(
+        id: row['message_id']?.toString() ?? '',
+        senderId: '',
+        senderRole: row['sender_role']?.toString() ?? 'customer',
+        body: row['body']?.toString() ?? '',
+        createdAt:
+            DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal() ??
+                DateTime.now(),
+        kind: row['kind']?.toString() ?? 'text',
+        payload: row['payload'] is Map
+            ? Map<String, dynamic>.from(row['payload'] as Map)
+            : null,
+        lineId: row['line_id']?.toString() ?? '',
+      );
+
+  Widget _bubble(Map<String, dynamic> row, Map<String, ChatMessage> answers) {
     final role = row['sender_role']?.toString() ?? 'customer';
     final source = row['source']?.toString() ?? 'ask';
     final mine = role == 'merchant' || role == 'staff' || role == 'admin';
@@ -230,6 +344,29 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
     final durationMs = (row['duration_ms'] as num?)?.toInt() ?? 0;
     final orderCode = row['order_code']?.toString() ?? '';
     final at = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
+
+    // The substitution card is the offer itself: the sold-out item, each
+    // alternative with its price, and «تم الرد» with the customer's answer once
+    // he has picked one. The shop does not answer it for him, so no buttons.
+    if (source == 'order' && kind == 'substitute_offer') {
+      final card = _asChat(row);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (orderCode.isNotEmpty) _orderChip(orderCode, false),
+          OrderChatBubble(
+            message: card,
+            mine: true,
+            answer: answers[card.lineId],
+          ),
+        ],
+      );
+    }
+    // A split check is the app talking to the shop about how the delivery was
+    // priced; the customer never sees it and the shop reads it on the order.
+    if (source == 'order' && kind == 'split_check') {
+      return const SizedBox.shrink();
+    }
 
     final Widget content;
     if (source == 'complaint') {
@@ -275,21 +412,7 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
           children: [
             // The order the message belongs to, on the message itself.
             if (orderCode.isNotEmpty) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: mine ? Colors.white24 : kBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'طلب $orderCode',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    color: mine ? Colors.white : kBlueDeep,
-                  ),
-                ),
-              ),
+              _orderChip(orderCode, mine),
               const SizedBox(height: 6),
             ],
             content,
@@ -303,6 +426,23 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
       ),
     );
   }
+
+  Widget _orderChip(String code, bool mine) => Container(
+        margin: const EdgeInsets.only(bottom: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: mine ? Colors.white24 : kBg,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          'طلب $code',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w900,
+            color: mine ? Colors.white : kBlueDeep,
+          ),
+        ),
+      );
 
   Widget _composer() {
     if (!_canReply) {
@@ -322,7 +462,24 @@ class _MerchantCustomerPageState extends State<MerchantCustomerPage> {
         color: Colors.white,
         border: Border(top: BorderSide(color: kLine)),
       ),
-      child: Row(
+      child: _threadId.isNotEmpty && !_threadOpen
+          ? Row(
+              children: [
+                const Icon(Icons.lock_outline_rounded, size: 16, color: kMuted),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'المحادثة مقفولة — افتحها عشان ترد.',
+                    style: TextStyle(fontSize: 11.5, color: kMuted),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _reopenThread,
+                  child: const Text('افتحها'),
+                ),
+              ],
+            )
+          : Row(
         children: [
           IconButton(
             onPressed: _sending ? null : _send,
