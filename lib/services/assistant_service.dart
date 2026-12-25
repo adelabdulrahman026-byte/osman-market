@@ -272,7 +272,7 @@ class AssistantService {
     // Nothing matched letter for letter. Ask the ranked search, which tolerates
     // a swapped letter or a different spelling, and offer what it finds as a
     // suggestion rather than as an answer.
-    final near = await state.searchNear(query);
+    final near = await state.searchNear(query) ?? const <Product>[];
     if (near.isNotEmpty) {
       return _listReply('مالقيتش «$query» بالظبط. قصدك واحد من دول؟', near);
     }

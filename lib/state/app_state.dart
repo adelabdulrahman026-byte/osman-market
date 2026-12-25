@@ -593,6 +593,18 @@ class AppState extends ChangeNotifier {
     // answered nothing while the server already knew how to answer it.
     final ranked = await searchNear(query);
     if (query != _searchText.trim()) return; // a newer query won
+    if (ranked == null) {
+      // The server could not answer. The old word filter cannot either: it
+      // looks for every word inside the name, so «جبنه تركي» would come back
+      // empty and the customer would be told the shop has no cheese. Keep
+      // what the phone already found and say the search did not finish,
+      // rather than answering "nothing" for a question nobody answered.
+      _searchRunning = false;
+      _searchEnded = true;
+      _searchTotal = _searchHits.isEmpty ? null : _searchHits.length;
+      notifyListeners();
+      return;
+    }
     if (ranked.isNotEmpty) {
       _searchRunning = false;
       _searchHits = ranked;
@@ -3058,17 +3070,29 @@ class AppState extends ChangeNotifier {
   /// spellings together and tolerates a swapped letter. Empty when the
   /// function is not deployed yet or when nothing scores — the caller then
   /// says it found nothing, which is the honest answer.
-  Future<List<Product>> searchNear(String query) async {
+  /// Null means the server could not answer at all, which is different from
+  /// answering with nothing: the caller must not treat a failed call as "no
+  /// such product" and hand the customer an empty screen.
+  Future<List<Product>?> searchNear(String query) async {
     final supabase = SupabaseService.instance;
-    if (!supabase.isReady) return const [];
-    final ranked = await supabase.rpcRows('search_products', {
+    if (!supabase.isReady) return null;
+    var ranked = await supabase.rpcRows('search_products', {
       'q': query,
       'lang': LanguageController.instance.lang.code,
       // The assistant shows three, but a tie on score is common, so ask for
       // enough rows that the shorter, plainer name is among them.
       'max_rows': 50,
     });
-    if (ranked == null || ranked.isEmpty) return const [];
+    if (ranked == null) {
+      // One retry: a dropped request must not become "the shop has none".
+      ranked = await supabase.rpcRows('search_products', {
+        'q': query,
+        'lang': LanguageController.instance.lang.code,
+        'max_rows': 50,
+      });
+    }
+    if (ranked == null) return null;
+    if (ranked.isEmpty) return const [];
     final ids = [
       for (final row in ranked) row['id']?.toString() ?? '',
     ].where((id) => id.isNotEmpty).toList();
@@ -3079,7 +3103,7 @@ class AppState extends ChangeNotifier {
       inValues: ids,
       limit: ids.length,
     );
-    if (rows == null) return const [];
+    if (rows == null) return null;
     final byId = {
       for (final row in rows)
         (row['id'] ?? '').toString(): _productFromServerRow(row),
