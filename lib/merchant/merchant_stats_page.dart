@@ -170,6 +170,10 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
   ];
 
   int _days = 1;
+  /// A range the owner picked himself. When it is set it is the period: the
+  /// quick chips go dark and the range pill says which days the numbers are.
+  DateTime? _from;
+  DateTime? _to;
   StatsLayout _layout = StatsLayout.blocks;
   MerchantStatsData? _data;
   bool _loading = true;
@@ -192,8 +196,13 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
 
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
-    final rows = await SupabaseService.instance
-        .rpcRows('merchant_stats', {'p_days': _days});
+    final rows = await SupabaseService.instance.rpcRows('merchant_stats', {
+      'p_days': _days,
+      if (_from != null && _to != null) ...{
+        'p_from': _isoDate(_from!),
+        'p_to': _isoDate(_to!),
+      },
+    });
     if (!mounted) return;
     setState(() {
       _loading = false;
@@ -228,7 +237,14 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
   /// The sheet is built server-side so the file and the screen always agree.
   Future<String?> _exportThroughServer(String report) async {
     final response = await SupabaseService.instance
-        .invoke('merchant-export', {'report': report, 'days': _days});
+        .invoke('merchant-export', {
+      'report': report,
+      'days': _days,
+      if (_from != null && _to != null) ...{
+        'from': _isoDate(_from!),
+        'to': _isoDate(_to!),
+      },
+    });
     if (response == null) return null;
     final base64Body = response['base64']?.toString() ?? '';
     if (base64Body.isEmpty) return null;
@@ -375,25 +391,149 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
   Widget _periodBar() => Container(
         color: kBlueDeep,
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final period in periods) ...[
-                _periodChip(period.$1, period.$2),
-                const SizedBox(width: 6),
-              ],
-            ],
-          ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final period in periods) ...[
+                    _periodChip(period.$1, period.$2),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+            ),
+            // The range control is not inside the scrolling chip row: it is the
+            // way to see any other days, and it must be on screen without
+            // scrolling for it.
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [_rangeChip(), const Spacer()]),
+            ),
+            if (_from != null && _to != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    const Icon(Icons.event_available_rounded,
+                        size: 13, color: kSky),
+                    const SizedBox(width: 5),
+                    Text(
+                      'الأرقام من ${_dateLabel(_from!)} إلى ${_dateLabel(_to!)}',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _from = null;
+                          _to = null;
+                        });
+                        if (widget.debugData == null) _load();
+                      },
+                      child: const Text(
+                        'رجّع للفترات السريعة',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                          color: kSky,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
       );
 
+  /// «من تاريخ … إلى تاريخ»: the owner picks the days himself.
+  Widget _rangeChip() {
+    final custom = _from != null && _to != null;
+    return GestureDetector(
+      onTap: _pickRange,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: custom ? kSky : Colors.white.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: custom ? kSky : Colors.white.withValues(alpha: .35),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.date_range_rounded,
+              size: 13,
+              color: custom ? kBlueDeep : Colors.white,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              custom
+                  ? '${_dateLabel(_from!)} — ${_dateLabel(_to!)}'
+                  : 'من تاريخ … إلى تاريخ',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+                color: custom ? kBlueDeep : Colors.white,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickRange() async {
+    final now = DateTime.now();
+    final first = DateTime(now.year - 3);
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: first,
+      lastDate: now,
+      initialDateRange: _from != null && _to != null
+          ? DateTimeRange(start: _from!, end: _to!)
+          : DateTimeRange(
+              start: now.subtract(const Duration(days: 6)),
+              end: now,
+            ),
+      helpText: 'اختار المدة اللي عايز تشوفها',
+      saveText: 'اعرض',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _from = DateTime(picked.start.year, picked.start.month, picked.start.day);
+      _to = DateTime(picked.end.year, picked.end.month, picked.end.day);
+    });
+    if (widget.debugData == null) _load();
+  }
+
+  static String _isoDate(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
+
+  static String _dateLabel(DateTime date) =>
+      '${trNum(date.day)}/${trNum(date.month)}/${trNum(date.year)}';
+
   Widget _periodChip(String label, int days) {
-    final active = _days == days;
+    final active = _from == null && _days == days;
     return GestureDetector(
       onTap: () {
-        if (_days == days) return;
-        setState(() => _days = days);
+        if (_days == days && _from == null) return;
+        setState(() {
+          _days = days;
+          // A chip is a period: picking one gives up the custom range.
+          _from = null;
+          _to = null;
+        });
         if (widget.debugData == null) _load();
       },
       child: Container(
@@ -658,6 +798,16 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                   ],
                 ),
               ),
+          if (voted.length > 5)
+            _moreLink(
+              shown: 5,
+              total: voted.length,
+              onTap: () => _openFullList(
+                'المناطق',
+                _allZoneRows(data),
+                const Color(0xFFFFF6E8),
+              ),
+            ),
           const Divider(height: 14),
           for (final zone in data.zonesByOrders.take(3))
             Padding(
@@ -727,7 +877,197 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
               for (final item in group.$2.take(3))
                 _productRow(item, group.$3),
           ],
+          if (data.soldProducts > 3)
+            _moreLink(
+              shown: 3,
+              total: data.soldProducts,
+              onTap: () => _openFullList(
+                'المنتجات المباعة',
+                _allProductRows(data),
+                const Color(0xFFEDFBF4),
+              ),
+            ),
         ],
+      ),
+    );
+  }
+
+  /// «بيعرض ٥ من ١١ — اعرض الكل»: a link that says how much is behind it, and
+  /// opens a screen with all of it rather than a sheet that shows a few more.
+  Widget _moreLink({
+    required int shown,
+    required int total,
+    required VoidCallback onTap,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: kLine),
+            ),
+            child: Row(
+              children: [
+                Text(
+                  'بيعرض ${trNum(shown)} من ${trNum(total)}',
+                  style: const TextStyle(fontSize: 10.5, color: kMuted),
+                ),
+                const Spacer(),
+                const Text(
+                  'اعرض الكل',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    color: kBlueDeep,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_left_rounded,
+                    size: 16, color: kBlueDeep),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  List<Widget> _allZoneRows(MerchantStatsData data) {
+    final maxVotes = data.votedZones.fold<int>(
+      0,
+      (m, z) => math.max(m, (z['votes'] as num?)?.toInt() ?? 0),
+    );
+    return [
+      if (data.votedZones.isNotEmpty) ...[
+        const Text('متصوّت عليها',
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
+        const SizedBox(height: 6),
+        for (final zone in data.votedZones)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${zone['name']}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: kInk,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${trNum(zone['votes'] ?? 0)} صوت · '
+                      '${trNum(zone['orders'] ?? 0)} طلب',
+                      style: const TextStyle(fontSize: 10, color: kMuted),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: maxVotes == 0
+                        ? 0
+                        : ((zone['votes'] as num?)?.toDouble() ?? 0) / maxVotes,
+                    minHeight: 7,
+                    backgroundColor: Colors.white,
+                    valueColor: const AlwaysStoppedAnimation<Color>(kAmber),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+      const SizedBox(height: 4),
+      const Text('الأكتر طلبًا',
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
+      const SizedBox(height: 4),
+      for (final zone in data.zonesByOrders)
+        _legendRow(
+          '${zone['name']}',
+          kBlue,
+          '${trNum(zone['orders'] ?? 0)} طلب · ${egp(zone['total'] ?? 0)}',
+        ),
+      const SizedBox(height: 8),
+      const Text('الأقل طلبًا',
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
+      const SizedBox(height: 4),
+      for (final zone in data.zonesLeastOrders)
+        _legendRow(
+          '${zone['name']}',
+          kRose,
+          '${trNum(zone['orders'] ?? 0)} طلب · ${egp(zone['total'] ?? 0)}',
+        ),
+    ];
+  }
+
+  List<Widget> _allProductRows(MerchantStatsData data) {
+    final groups = <(String, List<Map<String, dynamic>>, Color)>[
+      ('الأكثر مبيعًا', data.top, kMint),
+      ('طلب متوسط', data.mid, kBlue),
+      ('طلب قليل', data.low, kRose),
+    ];
+    return [
+      for (final group in groups) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Text(
+            group.$1,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              color: group.$3,
+            ),
+          ),
+        ),
+        if (group.$2.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Text(
+              'مفيش منتجات في المجموعة دي في الفترة.',
+              style: TextStyle(fontSize: 11, color: kMuted),
+            ),
+          )
+        else
+          for (final item in group.$2) _productRow(item, group.$3),
+        const SizedBox(height: 6),
+      ],
+      Text(
+        '${trNum(data.neverSold)} منتج بدون مبيعات في الفترة',
+        style: const TextStyle(fontSize: 10.5, color: kMuted),
+      ),
+    ];
+  }
+
+  void _openFullList(String title, List<Widget> children, Color background) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: background,
+          appBar: AppBar(
+            backgroundColor: kBlueDeep,
+            foregroundColor: Colors.white,
+            title: Text(
+              title,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+            ),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 22),
+            children: children,
+          ),
+        ),
       ),
     );
   }

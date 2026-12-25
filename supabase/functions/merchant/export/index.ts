@@ -8,6 +8,9 @@
 //   { "report": "zones",     "days": 30 }   the zones sheet on its own
 //   { "report": "customers", "days": 3650 } one row per customer
 //
+//   "from" and "to" (yyyy-mm-dd) replace "days" when the owner picked a range:
+//   the same window the screen is showing.
+//
 // The numbers come from public.merchant_stats / public.merchant_customers_export
 // called with the caller's own token, so those functions see the caller and
 // refuse anyone who is not the shop. Nothing is read with the service role and
@@ -179,6 +182,13 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const report = String(body.report ?? "stats").toLowerCase();
   const days = Math.max(1, Math.min(Number(body.days ?? 1) || 1, 3650));
+  // A range the owner picked wins over the period, the same rule the screen
+  // follows, so the sheet and the screen always cover the same days.
+  const from = (body.from ?? "").toString().trim();
+  const to = (body.to ?? "").toString().trim();
+  const range = /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to)
+    ? { p_from: from, p_to: to }
+    : {};
 
   // The caller's own token: the stats functions check the caller's role and
   // would refuse the service role, which has no user.
@@ -190,7 +200,7 @@ Deno.serve(async (req) => {
 
   try {
     if (report === "customers") {
-      const { data, error } = await client.rpc("merchant_customers_export", { p_days: days });
+      const { data, error } = await client.rpc("merchant_customers_export", { p_days: days, ...range });
       if (error) return json({ ok: false, error: error.message }, 400);
       const list = Array.isArray(data) ? data : [];
       const sheet = customerRows(list);
@@ -198,7 +208,7 @@ Deno.serve(async (req) => {
       wb = book([{ name: "العملاء", rows: sheet, cols: [26, 16, 18, 12, 12, 18, 14] }]);
       filename = `osman_customers_${new Date().toISOString().slice(0, 10)}.xlsx`;
     } else {
-      const { data, error } = await client.rpc("merchant_stats", { p_days: days });
+      const { data, error } = await client.rpc("merchant_stats", { p_days: days, ...range });
       if (error) return json({ ok: false, error: error.message }, 400);
       const stats = data ?? {};
       if (report === "zones") {

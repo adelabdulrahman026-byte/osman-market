@@ -146,4 +146,37 @@ void main() {
     // Once as the big photo row at the top, once in the products list.
     expect(find.text('شاي العروسة 250 جم'), findsWidgets);
   });
+
+  testWidgets('a truncated section says how much is behind it and opens it all',
+      (tester) async {
+    final many = Map<String, dynamic>.from(liveStats);
+    many['zones'] = {
+      'voted': [
+        for (var i = 1; i <= 11; i++)
+          {'name': 'منطقة $i', 'votes': i, 'active': true, 'orders': i, 'total': i * 10},
+      ],
+      'by_orders': [
+        {'name': 'سموحة', 'orders': 5, 'total': 320},
+      ],
+      'least_orders': [
+        {'name': 'المندرة', 'orders': 1, 'total': 15},
+      ],
+    };
+    await tester.pumpWidget(app(MerchantStatsPage(debugData: many)));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    // Five on the card, and the link says five of eleven rather than "more".
+    expect(find.text('بيعرض ٥ من ١١'), findsOneWidget);
+    expect(find.text('منطقة 11'), findsNothing);
+
+    await tester.ensureVisible(find.text('اعرض الكل'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('اعرض الكل'));
+    await tester.pumpAndSettle();
+
+    // The whole list, on a screen of its own.
+    expect(find.text('المناطق'), findsOneWidget);
+    expect(find.text('منطقة 11'), findsOneWidget);
+    expect(find.text('منطقة 6'), findsOneWidget);
+  });
 }
