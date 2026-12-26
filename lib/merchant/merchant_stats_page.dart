@@ -211,13 +211,9 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
 
   Future<void> _load() async {
     if (mounted) setState(() => _loading = true);
-    // The tab can be built while the saved session is still restoring, and a
-    // read at that moment has no client behind it — the same corner the order
-    // chat fell into. Wait for the session, then ask.
-    for (var i = 0; i < 40 && !SupabaseService.instance.isReady; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      if (!mounted) return;
-    }
+    // The tab is only reachable once the merchant is signed in, so the client
+    // is there; a call with no client still answers null and the screen says so
+    // rather than pretending the shop earned nothing.
     // merchant_stats answers one jsonb object, not a list of rows. rpcRows
     // treats anything that is not a list as "nothing came back", which turned a
     // good answer into the failure screen: the shop saw «مش عارفين نجيب أرقام
