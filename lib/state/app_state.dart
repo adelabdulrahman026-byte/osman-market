@@ -3547,7 +3547,19 @@ class AppState extends ChangeNotifier {
       (z) => z.name.trim() == trimmed,
     );
     if (existing.isNotEmpty) {
-      return voteZone(existing.first);
+      final match = existing.first;
+      // An area this customer already asked for is not a vote: saying «أنت
+      // صوتّت للمنطقة دي قبل كده» about a request is what made the ghost look
+      // alive on the home strip. His request is recorded; say that instead.
+      if (match.id.startsWith('request-') || _requestedAreas.contains(trimmed)) {
+        return ZoneVoteResult(
+          ok: false,
+          message: 'طلبك لمنطقة $trimmed مسجل عندنا، وهنبلغك أول ما التوصيل يفتح '
+              'هناك.',
+          zone: match,
+        );
+      }
+      return voteZone(match);
     }
 
     final supabase = SupabaseService.instance;

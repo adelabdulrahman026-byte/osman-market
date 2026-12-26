@@ -55,4 +55,30 @@ void main() {
     expect(StorageService.read('osman.zone_votes'), isNull);
     state.dispose();
   });
+
+  test('asking twice for the same area says it is recorded, not that he voted',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    StorageService.resetForTests();
+    await StorageService.init();
+
+    final state = AppState();
+    final first = await state.requestZone(
+      name: 'New Borg el-Arab',
+      landmark: 'مطروح',
+    );
+    expect(first.ok, isTrue);
+
+    // The second press must not answer «أنت صوتّت للمنطقة دي قبل كده»: this is
+    // a request, not a vote, and that sentence is what made the ghost look
+    // alive on the home strip.
+    final again = await state.requestZone(
+      name: 'New Borg el-Arab',
+      landmark: 'مطروح',
+    );
+    expect(again.ok, isFalse);
+    expect(again.message, contains('مسجل عندنا'));
+    expect(again.message, isNot(contains('صوّتت')));
+    state.dispose();
+  });
 }
