@@ -1,11 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/format.dart';
 import '../core/l10n.dart';
@@ -62,6 +64,11 @@ class MerchantStatsData {
   List<Map<String, dynamic>> get zonesByOrders => _list(_zones['by_orders']);
   List<Map<String, dynamic>> get zonesLeastOrders =>
       _list(_zones['least_orders']);
+
+  /// Areas customers asked for that the shop does not deliver to yet. They are
+  /// requests, not votes: there is no zone to vote on, so this is the only place
+  /// they can appear.
+  List<Map<String, dynamic>> get requestedZones => _list(_zones['requested']);
 
   /// One payment row per method, always all four, in the order the owner says
   /// them: visa, cash on delivery, wallet, then fawry.
@@ -242,8 +249,15 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
       _note = '';
     });
     final seam = widget.debugSave;
-    final saved =
-        seam != null ? await seam(report, _days) : await _exportThroughServer(report);
+    String? saved;
+    try {
+      saved = seam != null
+          ? await seam(report, _days)
+          : await _exportThroughServer(report);
+    } catch (error) {
+      debugPrint('export $report threw: $error');
+      saved = null;
+    }
     if (!mounted) return;
     setState(() {
       _busyReport = '';
@@ -255,33 +269,44 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
     });
   }
 
-  /// Asks the server for the workbook, then writes it where the merchant picks.
-  /// The sheet is built server-side so the file and the screen always agree.
+  /// Asks the server for the workbook, writes it on the phone, and hands it to
+  /// the system share sheet so it can go to Files, Drive, WhatsApp or mail.
+  ///
+  /// It used to ask for a save location with the desktop file dialog, which
+  /// Android does not implement: the call threw, the button spun for ever and
+  /// no file was ever written — which is exactly «تصدير مش بيحصل». Nothing in
+  /// this path can throw out of here now: every failure becomes a sentence.
   Future<String?> _exportThroughServer(String report) async {
-    final response = await SupabaseService.instance
-        .invoke('merchant-export', {
-      'report': report,
-      'days': _days,
-      if (_from != null && _to != null) ...{
-        'from': _isoDate(_from!),
-        'to': _isoDate(_to!),
-      },
-    });
-    if (response == null) return null;
-    final base64Body = response['base64']?.toString() ?? '';
-    if (base64Body.isEmpty) return null;
-    final filename = response['filename']?.toString() ?? 'osman_$report.xlsx';
-    final bytes = base64Decode(base64Body);
-    final location = await getSaveLocation(suggestedName: filename);
-    if (location == null) return '';
-    final file = XFile.fromData(
-      Uint8List.fromList(bytes),
-      name: filename,
-      mimeType:
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
-    await file.saveTo(location.path);
-    return location.path;
+    try {
+      final response = await SupabaseService.instance
+          .invoke('merchant-export', {
+        'report': report,
+        'days': _days,
+        if (_from != null && _to != null) ...{
+          'from': _isoDate(_from!),
+          'to': _isoDate(_to!),
+        },
+      });
+      if (response == null) return null;
+      final ok = response['ok'] == true;
+      final base64Body = response['base64']?.toString() ?? '';
+      if (!ok || base64Body.isEmpty) return null;
+      final filename = response['filename']?.toString() ?? 'osman_$report.xlsx';
+      final bytes = base64Decode(base64Body);
+
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/$filename');
+      await file.writeAsBytes(bytes, flush: true);
+
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path)],
+        subject: filename,
+      ));
+      return file.path;
+    } catch (error) {
+      debugPrint('export $report failed: $error');
+      return null;
+    }
   }
 
   bool get _dark => _layout == StatsLayout.control;
@@ -820,10 +845,30 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                   ],
                 ),
               ),
-          if (voted.length > 5)
+          // Offered whenever the card cannot show everything there is: the card
+          // holds five voted zones, so a shop with one sees «١ من ١» and can
+          // still open the full list rather than wondering where the link went.
+          if (data.requestedZones.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            const Text(
+              'مناطق طلبها العملاء ولسه مش مغطاة',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                color: kRose,
+              ),
+            ),
+            for (final zone in data.requestedZones.take(3))
+              _legendRow(
+                '${zone['name']}',
+                kRose,
+                '${trNum(zone['count'] ?? 0)} طلب إضافة',
+              ),
+          ],
+          if (voted.isNotEmpty || data.zonesByOrders.isNotEmpty)
             _moreLink(
-              shown: 5,
-              total: voted.length,
+              shown: math.min(5, voted.length),
+              total: math.max(voted.length, data.zonesByOrders.length),
               onTap: () => _openFullList(
                 'المناطق',
                 _allZoneRows(data),
@@ -899,9 +944,9 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
               for (final item in group.$2.take(3))
                 _productRow(item, group.$3),
           ],
-          if (data.soldProducts > 3)
+          if (data.soldProducts > 0)
             _moreLink(
-              shown: 3,
+              shown: math.min(3, data.soldProducts),
               total: data.soldProducts,
               onTap: () => _openFullList(
                 'المنتجات المباعة',
@@ -1007,6 +1052,19 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                 ),
               ],
             ),
+          ),
+      ],
+      if (data.requestedZones.isNotEmpty) ...[
+        const SizedBox(height: 4),
+        const Text('مناطق طلبها العملاء',
+            style: TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
+        const SizedBox(height: 4),
+        for (final zone in data.requestedZones)
+          _legendRow(
+            '${zone['name']}',
+            kRose,
+            '${trNum(zone['count'] ?? 0)} طلب إضافة',
           ),
       ],
       const SizedBox(height: 4),

@@ -1,7 +1,7 @@
 name: osman_market
 description: تطبيق عثمان ماركت للتسوق والتوصيل السريع.
 publish_to: "none"
-version: 1.5.154+167
+version: 1.5.155+168
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
@@ -40,6 +40,8 @@ dependencies:
   connectivity_plus: ^7.3.1
   sensors_plus: ^7.1.1
   record: ^7.2.0
+  share_plus: ^13.3.1
+  path_provider: ^2.1.7
 dev_dependencies:
   flutter_test:
     sdk: flutter

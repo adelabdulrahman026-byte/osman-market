@@ -169,9 +169,10 @@ void main() {
     expect(find.text('بيعرض ٥ من ١١'), findsOneWidget);
     expect(find.text('منطقة 11'), findsNothing);
 
-    await tester.ensureVisible(find.text('اعرض الكل'));
+    // Two links now: one under المناطق and one under المنتجات.
+    await tester.ensureVisible(find.text('اعرض الكل').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('اعرض الكل'));
+    await tester.tap(find.text('اعرض الكل').first);
     await tester.pumpAndSettle();
 
     // The whole list, on a screen of its own.

@@ -3514,7 +3514,12 @@ class AppState extends ChangeNotifier {
     unawaited(
       StorageService.write(_kZoneVotes, jsonEncode(_zoneVotes)),
     );
-    _sendZoneVote(custom);
+    // A requested area is not a zone yet, so there is nothing to vote on: its
+    // id is made up locally and vote_zone takes a real zone id. Sending it to
+    // vote_zone failed silently every time, so the request never reached the
+    // shop and the area could never appear anywhere — which is what «جربت
+    // أصوّت لمنطقة ومش ظاهرة» was. request_zone is the call that records it.
+    _sendZoneRequest(trimmed, landmark);
 
     pushNotification(
       title: 'طلب إضافة منطقة جديد 📍',
@@ -3527,6 +3532,22 @@ class AppState extends ChangeNotifier {
       message: 'تم تسجيل طلبك لمنطقة $trimmed',
       zone: custom,
     );
+  }
+
+  /// Records a request for an area the shop does not deliver to yet. The shop
+  /// reads these on its stats screen, so a customer asking for a new area is
+  /// visible to it instead of vanishing.
+  Future<void> _sendZoneRequest(String name, String landmark) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    try {
+      await supabase.client?.rpc('request_zone', params: {
+        'p_name': name,
+        'p_landmark': landmark.trim(),
+      }).timeout(const Duration(seconds: 15));
+    } catch (error) {
+      debugPrint('Zone request sync failed: $error');
+    }
   }
 
   Future<void> _sendZoneVote(Zone value) async {
