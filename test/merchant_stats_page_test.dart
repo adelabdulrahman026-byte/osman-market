@@ -124,6 +124,13 @@ void main() {
     expect(find.text('كاش عند الاستلام'), findsOneWidget);
     expect(find.textContaining('مفيش منطقة اشتغلت في الفترة دي'), findsOneWidget);
     expect(find.textContaining('مفيش منتج اتباع في الفترة دي'), findsOneWidget);
+    // A section with nothing in it stays on the screen with a zero, it does
+    // not disappear: the owner has to be able to tell "nobody asked" from
+    // "the screen lost it".
+    expect(find.text('مناطق خارج التغطية والناس طلبتها'), findsOneWidget);
+    expect(find.textContaining('مفيش مناطق مطلوبة لسه'), findsOneWidget);
+    expect(find.text('الناس مستنية'), findsOneWidget);
+    expect(find.textContaining('مفيش حد داس «بلّغني» لسه'), findsOneWidget);
     expect(find.textContaining('مفيش منتجات في المجموعة دي'), findsNothing);
     // A day with no orders says so, names the day the shop last traded, and
     // offers the one tap to the period that has numbers.

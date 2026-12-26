@@ -680,10 +680,8 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
           _zonesBlock(data),
           const SizedBox(height: 12),
           _productsBlock(data, photoFirst: true),
-          if (data.watchlist.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _watchlistBlock(data),
-          ],
+          const SizedBox(height: 12),
+          _watchlistBlock(data),
         ],
       );
 
@@ -707,6 +705,12 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
               style: TextStyle(fontSize: 10, color: kMuted),
             ),
             const SizedBox(height: 8),
+            if (data.watchlist.isEmpty)
+              const Text(
+                'مفيش حد داس «بلّغني» لسه. أول ما حد يطلب منتج خلصان هيبان هنا، '
+                'ومعاه عدد اللي مستنيينه.',
+                style: TextStyle(fontSize: 10, color: kMuted, height: 1.4),
+              ),
             for (final item in data.watchlist.take(5))
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -1036,17 +1040,37 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                 const Color(0xFFFFF6E8),
               ),
             ),
-          if (uncovered.isNotEmpty) ...[
-            const Divider(height: 18),
-            const Text(
-              'مناطق خارج التغطية والناس طلبتها',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                color: kRose,
-              ),
+          // The section stays on the screen even with nothing in it: a section
+          // that disappears reads as broken, and the owner cannot tell "nobody
+          // asked" from "the screen lost it".
+          const Divider(height: 18),
+          const Text(
+            'مناطق خارج التغطية والناس طلبتها',
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              color: kRose,
             ),
-            const SizedBox(height: 4),
+          ),
+          const SizedBox(height: 4),
+          if (uncovered.isEmpty)
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'مفيش مناطق مطلوبة لسه. أي حد يصوّت لمنطقة مقفولة أو يطلب '
+                    'منطقة جديدة هتلاقيها هنا.',
+                    style: TextStyle(fontSize: 10, color: kMuted, height: 1.4),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  '${trNum(0)} صوت · ${trNum(0)} طلب إضافة',
+                  style: const TextStyle(fontSize: 9.5, color: kMuted),
+                ),
+              ],
+            )
+          else
             for (final zone in uncovered.take(5))
               _legendRow(
                 '${zone['name']}',
@@ -1058,7 +1082,6 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                     '${trNum(zone['requests'] ?? 0)} طلب إضافة',
                 ].join(' · '),
               ),
-          ],
         ],
       ),
     );

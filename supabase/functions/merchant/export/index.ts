@@ -178,6 +178,9 @@ function zoneRows(stats: any): Row[] {
     }
     rows.push(["إجمالي الطلبات على المناطق", "", num(zones.orders_total), 100, "", "", ""]);
   }
+  if (uncovered.length === 0) {
+    rows.push(["خارج التغطية والناس طلبتها", "مفيش مناطق مطلوبة لسه", "", "", "", 0, 0]);
+  }
   for (const zone of uncovered as any[]) {
     rows.push([
       "خارج التغطية والناس طلبتها",
