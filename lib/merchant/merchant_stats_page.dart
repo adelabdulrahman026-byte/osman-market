@@ -452,15 +452,21 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final period in periods) ...[
-                    _periodChip(period.$1, period.$2),
-                    const SizedBox(width: 6),
+            // A picked range replaces the chips, so the chips go visibly dim
+            // while it is in force: otherwise «النهارده» still looks selected
+            // on a screen that is showing November and December.
+            Opacity(
+              opacity: _from != null && _to != null ? 0.45 : 1,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final period in periods) ...[
+                      _periodChip(period.$1, period.$2),
+                      const SizedBox(width: 6),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
             // The range control is not inside the scrolling chip row: it is the
@@ -1093,6 +1099,12 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
       ('طلب متوسط', data.mid, kBlue),
       ('طلب قليل', data.low, kRose),
     ];
+    // The header, the rows under it and the «بيعرض» line all count the same
+    // thing. The server's own count wins when it is there; the rows it sent
+    // are the floor, so a header can never say zero over three products —
+    // which is exactly what he read as «بيانات غلط».
+    final listed = data.top.length + data.mid.length + data.low.length;
+    final soldCount = math.max(data.soldProducts, listed);
     return _panel(
       background: const Color(0xFFEDFBF4),
       border: const Color(0xFFCFEFDF),
@@ -1101,14 +1113,14 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
         children: [
           _sectionHead(
             'المنتجات',
-            data.soldProducts == 0
+            soldCount == 0
                 ? 'مفيش مبيعات في الفترة دي'
-                : '${trNum(data.soldProducts)} منتج اتباع في الفترة',
+                : '${trNum(soldCount)} منتج اتباع في الفترة',
             kMint,
           ),
           // No sales at all in the period is one sentence. Three empty groups
           // repeated the same line three times and read as broken figures.
-          if (data.soldProducts == 0)
+          if (soldCount == 0)
             const Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
@@ -1129,10 +1141,10 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
               ),
               for (final item in group.$2.take(3)) _productRow(item, group.$3),
             ],
-          if (data.soldProducts > 0)
+          if (soldCount > 0)
             _moreLink(
-              shown: math.min(3, data.soldProducts),
-              total: data.soldProducts,
+              shown: math.min(3, soldCount),
+              total: soldCount,
               onTap: () => _openFullList(
                 'المنتجات المباعة',
                 _allProductRows(data),

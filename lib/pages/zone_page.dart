@@ -119,8 +119,8 @@ class _ZonePageState extends State<ZonePage> {
                     state.selectZone(zone);
                     _toast(tr('zone.activated', vars: {'zone': zone.name}));
                   },
-                  onVote: () {
-                    final result = state.voteZone(zone);
+                  onVote: () async {
+                    final result = await state.voteZone(zone);
                     _toast(result.message);
                   },
                 );
@@ -219,11 +219,12 @@ class _ZonePageState extends State<ZonePage> {
                       label: tr('zone.voteSubmit'),
                       icon: Icons.how_to_vote_rounded,
                       height: 48,
-                      onTap: () {
-                        final result = state.requestZone(
+                      onTap: () async {
+                        final result = await state.requestZone(
                           name: _area.text,
                           landmark: _landmark.text,
                         );
+                        if (!mounted) return;
                         _toast(result.message);
                         if (result.ok) {
                           _area.clear();

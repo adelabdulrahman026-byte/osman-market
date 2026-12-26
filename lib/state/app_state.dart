@@ -98,7 +98,18 @@ class AppState extends ChangeNotifier {
   final List<Zone> zones = List.of(demoZones);
   final List<Zone> _customZones = [];
   final Map<String, int> _zoneVotes = {};
+  /// The zones this customer has voted for, as the server reports them. It used
+  /// to be local storage that the app wrote itself, which is how a phone ended
+  /// up believing in a vote the server had never received: the old build made
+  /// up a `custom-<micros>` id, sent it to vote_zone, which takes a uuid, the
+  /// error was swallowed, and the local "already voted" flag stayed behind for
+  /// ever. Nothing may be written here except an answer from the server or a
+  /// vote this build just watched succeed.
   final Set<String> votedZoneIds = {};
+  /// The areas this customer asked the shop to cover, by name, from the
+  /// server. A requested area is not a zone: it has no id to vote on, so the
+  /// only honest record of it is its name in zone_requests.
+  final Set<String> _requestedAreas = {};
 
   Zone? zone;
   GeoPoint? currentPoint;
@@ -1131,6 +1142,10 @@ class AppState extends ChangeNotifier {
 
   void _applyZoneRows(List<Map<String, dynamic>>? rows) {
     if (rows == null || rows.isEmpty) return;
+    // The zone list and the customer's own votes arrive together: a list that
+    // says "not voted" next to a server that says otherwise is the bug this
+    // whole path exists to prevent.
+    unawaited(syncZoneVotes());
     final loaded = [for (final row in rows) zoneFromRow(row)];
     // Keep locally collected votes when they are ahead of the server.
     for (var i = 0; i < loaded.length; i++) {
@@ -1234,44 +1249,16 @@ class AppState extends ChangeNotifier {
         }
       }
 
-      final rawCustomZones = StorageService.read(_kCustomZones);
-      if (rawCustomZones != null) {
-        for (final item in jsonDecode(rawCustomZones) as List) {
-          if (item is Map) {
-            final map = Map<String, dynamic>.from(item);
-            final custom = Zone(
-              id: map['id'] as String? ?? '',
-              name: map['name'] as String? ?? '',
-              city: map['city'] as String? ?? 'منطقتك',
-              emoji: map['emoji'] as String? ?? '📍',
-              lat: (map['lat'] as num?)?.toDouble() ?? 30.0444,
-              lng: (map['lng'] as num?)?.toDouble() ?? 31.2357,
-              radiusKm: (map['radius_km'] as num?)?.toDouble() ?? 3,
-              votes: (map['votes'] as num?)?.toInt() ?? 1,
-              isActive: false,
-              etaMinutes: 40,
-            );
-            _customZones.add(custom);
-            zones.add(custom);
-          }
+      // The three local vote keys are dead. Builds before 118 wrote votes,
+      // vote counts and made-up "custom zones" here, and never got a server
+      // row: the id they sent was `custom-<micros>`, vote_zone takes a uuid,
+      // and the error was swallowed. Reading them back made the app believe a
+      // vote that never happened and refuse to send a real one. They are
+      // cleared here and nothing writes them again; the server is the record.
+      for (final key in [_kVotes, _kZoneVotes, _kCustomZones]) {
+        if (StorageService.read(key) != null) {
+          unawaited(StorageService.remove(key));
         }
-      }
-
-      final rawZoneVotes = StorageService.read(_kZoneVotes);
-      if (rawZoneVotes != null) {
-        final map = jsonDecode(rawZoneVotes) as Map<String, dynamic>;
-        map.forEach((key, value) {
-          if (value is num) _zoneVotes[key] = value.toInt();
-        });
-        for (var i = 0; i < zones.length; i++) {
-          final votes = _zoneVotes[zones[i].id];
-          if (votes != null) zones[i] = zones[i].copyWith(votes: votes);
-        }
-      }
-
-      final rawVotes = StorageService.read(_kVotes);
-      if (rawVotes != null) {
-        votedZoneIds.addAll((jsonDecode(rawVotes) as List).cast<String>());
       }
 
       final zoneId = StorageService.read(_kZone);
@@ -3428,13 +3415,97 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  ZoneVoteResult voteZone(Zone value, {String? areaName, String? landmark}) {
+  /// The server is the only authority on whether this customer already voted,
+  /// and on which areas he asked for. Read whenever the zones arrive, so the
+  /// state is never older than the list it is shown on.
+  ///
+  /// This is the half of the ghost-vote bug that the local purge cannot cover:
+  /// a phone that voted from a good build and then reinstalled, or voted on a
+  /// second device, has to see the server's answer, not its own memory.
+  Future<void> syncZoneVotes() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || !supabase.hasSession) return;
+    final votes = await supabase.select('zone_votes', columns: 'zone_id');
+    final requests =
+        await supabase.select('zone_requests', columns: 'name,landmark');
+    votedZoneIds
+      ..clear()
+      ..addAll({
+        for (final row in votes) row['zone_id']?.toString() ?? '',
+      }..remove(''));
+    _requestedAreas
+      ..clear()
+      ..addAll({
+        for (final row in requests) (row['name']?.toString() ?? '').trim(),
+      }..remove(''));
+    _applyRequestedAreas(requests);
+    notifyListeners();
+  }
+
+  /// A requested area is not a zone: it has no uuid to vote on and the shop has
+  /// not opened it. It is drawn from its request row, with a stable id built
+  /// from its name so a sync never leaves a duplicate behind.
+  void _applyRequestedAreas(List<Map<String, dynamic>> rows) {
+    zones.removeWhere((z) => z.id.startsWith('request-'));
+    _customZones.removeWhere((z) => z.id.startsWith('request-'));
+    for (final row in rows) {
+      final name = (row['name']?.toString() ?? '').trim();
+      if (name.isEmpty) continue;
+      final landmark = (row['landmark']?.toString() ?? '').trim();
+      final custom = Zone(
+        id: 'request-$name',
+        name: name,
+        city: landmark.isEmpty ? 'منطقتك' : landmark,
+        emoji: '📍',
+        lat: currentPoint?.lat ?? 30.0444,
+        lng: currentPoint?.lng ?? 31.2357,
+        radiusKm: 3,
+        votes: 1,
+        isActive: false,
+        etaMinutes: 45,
+      );
+      _customZones.add(custom);
+      zones.add(custom);
+      votedZoneIds.add(custom.id);
+    }
+  }
+
+  /// Votes for a zone. The answer comes from the server: a vote that the server
+  /// did not accept is never shown as a success, and a vote the server says
+  /// already exists is recorded instead of being retried for ever.
+  Future<ZoneVoteResult> voteZone(Zone value,
+      {String? areaName, String? landmark}) async {
     if (votedZoneIds.contains(value.id)) {
       return ZoneVoteResult(
         ok: false,
         message: 'أنت صوّتت للمنطقة دي قبل كده 🙌',
         zone: value,
       );
+    }
+
+    final supabase = SupabaseService.instance;
+    final online = supabase.isReady && supabase.hasSession;
+    if (online) {
+      final answer = await supabase.rpc('vote_zone', {'p_zone_id': value.id});
+      final error = answer?['error']?.toString() ?? '';
+      if (answer?['ok'] != true) {
+        if (error == 'already_voted') {
+          // The server holds a vote this phone did not know about. Take its
+          // word and stop offering the button, instead of sending it again.
+          votedZoneIds.add(value.id);
+          notifyListeners();
+          return ZoneVoteResult(
+            ok: false,
+            message: 'أنت صوّتت للمنطقة دي قبل كده 🙌',
+            zone: value,
+          );
+        }
+        return ZoneVoteResult(
+          ok: false,
+          message: 'ماعرفناش نسجل صوتك. اتأكد من النت وجرب تاني.',
+          zone: value,
+        );
+      }
     }
 
     final index = zones.indexWhere((z) => z.id == value.id);
@@ -3444,15 +3515,6 @@ class AppState extends ChangeNotifier {
       _zoneVotes[value.id] = updated.votes;
     }
     votedZoneIds.add(value.id);
-    unawaited(
-      StorageService.write(_kVotes, jsonEncode(votedZoneIds.toList())),
-    );
-    unawaited(
-      StorageService.write(_kZoneVotes, jsonEncode(_zoneVotes)),
-    );
-
-    _sendZoneVote(updated);
-
     pushNotification(
       title: 'شكرًا لتصويتك ❤️',
       body:
@@ -3460,7 +3522,6 @@ class AppState extends ChangeNotifier {
       kind: NotificationKind.zone,
     );
     notifyListeners();
-
     return ZoneVoteResult(
       ok: true,
       message: 'تم تسجيل صوتك لمنطقة ${areaName ?? updated.name}',
@@ -3468,10 +3529,13 @@ class AppState extends ChangeNotifier {
     );
   }
 
-  ZoneVoteResult requestZone({
+  /// Asks the shop to cover an area it does not deliver to yet. This is a
+  /// request, not a vote: there is no zone row to vote on, so the server writes
+  /// a zone_requests row and the merchant's stats screen shows it.
+  Future<ZoneVoteResult> requestZone({
     required String name,
     required String landmark,
-  }) {
+  }) async {
     final trimmed = name.trim();
     if (trimmed.length < 3) {
       return const ZoneVoteResult(
@@ -3485,9 +3549,26 @@ class AppState extends ChangeNotifier {
     if (existing.isNotEmpty) {
       return voteZone(existing.first);
     }
+
+    final supabase = SupabaseService.instance;
+    final online = supabase.isReady && supabase.hasSession;
+    if (online) {
+      final answer = await supabase.rpc('request_zone', {
+        'p_name': trimmed,
+        'p_landmark': landmark.trim(),
+      });
+      if (answer?['ok'] != true) {
+        return ZoneVoteResult(
+          ok: false,
+          message: 'ماعرفناش نسجل طلبك. اتأكد من النت وجرب تاني.',
+        );
+      }
+    }
+
+    _requestedAreas.add(trimmed);
     final point = currentPoint ?? const GeoPoint(30.0444, 31.2357);
     final custom = Zone(
-      id: 'custom-${DateTime.now().microsecondsSinceEpoch}',
+      id: 'request-$trimmed',
       name: trimmed,
       city: landmark.trim().isEmpty ? 'منطقتك' : landmark.trim(),
       emoji: '📍',
@@ -3498,28 +3579,11 @@ class AppState extends ChangeNotifier {
       isActive: false,
       etaMinutes: 45,
     );
-    _customZones.add(custom);
-    zones.add(custom);
+    if (!zones.any((z) => z.id == custom.id)) {
+      _customZones.add(custom);
+      zones.add(custom);
+    }
     votedZoneIds.add(custom.id);
-    _zoneVotes[custom.id] = 1;
-    unawaited(
-      StorageService.write(
-        _kCustomZones,
-        jsonEncode(_customZones.map((z) => z.toJson()).toList()),
-      ),
-    );
-    unawaited(
-      StorageService.write(_kVotes, jsonEncode(votedZoneIds.toList())),
-    );
-    unawaited(
-      StorageService.write(_kZoneVotes, jsonEncode(_zoneVotes)),
-    );
-    // A requested area is not a zone yet, so there is nothing to vote on: its
-    // id is made up locally and vote_zone takes a real zone id. Sending it to
-    // vote_zone failed silently every time, so the request never reached the
-    // shop and the area could never appear anywhere — which is what «جربت
-    // أصوّت لمنطقة ومش ظاهرة» was. request_zone is the call that records it.
-    _sendZoneRequest(trimmed, landmark);
 
     pushNotification(
       title: 'طلب إضافة منطقة جديد 📍',
@@ -3532,33 +3596,6 @@ class AppState extends ChangeNotifier {
       message: 'تم تسجيل طلبك لمنطقة $trimmed',
       zone: custom,
     );
-  }
-
-  /// Records a request for an area the shop does not deliver to yet. The shop
-  /// reads these on its stats screen, so a customer asking for a new area is
-  /// visible to it instead of vanishing.
-  Future<void> _sendZoneRequest(String name, String landmark) async {
-    final supabase = SupabaseService.instance;
-    if (!supabase.isReady) return;
-    try {
-      await supabase.client?.rpc('request_zone', params: {
-        'p_name': name,
-        'p_landmark': landmark.trim(),
-      }).timeout(const Duration(seconds: 15));
-    } catch (error) {
-      debugPrint('Zone request sync failed: $error');
-    }
-  }
-
-  Future<void> _sendZoneVote(Zone value) async {
-    final supabase = SupabaseService.instance;
-    if (!supabase.isReady) return;
-    try {
-      await supabase.client?.rpc('vote_zone',
-          params: {'p_zone_id': value.id}).timeout(const Duration(seconds: 15));
-    } catch (error) {
-      debugPrint('Zone vote sync failed: $error');
-    }
   }
 
   // ─────────────────────────────  Address  ─────────────────────────────

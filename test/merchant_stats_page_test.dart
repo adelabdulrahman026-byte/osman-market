@@ -203,6 +203,32 @@ void main() {
     expect(find.text('منطقة 6'), findsOneWidget);
   });
 
+  // The header said «٠ منتج اتباع في الفترة» over a card listing three
+  // products with their quantities. The header, the rows and the «بيعرض» line
+  // now count the same thing, so they cannot disagree.
+  testWidgets('the products header counts the rows under it', (tester) async {
+    final disagreeing = Map<String, dynamic>.from(liveStats);
+    disagreeing['products'] = {
+      'sold_products': 0,
+      'never_sold': 3314,
+      'mid_count': 0,
+      'top': [
+        {'id': 'a', 'name': 'مياه ايدنو ١٦٠ قطعة', 'qty': 20, 'image_url': ''},
+        {'id': 'b', 'name': 'زيت ممتاز ٢٠ قطعة', 'qty': 10, 'image_url': ''},
+        {'id': 'c', 'name': 'استيون ايفا ١٠ قطعة', 'qty': 5, 'image_url': ''},
+      ],
+      'mid': [],
+      'low': [],
+    };
+    await tester.pumpWidget(app(MerchantStatsPage(debugData: disagreeing)));
+    await tester.pump(const Duration(milliseconds: 200));
+
+    expect(find.text('٣ منتج اتباع في الفترة'), findsOneWidget);
+    expect(find.text('مياه ايدنو ١٦٠ قطعة'), findsOneWidget);
+    expect(find.text('بيعرض ٣ من ٣'), findsOneWidget);
+    expect(find.textContaining('٠ منتج اتباع'), findsNothing);
+  });
+
   // The bug he hit on his phone: merchant_stats answers one jsonb object, and
   // the screen read it through a row-reader that calls a single object "no
   // rows" — so a correct answer showed as «مش عارفين نجيب أرقام المتجر».

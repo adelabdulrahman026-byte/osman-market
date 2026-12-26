@@ -43,7 +43,7 @@ class _ZoneStatusStripState extends State<ZoneStatusStrip> {
   /// some other zone we happen to be near. The name he votes under is his own
   /// place label, which is the same string the strip shows him, so what he
   /// reads is what gets recorded.
-  void _vote(AppState state) {
+  Future<void> _vote(AppState state) async {
     if (state.currentPoint == null) {
       _snack(tr('zone.needLocationFirst'));
       return;
@@ -57,7 +57,7 @@ class _ZoneStatusStripState extends State<ZoneStatusStrip> {
       _snack(tr('zone.cannotName'));
       return;
     }
-    final result = state.requestZone(name: area, landmark: area);
+    final result = await state.requestZone(name: area, landmark: area);
     _snack(result.message);
   }
 
