@@ -42,18 +42,27 @@ const Map<String, dynamic> liveStats = {
   ],
   'payments_total': {'orders': 1, 'total': 15.0},
   'zones': {
-    'voted': [
-      {'name': 'سبورتينج', 'votes': 1, 'active': true, 'orders': 0, 'total': 0},
-    ],
     'by_orders': [
-      {'name': 'سموحة', 'orders': 5, 'total': 320},
-      {'name': 'العجمي', 'orders': 2, 'total': 90},
-      {'name': 'المندرة', 'orders': 1, 'total': 15},
+      {'name': 'سموحة', 'orders': 5, 'total': 320, 'share': 62.5},
+      {'name': 'العجمي', 'orders': 2, 'total': 90, 'share': 25.0},
+      {'name': 'المندرة', 'orders': 1, 'total': 15, 'share': 12.5},
     ],
-    'least_orders': [
-      {'name': 'المندرة', 'orders': 1, 'total': 15},
+    'orders_total': 8,
+    'uncovered': [
+      {'name': 'سبورتينج', 'votes': 1, 'requests': 0},
+      {'name': 'سيدي بشر', 'votes': 0, 'requests': 2},
     ],
   },
+  'watchlist': [
+    {
+      'id': 'osm-2',
+      'name': 'هيرمان مايونيز 236 مل',
+      'image_url': 'product/osm-2.webp',
+      'watchers': 2,
+      'stock': 0,
+    },
+  ],
+  'last_order_day': '2026-12-25',
 };
 
 void main() {
@@ -81,9 +90,12 @@ void main() {
     // The voted zone by name, which the old screen hid because it was open.
     expect(find.text('سبورتينج'), findsOneWidget);
     expect(find.textContaining('١ صوت'), findsOneWidget);
-    // The product that sold, by name.
+    // The product that sold, by name — and no «بدون مبيعات» figure anywhere.
     expect(find.text('شاي العروسة 250 جم'), findsOneWidget);
-    expect(find.textContaining('٣٣١٤'), findsOneWidget);
+    expect(find.textContaining('بدون مبيعات'), findsNothing);
+    // «بلّغني»: the product two customers are waiting for.
+    expect(find.text('هيرمان مايونيز 236 مل'), findsOneWidget);
+    expect(find.textContaining('٢ مستني'), findsOneWidget);
   });
 
   testWidgets('a shop with nothing yet still sees every label with zeros',
@@ -102,15 +114,22 @@ void main() {
       },
       'payments': [],
       'payments_total': {'orders': 0, 'total': 0},
-      'zones': {'voted': [], 'by_orders': [], 'least_orders': []},
+      'zones': {'by_orders': [], 'orders_total': 0, 'uncovered': []},
+      'watchlist': [],
+      'last_order_day': '2026-12-25',
     };
     await tester.pumpWidget(app(const MerchantStatsPage(debugData: empty)));
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('كاش عند الاستلام'), findsOneWidget);
-    expect(find.textContaining('مفيش منطقة متصوّت عليها لسه'), findsOneWidget);
-    expect(find.textContaining('مفيش منتجات في المجموعة دي'), findsWidgets);
-    expect(find.textContaining('٣٣١٤'), findsOneWidget);
+    expect(find.textContaining('مفيش منطقة اشتغلت في الفترة دي'), findsOneWidget);
+    expect(find.textContaining('مفيش منتج اتباع في الفترة دي'), findsOneWidget);
+    expect(find.textContaining('مفيش منتجات في المجموعة دي'), findsNothing);
+    // A day with no orders says so, names the day the shop last traded, and
+    // offers the one tap to the period that has numbers.
+    expect(find.textContaining('مفيش طلبات في المدة دي'), findsOneWidget);
+    expect(find.text('شوف الفترة اللي فيها طلبات'), findsOneWidget);
+    expect(find.textContaining('بدون مبيعات'), findsNothing);
   });
 
   testWidgets('no server is said out loud, never shown as zeroes',
@@ -130,7 +149,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('مسلّمة'), findsOneWidget);
-    expect(find.text('سبورتينج'), findsOneWidget);
+    expect(find.textContaining('سبورتينج'), findsOneWidget);
     expect(find.text('شاي العروسة 250 جم'), findsOneWidget);
   });
 
@@ -151,22 +170,18 @@ void main() {
       (tester) async {
     final many = Map<String, dynamic>.from(liveStats);
     many['zones'] = {
-      'voted': [
-        for (var i = 1; i <= 11; i++)
-          {'name': 'منطقة $i', 'votes': i, 'active': true, 'orders': i, 'total': i * 10},
-      ],
       'by_orders': [
-        {'name': 'سموحة', 'orders': 5, 'total': 320},
+        for (var i = 1; i <= 11; i++)
+          {'name': 'منطقة $i', 'orders': i, 'total': i * 10, 'share': i * 5},
       ],
-      'least_orders': [
-        {'name': 'المندرة', 'orders': 1, 'total': 15},
-      ],
+      'orders_total': 66,
+      'uncovered': const [],
     };
     await tester.pumpWidget(app(MerchantStatsPage(debugData: many)));
     await tester.pump(const Duration(milliseconds: 200));
 
-    // Five on the card, and the link says five of eleven rather than "more".
-    expect(find.text('بيعرض ٥ من ١١'), findsOneWidget);
+    // Six on the card, and the link says six of eleven rather than "more".
+    expect(find.text('بيعرض ٦ من ١١'), findsOneWidget);
     expect(find.text('منطقة 11'), findsNothing);
 
     // Two links now: one under المناطق and one under المنتجات.
@@ -176,7 +191,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // The whole list, on a screen of its own.
-    expect(find.text('المناطق'), findsOneWidget);
+    expect(find.text('المناطق اللي حصل فيها شغل'), findsOneWidget);
     expect(find.text('منطقة 11'), findsOneWidget);
     expect(find.text('منطقة 6'), findsOneWidget);
   });
@@ -189,7 +204,10 @@ void main() {
     expect(read.failed, isFalse);
     expect(read.data, isNotNull);
     expect(read.data!.revenue, 15);
-    expect(read.data!.votedZones.single['name'], 'سبورتينج');
+    expect(read.data!.uncoveredZones.first['name'], 'سبورتينج');
+    expect(read.data!.zonesByOrders.length, 3);
+    expect(read.data!.watchlist.length, 1);
+    expect(read.data!.lastOrderDay, '2026-12-25');
 
     final none = readStatsResponse(null);
     expect(none.failed, isTrue);

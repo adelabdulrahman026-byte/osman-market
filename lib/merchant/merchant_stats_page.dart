@@ -65,10 +65,21 @@ class MerchantStatsData {
   List<Map<String, dynamic>> get zonesLeastOrders =>
       _list(_zones['least_orders']);
 
-  /// Areas customers asked for that the shop does not deliver to yet. They are
-  /// requests, not votes: there is no zone to vote on, so this is the only place
-  /// they can appear.
-  List<Map<String, dynamic>> get requestedZones => _list(_zones['requested']);
+  /// The areas customers asked for that the shop does not cover: votes on a
+  /// zone that is not open, and requests for an area with no zone at all.
+  List<Map<String, dynamic>> get uncoveredZones => _list(_zones['uncovered']);
+
+  int get zoneOrdersTotal => _int(_zones['orders_total']);
+
+  /// Products customers asked to be told about («بلّغني»), with how many are
+  /// waiting and the stock right now.
+  List<Map<String, dynamic>> get watchlist => _list(raw['watchlist']);
+
+  /// The day of the shop's last order, so zeros can say what they are.
+  String get lastOrderDay {
+    final value = raw['last_order_day']?.toString() ?? '';
+    return value.length >= 10 ? value.substring(0, 10) : '';
+  }
 
   /// One payment row per method, always all four, in the order the owner says
   /// them: visa, cash on delivery, wallet, then fawry.
@@ -459,6 +470,50 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
               padding: const EdgeInsets.only(top: 8),
               child: Row(children: [_rangeChip(), const Spacer()]),
             ),
+            if (_data != null && _data!.ordersTotal == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline_rounded,
+                        size: 13, color: kAmber),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        _data!.lastOrderDay.isEmpty
+                            ? 'مفيش طلبات في المدة دي — المتجر لسه مجاش له طلب.'
+                            : 'مفيش طلبات في المدة دي. آخر طلب كان '
+                                '${_dateLabel(DateTime.parse(_data!.lastOrderDay))}.',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    if (_data!.lastOrderDay.isNotEmpty)
+                      GestureDetector(
+                        onTap: _jumpToPeriodWithOrders,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: kSky,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: const Text(
+                            'شوف الفترة اللي فيها طلبات',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w900,
+                              color: kBlueDeep,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             if (_from != null && _to != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
@@ -625,7 +680,126 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
           _zonesBlock(data),
           const SizedBox(height: 12),
           _productsBlock(data, photoFirst: true),
+          if (data.watchlist.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _watchlistBlock(data),
+          ],
         ],
+      );
+
+  /// «بلّغني»: the products customers asked to be told about, with how many are
+  /// waiting and what is on the shelf right now. This is demand the shop was
+  /// never shown anywhere.
+  Widget _watchlistBlock(MerchantStatsData data) => _panel(
+        background: const Color(0xFFF3EEFF),
+        border: const Color(0xFFDFD3FF),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _sectionHead(
+              'الناس مستنية',
+              '${trNum(data.watchlist.length)} منتج',
+              kViolet,
+            ),
+            const SizedBox(height: 2),
+            const Text(
+              'منتجات العملاء داسوا عليها «بلّغني» لما خلصت.',
+              style: TextStyle(fontSize: 10, color: kMuted),
+            ),
+            const SizedBox(height: 8),
+            for (final item in data.watchlist.take(5))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(9),
+                      child: SizedBox(
+                        width: 32,
+                        height: 32,
+                        child: _thumb(
+                            '${item['image_url'] ?? ''}', item['name']),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        '${item['name']}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: kInk,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: kViolet.withValues(alpha: .14),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        _waitingLabel(item['watchers']),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          color: kViolet,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            if (data.watchlist.length > 5)
+              _moreLink(
+                shown: 5,
+                total: data.watchlist.length,
+                onTap: () => _openFullList(
+                  'الناس مستنية',
+                  [
+                    for (final item in data.watchlist)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: SizedBox(
+                                width: 40,
+                                height: 40,
+                                child: _thumb(
+                                    '${item['image_url'] ?? ''}', item['name']),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '${item['name']}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: kInk,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${_waitingLabel(item['watchers'])} · '
+                              'مخزون ${trNum(item['stock'] ?? 0)}',
+                              style: const TextStyle(
+                                  fontSize: 10.5, color: kMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                  const Color(0xFFF3EEFF),
+                ),
+              ),
+          ],
+        ),
       );
 
   Widget _hero(MerchantStatsData data) => Container(
@@ -781,10 +955,11 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
   }
 
   Widget _zonesBlock(MerchantStatsData data) {
-    final voted = data.votedZones;
-    final maxVotes = voted.fold<int>(
+    final worked = data.zonesByOrders;
+    final uncovered = data.uncoveredZones;
+    final maxOrders = worked.fold<int>(
       0,
-      (m, z) => math.max(m, (z['votes'] as num?)?.toInt() ?? 0),
+      (m, z) => math.max(m, (z['orders'] as num?)?.toInt() ?? 0),
     );
     return _panel(
       background: const Color(0xFFFFF6E8),
@@ -794,17 +969,20 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
         children: [
           _sectionHead(
             'المناطق',
-            voted.isEmpty ? 'مفيش تصويت لسه' : '${trNum(voted.length)} متصوّت',
+            worked.isEmpty
+                ? 'مفيش طلبات في الفترة'
+                : '${trNum(data.zoneOrdersTotal)} طلب على ${trNum(worked.length)} منطقة',
             kAmber,
           ),
           const SizedBox(height: 8),
-          if (voted.isEmpty)
+          if (worked.isEmpty)
             const Text(
-              'مفيش منطقة متصوّت عليها لسه. أول ما العملاء يصوّتوا هتظهر هنا.',
+              'مفيش منطقة اشتغلت في الفترة دي. أول ما ييجي طلب هتلاقي هنا كل منطقة '
+              'ونسبتها من الشغل.',
               style: TextStyle(fontSize: 11, color: kMuted, height: 1.5),
             )
           else
-            for (final zone in voted.take(5))
+            for (final zone in worked.take(6))
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Column(
@@ -825,7 +1003,9 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                           ),
                         ),
                         Text(
-                          '${trNum(zone['votes'] ?? 0)} صوت · ${trNum(zone['orders'] ?? 0)} طلب',
+                          '${trNum(zone['orders'] ?? 0)} طلب · '
+                          '${_pct(zone['share'])} · '
+                          '${egp(zone['total'] ?? 0)}',
                           style: const TextStyle(fontSize: 10, color: kMuted),
                         ),
                       ],
@@ -834,9 +1014,10 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: LinearProgressIndicator(
-                        value: maxVotes == 0
+                        value: maxOrders == 0
                             ? 0
-                            : ((zone['votes'] as num?)?.toDouble() ?? 0) / maxVotes,
+                            : ((zone['orders'] as num?)?.toDouble() ?? 0) /
+                                maxOrders,
                         minHeight: 7,
                         backgroundColor: Colors.white,
                         valueColor: const AlwaysStoppedAnimation<Color>(kAmber),
@@ -845,61 +1026,39 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                   ],
                 ),
               ),
-          // Offered whenever the card cannot show everything there is: the card
-          // holds five voted zones, so a shop with one sees «١ من ١» and can
-          // still open the full list rather than wondering where the link went.
-          if (data.requestedZones.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            const Text(
-              'مناطق طلبها العملاء ولسه مش مغطاة',
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                color: kRose,
-              ),
-            ),
-            for (final zone in data.requestedZones.take(3))
-              _legendRow(
-                '${zone['name']}',
-                kRose,
-                '${trNum(zone['count'] ?? 0)} طلب إضافة',
-              ),
-          ],
-          if (voted.isNotEmpty || data.zonesByOrders.isNotEmpty)
+          if (worked.length > 6)
             _moreLink(
-              shown: math.min(5, voted.length),
-              total: math.max(voted.length, data.zonesByOrders.length),
+              shown: 6,
+              total: worked.length,
               onTap: () => _openFullList(
                 'المناطق',
                 _allZoneRows(data),
                 const Color(0xFFFFF6E8),
               ),
             ),
-          const Divider(height: 14),
-          for (final zone in data.zonesByOrders.take(3))
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${zone['name']}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: kInkSoft,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '${trNum(zone['orders'] ?? 0)} طلب · ${egp(zone['total'] ?? 0)}',
-                    style: const TextStyle(fontSize: 10, color: kMuted),
-                  ),
-                ],
+          if (uncovered.isNotEmpty) ...[
+            const Divider(height: 18),
+            const Text(
+              'مناطق خارج التغطية والناس طلبتها',
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+                color: kRose,
               ),
             ),
+            const SizedBox(height: 4),
+            for (final zone in uncovered.take(5))
+              _legendRow(
+                '${zone['name']}',
+                kRose,
+                [
+                  if (((zone['votes'] as num?)?.toInt() ?? 0) > 0)
+                    '${trNum(zone['votes'] ?? 0)} صوت',
+                  if (((zone['requests'] as num?)?.toInt() ?? 0) > 0)
+                    '${trNum(zone['requests'] ?? 0)} طلب إضافة',
+                ].join(' · '),
+              ),
+          ],
         ],
       ),
     );
@@ -919,31 +1078,34 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
         children: [
           _sectionHead(
             'المنتجات',
-            '${trNum(data.soldProducts)} اتباع · ${trNum(data.neverSold)} بدون مبيعات',
+            data.soldProducts == 0
+                ? 'مفيش مبيعات في الفترة دي'
+                : '${trNum(data.soldProducts)} منتج اتباع في الفترة',
             kMint,
           ),
-          for (final group in items) ...[
-            const SizedBox(height: 8),
-            Text(
-              group.$1,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w900,
-                color: group.$3,
+          // No sales at all in the period is one sentence. Three empty groups
+          // repeated the same line three times and read as broken figures.
+          if (data.soldProducts == 0)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'مفيش منتج اتباع في الفترة دي.',
+                style: TextStyle(fontSize: 10.5, color: kMuted),
               ),
-            ),
-            if (group.$2.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 2),
-                child: Text(
-                  'مفيش منتجات في المجموعة دي في الفترة.',
-                  style: TextStyle(fontSize: 10.5, color: kMuted),
+            )
+          else
+            for (final group in items.where((g) => g.$2.isNotEmpty)) ...[
+              const SizedBox(height: 8),
+              Text(
+                group.$1,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  color: group.$3,
                 ),
-              )
-            else
-              for (final item in group.$2.take(3))
-                _productRow(item, group.$3),
-          ],
+              ),
+              for (final item in group.$2.take(3)) _productRow(item, group.$3),
+            ],
           if (data.soldProducts > 0)
             _moreLink(
               shown: math.min(3, data.soldProducts),
@@ -953,11 +1115,79 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                 _allProductRows(data),
                 const Color(0xFFEDFBF4),
               ),
+            )
+          else if (data.lastOrderDay.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: _jumpLink('شوف آخر فترة فيها مبيعات'),
             ),
         ],
       ),
     );
   }
+
+  /// One obvious way out of a screen of zeros: the shop's own last order day is
+  /// the period that has numbers, so a tap moves the screen there instead of
+  /// leaving the owner to guess which chip to press.
+  void _jumpToPeriodWithOrders() {
+    final day = DateTime.tryParse(_data?.lastOrderDay ?? '');
+    if (day == null) return;
+    final to = DateTime(day.year, day.month, day.day);
+    final from = to.subtract(const Duration(days: 29));
+    setState(() {
+      _from = from;
+      _to = to;
+      _note = '';
+    });
+    if (widget.debugData == null) _load();
+  }
+
+  /// «٥٠٪»، «١٢٫٥٪»: a whole share is never written «٥٠.٠».
+  String _pct(Object? value) {
+    final n = (value as num?)?.toDouble() ?? 0;
+    final text =
+        n == n.roundToDouble() ? n.toInt().toString() : n.toStringAsFixed(1);
+    return '${trNum(text).replaceAll('.', '٫')}٪';
+  }
+
+  /// «١ مستني»، «٣ مستنيين»، «١٢ مستني»: the count says it the way a person
+  /// would, not «٣ مستني».
+  String _waitingLabel(Object? value) {
+    final n = (value as num?)?.toInt() ?? 0;
+    if (n == 1) return '١ مستني';
+    if (n >= 2 && n <= 10) return '${trNum(n)} مستنيين';
+    return '${trNum(n)} مستني';
+  }
+
+  Widget _jumpLink(String label) => InkWell(
+        onTap: _jumpToPeriodWithOrders,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: kLine),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.history_rounded, size: 15, color: kBlueDeep),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    color: kBlueDeep,
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_left_rounded, size: 16, color: kBlueDeep),
+            ],
+          ),
+        ),
+      );
 
   /// «بيعرض ٥ من ١١ — اعرض الكل»: a link that says how much is behind it, and
   /// opens a screen with all of it rather than a sheet that shows a few more.
@@ -1003,17 +1233,23 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
       );
 
   List<Widget> _allZoneRows(MerchantStatsData data) {
-    final maxVotes = data.votedZones.fold<int>(
+    final worked = data.zonesByOrders;
+    final maxOrders = worked.fold<int>(
       0,
-      (m, z) => math.max(m, (z['votes'] as num?)?.toInt() ?? 0),
+      (m, z) => math.max(m, (z['orders'] as num?)?.toInt() ?? 0),
     );
     return [
-      if (data.votedZones.isNotEmpty) ...[
-        const Text('متصوّت عليها',
-            style: TextStyle(
-                fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
-        const SizedBox(height: 6),
-        for (final zone in data.votedZones)
+      const Text('المناطق اللي حصل فيها شغل',
+          style: TextStyle(
+              fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
+      const SizedBox(height: 6),
+      if (worked.isEmpty)
+        const Text(
+          'مفيش منطقة اشتغلت في الفترة دي.',
+          style: TextStyle(fontSize: 11, color: kMuted),
+        )
+      else
+        for (final zone in worked)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Column(
@@ -1032,8 +1268,9 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                       ),
                     ),
                     Text(
-                      '${trNum(zone['votes'] ?? 0)} صوت · '
-                      '${trNum(zone['orders'] ?? 0)} طلب',
+                      '${trNum(zone['orders'] ?? 0)} طلب · '
+                      '${_pct(zone['share'])} · '
+                      '${egp(zone['total'] ?? 0)}',
                       style: const TextStyle(fontSize: 10, color: kMuted),
                     ),
                   ],
@@ -1042,9 +1279,9 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
-                    value: maxVotes == 0
+                    value: maxOrders == 0
                         ? 0
-                        : ((zone['votes'] as num?)?.toDouble() ?? 0) / maxVotes,
+                        : ((zone['orders'] as num?)?.toDouble() ?? 0) / maxOrders,
                     minHeight: 7,
                     backgroundColor: Colors.white,
                     valueColor: const AlwaysStoppedAnimation<Color>(kAmber),
@@ -1053,42 +1290,24 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
               ],
             ),
           ),
-      ],
-      if (data.requestedZones.isNotEmpty) ...[
+      if (data.uncoveredZones.isNotEmpty) ...[
         const SizedBox(height: 4),
-        const Text('مناطق طلبها العملاء',
+        const Text('خارج التغطية والناس طلبتها',
             style: TextStyle(
                 fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
         const SizedBox(height: 4),
-        for (final zone in data.requestedZones)
+        for (final zone in data.uncoveredZones)
           _legendRow(
             '${zone['name']}',
             kRose,
-            '${trNum(zone['count'] ?? 0)} طلب إضافة',
+            [
+              if (((zone['votes'] as num?)?.toInt() ?? 0) > 0)
+                '${trNum(zone['votes'] ?? 0)} صوت',
+              if (((zone['requests'] as num?)?.toInt() ?? 0) > 0)
+                '${trNum(zone['requests'] ?? 0)} طلب إضافة',
+            ].join(' · '),
           ),
       ],
-      const SizedBox(height: 4),
-      const Text('الأكتر طلبًا',
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
-      const SizedBox(height: 4),
-      for (final zone in data.zonesByOrders)
-        _legendRow(
-          '${zone['name']}',
-          kBlue,
-          '${trNum(zone['orders'] ?? 0)} طلب · ${egp(zone['total'] ?? 0)}',
-        ),
-      const SizedBox(height: 8),
-      const Text('الأقل طلبًا',
-          style: TextStyle(
-              fontSize: 11, fontWeight: FontWeight.w900, color: kInk)),
-      const SizedBox(height: 4),
-      for (final zone in data.zonesLeastOrders)
-        _legendRow(
-          '${zone['name']}',
-          kRose,
-          '${trNum(zone['orders'] ?? 0)} طلب · ${egp(zone['total'] ?? 0)}',
-        ),
     ];
   }
 
@@ -1123,10 +1342,6 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
           for (final item in group.$2) _productRow(item, group.$3),
         const SizedBox(height: 6),
       ],
-      Text(
-        '${trNum(data.neverSold)} منتج بدون مبيعات في الفترة',
-        style: const TextStyle(fontSize: 10.5, color: kMuted),
-      ),
     ];
   }
 
@@ -1492,18 +1707,24 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
           _controlSection(
             'المناطق',
             children: [
-              if (data.votedZones.isEmpty)
+              if (data.zonesByOrders.isEmpty)
                 const Text(
-                  'مفيش تصويت لسه',
+                  'مفيش منطقة اشتغلت في الفترة دي',
                   style: TextStyle(fontSize: 11, color: Colors.white54),
                 )
               else
-                for (final zone in data.votedZones.take(4))
+                for (final zone in data.zonesByOrders.take(4))
                   _controlRow(
                     '${zone['name']}',
-                    '${trNum(zone['votes'] ?? 0)} صوت · ${trNum(zone['orders'] ?? 0)} طلب',
+                    '${trNum(zone['orders'] ?? 0)} طلب · ${_pct(zone['share'])}',
                     kAmber,
                   ),
+              if (data.uncoveredZones.isNotEmpty)
+                _controlRow(
+                  'خارج التغطية',
+                  data.uncoveredZones.map((z) => '${z['name']}').join(' · '),
+                  kRose,
+                ),
             ],
           ),
           _controlSection(
@@ -1516,11 +1737,13 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
                 )
               else
                 for (final item in data.top.take(4)) _controlProduct(item),
-              const SizedBox(height: 6),
-              Text(
-                '${trNum(data.neverSold)} منتج بدون مبيعات في الفترة',
-                style: const TextStyle(fontSize: 10, color: Colors.white54),
-              ),
+              if (data.watchlist.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '${trNum(data.watchlist.length)} منتج الناس مستنياها',
+                  style: const TextStyle(fontSize: 10, color: Colors.white54),
+                ),
+              ],
             ],
           ),
         ],

@@ -59,20 +59,24 @@ function num(value: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/// The period the sheet covers, in words the owner uses, and only from the days
+/// the function says it read: a picked range is never called «النهارده».
 function periodLabel(days: number): string {
-  return days <= 1 ? "النهارده" : days <= 2 ? "يومين" : days <= 3 ? "٣ أيام" : days <= 7 ? "أسبوع" : days <= 30 ? "شهر" : "سنة";
+  return days <= 1 ? "النهارده" : `${days} يوم`;
 }
 
 function summaryRows(stats: any): Row[] {
   const orders = stats?.orders ?? {};
   const moneyBag = stats?.money ?? {};
   const products = stats?.products ?? {};
-  const from = String(stats?.from ?? "").slice(0, 10);
-  const to = String(stats?.to ?? "").slice(0, 10);
-  return [
+  // The days the function actually read, not a guess from the request.
+  const first = String(stats?.first_day ?? stats?.from ?? "").slice(0, 10);
+  const last = String(stats?.last_day ?? stats?.to ?? "").slice(0, 10);
+  const lastOrder = String(stats?.last_order_day ?? "").slice(0, 10);
+  const rows: Row[] = [
     ["الفترة", periodLabel(num(stats?.days))],
-    ["من", from],
-    ["إلى", to],
+    ["من", first],
+    ["إلى", last],
     [],
     ["كل الطلبات", num(orders.total)],
     ["طلبات مسلّمة", num(orders.delivered)],
@@ -85,27 +89,43 @@ function summaryRows(stats: any): Row[] {
     ["قيمة التوصيل", money(moneyBag.delivery_fees)],
     ["الخصومات", money(moneyBag.discounts)],
     [],
-    ["منتجات اتباعت", num(products.sold_products)],
-    ["منتجات مفيش لها مبيعات في الفترة", num(products.never_sold)],
+    ["منتجات اتباعت في الفترة", num(products.sold_products)],
   ];
+  // A sheet of zeros says why: when the period had no orders, the shop's last
+  // order day sits right under the period instead of leaving the reader to
+  // think the file is broken.
+  if (num(orders.total) === 0 && lastOrder) {
+    rows.push(["مفيش طلبات في الفترة دي — آخر طلب كان", lastOrder]);
+  }
+  return rows;
 }
 
 function productRows(stats: any): Row[] {
   const products = stats?.products ?? {};
   const rows: Row[] = [["المجموعة", "المنتج", "الكمية"]];
-  const push = (label: string, list: unknown) => {
+
+  const groups: [string, unknown][] = [
+    ["الأكثر مبيعًا", products.top],
+    ["طلب متوسط", products.mid],
+    ["طلب قليل", products.low],
+  ];
+  const total = groups.reduce(
+    (n, [, list]) => n + (Array.isArray(list) ? list.length : 0),
+    0,
+  );
+  // No sales in the period is one sentence, not the same empty-group line three
+  // times — that read as a broken sheet.
+  if (total === 0) {
+    rows.push(["المنتجات", "مفيش مبيعات في الفترة دي", 0]);
+    return rows;
+  }
+  for (const [label, list] of groups) {
     const items = Array.isArray(list) ? list : [];
-    if (items.length === 0) {
-      rows.push([label, "مفيش منتجات في المجموعة دي", 0]);
-      return;
-    }
+    if (items.length === 0) continue;
     for (const item of items as any[]) {
       rows.push([label, String(item?.name ?? ""), num(item?.qty)]);
     }
-  };
-  push("الأكثر مبيعًا", products.top);
-  push("طلب متوسط", products.mid);
-  push("طلب قليل", products.low);
+  }
   return rows;
 }
 
@@ -125,35 +145,49 @@ function paymentRows(stats: any): Row[] {
   return rows;
 }
 
+/// Every area the shop worked, with its share of the period's orders, then the
+/// areas customers asked for that it does not cover. It used to read a «voted»
+/// list that no longer exists, so the sheet said «مفيش منطقة متصوّت عليها» on a
+/// shop with orders in three areas.
 function zoneRows(stats: any): Row[] {
   const zones = stats?.zones ?? {};
-  const rows: Row[] = [["المجموعة", "المنطقة", "عدد الطلبات", "الإجمالي", "أصوات", "مفتوحة"]];
-  const voted = Array.isArray(zones.voted) ? zones.voted : [];
-  if (voted.length === 0) {
-    rows.push(["مناطق متصوّت عليها", "مفيش منطقة متصوّت عليها لسه", 0, 0, 0, ""]);
-  } else {
-    for (const zone of voted as any[]) {
-      rows.push([
-        "مناطق متصوّت عليها",
-        String(zone?.name ?? ""),
-        num(zone?.orders),
-        money(zone?.total),
-        num(zone?.votes),
-        zone?.active ? "مفتوحة" : "مقفولة",
-      ]);
-    }
-  }
   const byOrders = Array.isArray(zones.by_orders) ? zones.by_orders : [];
-  const least = Array.isArray(zones.least_orders) ? zones.least_orders : [];
+  const uncovered = Array.isArray(zones.uncovered) ? zones.uncovered : [];
+  const rows: Row[] = [[
+    "المجموعة",
+    "المنطقة",
+    "عدد الطلبات",
+    "النسبة من الطلبات %",
+    "الإجمالي",
+    "أصوات",
+    "طلبات إضافة",
+  ]];
   if (byOrders.length === 0) {
-    rows.push(["مناطق حسب الطلبات", "مفيش طلبات في الفترة دي", 0, 0, 0, ""]);
+    rows.push(["مناطق الشغل", "مفيش طلبات في الفترة دي", 0, 0, 0, 0, 0]);
   } else {
     for (const zone of byOrders as any[]) {
-      rows.push(["الأكتر طلبًا", String(zone?.name ?? ""), num(zone?.orders), money(zone?.total), "", ""]);
+      rows.push([
+        "مناطق الشغل",
+        String(zone?.name ?? ""),
+        num(zone?.orders),
+        num(zone?.share),
+        money(zone?.total),
+        "",
+        "",
+      ]);
     }
-    for (const zone of least as any[]) {
-      rows.push(["الأقل طلبًا", String(zone?.name ?? ""), num(zone?.orders), money(zone?.total), "", ""]);
-    }
+    rows.push(["إجمالي الطلبات على المناطق", "", num(zones.orders_total), 100, "", "", ""]);
+  }
+  for (const zone of uncovered as any[]) {
+    rows.push([
+      "خارج التغطية والناس طلبتها",
+      String(zone?.name ?? ""),
+      "",
+      "",
+      "",
+      num(zone?.votes),
+      num(zone?.requests),
+    ]);
   }
   return rows;
 }
@@ -214,7 +248,7 @@ Deno.serve(async (req) => {
       if (report === "zones") {
         const sheet = zoneRows(stats);
         rows = Math.max(sheet.length - 1, 0);
-        wb = book([{ name: "المناطق", rows: sheet, cols: [20, 24, 12, 14, 10, 10] }]);
+        wb = book([{ name: "المناطق", rows: sheet, cols: [26, 24, 12, 20, 14, 10, 14] }]);
         filename = `osman_zones_${new Date().toISOString().slice(0, 10)}.xlsx`;
       } else {
         const summary = summaryRows(stats);
