@@ -72,18 +72,21 @@ void main() {
     expect(cancelled.paymentState, PaymentState.refunded);
   });
 
-  test('zone votes are recorded once and new areas can be requested', () {
+  test('zone votes are recorded once and new areas can be requested',
+      () async {
     final state = AppState();
     final zone = demoZones.first;
 
-    final first = state.voteZone(zone);
+    // Both calls now ask the server and answer with its verdict, so they are
+    // awaited: a vote the server refuses must never read as a success.
+    final first = await state.voteZone(zone);
     expect(first.ok, isTrue);
     expect(state.votedZoneIds, contains(zone.id));
 
-    final second = state.voteZone(zone);
+    final second = await state.voteZone(zone);
     expect(second.ok, isFalse);
 
-    final request = state.requestZone(
+    final request = await state.requestZone(
       name: 'العبور الجديدة',
       landmark: 'بجوار النادي',
     );
