@@ -69,14 +69,17 @@ const double kOfferBarHeight = 58;
 /// a small gap has its last few dozen pixels hidden behind the bar and its
 /// raised cart disc. This is that gap, measured rather than guessed.
 double shellBottomRoom(BuildContext context, {bool offerBar = false}) {
-  // Inside the shell, the Scaffold already reports the whole bottom area — the
-  // bar, and the offers strip when it is there — as the page's bottom padding,
-  // because the bar floats over the page (`extendBody`). So this is that
-  // padding plus a gap; adding the bar's height again would leave a band of
-  // empty page above it.
-  final reported = MediaQuery.paddingOf(context).bottom;
+  // Inside the shell the Scaffold reports the whole bottom area as the page's
+  // padding, because the bar floats over the page (`extendBody`). That report
+  // is larger than what actually covers the page, so trusting it left a band of
+  // empty page above the bar — on the home screen, with the offers strip too,
+  // about 120 logical pixels of nothing between the last row and the strip.
+  //
+  // What really covers the page is the bar, the offers strip when it is there,
+  // and the device's own safe area. Reserve exactly that, plus a small gap.
+  final safe = MediaQuery.viewPaddingOf(context).bottom;
   final bar = kNavBarHeight + 4 + (offerBar ? kOfferBarHeight : 0);
-  return (reported > bar ? reported : bar) + 20;
+  return bar + safe + 20;
 }
 
 const kShadowSoft = <BoxShadow>[
