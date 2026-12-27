@@ -8,6 +8,7 @@ import '../widgets/othman_logo.dart';
 import 'names_tab.dart';
 import 'banner_action_field.dart';
 import 'points_rate_card.dart';
+import 'merchant_broadcast_page.dart';
 import 'points_scan_page.dart';
 import 'state.dart';
 import 'zone_map_page.dart';
@@ -99,6 +100,24 @@ class MerchantContentPage extends StatelessWidget {
                               context,
                               MaterialPageRoute(
                                   builder: (_) => const PointsScanPage()),
+                            ),
+                          ),
+                        ),
+                        // «عايز يبقى في أبلكيشن تاجر جزء أبعت منه الإشعارات»:
+                        // the send screen lives here, next to the offers it
+                        // usually talks about, so the app gains no new tab.
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: SoftButton(
+                            label: 'ابعت إشعار للعملاء',
+                            icon: Icons.campaign_rounded,
+                            color: kBlue,
+                            expand: true,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const MerchantBroadcastPage()),
                             ),
                           ),
                         ),
