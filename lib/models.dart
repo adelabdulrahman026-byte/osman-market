@@ -1318,6 +1318,9 @@ class AppNotification {
     this.read = false,
     this.kind = NotificationKind.order,
     this.orderId,
+    this.destinationKind,
+    this.destinationId,
+    this.linkUrl,
   });
 
   final String id;
@@ -1328,6 +1331,12 @@ class AppNotification {
   final NotificationKind kind;
   final String? orderId;
 
+  /// Where tapping it lands, when the shop picked somewhere. Null on an order
+  /// notification, which opens its order.
+  final String? destinationKind;
+  final String? destinationId;
+  final String? linkUrl;
+
   AppNotification copyWith({bool? read}) => AppNotification(
         id: id,
         title: title,
@@ -1336,6 +1345,9 @@ class AppNotification {
         read: read ?? this.read,
         kind: kind,
         orderId: orderId,
+        destinationKind: destinationKind,
+        destinationId: destinationId,
+        linkUrl: linkUrl,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1346,6 +1358,9 @@ class AppNotification {
         'read': read,
         'kind': kind.name,
         'order_id': orderId,
+        if (destinationKind != null) 'destination_kind': destinationKind,
+        if (destinationId != null) 'destination_id': destinationId,
+        if (linkUrl != null) 'link_url': linkUrl,
       };
 
   factory AppNotification.fromJson(Map<String, dynamic> json) =>
@@ -1361,6 +1376,9 @@ class AppNotification {
           orElse: () => NotificationKind.order,
         ),
         orderId: json['order_id'] as String?,
+        destinationKind: json['destination_kind'] as String?,
+        destinationId: json['destination_id'] as String?,
+        linkUrl: json['link_url'] as String?,
       );
 }
 

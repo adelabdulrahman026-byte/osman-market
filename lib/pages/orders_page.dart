@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/config.dart';
 import '../core/format.dart';
 import '../core/l10n.dart';
+import '../core/notification_route.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -60,6 +62,20 @@ class _OrdersPageState extends State<OrdersPage> {
   void _openFromPush(Map<String, dynamic> data) {
     final type = (data['type'] ?? '').toString().toLowerCase();
     final orderId = (data['order_id'] ?? '').toString().trim();
+    // A notification the shop wrote itself carries the screen it opens. It is
+    // not about an order, so it is routed before the order rules below.
+    final destination = destinationFromPush(data);
+    if (destination.kind != null) {
+      final state = AppScope.of(context, listen: false);
+      unawaited(openNotificationDestination(
+        context,
+        state,
+        kind: destination.kind,
+        id: destination.id,
+        link: destination.link,
+      ));
+      return;
+    }
     if (orderId.isEmpty) return;
     if (type != 'substitution' && type != 'substitute_offer') return;
     final state = AppScope.of(context, listen: false);

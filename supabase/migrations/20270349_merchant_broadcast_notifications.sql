@@ -87,7 +87,7 @@ create or replace function public.merchant_send_notification(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, extensions, net, vault
 as $$
 declare
   v_role text;
@@ -101,6 +101,8 @@ declare
   v_reach integer := 0;
   v_targets uuid[] := '{}';
   v_broadcast uuid;
+  v_push_key text;
+  v_row record;
 begin
   select p.role into v_role from public.profiles p where p.id = v_me;
   if v_role is null or v_role not in ('merchant', 'staff', 'admin') then
@@ -196,10 +198,56 @@ begin
   v_reach := coalesce(array_length(v_targets, 1), 0);
 
   if v_reach > 0 then
-    insert into public.notifications
-      (user_id, title, body, kind, destination_kind, destination_id, sent_by, broadcast_id)
-    select t, v_title, v_body, 'system', v_kind, v_id, v_me, v_broadcast
-      from unnest(v_targets) t;
+    -- The phone notification, on top of the row: without it the shop's message
+    -- only appears when the customer opens the app, which is not what «ابعت
+    -- إشعار» means. A push that fails never fails the send — the row and the
+    -- chat message are already written, and the shop is told the reach.
+    begin
+      select decrypted_secret into v_push_key
+        from vault.decrypted_secrets
+       where name = 'send_push_service_key'
+       limit 1;
+    exception when others then
+      v_push_key := null;
+    end;
+
+    for v_row in
+      insert into public.notifications
+        (user_id, title, body, kind, destination_kind, destination_id, sent_by, broadcast_id)
+      select t, v_title, v_body, 'system', v_kind, v_id, v_me, v_broadcast
+        from unnest(v_targets) t
+      returning id, user_id
+    loop
+      if v_push_key is not null then
+        begin
+          perform net.http_post(
+            url := 'https://jswandwvasileehciyyt.supabase.co/functions/v1/send-push',
+            headers := jsonb_build_object(
+              'Content-Type', 'application/json',
+              'Authorization', 'Bearer ' || v_push_key
+            ),
+            body := jsonb_build_object(
+              'app', 'customer',
+              'user_ids', jsonb_build_array(v_row.user_id),
+              'title', v_title,
+              'body', v_body,
+              'channel_id', 'osman_alerts_v4',
+              'notification_id', v_row.id,
+              'data', jsonb_build_object(
+                'type', 'broadcast',
+                'notification_id', v_row.id,
+                'destination_kind', v_kind,
+                'destination_id', coalesce(v_id, ''),
+                'link_url', coalesce(v_link, '')
+              )
+            ),
+            timeout_milliseconds := 5000
+          );
+        exception when others then
+          raise warning 'broadcast push skipped for %: %', v_row.user_id, sqlerrm;
+        end;
+      end if;
+    end loop;
 
     -- The same words land in the customer's conversation with the shop, so a
     -- customer who opens the app tomorrow still sees what was said.

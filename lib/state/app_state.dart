@@ -2902,6 +2902,10 @@ class AppState extends ChangeNotifier {
   List<Product> productsForBrand(String brandId) =>
       productsForCategory(brandProductsKey(brandId));
 
+  /// The product a notification points at, or null when it is gone. Public so
+  /// the notification router can open it without reaching into the catalogue.
+  Product? productForId(String? id) => _productById(id);
+
   Product? _productById(String? id) {
     if (id == null) return null;
     for (final product in products) {
@@ -4151,6 +4155,10 @@ class AppState extends ChangeNotifier {
         body: row['body'] as String? ?? '',
         kind: kind,
         orderId: orderId,
+        // A notification the shop wrote itself says where it opens. The row
+        // carries it, so the tap can go there instead of the home screen.
+        destinationKind: row['destination_kind'] as String?,
+        destinationId: row['destination_id'] as String?,
         showSystem: true,
         persistServer: false,
       );
@@ -4689,6 +4697,9 @@ class AppState extends ChangeNotifier {
     required String body,
     NotificationKind kind = NotificationKind.order,
     String? orderId,
+    String? destinationKind,
+    String? destinationId,
+    String? linkUrl,
     bool showSystem = true,
     bool persistServer = true,
   }) {
@@ -4699,6 +4710,9 @@ class AppState extends ChangeNotifier {
       createdAt: DateTime.now(),
       kind: kind,
       orderId: orderId,
+      destinationKind: destinationKind,
+      destinationId: destinationId,
+      linkUrl: linkUrl,
     );
     notifications.insert(0, notification);
     if (notifications.length > 60) {

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/format.dart';
 import '../core/l10n.dart';
+import '../core/notification_route.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../state/app_scope.dart';
@@ -110,6 +112,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
                           item: item,
                           onTap: () {
                             state.markNotificationRead(item.id);
+                            // A notification the shop wrote says where it
+                            // opens; an order notification still opens its
+                            // order.
+                            if (item.destinationKind != null) {
+                              unawaited(openNotificationDestination(
+                                context,
+                                state,
+                                kind: item.destinationKind,
+                                id: item.destinationId,
+                                link: item.linkUrl,
+                              ));
+                              return;
+                            }
                             final order = state.orderById(item.orderId);
                             if (order != null) {
                               Navigator.of(context).push(

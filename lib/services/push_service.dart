@@ -80,7 +80,12 @@ class PushService {
   /// Hands a tapped push to the registered handler, or keeps it for the first
   /// one. Anything without an order is not openable and is dropped.
   static void deliver(Map<String, dynamic> data) {
-    if ((data['order_id']?.toString().trim() ?? '').isEmpty) return;
+    // A notification the shop wrote has no order: it carries where it opens
+    // instead, and dropping it here was why a tapped broadcast did nothing.
+    final hasOrder = (data['order_id']?.toString().trim() ?? '').isNotEmpty;
+    final hasDestination =
+        (data['destination_kind']?.toString().trim() ?? '').isNotEmpty;
+    if (!hasOrder && !hasDestination) return;
     // A nudge is answered on the ringing screen, not by opening the chat
     // straight away: the customer should see what is being asked first.
     if (_ringingIfNudge(data)) return;
