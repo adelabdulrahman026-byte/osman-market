@@ -28,6 +28,9 @@ class WalkingProduct extends StatefulWidget {
     required this.bottomInset,
     required this.onOpen,
     required this.onClose,
+    this.debugImage,
+    this.debugCutImage,
+    this.debugPhase,
   });
 
   final Product product;
@@ -39,6 +42,14 @@ class WalkingProduct extends StatefulWidget {
 
   final VoidCallback onOpen;
   final VoidCallback onClose;
+
+  /// Preview seam: draw this image instead of fetching the product's photo, and
+  /// freeze the walk at this point. The app never sets either.
+  final ui.Image? debugImage;
+
+  /// Preview seam: an image already cut out, used as it is.
+  final ui.Image? debugCutImage;
+  final double? debugPhase;
 
   @override
   State<WalkingProduct> createState() => _WalkingProductState();
@@ -60,7 +71,16 @@ class _WalkingProductState extends State<WalkingProduct>
   @override
   void initState() {
     super.initState();
-    unawaited(_prepareCutout());
+    final phase = widget.debugPhase;
+    if (phase != null) {
+      _walk.value = phase;
+    }
+    final ready = widget.debugCutImage;
+    if (ready != null) {
+      _cutout = ready;
+    } else {
+      unawaited(_prepareCutout());
+    }
   }
 
   @override
@@ -70,6 +90,12 @@ class _WalkingProductState extends State<WalkingProduct>
   }
 
   Future<void> _prepareCutout() async {
+    final seeded = widget.debugImage;
+    if (seeded != null) {
+      final cut = await _cutWhiteBackground(seeded);
+      if (mounted) setState(() => _cutout = cut);
+      return;
+    }
     final url = widget.product.imageUrl.trim();
     if (url.isEmpty || url.startsWith('asset:') || url.startsWith('data:')) {
       if (mounted) setState(() => _cutoutFailed = true);
@@ -166,8 +192,8 @@ class _WalkingProductState extends State<WalkingProduct>
     final size = MediaQuery.sizeOf(context);
     final screenWidth = size.width;
     final feet = size.height - widget.bottomInset;
-    final height = 108.0;
-    final width = height * 0.82;
+    final height = 124.0;
+    final width = height * 0.86;
 
     return AnimatedBuilder(
       animation: _walk,
@@ -210,9 +236,12 @@ class _WalkingProductState extends State<WalkingProduct>
                     ),
                   ),
                   if (_rested) ...[
+                    // The × sits above the product itself, and the pill beside
+                    // it — never over its legs, and never over the strip's own
+                    // words.
                     Positioned(
-                      left: x + width * 0.62,
-                      top: feet - height - 30,
+                      left: x + width / 2 - 11,
+                      top: feet - height - 26,
                       child: GestureDetector(
                         onTap: widget.onClose,
                         child: Container(
@@ -229,8 +258,10 @@ class _WalkingProductState extends State<WalkingProduct>
                       ),
                     ),
                     Positioned(
-                      left: x + width * 0.45,
-                      top: feet - 26,
+                      left: x + width + 6,
+                      // Above the strip's line, beside the pack: the strip's
+                      // own words run along that line and must stay readable.
+                      top: feet - height + 10,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 9, vertical: 3),
@@ -328,8 +359,6 @@ class _WalkerPainter extends CustomPainter {
     const skin = Color(0xFF2B3A67);
     arm(-size.width * 0.30, -swing, skin);
     arm(size.width * 0.30, swing, skin);
-    leg(-8, swing, skin);
-    leg(8, -swing, skin);
 
     final image = cutout;
     if (image != null) {
@@ -354,6 +383,9 @@ class _WalkerPainter extends CustomPainter {
       );
       canvas.restore();
       canvas.drawImageRect(image, src, dst, Paint());
+      // Legs last: they start at the pack's bottom edge and land on the strip.
+      leg(-9, swing, skin);
+      leg(9, -swing, skin);
       return;
     }
 
