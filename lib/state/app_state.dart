@@ -2933,7 +2933,12 @@ class AppState extends ChangeNotifier {
     }
     final row = rows.first;
     final enabled = row['enabled'] == true;
-    final product = enabled ? _productById(row['product_id']?.toString()) : null;
+    // Read by id, not out of the catalogue in memory: this runs at startup
+    // before the catalogue has arrived, and only the first page of a large
+    // catalogue is ever in memory, so an in-memory lookup answered null and
+    // the walk never appeared.
+    final product =
+        enabled ? await productById(row['product_id']?.toString() ?? '') : null;
     final pill = row['pill']?.toString().trim() ?? '';
     walkingProduct = product;
     walkingPill = pill.isEmpty ? 'عرض' : pill;
