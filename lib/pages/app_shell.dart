@@ -11,7 +11,10 @@ import '../state/app_state.dart';
 import '../widgets/offers_sheet.dart';
 import '../widgets/offline_view.dart';
 import '../widgets/ui.dart';
+import '../core/legal_text.dart';
 import 'account_page.dart';
+import 'ask_osman_page.dart';
+import 'legal_page.dart';
 import 'osman_pay_page.dart';
 import '../models.dart';
 import '../services/location_gate.dart';
@@ -272,6 +275,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                               icon: Icons.person_rounded,
                               title: tr('shell.myAccount'),
                               body: tr('shell.gateAccount'),
+                              showGuestLinks: true,
                             )
                           : const AccountPage(),
                     ],
@@ -308,11 +312,17 @@ class _SignInGate extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.body,
+    this.showGuestLinks = false,
   });
 
   final IconData icon;
   final String title;
   final String body;
+
+  /// The things a guest can still use, under the sign-in card. They belong on
+  /// the account screen, which is where a customer looks for them; the orders
+  /// and pay gates stay as they are.
+  final bool showGuestLinks;
 
   @override
   Widget build(BuildContext context) {
@@ -374,6 +384,66 @@ class _SignInGate extends StatelessWidget {
                         expand: true,
                         height: 50,
                         onTap: state.requireAuth,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (showGuestLinks)
+              // What a guest can still reach. None of it needs an account, so
+              // none of it should need one to be visible: the language first,
+              // because a phone that opened in the wrong one must not have to
+              // sign in to fix it, then what the app is, the terms, and a way
+              // to reach the shop.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                child: AppCard(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  child: Column(
+                    children: [
+                      SheetActionTile(
+                        icon: Icons.translate_rounded,
+                        color: kBlue,
+                        title: tr('lang.title'),
+                        subtitle: LanguageController.instance.lang.label,
+                        onTap: () => pickLanguage(context),
+                      ),
+                      const SoftDivider(),
+                      SheetActionTile(
+                        icon: Icons.info_outline_rounded,
+                        color: kMuted,
+                        title: tr('account.about'),
+                        subtitle: tr('shop.name'),
+                        onTap: () => showAboutSheet(context),
+                      ),
+                      const SoftDivider(),
+                      SheetActionTile(
+                        icon: Icons.description_outlined,
+                        color: kBlue,
+                        title: tr('account.terms'),
+                        subtitle: tr('account.termsSub'),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => LegalPage(
+                              doc: termsFor(legalLang()),
+                              showShopLink: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SoftDivider(),
+                      // The same door the signed-in screen uses for help.
+                      SheetActionTile(
+                        icon: Icons.support_agent_rounded,
+                        color: kBlue,
+                        title: tr('account.supportTitle'),
+                        subtitle: tr('account.supportSub'),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AskOsmanPage(),
+                          ),
+                        ),
                       ),
                     ],
                   ),

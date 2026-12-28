@@ -83,7 +83,7 @@ class AccountPage extends StatelessWidget {
                     color: kBlue,
                     title: tr('lang.title'),
                     subtitle: LanguageController.instance.lang.label,
-                    onTap: () => _pickLanguage(context),
+                    onTap: () => pickLanguage(context),
                   ),
                 ),
               ),
@@ -204,7 +204,7 @@ class AccountPage extends StatelessWidget {
                         subtitle: LanguageController.instance.lang.label,
                         onTap: () {
                           Navigator.pop(context);
-                          _pickLanguage(context);
+                          pickLanguage(context);
                         },
                       ),
                       const SoftDivider(),
@@ -219,7 +219,7 @@ class AccountPage extends StatelessWidget {
                                       'version': trNum(snap.data!)
                                     })} • ${tr('shop.name')}'
                               : tr('shop.name'),
-                          onTap: () => _about(context),
+                          onTap: () => showAboutSheet(context),
                         ),
                       ),
                     ],
@@ -1088,7 +1088,7 @@ Future<void> _paymentProtection(BuildContext context) {
 
 /// The three languages, picked once and remembered. Changing it rebuilds the
 /// whole app, because the language is above MaterialApp.
-Future<void> _pickLanguage(BuildContext context) {
+Future<void> pickLanguage(BuildContext context) {
   return showAppSheet<void>(
     context,
     (ctx) => SafeArea(
@@ -1153,7 +1153,7 @@ Future<void> _pickLanguage(BuildContext context) {
   );
 }
 
-Future<void> _about(BuildContext context) {
+Future<void> showAboutSheet(BuildContext context) {
   return showAppSheet<void>(
     context,
     (ctx) => SafeArea(

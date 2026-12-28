@@ -57,13 +57,42 @@ void main() {
     expect(find.byType(OrdersPage), findsNothing);
     expect(find.text(_gateText), findsWidgets);
 
-    state.selectTab(4); // account
+    state.selectTab(6); // account
     await tester.settleFor(400);
     expect(find.byType(AccountPage), findsNothing);
     expect(find.text(_gateText), findsWidgets);
     // The membership code and the address book live behind these words.
     expect(find.text('كارت العضوية'), findsNothing);
     expect(find.text('دفتر العناوين'), findsNothing);
+
+    state.dispose();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.settleFor(200);
+  });
+
+  // A guest could see nothing but the sign-in card. The language, what the app
+  // is, the terms and a way to reach the shop need no account, so they are on
+  // that screen too, under the card.
+  testWidgets('the signed-out account screen still shows what needs no account',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final state = AppState();
+    state.phase = AppPhase.ready;
+    await tester.pumpWidget(_app(state));
+    await tester.settleFor(400);
+
+    state.selectTab(6); // account
+    await tester.settleFor(400);
+
+    expect(find.text(_gateText), findsWidgets);
+    expect(find.text('اللغة'), findsWidgets);
+    expect(find.text('عن التطبيق'), findsWidgets);
+    expect(find.text('الشروط والأحكام'), findsWidgets);
+    expect(find.text('الدعم والشكاوى'), findsWidgets);
 
     state.dispose();
     await tester.pumpWidget(const SizedBox.shrink());
