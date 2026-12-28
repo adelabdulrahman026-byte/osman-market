@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Facebook app that owns this package. Not a secret: it is printed in
+         the manifest of every build. The protocol scheme is what Facebook
+         sends the app back to when the sheet finishes. -->
+    <string name="facebook_app_id" translatable="false">1712440700437146</string>
+    <string name="fb_login_protocol_scheme" translatable="false">fb1712440700437146</string>
+</resources>

@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config.dart';
@@ -23,6 +25,7 @@ class SocialAuthService {
 
   String? _redirect;
   String? _lastError;
+  bool _nativeCancelled = false;
 
   /// Test seam: the providers to answer with instead of asking the project.
   @visibleForTesting
@@ -93,15 +96,93 @@ class SocialAuthService {
     return null;
   }
 
-  /// Opens the provider's page in the phone's browser. The session arrives
-  /// through the deep link, never through this call's answer.
+  /// Signs the customer in with the provider's own sheet, inside the app.
+  ///
+  /// Google answers with an id token for the shop's Web client and Facebook
+  /// with an access token; Supabase checks either one and creates the session
+  /// itself, so nothing leaves the app and there is no browser and no deep
+  /// link in the way. Returns false when the provider's sheet could not be
+  /// used, and leaves the reason in [lastError].
+  Future<bool> _startNative(String provider) async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return false;
+    if (provider == 'google') {
+      if (!AppConfig.googleSignInReady) return false;
+      try {
+        final google = GoogleSignIn(
+          scopes: const ['email', 'profile'],
+          serverClientId: AppConfig.googleServerClientId,
+        );
+        final account = await google.signIn();
+        if (account == null) {
+          // He closed the sheet himself: nothing to say, and no browser on top.
+          _nativeCancelled = true;
+          _lastError = null;
+          return false;
+        }
+        final auth = await account.authentication;
+        final idToken = auth.idToken;
+        if (idToken == null || idToken.isEmpty) {
+          _lastError = 'جوجل مارجّعش بيانات الدخول، جرّب تاني';
+          return false;
+        }
+        await client.auth.signInWithIdToken(
+          provider: OAuthProvider.google,
+          idToken: idToken,
+          accessToken: auth.accessToken,
+        );
+        return true;
+      } catch (error) {
+        debugPrint('Native Google sign-in failed: $error');
+        _lastError = 'مش قادر أفتح حساب جوجل، جرّب تاني';
+        return false;
+      }
+    }
+    if (!AppConfig.facebookSignInReady) return false;
+    try {
+      final result = await FacebookAuth.instance
+          .login(permissions: const ['public_profile']);
+      if (result.status == LoginStatus.cancelled) {
+        _nativeCancelled = true;
+        _lastError = null;
+        return false;
+      }
+      final token = result.accessToken?.tokenString;
+      if (result.status != LoginStatus.success || token == null) {
+        debugPrint('Native Facebook sign-in failed: ${result.message}');
+        _lastError = 'مش قادر أفتح حساب فيسبوك، جرّب تاني';
+        return false;
+      }
+      await client.auth.signInWithIdToken(
+        provider: OAuthProvider.facebook,
+        idToken: token,
+      );
+      return true;
+    } catch (error) {
+      debugPrint('Native Facebook sign-in failed: $error');
+      _lastError = 'مش قادر أفتح حساب فيسبوك، جرّب تاني';
+      return false;
+    }
+  }
+
+  /// Signs in, in the app first and in the browser only as a last resort.
+  ///
+  /// The browser path stays until both providers are registered for this
+  /// package: until the console knows the signing certificate, the native
+  /// sheets refuse with a configuration error and a dead button is worse than
+  /// a browser. Once they are registered the native path always answers and
+  /// this fallback is never reached.
   Future<bool> start(String provider) async {
     _lastError = null;
+    _nativeCancelled = false;
     final client = SupabaseService.instance.client;
     if (client == null) {
       _lastError = 'الخادم مش متاح دلوقتي، جرّب تاني';
       return false;
     }
+    if (await _startNative(provider)) return true;
+    // He closed the sheet: do not open a browser on top of that.
+    if (_lastError == null && _nativeCancelled) return false;
     try {
       final launched = await client.auth.signInWithOAuth(
         provider == 'facebook' ? OAuthProvider.facebook : OAuthProvider.google,

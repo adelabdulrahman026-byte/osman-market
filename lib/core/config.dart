@@ -24,6 +24,7 @@ class AppConfig {
   static bool get hasSupabase =>
       supabaseUrl.trim().isNotEmpty && supabaseAnonKey.trim().isNotEmpty;
 
+
   // ── WhatsApp Pilot (OTP delivery) ───────────────────────────────────────
   /// Kept in the Supabase Edge Function in production; the app never needs the
   /// token itself. These values are only used by the local mock.
@@ -80,9 +81,23 @@ class AppConfig {
   /// that cannot work.
   static const String googleClientId =
       String.fromEnvironment('GOOGLE_CLIENT_ID');
-  static const String facebookAppId = String.fromEnvironment('FACEBOOK_APP_ID');
 
-  static bool get googleSignInReady => googleClientId.trim().isNotEmpty;
+  /// The Facebook app that owns this package, and the shop's Web OAuth client
+  /// of its Google project. Neither is a secret: the app id is printed in the
+  /// manifest of every build and a Web client id is a public identifier.
+  static const String facebookAppId = String.fromEnvironment(
+    'FACEBOOK_APP_ID',
+    defaultValue: '1712440700437146',
+  );
+  static const String googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+    defaultValue:
+        '83133569574-tmoukl6fe98qh5dbk156ag13me4t64ji.apps.googleusercontent.com',
+  );
+
+  static bool get googleSignInReady =>
+      googleClientId.trim().isNotEmpty ||
+      googleServerClientId.trim().endsWith('.apps.googleusercontent.com');
   static bool get facebookSignInReady => facebookAppId.trim().isNotEmpty;
 
   // ── Demo ────────────────────────────────────────────────────────────────
