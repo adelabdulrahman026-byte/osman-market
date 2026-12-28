@@ -73,7 +73,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
 
   Future<void> _loadProviders() async {
     final providers = await SocialAuthService.instance.enabledProviders();
-    if (mounted) setState(() => _socialReady = providers);
+    if (mounted && providers != null) setState(() => _socialReady = providers);
   }
 
   void _watchSignIn() {
@@ -959,20 +959,20 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
   /// Google or Facebook. When the project has not switched the provider on
   /// yet, the tap explains that instead of opening a page that cannot work.
   Future<void> _startSocial(String provider) async {
+    // This screen read the provider list when it opened. A provider switched on
+    // a moment ago, or a read that failed at start-up, must not turn the
+    // customer away, so ask once more before deciding.
     if (!_socialReady.contains(provider)) {
-      // A provider switched on after this screen was built would otherwise be
-      // refused until the app restarts. Read the project again, here.
-      setState(() => _loading = true);
       final fresh = await SocialAuthService.instance.enabledProviders();
       if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _socialReady = fresh;
-      });
-      if (!fresh.contains(provider)) {
-        await _socialSheet(provider);
-        return;
+      if (fresh != null) {
+        setState(() => _socialReady = fresh);
+        if (!fresh.contains(provider)) {
+          await _socialSheet(provider);
+          return;
+        }
       }
+      // The question could not be asked: let the server answer, not a guess.
     }
     setState(() {
       _loading = true;

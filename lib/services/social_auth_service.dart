@@ -54,27 +54,43 @@ class SocialAuthService {
 
   /// The providers the project has switched on, read from the project itself:
   /// one turned on later lights its button up without a new build.
-  Future<Set<String>> enabledProviders() async {
+  ///
+  /// Null means the question could not be asked at all (no network, a slow
+  /// start, an answer without the block we read). That is deliberately not the
+  /// same as "no providers": the sign-in screen lets the server answer rather
+  /// than telling the customer a provider is unavailable because one request
+  /// failed.
+  Future<Set<String>?> enabledProviders() async {
     final seam = debugProviders;
     if (seam != null) return seam;
-    if (!ready) return const <String>{};
-    try {
-      final response = await http.get(
-        Uri.parse('${AppConfig.supabaseUrl}/auth/v1/settings'),
-        headers: {'apikey': AppConfig.supabaseAnonKey},
-      ).timeout(const Duration(seconds: 8));
-      if (response.statusCode != 200) return const <String>{};
-      final body = jsonDecode(response.body);
-      final external = body is Map ? body['external'] : null;
-      if (external is! Map) return const <String>{};
-      return <String>{
-        for (final entry in external.entries)
-          if (entry.value == true) entry.key.toString(),
-      };
-    } catch (error) {
-      debugPrint('Could not read the sign-in providers: $error');
-      return const <String>{};
+    if (!AppConfig.hasSupabase) return const <String>{};
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final response = await http.get(
+          Uri.parse('${AppConfig.supabaseUrl}/auth/v1/settings'),
+          headers: {'apikey': AppConfig.supabaseAnonKey},
+        ).timeout(const Duration(seconds: 8));
+        if (response.statusCode == 200) {
+          final body = jsonDecode(response.body);
+          final external = body is Map ? body['external'] : null;
+          if (external is Map) {
+            return <String>{
+              for (final entry in external.entries)
+                if (entry.value == true) entry.key.toString(),
+            };
+          }
+          debugPrint('Sign-in providers: the answer carried no external block');
+        } else {
+          debugPrint('Sign-in providers: HTTP ${response.statusCode}');
+        }
+      } catch (error) {
+        debugPrint('Could not read the sign-in providers: $error');
+      }
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+      }
     }
+    return null;
   }
 
   /// Opens the provider's page in the phone's browser. The session arrives

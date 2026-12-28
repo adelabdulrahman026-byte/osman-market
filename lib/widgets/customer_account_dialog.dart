@@ -517,7 +517,9 @@ class _SignupOptions extends StatelessWidget {
   Future<void> _social(BuildContext context, String provider) async {
     final providers = await SocialAuthService.instance.enabledProviders();
     if (!context.mounted) return;
-    if (!providers.contains(provider)) {
+    // Null is "the project could not be asked", which is not the same as "the
+    // provider is off": let the server answer rather than turning him away.
+    if (providers != null && !providers.contains(provider)) {
       _notReady(context, tr('provider.$provider'));
       return;
     }
