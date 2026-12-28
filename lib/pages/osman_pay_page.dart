@@ -504,12 +504,19 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
                         // White while the button is not usable, so the label
                         // stays legible on the blue card; blue on the solid
                         // white button once there are points to convert.
-                        child: Text(
-                          tr('wallet.convert'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w900,
-                            color: points > 0 ? kBlue : Colors.white,
+                        // One line that shrinks to its button: «حوّل نقاط
+                        // لفلوس» used to wrap and lose its last word.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            tr('wallet.convert'),
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w900,
+                              color: points > 0 ? kBlue : Colors.white,
+                            ),
                           ),
                         ),
                       ),
@@ -709,10 +716,12 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
             _emptyCards()
           else ...[
             _CardFace(card: card, holder: holder),
-            if (_cards.length > 1) ...[
+            // The big card is the selected one, so the strip holds the others.
+            // Listing the selected card again made the same card look like two.
+            if (_others(card).isNotEmpty) ...[
               const SizedBox(height: 10),
               _CardStrip(
-                cards: _cards,
+                cards: _others(card),
                 selectedId: card.id,
                 onPick: (id) => setState(() => _selectedId = id),
               ),
@@ -728,6 +737,12 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
       ),
     );
   }
+
+  /// Every saved card except the one already drawn big above the strip.
+  List<SavedCard> _others(SavedCard selected) => [
+        for (final card in _cards)
+          if (card.id != selected.id) card,
+      ];
 
   static String _cardsLine(int count) {
     if (count == 0) return tr('pay.noCards');
@@ -1325,11 +1340,14 @@ class _CardStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Fixed width, not Expanded: with one card left in the strip, stretching it
+    // across the row made it look like a second big card.
     return Row(
       children: [
         for (var i = 0; i < cards.length; i++) ...[
           if (i > 0) const SizedBox(width: 8),
-          Expanded(
+          SizedBox(
+            width: 150,
             child: _SmallCard(
               card: cards[i],
               selected: cards[i].id == selectedId,
