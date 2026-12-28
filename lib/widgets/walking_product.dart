@@ -126,65 +126,134 @@ class _WalkingProductState extends State<WalkingProduct>
     }
   }
 
-  /// Removes the white the pack sits on, starting from the border and stopping
-  /// at anything that is not near-white, so the pack's own white label survives.
+  /// Isolates the pack the photo is of.
+  ///
+  /// The catalogue's pictures are packs on a white backdrop, and a white box
+  /// sliding across the screen looks pasted on. Cutting along the background
+  /// alone is not enough: a carton's own white body touches the backdrop with
+  /// no edge between them, and a photo of two packs leaves the second one as a
+  /// pale slab. So the pack is found by its coloured ink — where the label, cap
+  /// and print are — the picture is cropped to that, and the outline follows
+  /// the pack row by row, so its white body reads as the pack and no backdrop
+  /// travels with it. Two packs side by side are cut apart at the quiet column
+  /// between them.
   static Future<ui.Image> _cutWhiteBackground(ui.Image image) async {
     final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
     if (data == null) return image;
     final bytes = data.buffer.asUint8List();
     final width = image.width;
     final height = image.height;
-    final visited = Uint8List(width * height);
-    final queue = <int>[];
 
-    bool nearWhite(int index) {
-      final o = index * 4;
-      return bytes[o] > 236 && bytes[o + 1] > 236 && bytes[o + 2] > 236;
+    bool ink(int x, int y) {
+      final o = (y * width + x) * 4;
+      final r = bytes[o], g = bytes[o + 1], b = bytes[o + 2];
+      final mx = math.max(r, math.max(g, b));
+      final mn = math.min(r, math.min(g, b));
+      final luma = (r + g + b) / 3;
+      return (mx - mn) > 22 || luma < 212;
     }
 
-    void push(int x, int y) {
-      if (x < 0 || y < 0 || x >= width || y >= height) return;
-      final index = y * width + x;
-      if (visited[index] == 1) return;
-      visited[index] = 1;
-      if (!nearWhite(index)) return;
-      queue.add(index);
-    }
-
+    final columns = List<int>.filled(width, 0);
     for (var x = 0; x < width; x++) {
-      push(x, 0);
-      push(x, height - 1);
+      var count = 0;
+      for (var y = 0; y < height; y++) {
+        if (ink(x, y)) count++;
+      }
+      columns[x] = count;
     }
-    for (var y = 0; y < height; y++) {
-      push(0, y);
-      push(width - 1, y);
+    final sorted = List<int>.from(columns)..sort();
+    final median = sorted[width ~/ 2];
+    var from = 0;
+    var to = width - 1;
+    var valley = -1;
+    var quietest = median;
+    for (var x = (width * 0.3).round(); x < (width * 0.7).round(); x++) {
+      if (columns[x] < quietest) {
+        quietest = columns[x];
+        valley = x;
+      }
     }
-    while (queue.isNotEmpty) {
-      final index = queue.removeLast();
-      final x = index % width;
-      final y = index ~/ width;
-      push(x + 1, y);
-      push(x - 1, y);
-      push(x, y + 1);
-      push(x, y - 1);
+    if (valley > 0 && quietest < median * 0.35) {
+      // Two packs: keep the one facing the camera, leave the other out.
+      to = valley - 1;
     }
 
-    for (var i = 0; i < visited.length; i++) {
-      if (visited[i] == 1 && nearWhite(i)) {
-        bytes[i * 4 + 3] = 0;
+    var left = to, top = height - 1, right = from, bottom = 0;
+    for (var y = 0; y < height; y++) {
+      for (var x = from; x <= to; x++) {
+        if (!ink(x, y)) continue;
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+    if (right <= left || bottom <= top) return image;
+    left = math.max(0, left - 2);
+    top = math.max(0, top - 2);
+    right = math.min(width - 1, right + 2);
+    bottom = math.min(height - 1, bottom + 2);
+
+    final cropWidth = right - left + 1;
+    final cropHeight = bottom - top + 1;
+    final spanLeft = List<int>.filled(cropHeight, -1);
+    final spanRight = List<int>.filled(cropHeight, -1);
+    for (var y = 0; y < cropHeight; y++) {
+      for (var x = 0; x < cropWidth; x++) {
+        if (!ink(left + x, top + y)) continue;
+        if (spanLeft[y] < 0) spanLeft[y] = x;
+        spanRight[y] = x;
+      }
+    }
+    for (var y = 0; y < cropHeight; y++) {
+      if (spanLeft[y] >= 0) continue;
+      for (var up = y - 1; up >= 0; up--) {
+        if (spanLeft[up] >= 0) {
+          spanLeft[y] = spanLeft[up];
+          spanRight[y] = spanRight[up];
+          break;
+        }
+      }
+    }
+    for (var y = cropHeight - 2; y >= 0; y--) {
+      if (spanLeft[y] >= 0) continue;
+      spanLeft[y] = spanLeft[y + 1];
+      spanRight[y] = spanRight[y + 1];
+    }
+
+    final cropped = Uint8List(cropWidth * cropHeight * 4);
+    for (var y = 0; y < cropHeight; y++) {
+      for (var x = 0; x < cropWidth; x++) {
+        final to_ = (y * cropWidth + x) * 4;
+        final from_ = ((top + y) * width + left + x) * 4;
+        final l = spanLeft[y];
+        final r = spanRight[y];
+        var cover = 0;
+        if (l >= 0 && x >= l && x <= r) {
+          cover = 255;
+        } else if (l >= 0 && (x == l - 1 || x == r + 1)) {
+          cover = 90; // one soft pixel on each side
+        }
+        // The pixels are written premultiplied: a transparent pixel must carry
+        // no colour, or the backdrop's white comes back with it.
+        cropped[to_] = bytes[from_] * cover ~/ 255;
+        cropped[to_ + 1] = bytes[from_ + 1] * cover ~/ 255;
+        cropped[to_ + 2] = bytes[from_ + 2] * cover ~/ 255;
+        cropped[to_ + 3] = cover;
       }
     }
 
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    final descriptor = ui.ImageDescriptor.raw(
-      buffer,
-      width: width,
-      height: height,
-      pixelFormat: ui.PixelFormat.rgba8888,
+    // decodeImageFromPixels keeps the alpha; an ImageDescriptor.raw round
+    // trip hands back an opaque picture and the backdrop comes back with it.
+    final completer = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+      cropped,
+      cropWidth,
+      cropHeight,
+      ui.PixelFormat.rgba8888,
+      completer.complete,
     );
-    final codec = await descriptor.instantiateCodec();
-    final frame = await codec.getNextFrame();
-    return frame.image;
+    return completer.future;
   }
 
   @override
@@ -192,8 +261,8 @@ class _WalkingProductState extends State<WalkingProduct>
     final size = MediaQuery.sizeOf(context);
     final screenWidth = size.width;
     final feet = size.height - widget.bottomInset;
-    final height = 124.0;
-    final width = height * 0.86;
+    final height = 152.0;
+    final width = height * 0.80;
 
     return AnimatedBuilder(
       animation: _walk,
@@ -216,6 +285,26 @@ class _WalkingProductState extends State<WalkingProduct>
               height: size.height,
               child: Stack(
                 children: [
+                  // The contact shadow: what makes the pack sit in the scene
+                  // rather than float over it.
+                  Positioned(
+                    left: x + width * 0.10,
+                    top: feet - 6,
+                    width: width * 0.80,
+                    height: 12,
+                    child: const DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.all(Radius.circular(6)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Color(0x38000000),
+                            blurRadius: 7,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                   Positioned(
                     left: x,
                     top: feet - height - (walking ? step.abs() * 3 : 0),
@@ -291,8 +380,8 @@ class _WalkingProductState extends State<WalkingProduct>
   }
 }
 
-/// Draws the cutout with a soft shadow, two legs and two arms that swing as it
-/// walks and hang at its sides when it stops.
+/// Draws the pack with a soft shadow, two legs with knees and shoes, and two
+/// arms with small hands that swing opposite the legs.
 class _WalkerPainter extends CustomPainter {
   _WalkerPainter({
     required this.cutout,
@@ -310,94 +399,117 @@ class _WalkerPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bodyBottom = size.height - 16;
+    final cx = size.width / 2;
+    final feetY = size.height;
+    final bodyBottom = feetY - 14;
     final swing = walking ? math.sin(phase * math.pi * 26) : 0.0;
+    final bob = walking ? swing.abs() * 2.2 : 0.0;
+    final boxHeight = bodyBottom - bob;
 
-    // shadow on the strip, so the feet read as planted
-    canvas.drawOval(
-      Rect.fromCenter(
-          center: Offset(size.width / 2, bodyBottom + 12),
-          width: size.width * .7,
-          height: 10),
-      Paint()..color = Colors.black.withValues(alpha: .16)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
-    );
-
-    void leg(double dx, double lift, Color color) {
-      final hip = Offset(size.width / 2 + dx, bodyBottom - 4);
-      final knee = Offset(hip.dx + lift * 4, hip.dy + 7);
-      final foot = Offset(knee.dx + lift * 3, bodyBottom + 11);
-      final paint = Paint()
-        ..color = color
-        ..strokeWidth = 4.5
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke;
-      final path = Path()
-        ..moveTo(hip.dx, hip.dy)
-        ..lineTo(knee.dx, knee.dy)
-        ..lineTo(foot.dx, foot.dy);
-      canvas.drawPath(path, paint);
-      canvas.drawCircle(foot, 3.6, Paint()..color = color);
-    }
-
-    void arm(double dx, double swingAmount, Color color) {
-      final shoulder = Offset(size.width / 2 + dx, bodyBottom - 52);
-      final hand = Offset(
-        shoulder.dx + swingAmount * 10,
-        shoulder.dy + 26 + swingAmount.abs() * 2,
-      );
-      canvas.drawLine(
-        shoulder,
-        hand,
-        Paint()
-          ..color = color
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.drawCircle(hand, 3.2, Paint()..color = color);
-    }
-
-    const skin = Color(0xFF2B3A67);
-    arm(-size.width * 0.30, -swing, skin);
-    arm(size.width * 0.30, swing, skin);
+    const limb = Color(0xFF20305C);
+    const shoe = Color(0xFF0A1433);
 
     final image = cutout;
+    Rect? dst;
     if (image != null) {
-      final dst = Rect.fromLTWH(
-        0,
-        walking ? (swing.abs() * 2) : 0,
-        size.width,
-        bodyBottom,
-      );
-      final src = Rect.fromLTWH(
-          0, 0, image.width.toDouble(), image.height.toDouble());
-      // a soft drop shadow under the pack, then the pack itself
-      canvas.save();
-      canvas.translate(2, 6);
-      canvas.drawImageRect(
-        image,
-        src,
-        dst,
+      // The pack keeps its own proportions; it is never stretched to the box.
+      final aspect = image.width / image.height;
+      var drawWidth = size.width;
+      var drawHeight = drawWidth / aspect;
+      if (drawHeight > boxHeight) {
+        drawHeight = boxHeight;
+        drawWidth = boxHeight * aspect;
+      }
+      dst = Rect.fromLTWH((size.width - drawWidth) / 2,
+          bodyBottom - drawHeight, drawWidth, drawHeight);
+      // A soft shadow of the pack itself, so it stands off the page.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          dst.translate(2.5, 4).deflate(1),
+          Radius.circular(math.min(dst.width, dst.height) * 0.14),
+        ),
         Paint()
           ..color = Colors.black.withValues(alpha: .18)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
-      canvas.restore();
-      canvas.drawImageRect(image, src, dst, Paint());
-      // Legs last: they start at the pack's bottom edge and land on the strip.
-      leg(-9, swing, skin);
-      leg(9, -swing, skin);
-      return;
+    }
+    final footprint = dst?.width ?? size.width;
+
+    void leg(double side, double s) {
+      final hip = Offset(cx + side * footprint * 0.22, bodyBottom - 6);
+      final knee = Offset(hip.dx + s * 4.5, (hip.dy + feetY) / 2);
+      final ankle = Offset(knee.dx + s * 3.5, feetY - 4);
+      canvas.drawPath(
+        Path()
+          ..moveTo(hip.dx, hip.dy)
+          ..lineTo(knee.dx, knee.dy)
+          ..lineTo(ankle.dx, ankle.dy),
+        Paint()
+          ..color = limb
+          ..strokeWidth = 8
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke,
+      );
+      canvas.drawCircle(Offset(knee.dx, knee.dy), 4.0, Paint()..color = limb);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+              center: Offset(ankle.dx - 1.5, feetY - 3.5),
+              width: 17,
+              height: 9),
+          const Radius.circular(4.5),
+        ),
+        Paint()..color = shoe,
+      );
     }
 
-    // No cutout (offline, or the photo is not a pack on white): a plain block
-    // in the app's blue, so the walk still reads and nothing looks broken.
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(6, 6, size.width - 12, bodyBottom - 12),
-        const Radius.circular(14),
-      ),
-      Paint()..color = failed ? fallbackColor.withValues(alpha: .85) : fallbackColor,
-    );
+    leg(-1, -swing);
+    leg(1, swing);
+
+    if (image != null) {
+      canvas.drawImageRect(
+        image,
+        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+        dst!,
+        Paint(),
+      );
+    } else {
+      // No cutout (offline, or the photo is not a pack on white): a plain block
+      // in the app's blue, so the walk still reads and nothing looks broken.
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(6, 6 + bob, size.width - 12, bodyBottom - bob - 6),
+          const Radius.circular(14),
+        ),
+        Paint()
+          ..color =
+              failed ? fallbackColor.withValues(alpha: .85) : fallbackColor,
+      );
+    }
+
+    void arm(double side, double s) {
+      final shoulder = Offset(
+          cx + side * (footprint / 2 - 2), bob + boxHeight * 0.52);
+      final elbow = Offset(shoulder.dx + s * 5 + side * 1.5, shoulder.dy + 16);
+      final hand = Offset(elbow.dx + s * 4 + side * 0.5, elbow.dy + 12);
+      canvas.drawPath(
+        Path()
+          ..moveTo(shoulder.dx, shoulder.dy)
+          ..lineTo(elbow.dx, elbow.dy)
+          ..lineTo(hand.dx, hand.dy),
+        Paint()
+          ..color = limb
+          ..strokeWidth = 7
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..style = PaintingStyle.stroke,
+      );
+      canvas.drawCircle(hand, 5.0, Paint()..color = limb);
+    }
+
+    arm(-1, swing);
+    arm(1, -swing);
   }
 
   @override
