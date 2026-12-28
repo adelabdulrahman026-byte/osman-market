@@ -1,4 +1,4 @@
--- 20270351_walking_product_image.sql
+-- 20270352_walking_product_image.sql
 --
 -- «عايز ارفع صورة من عندي بمية شفافة»: the shop can walk its own transparent
 -- PNG instead of a catalogue product's photo.
@@ -28,8 +28,7 @@ create policy "walking_insert_shop" on storage.objects
   for insert to authenticated
   with check (
     bucket_id = 'walking'
-    and (storage.foldername(name))[1] = 'walking'
-    and lower(right(name, 4)) = '.png'
+    and name ~ '^walking/walk-[0-9]+\.png$'
     and exists (
       select 1 from public.profiles p
       where p.id = auth.uid() and p.role in ('merchant', 'staff', 'admin')
@@ -71,21 +70,32 @@ security definer
 set search_path = public
 as $$
 declare
+  -- This project's own public object URL for the walking bucket, and nothing
+  -- else. Pinned here so a row can never point the customer's home screen at
+  -- another host, another bucket, or a path that only looks like ours.
+  c_prefix constant text :=
+    'https://jswandwvasileehciyyt.supabase.co/storage/v1/object/public/walking/';
   v_role text;
   v_id text := nullif(btrim(coalesce(p_product_id, '')), '');
   v_pill text := btrim(coalesce(p_pill, ''));
   v_image text := nullif(btrim(coalesce(p_image_url, '')), '');
+  v_object text;
 begin
   select p.role into v_role from public.profiles p where p.id = auth.uid();
   if v_role is null or v_role not in ('merchant', 'staff', 'admin') then
     return jsonb_build_object('ok', false, 'error', 'not_the_shop');
   end if;
 
-  -- An uploaded picture has to be one of ours: anything else would let the row
-  -- point the customer's home screen at an arbitrary address.
-  if v_image is not null
-     and position('/storage/v1/object/public/walking/' in v_image) = 0 then
-    return jsonb_build_object('ok', false, 'error', 'bad_image');
+  -- An uploaded picture has to be exactly one of ours: our host, our bucket,
+  -- at the start of the value, one object name, ending .png, nothing appended.
+  if v_image is not null then
+    if left(v_image, length(c_prefix)) <> c_prefix then
+      return jsonb_build_object('ok', false, 'error', 'bad_image');
+    end if;
+    v_object := substr(v_image, length(c_prefix) + 1);
+    if v_object !~ '^walking/walk-[0-9]+\.png$' or length(v_object) > 64 then
+      return jsonb_build_object('ok', false, 'error', 'bad_image');
+    end if;
   end if;
 
   -- On with nothing to walk is off, not a switch that looks on and does
