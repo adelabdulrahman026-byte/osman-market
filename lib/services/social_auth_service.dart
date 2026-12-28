@@ -24,6 +24,10 @@ class SocialAuthService {
   String? _redirect;
   String? _lastError;
 
+  /// Test seam: the providers to answer with instead of asking the project.
+  @visibleForTesting
+  static Set<String>? debugProviders;
+
   /// The last failure in words, when there is one.
   String? get lastError => _lastError;
 
@@ -51,6 +55,8 @@ class SocialAuthService {
   /// The providers the project has switched on, read from the project itself:
   /// one turned on later lights its button up without a new build.
   Future<Set<String>> enabledProviders() async {
+    final seam = debugProviders;
+    if (seam != null) return seam;
     if (!ready) return const <String>{};
     try {
       final response = await http.get(

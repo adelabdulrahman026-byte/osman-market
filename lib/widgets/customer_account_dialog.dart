@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../core/config.dart';
 import '../core/l10n.dart';
+import '../services/social_auth_service.dart';
 import '../core/legal_text.dart';
 import '../pages/legal_page.dart';
 import '../services/customer_password_service.dart';
@@ -490,15 +491,14 @@ class _SignupOptions extends StatelessWidget {
 
   final VoidCallback onPhone;
 
-  void _notReady(BuildContext context, String provider) {
+  void _say(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF162E4A),
-        content: Text(
-            tr('signup.providerNotReady', vars: {'provider': provider}),
+        content: Text(message,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
@@ -506,6 +506,31 @@ class _SignupOptions extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: FontWeight.w700)),
       ));
+  }
+
+  void _notReady(BuildContext context, String provider) => _say(
+      context, tr('signup.providerNotReady', vars: {'provider': provider}));
+
+  /// Google or Facebook. The screen was built before the shop may have
+  /// switched the provider on, so the project is read again here: a stale
+  /// screen must never tell the customer his sign-in is unavailable.
+  Future<void> _social(BuildContext context, String provider) async {
+    final providers = await SocialAuthService.instance.enabledProviders();
+    if (!context.mounted) return;
+    if (!providers.contains(provider)) {
+      _notReady(context, tr('provider.$provider'));
+      return;
+    }
+    final launched = await SocialAuthService.instance.start(provider);
+    if (!context.mounted) return;
+    if (!launched) {
+      _say(context,
+          SocialAuthService.instance.lastError ?? tr('auth.socialFailed'));
+      return;
+    }
+    // The browser is up and the customer comes back through the deep link.
+    // Step back so the sign-in screen behind this dialog finishes the sign-in.
+    Navigator.of(context).pop();
   }
 
   @override
@@ -522,7 +547,7 @@ class _SignupOptions extends StatelessWidget {
         _PillButton(
           label: tr('signup.continueGoogle'),
           leading: const _GoogleMark(),
-          onTap: () => _notReady(context, tr('provider.google')),
+          onTap: () => _social(context, 'google'),
         ),
         const SizedBox(height: 10),
         _PillButton(
@@ -533,7 +558,7 @@ class _SignupOptions extends StatelessWidget {
             child: Icon(Icons.facebook_rounded,
                 size: 20, color: Color(0xFF1877F2)),
           ),
-          onTap: () => _notReady(context, tr('provider.facebook')),
+          onTap: () => _social(context, 'facebook'),
         ),
       ],
     );

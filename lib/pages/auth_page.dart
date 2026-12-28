@@ -960,8 +960,19 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
   /// yet, the tap explains that instead of opening a page that cannot work.
   Future<void> _startSocial(String provider) async {
     if (!_socialReady.contains(provider)) {
-      await _socialSheet(provider);
-      return;
+      // A provider switched on after this screen was built would otherwise be
+      // refused until the app restarts. Read the project again, here.
+      setState(() => _loading = true);
+      final fresh = await SocialAuthService.instance.enabledProviders();
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _socialReady = fresh;
+      });
+      if (!fresh.contains(provider)) {
+        await _socialSheet(provider);
+        return;
+      }
     }
     setState(() {
       _loading = true;
