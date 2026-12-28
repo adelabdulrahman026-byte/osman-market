@@ -319,8 +319,12 @@ class _WalkingProductState extends State<WalkingProduct>
     final size = MediaQuery.sizeOf(context);
     final screenWidth = size.width;
     final feet = size.height - widget.bottomInset;
-    final height = 152.0;
-    final width = height * 0.80;
+    // One category tile's size, and the same for every picture: the box is
+    // fixed and the photo is fitted inside it, so a square jar and a tall
+    // carton end up the same height on screen. It used to be fitted by height
+    // only, which made a wide pack twice the size of a thin one.
+    const double width = 78;
+    const double height = 118;
 
     return AnimatedBuilder(
       animation: _walk,
