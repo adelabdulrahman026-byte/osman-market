@@ -63,6 +63,14 @@ class WalkingProduct extends StatefulWidget {
   State<WalkingProduct> createState() => _WalkingProductState();
 }
 
+/// A pack picture plus where the pack itself sits inside it.
+class _Measured {
+  const _Measured(this.image, this.bodyLeft, this.bodyRight);
+  final ui.Image image;
+  final double bodyLeft;
+  final double bodyRight;
+}
+
 class _WalkingProductState extends State<WalkingProduct>
     with SingleTickerProviderStateMixin {
   // The walk starts when its picture is ready. Starting it at build time drew
@@ -75,6 +83,13 @@ class _WalkingProductState extends State<WalkingProduct>
 
   ui.Image? _cutout;
   bool _cutoutFailed = false;
+
+  /// The product's own left and right edges inside the picture, 0..1. The arms
+  /// and the legs hang off these, not off the picture's box: a photo with a tag
+  /// or a hanging label beside the pack is wider than the pack, and limbs
+  /// anchored to the box end up in the air next to it.
+  double _bodyLeft = 0;
+  double _bodyRight = 1;
 
   /// The badge and the × appear only once it has stopped.
   bool get _rested => _walk.value >= 0.92;
@@ -90,6 +105,7 @@ class _WalkingProductState extends State<WalkingProduct>
     if (ready != null) {
       _cutout = ready;
       _start();
+      unawaited(_refine(ready));
     } else {
       unawaited(_prepareCutout());
     }
@@ -109,13 +125,35 @@ class _WalkingProductState extends State<WalkingProduct>
     _walk.forward();
   }
 
+  /// Takes a picture as the pack and starts the walk at once; measuring it is
+  /// a moment's work and must not hold the walk up.
+  Future<void> _adopt(ui.Image image) async {
+    if (!mounted) return;
+    setState(() {
+      _cutout = image;
+      _bodyLeft = 0;
+      _bodyRight = 1;
+    });
+    _start();
+    await _refine(image);
+  }
+
+  /// Trims the picture's empty margin and finds the pack's own edges, so the
+  /// limbs hang off the pack rather than off the picture's box.
+  Future<void> _refine(ui.Image image) async {
+    final measured = await _measure(image);
+    if (!mounted) return;
+    setState(() {
+      _cutout = measured.image;
+      _bodyLeft = measured.bodyLeft;
+      _bodyRight = measured.bodyRight;
+    });
+  }
+
   Future<void> _prepareCutout() async {
     final seeded = widget.debugImage;
     if (seeded != null) {
-      final cut = await _cutWhiteBackground(seeded);
-      if (!mounted) return;
-      setState(() => _cutout = cut);
-      _start();
+      await _adopt(await _cutWhiteBackground(seeded));
       return;
     }
     // An uploaded picture is already transparent: it is drawn as it is, with
@@ -146,9 +184,7 @@ class _WalkingProductState extends State<WalkingProduct>
       stream.addListener(listener);
       final image = await completer.future.timeout(const Duration(seconds: 8));
       final ready = cut ? await _cutWhiteBackground(image) : image;
-      if (!mounted) return;
-      setState(() => _cutout = ready);
-      _start();
+      await _adopt(ready);
     } catch (_) {
       // An upload that will not load falls back to the product's photo; with
       // nothing left to draw, nothing walks at all.
@@ -171,10 +207,7 @@ class _WalkingProductState extends State<WalkingProduct>
           stream.addListener(listener);
           final image =
               await completer.future.timeout(const Duration(seconds: 8));
-          final ready = await _cutWhiteBackground(image);
-          if (!mounted) return;
-          setState(() => _cutout = ready);
-          _start();
+          await _adopt(await _cutWhiteBackground(image));
           return;
         } catch (_) {
           // fall through
@@ -314,6 +347,93 @@ class _WalkingProductState extends State<WalkingProduct>
     return completer.future;
   }
 
+  /// Trims the empty margin off a picture and finds the pack's own edges.
+  ///
+  /// An uploaded PNG is drawn on whatever canvas the shop exported, usually
+  /// with room around the object, and a catalogue photo keeps the hanging tag
+  /// or the second pack beside the one facing the camera. Both make the
+  /// picture wider than the pack, so limbs anchored to the picture's box float
+  /// in the air beside it. The pack's edges are the columns that stay filled
+  /// through the middle of the picture: a tag only fills part of that band.
+  static Future<_Measured> _measure(ui.Image image) async {
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    if (data == null) return _Measured(image, 0, 1);
+    final bytes = data.buffer.asUint8List();
+    final width = image.width;
+    final height = image.height;
+
+    bool solid(int x, int y) => bytes[(y * width + x) * 4 + 3] > 8;
+
+    var left = width, right = -1, top = height, bottom = -1;
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        if (!solid(x, y)) continue;
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+    if (right < left || bottom < top) return _Measured(image, 0, 1);
+
+    // The pack's edges, from the columns that are filled through the middle of
+    // the picture. A label or a tag beside the pack fills only part of it.
+    final bandTop = top + ((bottom - top) * 0.25).round();
+    final bandBottom = top + ((bottom - top) * 0.75).round();
+    final filled = List<int>.filled(width, 0);
+    for (var y = bandTop; y <= bandBottom; y++) {
+      for (var x = left; x <= right; x++) {
+        if (solid(x, y)) filled[x]++;
+      }
+    }
+    final bandHeight = bandBottom - bandTop + 1;
+    var bodyLeft = -1;
+    var bodyRight = -1;
+    for (var x = left; x <= right; x++) {
+      if (filled[x] * 2 < bandHeight) continue;
+      if (bodyLeft < 0) bodyLeft = x;
+      bodyRight = x;
+    }
+    if (bodyLeft < 0) {
+      bodyLeft = left;
+      bodyRight = right;
+    }
+
+    // Trim the empty margin, one pixel of it kept so the outline stays soft.
+    final cropLeft = math.max(0, left - 1);
+    final cropTop = math.max(0, top - 1);
+    final cropRight = math.min(width - 1, right + 1);
+    final cropBottom = math.min(height - 1, bottom + 1);
+    final cropWidth = cropRight - cropLeft + 1;
+    final cropHeight = cropBottom - cropTop + 1;
+    if (cropWidth == width && cropHeight == height) {
+      return _Measured(
+        image,
+        (bodyLeft + 0.5) / width,
+        (bodyRight + 0.5) / width,
+      );
+    }
+    final cropped = Uint8List(cropWidth * cropHeight * 4);
+    for (var y = 0; y < cropHeight; y++) {
+      final from = ((cropTop + y) * width + cropLeft) * 4;
+      cropped.setRange(
+          y * cropWidth * 4, (y + 1) * cropWidth * 4, bytes, from);
+    }
+    final completer = Completer<ui.Image>();
+    ui.decodeImageFromPixels(
+      cropped,
+      cropWidth,
+      cropHeight,
+      ui.PixelFormat.rgba8888,
+      completer.complete,
+    );
+    return _Measured(
+      await completer.future,
+      (bodyLeft - cropLeft + 0.5) / cropWidth,
+      (bodyRight - cropLeft + 0.5) / cropWidth,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
@@ -337,6 +457,26 @@ class _WalkingProductState extends State<WalkingProduct>
         final walking = _walk.value < 0.92;
         final step = walking ? math.sin(_walk.value * math.pi * 26) : 0.0;
 
+        // Where the pack itself sits inside its box: the shadow, the × and the
+        // pill hang off the pack, not off the picture, so a photo with room
+        // around it does not leave them stranded beside it.
+        var bodyLeftPx = x;
+        var bodyRightPx = x + width;
+        final picture = _cutout;
+        if (picture != null) {
+          final aspect = picture.width / picture.height;
+          var drawWidth = width;
+          var drawHeight = drawWidth / aspect;
+          if (drawHeight > height - 14) {
+            drawHeight = height - 14;
+            drawWidth = drawHeight * aspect;
+          }
+          final pictureLeft = x + (width - drawWidth) / 2;
+          bodyLeftPx = pictureLeft + _bodyLeft * drawWidth;
+          bodyRightPx = pictureLeft + _bodyRight * drawWidth;
+        }
+        final bodyWidthPx = math.max(12.0, bodyRightPx - bodyLeftPx);
+
         return Positioned(
           left: 0,
           top: 0,
@@ -350,9 +490,9 @@ class _WalkingProductState extends State<WalkingProduct>
                   // The contact shadow: what makes the pack sit in the scene
                   // rather than float over it.
                   Positioned(
-                    left: x + width * 0.10,
+                    left: bodyLeftPx + bodyWidthPx * 0.05,
                     top: feet - 6,
-                    width: width * 0.80,
+                    width: bodyWidthPx * 0.90,
                     height: 12,
                     child: const DecoratedBox(
                       decoration: BoxDecoration(
@@ -381,6 +521,8 @@ class _WalkingProductState extends State<WalkingProduct>
                           failed: _cutoutFailed,
                           phase: _walk.value,
                           walking: walking,
+                          bodyLeft: _bodyLeft,
+                          bodyRight: _bodyRight,
                           fallbackColor: kBlue,
                         ),
                       ),
@@ -391,7 +533,7 @@ class _WalkingProductState extends State<WalkingProduct>
                     // it — never over its legs, and never over the strip's own
                     // words.
                     Positioned(
-                      left: x + width / 2 - 11,
+                      left: (bodyLeftPx + bodyRightPx) / 2 - 11,
                       top: feet - height - 26,
                       child: GestureDetector(
                         onTap: widget.onClose,
@@ -409,7 +551,7 @@ class _WalkingProductState extends State<WalkingProduct>
                       ),
                     ),
                     Positioned(
-                      left: x + width + 6,
+                      left: bodyRightPx + 6,
                       // Above the strip's line, beside the pack: the strip's
                       // own words run along that line and must stay readable.
                       top: feet - height + 10,
@@ -450,6 +592,8 @@ class _WalkerPainter extends CustomPainter {
     required this.failed,
     required this.phase,
     required this.walking,
+    required this.bodyLeft,
+    required this.bodyRight,
     required this.fallbackColor,
   });
 
@@ -457,11 +601,15 @@ class _WalkerPainter extends CustomPainter {
   final bool failed;
   final double phase;
   final bool walking;
+
+  /// The pack's own left and right edges inside the picture, 0..1.
+  final double bodyLeft;
+  final double bodyRight;
   final Color fallbackColor;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
+
     final feetY = size.height;
     final bodyBottom = feetY - 14;
     final swing = walking ? math.sin(phase * math.pi * 26) : 0.0;
@@ -498,10 +646,16 @@ class _WalkerPainter extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
     }
-    final footprint = dst.width;
+    // The limbs hang off the pack's own edges, never off the picture's box:
+    // a photo with a tag beside the pack is wider than the pack, and a PNG
+    // exported with room around it is wider still.
+    final bodyL = dst.left + bodyLeft * dst.width;
+    final bodyR = dst.left + bodyRight * dst.width;
+    final bodyW = math.max(1.0, bodyR - bodyL);
+    final bodyCx = (bodyL + bodyR) / 2;
 
     void leg(double side, double s) {
-      final hip = Offset(cx + side * footprint * 0.22, bodyBottom - 6);
+      final hip = Offset(bodyCx + side * bodyW * 0.26, bodyBottom - 6);
       final knee = Offset(hip.dx + s * 4.5, (hip.dy + feetY) / 2);
       final ankle = Offset(knee.dx + s * 3.5, feetY - 4);
       canvas.drawPath(
@@ -540,8 +694,11 @@ class _WalkerPainter extends CustomPainter {
     );
 
     void arm(double side, double s) {
+      // On the pack's own edge, half way up the picture it fills.
       final shoulder = Offset(
-          cx + side * (footprint / 2 - 2), bob + boxHeight * 0.52);
+        bodyCx + side * (bodyW / 2 - 1),
+        dst.top + dst.height * 0.52 - bob * 0.3,
+      );
       final elbow = Offset(shoulder.dx + s * 5 + side * 1.5, shoulder.dy + 16);
       final hand = Offset(elbow.dx + s * 4 + side * 0.5, elbow.dy + 12);
       canvas.drawPath(
@@ -565,5 +722,9 @@ class _WalkerPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WalkerPainter old) =>
-      old.phase != phase || old.cutout != cutout || old.walking != walking;
+      old.phase != phase ||
+      old.cutout != cutout ||
+      old.walking != walking ||
+      old.bodyLeft != bodyLeft ||
+      old.bodyRight != bodyRight;
 }
