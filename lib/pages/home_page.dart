@@ -19,6 +19,7 @@ import '../widgets/zone_status_strip.dart';
 import '../widgets/motion.dart';
 import '../services/storage_service.dart';
 import '../widgets/ui.dart';
+import '../widgets/walking_product.dart';
 import '../widgets/home_reviews.dart';
 import '../widgets/othman_logo.dart';
 import 'ask_osman_page.dart';
@@ -293,7 +294,10 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final results = state.searchHits;
-    return RefreshIndicator(
+    final walking = state.walkingProduct;
+    return Stack(
+      children: [
+        RefreshIndicator(
       color: kBlue,
       onRefresh: () async {
         await state.detectZone(silent: true);
@@ -330,6 +334,23 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
+        ),
+        // «زي فل»: the product the shop picked walks in along the top edge of
+        // the offers strip — or of the bottom bar when there is no strip — and
+        // stops at the left with its pill and its ×.
+        if (walking != null)
+          WalkingProduct(
+            key: ValueKey('walking-${walking.id}'),
+            product: walking,
+            pill: state.walkingPill,
+            bottomInset: kNavBarHeight +
+                4 +
+                MediaQuery.viewPaddingOf(context).bottom +
+                (state.activeOffers.isNotEmpty ? kOfferBarHeight : 0),
+            onOpen: () => _openProduct(walking),
+            onClose: state.hideWalkingProduct,
+          ),
+      ],
     );
   }
 
@@ -932,14 +953,27 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
-        SliverToBoxAdapter(
-          child: AutoScrollRow(
-            height: 190,
-            itemWidth: 148,
-            itemCount: pictured.length,
-            itemBuilder: (context, index) =>
-                _PictureCard(product: pictured[index]),
-          ),
+        // The gallery is the last section. On a shop with few pictures the page
+        // ends above the strip and everything under it is empty page, which
+        // reads as a broken screen. The rail takes the room that is left over,
+        // less what the bar and the strip need, so the cards reach the strip.
+        // SliverLayoutBuilder, not LayoutBuilder: a sliver can be asked for its
+        // intrinsic height, and a LayoutBuilder inside one throws.
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            final room = shellBottomRoom(context, offerBar: true);
+            final spare = constraints.remainingPaintExtent - room;
+            final height = spare.clamp(190.0, 330.0);
+            return SliverToBoxAdapter(
+              child: AutoScrollRow(
+                height: height,
+                itemWidth: 148,
+                itemCount: pictured.length,
+                itemBuilder: (context, index) =>
+                    _PictureCard(product: pictured[index]),
+              ),
+            );
+          },
         ),
       ],
       // The bar floats over the page, and on this tab it carries the offers

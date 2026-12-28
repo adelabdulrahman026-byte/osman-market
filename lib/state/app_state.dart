@@ -324,6 +324,7 @@ class AppState extends ChangeNotifier {
     // The market's split settings, read once. A failed read leaves the app on
     // one driver and says so rather than guessing a capacity.
     unawaited(loadSplit());
+    unawaited(loadWalkingProduct());
     // A remembered session still has to register its push token: without this
     // a phone that never signs in again keeps an expired token, and a missing
     // push looks exactly like a quiet day.
@@ -2901,6 +2902,43 @@ class AppState extends ChangeNotifier {
   /// filtering it by brand showed almost every brand as empty.
   List<Product> productsForBrand(String brandId) =>
       productsForCategory(brandProductsKey(brandId));
+
+  // ── the walking product ────────────────────────────────────────────────
+  /// The product the shop put on the home screen to walk across it, when the
+  /// switch is on and the product still exists. Null is off, in every case:
+  /// no setting, the switch is off, or the product was deleted.
+  Product? walkingProduct;
+  String walkingPill = 'عرض';
+  bool _walkingHidden = false;
+
+  /// Hidden by the × on the product itself, for this session only. A reopen of
+  /// the app brings it back, which is what the × says it does.
+  bool get walkingVisible => walkingProduct != null && !_walkingHidden;
+
+  void hideWalkingProduct() {
+    _walkingHidden = true;
+    notifyListeners();
+  }
+
+  Future<void> loadWalkingProduct() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    final rows = await supabase.select('walking_product', limit: 1);
+    if (rows.isEmpty) {
+      if (walkingProduct != null) {
+        walkingProduct = null;
+        notifyListeners();
+      }
+      return;
+    }
+    final row = rows.first;
+    final enabled = row['enabled'] == true;
+    final product = enabled ? _productById(row['product_id']?.toString()) : null;
+    final pill = row['pill']?.toString().trim() ?? '';
+    walkingProduct = product;
+    walkingPill = pill.isEmpty ? 'عرض' : pill;
+    notifyListeners();
+  }
 
   /// The product a notification points at, or null when it is gone. Public so
   /// the notification router can open it without reaching into the catalogue.

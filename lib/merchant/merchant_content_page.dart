@@ -9,6 +9,7 @@ import 'names_tab.dart';
 import 'banner_action_field.dart';
 import 'points_rate_card.dart';
 import 'merchant_broadcast_page.dart';
+import 'merchant_walking_product_page.dart';
 import 'points_scan_page.dart';
 import 'state.dart';
 import 'zone_map_page.dart';
@@ -118,6 +119,23 @@ class MerchantContentPage extends StatelessWidget {
                               MaterialPageRoute(
                                   builder: (_) =>
                                       const MerchantBroadcastPage()),
+                            ),
+                          ),
+                        ),
+                        // «زي فل اعملي بقي في ابلكيشن تاجر اني اعرف اغيره
+                        // واظبطه»: the walking product, next to the notifications.
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: SoftButton(
+                            label: 'المنتج اللي بيمشي',
+                            icon: Icons.directions_walk_rounded,
+                            color: kViolet,
+                            expand: true,
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) =>
+                                      const MerchantWalkingProductPage()),
                             ),
                           ),
                         ),
