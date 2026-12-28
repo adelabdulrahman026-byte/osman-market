@@ -106,6 +106,12 @@ class SocialAuthService {
       final launched = await client.auth.signInWithOAuth(
         provider == 'facebook' ? OAuthProvider.facebook : OAuthProvider.google,
         redirectTo: await redirectUrl(),
+        // Facebook shows its whole page away when the app asks for a scope it
+        // has not been reviewed for, and «Invalid Scopes: email» is what the
+        // customer saw. Accounts here are made with a phone number, so the
+        // address is not needed: public_profile is all this app asks Facebook
+        // for. Google is left on the client's own defaults.
+        scopes: provider == 'facebook' ? 'public_profile' : null,
       );
       if (!launched) {
         _lastError = 'مفتحش المتصفح، جرّب تاني';
