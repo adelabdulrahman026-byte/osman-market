@@ -193,10 +193,7 @@ jobs:
           git config user.name "Osman Market CI"
           git config user.email "ci@osmanmarket.app"
           git add tool/signing-fingerprints.txt
-          git commit -m "Signing fingerprints of the customer app, from run $GITHUB_RUN_NUMBER
-
-SHA-1: $SHA1
-Facebook key hash: $KEYHASH" || { echo "nothing changed"; exit 0; }
+          git commit -m "Signing fingerprints of the customer app, from run $GITHUB_RUN_NUMBER: SHA-1 $SHA1, Facebook key hash $KEYHASH" || { echo "nothing changed"; exit 0; }
           git push
 
       - name: Release markers

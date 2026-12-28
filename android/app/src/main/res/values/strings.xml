@@ -5,4 +5,7 @@
          sends the app back to when the sheet finishes. -->
     <string name="facebook_app_id" translatable="false">1712440700437146</string>
     <string name="fb_login_protocol_scheme" translatable="false">fb1712440700437146</string>
+    <!-- Facebook's client token for this app. It ships in every APK by design,
+         so it is not a secret; the SDK wants it beside the app id. -->
+    <string name="facebook_client_token" translatable="false">cea6afdc0ddda08ea26c9f6ed144c64b</string>
 </resources>
