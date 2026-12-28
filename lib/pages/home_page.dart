@@ -294,7 +294,10 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final results = state.searchHits;
-    final walking = state.walkingProduct;
+    // The × sets this false for the session, so the home reads the flag and
+    // not only the product: before that, tapping × left the pack on screen.
+    final walkingOn = state.walkingVisible;
+    final walkingProduct = state.walkingProduct;
     return Stack(
       children: [
         RefreshIndicator(
@@ -338,16 +341,19 @@ class _HomePageState extends State<HomePage> {
         // «زي فل»: the product the shop picked walks in along the top edge of
         // the offers strip — or of the bottom bar when there is no strip — and
         // stops at the left with its pill and its ×.
-        if (walking != null)
+        if (walkingOn)
           WalkingProduct(
-            key: ValueKey('walking-${walking.id}'),
-            product: walking,
+            key: ValueKey('walking-${state.walkingImageUrl ?? walkingProduct?.id}'),
+            product: walkingProduct,
+            imageUrl: state.walkingImageUrl,
             pill: state.walkingPill,
             bottomInset: kNavBarHeight +
                 4 +
                 MediaQuery.viewPaddingOf(context).bottom +
                 (state.activeOffers.isNotEmpty ? kOfferBarHeight : 0),
-            onOpen: () => _openProduct(walking),
+            onOpen: walkingProduct == null
+                ? null
+                : () => _openProduct(walkingProduct),
             onClose: state.hideWalkingProduct,
           ),
       ],

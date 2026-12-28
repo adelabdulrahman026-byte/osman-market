@@ -1,6 +1,8 @@
 // The walking product: the shop turns it on and picks a product, and on the
 // customer's home it walks in once, stops with its pill and its ×, opens the
 // product when tapped and disappears for the session when the × is used.
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/core/l10n.dart';
@@ -30,7 +32,8 @@ void main() {
     await tester.tap(find.text('احفظ'));
     await tester.pump();
 
-    expect(find.textContaining('اختار المنتج اللي هيمشي'), findsOneWidget);
+    // On with nothing to walk is refused: no product and no uploaded picture.
+    expect(find.textContaining('اختار منتج أو ارفع صورة'), findsOneWidget);
   });
 
   testWidgets('it walks in, stops with its pill and its ×, and the × closes it',
@@ -39,6 +42,22 @@ void main() {
     var opened = 0;
     var closed = 0;
 
+    // The walk starts when its picture is ready. A test has no network, so the
+    // picture is handed in already prepared: what is under test here is the
+    // walk, the pill and the ×, not the download.
+    late ui.Image pack;
+    await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      final canvas = Canvas(recorder);
+      canvas.drawRect(
+        const Rect.fromLTWH(0, 0, 60, 120),
+        Paint()..color = const Color(0xFF1D4ED8),
+      );
+      pack = await recorder
+          .endRecording()
+          .toImage(60, 120);
+    });
+
     await tester.pumpWidget(app(Scaffold(
       body: Stack(children: [
         const SizedBox.expand(),
@@ -46,6 +65,7 @@ void main() {
           product: product,
           pill: 'عرض',
           bottomInset: 120,
+          debugCutImage: pack,
           onOpen: () => opened++,
           onClose: () => closed++,
         ),

@@ -36,7 +36,21 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Signing in with Google or Facebook comes back through this
+                 link. The scheme is the app's own package name, resolved at
+                 build time, so the merchant and delivery builds never answer
+                 the customer app's sign-in. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" android:host="login-callback" />
+            </intent-filter>
         </activity>
+        <!-- The sign-in link is read by the auth client itself, not by
+             Flutter's route handler; leaving the route handler on would push
+             the callback URL as a screen. -->
+        <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>
     <queries>

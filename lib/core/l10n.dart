@@ -1308,6 +1308,44 @@ const Map<String, List<String>> kStrings = {
   'auth.apple': ['آي كلاود (Apple)', 'iCloud (Apple)', 'iCloud (Apple)'],
   'auth.ready': ['متاح', 'Ready', 'Disponible'],
   'auth.notReady': ['محتاج إعداد', 'Needs setup', 'À configurer'],
+  'auth.socialFailed': [
+    'الدخول مشتغلش، جرّب تاني',
+    'That sign-in did not go through. Try again.',
+    "Cette connexion n'a pas abouti. Réessayez.",
+  ],
+  'auth.socialNoAccount': [
+    'مقدرناش نكمّل الحساب. جرّب تاني أو سجّل برقم الموبايل',
+    'We could not finish the account. Try again, or sign up with your mobile number.',
+    "Nous n'avons pas pu finaliser le compte. Réessayez ou inscrivez-vous avec votre numéro de mobile.",
+  ],
+  'auth.socialPhoneFailed': [
+    'مقدرناش نحفظ الرقم، جرّب تاني',
+    'We could not save the number. Try again.',
+    "Nous n'avons pas pu enregistrer le numéro. Réessayez.",
+  ],
+  'auth.completeTitle': [
+    'كمّل حسابك',
+    'Finish your account',
+    'Terminez votre compte',
+  ],
+  'auth.completeBody': [
+    'حساب جوجل/فيسبوك مش فيه رقم موبايل، وبنحتاجه عشان الطلب يوصلك والطيار يكلّمك.',
+    'A Google or Facebook account carries no mobile number, and the order and the rider need one.',
+    "Un compte Google ou Facebook n'a pas de numéro de mobile, et la commande comme le livreur en ont besoin.",
+  ],
+  'auth.yourPhone': ['رقم الموبايل', 'Mobile number', 'Numéro de mobile'],
+  'auth.completeSave': ['يلا نكمّل', 'Save and continue', 'Enregistrer et continuer'],
+  'auth.completeCancel': ['إلغاء', 'Cancel', 'Annuler'],
+  'auth.completeNameError': [
+    'اكتب اسمك الأول والأخير',
+    'Write your first and last name',
+    'Écrivez votre prénom et nom',
+  ],
+  'auth.completePhoneError': [
+    'اكتب رقم موبايل مصري صحيح (مثال: 01012345678)',
+    'Write a valid Egyptian mobile number (for example 01012345678)',
+    'Écrivez un numéro de mobile égyptien valide (par exemple 01012345678)',
+  ],
   'auth.codeTitle': [
     'كود التأكيد',
     'Confirmation code',

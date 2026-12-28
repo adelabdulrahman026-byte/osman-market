@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/config.dart';
 import '../core/format.dart';
@@ -15,6 +18,7 @@ import '../widgets/login_character.dart';
 import '../widgets/customer_reference_welcome.dart';
 import '../widgets/customer_account_dialog.dart';
 import '../services/customer_password_service.dart';
+import '../services/social_auth_service.dart';
 import '../services/storage_service.dart';
 import '../services/supabase_service.dart';
 
@@ -41,12 +45,44 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
   OtpChallenge? _challenge;
   final FocusNode _otpFocus = FocusNode();
 
+  /// Providers the project has switched on. Read from the server, so turning
+  /// one on later needs no new build: the button lights up by itself.
+  Set<String> _socialReady = const <String>{};
+  StreamSubscription<AuthState>? _authSub;
+  String? _socialPending;
+  bool _socialDone = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     BiometricService.instance.isAvailable().then((value) {
       if (mounted) setState(() => _biometricsAvailable = value);
+    });
+    unawaited(_loadProviders());
+    _watchSignIn();
+    // An account made with Google or Facebook has no mobile number until the
+    // customer gives one; the app asks as soon as it opens.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (AppScope.of(context, listen: false).needsMobileNumber) {
+        unawaited(_afterSocialSignIn());
+      }
+    });
+  }
+
+  Future<void> _loadProviders() async {
+    final providers = await SocialAuthService.instance.enabledProviders();
+    if (mounted) setState(() => _socialReady = providers);
+  }
+
+  void _watchSignIn() {
+    final client = SupabaseService.instance.client;
+    if (client == null) return;
+    _authSub = client.auth.onAuthStateChange.listen((change) {
+      if (change.event == AuthChangeEvent.signedIn && change.session != null) {
+        unawaited(_afterSocialSignIn());
+      }
     });
   }
 
@@ -60,11 +96,23 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         if (mounted) _otpFocus.requestFocus();
       });
     }
+    // He came back from the browser without finishing a Google or Facebook
+    // sign-in. Forget it, so the next phone sign-in is not treated as one.
+    if (state == AppLifecycleState.resumed &&
+        _socialPending != null &&
+        mounted &&
+        !SupabaseService.instance.hasSession) {
+      setState(() {
+        _socialPending = null;
+        _loading = false;
+      });
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _authSub?.cancel();
     _otpFocus.dispose();
     _name.dispose();
     _phone.dispose();
@@ -794,16 +842,16 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
           label: tr('auth.google'),
           icon: Icons.g_mobiledata_rounded,
           color: const Color(0xFFDB4437),
-          ready: AppConfig.googleSignInReady,
-          onTap: () => _socialSheet('google'),
+          ready: _socialReady.contains('google'),
+          onTap: () => _startSocial('google'),
         ),
         SizedBox(height: 8),
         _socialRow(
           label: tr('auth.facebook'),
           icon: Icons.facebook_rounded,
           color: const Color(0xFF1877F2),
-          ready: AppConfig.facebookSignInReady,
-          onTap: () => _socialSheet('facebook'),
+          ready: _socialReady.contains('facebook'),
+          onTap: () => _startSocial('facebook'),
         ),
         SizedBox(height: 8),
         _socialRow(
@@ -848,14 +896,17 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            Text(
-              ready ? tr('auth.ready') : tr('auth.notReady'),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: ready ? kMint : kMuted,
-              ),
-            ),
+            if (!ready)
+              Text(
+                tr('auth.notReady'),
+                style: const TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: kMuted,
+                ),
+              )
+            else
+              const Icon(Icons.chevron_right_rounded, size: 20, color: kMuted),
           ],
         ),
       ),
@@ -903,6 +954,158 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  /// Google or Facebook. When the project has not switched the provider on
+  /// yet, the tap explains that instead of opening a page that cannot work.
+  Future<void> _startSocial(String provider) async {
+    if (!_socialReady.contains(provider)) {
+      await _socialSheet(provider);
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+      _socialPending = provider;
+    });
+    final launched = await SocialAuthService.instance.start(provider);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      if (!launched) {
+        _socialPending = null;
+        _error = SocialAuthService.instance.lastError ?? tr('auth.socialFailed');
+      }
+    });
+  }
+
+  /// Runs when a session appears while this screen is up: the customer has come
+  /// back from Google or Facebook. A phone-and-password sign-in also lands
+  /// here, so anything without a social account behind it is left to the flow
+  /// that owns it.
+  Future<void> _afterSocialSignIn() async {
+    if (_socialDone || !mounted) return;
+    final client = SupabaseService.instance.client;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    Map<String, dynamic>? row;
+    try {
+      row = await client
+          .from('profiles')
+          .select('name,phone,role,email,whatsapp_verified')
+          .eq('id', user.id)
+          .maybeSingle();
+    } catch (error) {
+      debugPrint('Profile read after sign-in failed: $error');
+    }
+    if (!mounted) return;
+    if (row == null) {
+      await client.auth.signOut();
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _socialPending = null;
+        _error = tr('auth.socialNoAccount');
+      });
+      return;
+    }
+    if (row['role'] != 'customer') {
+      await client.auth.signOut();
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _socialPending = null;
+        _error = tr('auth.notCustomer');
+      });
+      return;
+    }
+    final email = (row['email'] ?? '').toString().trim();
+    if (email.isEmpty && _socialPending == null) {
+      // The ordinary phone sign-in, which finishes on its own screens.
+      setState(() => _loading = false);
+      return;
+    }
+    _socialDone = true;
+    var name = (row['name'] ?? '').toString().trim();
+    var phone = (row['phone'] ?? '').toString();
+    if (!isValidEgyptianPhone(phone)) {
+      final suggested = name.isNotEmpty
+          ? name
+          : (user.userMetadata?['full_name'] ??
+                  user.userMetadata?['name'] ??
+                  '')
+              .toString();
+      final filled = await _askMobile(suggested);
+      if (filled == null) {
+        // He backed out: no half-made account left behind.
+        await client.auth.signOut();
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _socialDone = false;
+          _socialPending = null;
+        });
+        return;
+      }
+      name = filled['name'] ?? name;
+      phone = filled['phone'] ?? phone;
+    }
+    if (!mounted) return;
+    await AppScope.of(context, listen: false).acceptPasswordLogin(
+      AuthResult(
+        name: name,
+        phone: phone,
+        verified: row['whatsapp_verified'] == true,
+      ),
+      remember: _remember,
+    );
+  }
+
+  /// The one thing a Google or Facebook account is missing here: a mobile
+  /// number the order and the rider can use. Saved on the account itself, so
+  /// it is asked once.
+  Future<Map<String, String>?> _askMobile(String suggested) async {
+    final filled = await showModalBottomSheet<Map<String, String>>(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (_) => _MobileNumberSheet(initialName: suggested),
+    );
+    if (filled == null || !mounted) return null;
+    final client = SupabaseService.instance.client;
+    if (client == null) return null;
+    setState(() => _loading = true);
+    try {
+      await client.rpc(
+        'customer_set_phone',
+        params: {'p_phone': filled['phone']},
+      );
+      final uid = client.auth.currentUser?.id;
+      if (uid != null) {
+        await client
+            .from('profiles')
+            .update({'name': filled['name']}).eq('id', uid);
+      }
+    } catch (error) {
+      if (!mounted) return null;
+      final message = error is PostgrestException
+          ? error.message
+          : tr('auth.socialPhoneFailed');
+      setState(() {
+        _loading = false;
+        _error = message;
+      });
+      return null;
+    }
+    return filled;
   }
 
   Widget _securityStep() {
@@ -1213,6 +1416,119 @@ class _Backdrop extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: kBlue.withValues(alpha: .18),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asked once, right after a Google or Facebook sign-in: the name the order
+/// should be under, and the mobile number the rider calls. The number goes onto
+/// the account, not into a form, so the next order and the merchant see it.
+class _MobileNumberSheet extends StatefulWidget {
+  const _MobileNumberSheet({required this.initialName});
+
+  final String initialName;
+
+  @override
+  State<_MobileNumberSheet> createState() => _MobileNumberSheetState();
+}
+
+class _MobileNumberSheetState extends State<_MobileNumberSheet> {
+  late final TextEditingController _name =
+      TextEditingController(text: widget.initialName);
+  final TextEditingController _phone = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    final phone = normalizePhone(_phone.text);
+    if (name.length < 3) {
+      setState(() => _error = tr('auth.completeNameError'));
+      return;
+    }
+    if (!isValidEgyptianPhone(phone)) {
+      setState(() => _error = tr('auth.completePhoneError'));
+      return;
+    }
+    Navigator.pop(context, {'name': name, 'phone': phone});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 22 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('auth.completeTitle'),
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              color: kInk,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr('auth.completeBody'),
+            style: const TextStyle(fontSize: 12, color: kMuted, height: 1.8),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _name,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(
+              labelText: tr('auth.yourName'),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            decoration: InputDecoration(
+              labelText: tr('auth.yourPhone'),
+              hintText: '01xxxxxxxxx',
+              border: const OutlineInputBorder(),
+            ),
+            onSubmitted: (_) => _save(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _error!,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Color(0xFFD64545),
+                height: 1.6,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          PrimaryButton(
+            label: tr('auth.completeSave'),
+            onTap: _save,
+          ),
+          const SizedBox(height: 6),
+          Center(
+            child: TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(
+                tr('auth.completeCancel'),
+                style: const TextStyle(fontSize: 12, color: kMuted),
               ),
             ),
           ),

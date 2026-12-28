@@ -86,6 +86,10 @@ class AppState extends ChangeNotifier {
   UserProfile? profile;
   bool serverPointsVerified = false;
 
+  /// A Google or Facebook account carries no mobile number until the customer
+  /// gives one. The sign-in screen asks for it as soon as the app opens.
+  bool needsMobileNumber = false;
+
   int tab = 0;
   String selectedCategory = 'all';
 
@@ -298,6 +302,14 @@ class AppState extends ChangeNotifier {
       profile = profile!.copyWith(points: 0);
       await refreshServerProfile();
     }
+    // The phone can be killed while the customer is in the browser picking a
+    // Google account. He comes back holding a session but with no profile on
+    // the device, and without this he would open the shop as a guest.
+    if (!AppConfig.isDemo &&
+        profile == null &&
+        SupabaseService.instance.hasSession) {
+      await _adoptServerSession();
+    }
     // A saved address from before the placeholder was removed gets the
     // customer's own name and number the moment we know who he is.
     healAddressContacts();
@@ -317,6 +329,9 @@ class AppState extends ChangeNotifier {
       await StorageService.writeFlag('customer.biometric', false);
     }
     initialized = true;
+    // A social account still owes us a mobile number: ask now, not at the
+    // first order.
+    if (needsMobileNumber) phase = AppPhase.auth;
     notifyListeners();
     if (profile != null) {
       unawaited(detectZone(silent: true));
@@ -1876,6 +1891,37 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Opens the shop for a session this phone has no saved profile for: the
+  /// customer came back from Google or Facebook and the app was restarted in
+  /// between. Reads the account from the server instead of guessing.
+  Future<void> _adoptServerSession() async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return;
+    try {
+      final user = client.auth.currentUser;
+      if (user == null) return;
+      final row = await client
+          .from('profiles')
+          .select('name,phone,role,whatsapp_verified')
+          .eq('id', user.id)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 15));
+      if (row == null || row['role'] != 'customer') return;
+      final phone = (row['phone'] ?? '').toString();
+      profile = UserProfile(
+        name: (row['name'] ?? '').toString(),
+        phone: phone,
+        points: 0,
+        whatsappVerified: row['whatsapp_verified'] == true,
+        biometricsEnabled: false,
+      );
+      _persistProfile();
+      if (!isValidEgyptianPhone(phone)) needsMobileNumber = true;
+    } catch (error) {
+      debugPrint('Could not open the saved session: $error');
+    }
+  }
+
   Future<void> _syncProfile() async {
     final current = profile;
     final supabase = SupabaseService.instance;
@@ -2908,12 +2954,18 @@ class AppState extends ChangeNotifier {
   /// switch is on and the product still exists. Null is off, in every case:
   /// no setting, the switch is off, or the product was deleted.
   Product? walkingProduct;
+
+  /// A transparent PNG the shop uploaded, which walks instead of the product's
+  /// photo. Null means no upload, and the product photo is used.
+  String? walkingImageUrl;
+
   String walkingPill = 'عرض';
   bool _walkingHidden = false;
 
   /// Hidden by the × on the product itself, for this session only. A reopen of
   /// the app brings it back, which is what the × says it does.
-  bool get walkingVisible => walkingProduct != null && !_walkingHidden;
+  bool get walkingVisible =>
+      (walkingProduct != null || walkingImageUrl != null) && !_walkingHidden;
 
   void hideWalkingProduct() {
     _walkingHidden = true;
@@ -2925,8 +2977,9 @@ class AppState extends ChangeNotifier {
     if (!supabase.isReady) return;
     final rows = await supabase.select('walking_product', limit: 1);
     if (rows.isEmpty) {
-      if (walkingProduct != null) {
+      if (walkingProduct != null || walkingImageUrl != null) {
         walkingProduct = null;
+        walkingImageUrl = null;
         notifyListeners();
       }
       return;
@@ -2939,8 +2992,10 @@ class AppState extends ChangeNotifier {
     // the walk never appeared.
     final product =
         enabled ? await productById(row['product_id']?.toString() ?? '') : null;
+    final image = row['image_url']?.toString().trim() ?? '';
     final pill = row['pill']?.toString().trim() ?? '';
     walkingProduct = product;
+    walkingImageUrl = enabled && image.isNotEmpty ? image : null;
     walkingPill = pill.isEmpty ? 'عرض' : pill;
     notifyListeners();
   }

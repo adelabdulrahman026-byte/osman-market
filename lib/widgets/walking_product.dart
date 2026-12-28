@@ -23,7 +23,8 @@ import '../models.dart';
 class WalkingProduct extends StatefulWidget {
   const WalkingProduct({
     super.key,
-    required this.product,
+    this.product,
+    this.imageUrl,
     required this.pill,
     required this.bottomInset,
     required this.onOpen,
@@ -33,14 +34,21 @@ class WalkingProduct extends StatefulWidget {
     this.debugPhase,
   });
 
-  final Product product;
+  /// The catalogue product, when the shop picked one. Its photo is cut out and
+  /// walked. Null when the shop only uploaded a picture.
+  final Product? product;
+
+  /// A transparent PNG the shop uploaded. It wins over the product's photo and
+  /// is drawn as it is, because it already has no background.
+  final String? imageUrl;
+
   final String pill;
 
   /// How much of the bottom of the screen the bar and the strip take: the feet
   /// land on that line.
   final double bottomInset;
 
-  final VoidCallback onOpen;
+  final VoidCallback? onOpen;
   final VoidCallback onClose;
 
   /// Preview seam: draw this image instead of fetching the product's photo, and
@@ -57,10 +65,13 @@ class WalkingProduct extends StatefulWidget {
 
 class _WalkingProductState extends State<WalkingProduct>
     with SingleTickerProviderStateMixin {
+  // The walk starts when its picture is ready. Starting it at build time drew
+  // the empty placeholder across the home screen for the first second, which
+  // read as a giant pack shrinking into place.
   late final AnimationController _walk = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 3400),
-  )..forward();
+  );
 
   ui.Image? _cutout;
   bool _cutoutFailed = false;
@@ -78,6 +89,7 @@ class _WalkingProductState extends State<WalkingProduct>
     final ready = widget.debugCutImage;
     if (ready != null) {
       _cutout = ready;
+      _start();
     } else {
       unawaited(_prepareCutout());
     }
@@ -89,14 +101,29 @@ class _WalkingProductState extends State<WalkingProduct>
     super.dispose();
   }
 
+  /// Runs the walk once there is something to walk with.
+  void _start() {
+    if (!mounted) return;
+    if (_cutout == null) return;
+    if (_walk.isAnimating || _walk.value > 0) return;
+    _walk.forward();
+  }
+
   Future<void> _prepareCutout() async {
     final seeded = widget.debugImage;
     if (seeded != null) {
       final cut = await _cutWhiteBackground(seeded);
-      if (mounted) setState(() => _cutout = cut);
+      if (!mounted) return;
+      setState(() => _cutout = cut);
+      _start();
       return;
     }
-    final url = widget.product.imageUrl.trim();
+    // An uploaded picture is already transparent: it is drawn as it is, with
+    // no cut, and it is preferred over the product's photo.
+    final uploaded = widget.imageUrl?.trim() ?? '';
+    final productPhoto = widget.product?.imageUrl.trim() ?? '';
+    final url = uploaded.isNotEmpty ? uploaded : productPhoto;
+    final cut = uploaded.isEmpty;
     if (url.isEmpty || url.startsWith('asset:') || url.startsWith('data:')) {
       if (mounted) setState(() => _cutoutFailed = true);
       return;
@@ -118,10 +145,41 @@ class _WalkingProductState extends State<WalkingProduct>
       );
       stream.addListener(listener);
       final image = await completer.future.timeout(const Duration(seconds: 8));
-      final cut = await _cutWhiteBackground(image);
+      final ready = cut ? await _cutWhiteBackground(image) : image;
       if (!mounted) return;
-      setState(() => _cutout = cut);
+      setState(() => _cutout = ready);
+      _start();
     } catch (_) {
+      // An upload that will not load falls back to the product's photo; with
+      // nothing left to draw, nothing walks at all.
+      if (uploaded.isNotEmpty && productPhoto.isNotEmpty) {
+        try {
+          final provider = NetworkImage(productPhoto);
+          final stream = provider.resolve(const ImageConfiguration());
+          final completer = Completer<ui.Image>();
+          late final ImageStreamListener listener;
+          listener = ImageStreamListener(
+            (info, _) {
+              if (!completer.isCompleted) completer.complete(info.image);
+              stream.removeListener(listener);
+            },
+            onError: (error, stack) {
+              if (!completer.isCompleted) completer.completeError(error);
+              stream.removeListener(listener);
+            },
+          );
+          stream.addListener(listener);
+          final image =
+              await completer.future.timeout(const Duration(seconds: 8));
+          final ready = await _cutWhiteBackground(image);
+          if (!mounted) return;
+          setState(() => _cutout = ready);
+          _start();
+          return;
+        } catch (_) {
+          // fall through
+        }
+      }
       if (mounted) setState(() => _cutoutFailed = true);
     }
   }
@@ -410,8 +468,11 @@ class _WalkerPainter extends CustomPainter {
     const shoe = Color(0xFF0A1433);
 
     final image = cutout;
-    Rect? dst;
-    if (image != null) {
+    // Nothing to walk with yet (or the picture failed): draw nothing at all. A
+    // placeholder block sliding across the home screen is worse than no walk.
+    if (image == null) return;
+    late final Rect dst;
+    {
       // The pack keeps its own proportions; it is never stretched to the box.
       final aspect = image.width / image.height;
       var drawWidth = size.width;
@@ -433,7 +494,7 @@ class _WalkerPainter extends CustomPainter {
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
     }
-    final footprint = dst?.width ?? size.width;
+    final footprint = dst.width;
 
     void leg(double side, double s) {
       final hip = Offset(cx + side * footprint * 0.22, bodyBottom - 6);
@@ -467,26 +528,12 @@ class _WalkerPainter extends CustomPainter {
     leg(-1, -swing);
     leg(1, swing);
 
-    if (image != null) {
-      canvas.drawImageRect(
-        image,
-        Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-        dst!,
-        Paint(),
-      );
-    } else {
-      // No cutout (offline, or the photo is not a pack on white): a plain block
-      // in the app's blue, so the walk still reads and nothing looks broken.
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(6, 6 + bob, size.width - 12, bodyBottom - bob - 6),
-          const Radius.circular(14),
-        ),
-        Paint()
-          ..color =
-              failed ? fallbackColor.withValues(alpha: .85) : fallbackColor,
-      );
-    }
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      dst,
+      Paint(),
+    );
 
     void arm(double side, double s) {
       final shoulder = Offset(
