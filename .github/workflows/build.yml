@@ -202,6 +202,25 @@ jobs:
         run: |
           python3 tool/verify_release_markers.py build/app/outputs/flutter-apk/app-release.apk "$APP" | tee "release-markers-$APP.txt"
 
+      # The artifact above needs a login to download. A release asset on a
+      # public repository does not: the APK can be fetched from a plain link,
+      # which is how it reaches the shop's phone. The tag is per build, so
+      # every build keeps its own file and an older one can still be fetched.
+      - name: Publish the APK as a release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP: ${{ matrix.app }}
+          RUN: ${{ github.run_number }}
+        run: |
+          set -e
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          TAG="build-$RUN"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+            --title "Build $RUN" \
+            --notes "APKs built from commit $GITHUB_SHA. The customer APK installs over any earlier build: the signing key never changes." \
+            --latest=false || true
+          gh release upload "$TAG" "$APK#osman-market-$APP-$RUN.apk" --clobber
+
       - uses: actions/upload-artifact@v4
         with:
           name: osman-market-${{ matrix.app }}-${{ github.run_number }}
