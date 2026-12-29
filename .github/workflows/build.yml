@@ -219,7 +219,12 @@ jobs:
             --title "Build $RUN" \
             --notes "APKs built from commit $GITHUB_SHA. The customer APK installs over any earlier build: the signing key never changes." \
             --latest=false || true
-          gh release upload "$TAG" "$APK#osman-market-$APP-$RUN.apk" --clobber
+          # gh does not rename on upload, and all three apps share the tag,
+          # so each APK is copied to its own name first: without this they
+          # overwrite each other and the release ends up with one file.
+          NAMED="$RUNNER_TEMP/osman-market-$APP-$RUN.apk"
+          cp "$APK" "$NAMED"
+          gh release upload "$TAG" "$NAMED" --clobber
 
       - uses: actions/upload-artifact@v4
         with:

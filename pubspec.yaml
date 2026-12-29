@@ -1,7 +1,7 @@
 name: osman_market
 description: تطبيق عثمان ماركت للتسوق والتوصيل السريع.
 publish_to: "none"
-version: 1.5.185+198
+version: 1.5.186+199
 
 environment:
   sdk: ">=3.3.0 <4.0.0"
