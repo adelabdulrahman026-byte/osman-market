@@ -12,13 +12,16 @@ class CustomerReferenceWelcome extends StatefulWidget {
       this.onSignup,
       this.onForgot,
       this.onBiometric,
+      this.onGoogle,
+      this.onFacebook,
       this.phoneController,
       this.passwordController,
       this.onRememberChanged,
       this.loading = false,
       this.error});
   final VoidCallback onContinue;
-  final VoidCallback? onDemo, onSignup, onForgot, onBiometric;
+  final VoidCallback? onDemo, onSignup, onForgot, onBiometric, onGoogle,
+      onFacebook;
   final TextEditingController? phoneController, passwordController;
   final ValueChanged<bool>? onRememberChanged;
   final bool loading;
@@ -175,6 +178,32 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                                                 size: 25)
                                           ])))),
                         ])),
+                    // The two providers, on the sign-in screen itself: a
+                    // customer who has a Google or Facebook account should not
+                    // have to walk into «إنشاء حساب» to find them.
+                    if (widget.onGoogle != null || widget.onFacebook != null) ...[
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        Expanded(
+                          child: _SocialPill(
+                            label: tr('provider.google'),
+                            icon: Icons.g_mobiledata_rounded,
+                            color: const Color(0xFFDB4437),
+                            onTap: widget.onGoogle,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _SocialPill(
+                            label: tr('provider.facebook'),
+                            icon: Icons.facebook_rounded,
+                            color: const Color(0xFF1877F2),
+                            onTap: widget.onFacebook,
+                          ),
+                        ),
+                      ]),
+                      const SizedBox(height: 6),
+                    ],
                     if (widget.onBiometric != null)
                       TextButton.icon(
                           onPressed: widget.onBiometric,
@@ -238,4 +267,49 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
               enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(28),
                   borderSide: const BorderSide(color: Color(0xFFB1B9CB))))));
+}
+
+/// One provider, in the same outline as the screen's other buttons.
+class _SocialPill extends StatelessWidget {
+  const _SocialPill({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 43,
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: Color(0xFF17527F)),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, color: color, size: 22),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF002664),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }

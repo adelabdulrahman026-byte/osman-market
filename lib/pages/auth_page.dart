@@ -294,6 +294,8 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         loading: _loading,
         error: _error,
         onBiometric: null,
+        onGoogle: () => _startSocial('google'),
+        onFacebook: () => _startSocial('facebook'),
         onDemo: AppConfig.isDemo
             ? () => AppScope.of(context, listen: false).quickDemoLogin()
             : null,
@@ -1056,19 +1058,18 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
               .toString();
       final filled = await _askMobile(suggested);
       if (filled == null) {
-        // He backed out: no half-made account left behind.
-        await client.auth.signOut();
+        // He skipped it. The account is already made and usable: the number is
+        // only what the rider calls, so it is asked again the next time it is
+        // needed instead of turning him away from his own account.
         if (!mounted) return;
-        setState(() {
-          _loading = false;
-          _socialDone = false;
-          _socialPending = null;
-        });
-        return;
+        setState(() => _loading = false);
+        phone = '';
+      } else {
+        name = filled['name'] ?? name;
+        phone = filled['phone'] ?? phone;
       }
-      name = filled['name'] ?? name;
-      phone = filled['phone'] ?? phone;
     }
+    if (!isValidEgyptianPhone(phone)) phone = '';
     if (!mounted) return;
     await AppScope.of(context, listen: false).acceptPasswordLogin(
       AuthResult(
@@ -1087,7 +1088,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     final filled = await showModalBottomSheet<Map<String, String>>(
       context: context,
       isScrollControlled: true,
-      isDismissible: false,
+      isDismissible: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
