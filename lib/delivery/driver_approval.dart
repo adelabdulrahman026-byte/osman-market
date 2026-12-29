@@ -3,6 +3,17 @@ import '../services/supabase_service.dart';
 const driverPendingApprovalMessage =
     'حسابك مستني اعتماد التاجر. تقدر تكمّل ورقك، لكن مش هتقدر تفتح الشغل أو تستلم طلب لحد ما يتعتمد.';
 
+/// The status the server reports, kept apart from its sentence: the app needs
+/// to know "pending" as a fact to show the waiting screen, not only to print
+/// words somewhere.
+String? approvalStatusOf(Map<dynamic, dynamic> raw) {
+  if (raw['can_take_work'] == true) return 'active';
+  final status = raw['status']?.toString();
+  if (status == 'pending' || status == 'rejected') return status;
+  if (raw['suspended'] == true) return 'suspended';
+  return null;
+}
+
 /// The visible reason to hold a work action. Null means the server currently
 /// allows it; the server still rechecks at the point of the actual write.
 Future<String?> driverWorkApprovalMessage() async {

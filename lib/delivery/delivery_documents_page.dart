@@ -1,14 +1,9 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
-import 'state.dart';
 
-/// One row of driver_documents, as the merchant side reads it.
+/// One row of driver_documents, as the store reads it.
 class _Doc {
   _Doc({
     required this.kind,
@@ -30,22 +25,17 @@ class _Doc {
   /// would simply not work.
   final String? url;
 
-  bool get approved => status == 'approved';
-  bool get rejected => status == 'rejected';
   bool get uploaded => path.isNotEmpty;
 }
 
-/// His papers: a picture, a licence, a moto licence and an insurance.
+/// His papers, read-only.
 ///
-/// One card each, its state exactly as the database has it, and one way in for
-/// each: shoot it or pick it. Nothing here can approve anything, because the
-/// database refuses a driver approving his own paper; all this screen can do is
-/// put it in the queue.
+/// One row each: the picture he sent at sign-up, whether it is registered, and
+/// its date. Nothing here edits, re-uploads or deletes: a captain's documents
+/// are changed by the store, not by the captain, so the screen has no control
+/// that could change them and says who to ask instead.
 class DeliveryDocumentsPage extends StatefulWidget {
-  const DeliveryDocumentsPage({super.key, this.now});
-
-  /// Fixed clock for a render; the app leaves it null.
-  final DateTime? now;
+  const DeliveryDocumentsPage({super.key});
 
   @override
   State<DeliveryDocumentsPage> createState() => _DeliveryDocumentsPageState();
@@ -55,11 +45,11 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
   static const String _bucket = 'driver-documents';
 
   /// In the order he meets them, with the photo first.
-  static const List<(String, String, String)> _kinds = [
-    ('photo', 'صورتك', 'صورة واضحة لوشك، هي اللي بتتعرض على العميل'),
-    ('licence', 'رخصة القيادة', 'الوش اللي فيه الصورة وتاريخ الانتهاء'),
-    ('moto_licence', 'رخصة الموتوسيكل', 'رخصة الموتوسيكل اللي بتروح بيها'),
-    ('insurance', 'التأمين', 'شهادة تأمين الموتوسيكل'),
+  static const List<(String, String)> _kinds = [
+    ('photo', 'صورتك'),
+    ('licence', 'رخصة القيادة'),
+    ('moto_licence', 'رخصة الموتوسيكل'),
+    ('insurance', 'التأمين'),
   ];
 
   static const Map<String, String> _dateColumns = {
@@ -70,22 +60,10 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
 
   bool _loading = true;
   String _error = '';
-  String _busyKind = '';
   final Map<String, _Doc> _docs = {};
-
-  /// The picked picture, kept with its own path so a retry sends the same file
-  /// with the extension it actually had. A PNG retried as jpg would be stored
-  /// with the wrong name and the wrong content type, and it would be the kind of
-  /// thing that only shows up months later when someone needs the paper.
-  final Map<String, ({Uint8List bytes, String path})> _kept = {};
   DateTime? _licence;
   DateTime? _motoLicence;
   DateTime? _insurance;
-
-  DateTime get _today {
-    final t = widget.now ?? DateTime.now();
-    return DateTime(t.year, t.month, t.day);
-  }
 
   String? get _uid => SupabaseService.instance.userId;
 
@@ -177,171 +155,29 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
         _ => null,
       };
 
-  /// Picks a picture and holds it. Nothing is uploaded until he confirms, and a
-  /// failed upload keeps the bytes so he does not have to shoot it again.
-  Future<void> _pick(String kind, {required bool camera}) async {
-    if (_busyKind.isNotEmpty) return;
-    try {
-      final file = await ImagePicker().pickImage(
-        source: camera ? ImageSource.camera : ImageSource.gallery,
-        preferredCameraDevice:
-            kind == 'photo' ? CameraDevice.front : CameraDevice.rear,
-        maxWidth: 1600,
-        imageQuality: 80,
-      );
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
-      if (!mounted) return;
-      setState(() => _kept[kind] = (bytes: bytes, path: file.path));
-      await _upload(kind, bytes, file.path);
-    } catch (error) {
-      debugPrint('driver document pick failed: $error');
-      if (!mounted) return;
-      setState(() => _error = 'مقدرناش نفتح الكاميرا. راجع الإذن وجرّب تاني.');
+  String _dateText(DateTime d) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${d.day}/${two(d.month)}/${d.year}';
+  }
+
+  /// The state of the paper in one word, in the colour that matches it.
+  (String, Color, Color) _stateOf(_Doc? doc) {
+    if (doc == null || !doc.uploaded) {
+      return ('مش مسجّل', const Color(0xFF7A8AA6), const Color(0xFFF0F3FA));
     }
-  }
-
-  /// Uploads to <driver_id>/<kind>-<epoch_ms>.<ext> and records the row.
-  ///
-  /// The first folder has to be his own uid: the storage policy keys off it, and
-  /// anything else is refused. The row upserts on (driver_id, kind), so a
-  /// re-upload replaces the paper instead of piling up a second one.
-  Future<void> _upload(String kind, Uint8List bytes, String pickedPath) async {
-    final client = SupabaseService.instance.client;
-    final uid = _uid;
-    if (client == null || uid == null) {
-      setState(
-          () => _error = 'السيرفر مش متصل. الصورة معاك، جرّب ترفعها تاني.');
-      return;
-    }
-    final ext = _extension(pickedPath);
-    setState(() {
-      _busyKind = kind;
-      _error = '';
-    });
-    try {
-      final path = '$uid/$kind-${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await client.storage.from(_bucket).uploadBinary(
-            path,
-            bytes,
-            fileOptions: FileOptions(contentType: _mimeFor(ext)),
-          );
-      await client.from('driver_documents').upsert({
-        'driver_id': uid,
-        'kind': kind,
-        'storage_path': path,
-        'status': 'pending',
-        'note': null,
-        'uploaded_at': DateTime.now().toUtc().toIso8601String(),
-      }, onConflict: 'driver_id,kind');
-      _kept.remove(kind);
-      await _load();
-      await DeliveryState.instance.refresh();
-    } catch (error) {
-      debugPrint('driver document upload failed: $error');
-      if (!mounted) return;
-      setState(() {
-        _busyKind = '';
-        _error = 'الرفع ما كملش. الصورة لسه معاك، دوس ارفع تاني.';
-      });
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _busyKind = '');
-  }
-
-  /// The real extension of the picked file. Anything that is not one of the
-  /// three the bucket accepts, or a path with no extension at all, falls back to
-  /// jpg rather than guessing: a wrong extension is worse than a plain one.
-  static String _extension(String path) {
-    final raw = path.contains('.') ? path.split('.').last.toLowerCase() : '';
-    final ext = raw.replaceAll('jpeg', 'jpg');
-    if (ext == 'jpg' || ext == 'png' || ext == 'webp') return ext;
-    return 'jpg';
-  }
-
-  static String _mimeFor(String ext) => switch (ext) {
-        'png' => 'image/png',
-        'webp' => 'image/webp',
-        _ => 'image/jpeg',
-      };
-
-  /// Replacing a paper that is already approved puts it back in the queue, so
-  /// he is told before it happens rather than after he cannot work.
-  Future<void> _confirmReplace(String kind) async {
-    final doc = _docs[kind];
-    if (doc == null || !doc.approved) return;
-    final label = _labelFor(kind);
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('$label معتمدة'),
-        content: const Text(
-            'الرخصة دي معتمدة. لو رفعت صورة جديدة هترجع للمراجعة تاني، وممكن متقدرش تشتغل لحد ما تتعتمد.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('سيبها زي ما هي')),
-          TextButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('ارفع صورة جديدة')),
-        ],
-      ),
-    );
-    if (go != true || !mounted) return;
-    await _pick(kind, camera: true);
-  }
-
-  String _labelFor(String kind) {
-    for (final k in _kinds) {
-      if (k.$1 == kind) return k.$2;
-    }
-    return kind;
-  }
-
-  Future<void> _editDate(String kind) async {
-    final current = _dateFor(kind) ?? _today;
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: current.isBefore(_today) ? _today : current,
-      firstDate: DateTime(_today.year - 3),
-      lastDate: DateTime(_today.year + 12),
-    );
-    if (picked == null || !mounted) return;
-    await _saveDate(kind, picked);
-  }
-
-  Future<void> _saveDate(String kind, DateTime date) async {
-    final client = SupabaseService.instance.client;
-    final uid = _uid;
-    final column = _dateColumns[kind];
-    if (client == null || uid == null || column == null) return;
-    setState(() {
-      _busyKind = kind;
-      _error = '';
-    });
-    try {
-      final value = '${date.year.toString().padLeft(4, '0')}-'
-          '${date.month.toString().padLeft(2, '0')}-'
-          '${date.day.toString().padLeft(2, '0')}';
-      await client.from('profiles').update({column: value}).eq('id', uid);
-      if (!mounted) return;
-      setState(() {
-        if (kind == 'licence') _licence = date;
-        if (kind == 'moto_licence') _motoLicence = date;
-        if (kind == 'insurance') _insurance = date;
-        _busyKind = '';
-      });
-      // The banner on the home and account screens reads these from the state.
-      await DeliveryState.instance.refresh();
-    } catch (error) {
-      debugPrint('driver expiry save failed: $error');
-      if (!mounted) return;
-      setState(() {
-        _busyKind = '';
-        _error = 'التاريخ ما اتحفظش. جرّب تاني.';
-      });
-    }
+    return switch (doc.status) {
+      'approved' => (
+          'معتمد',
+          const Color(0xFF147A4B),
+          const Color(0xFFE4F6EC)
+        ),
+      'rejected' => (
+          'مرفوض',
+          const Color(0xFFB3352B),
+          const Color(0xFFFDECEA)
+        ),
+      _ => ('قيد المراجعة', const Color(0xFF8A5B00), const Color(0xFFFDF3E0)),
+    };
   }
 
   @override
@@ -366,7 +202,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
               children: [
                 for (final kind in _kinds) ...[
-                  _card(kind.$1, kind.$2, kind.$3),
+                  _card(kind.$1, kind.$2),
                   const SizedBox(height: 12),
                 ],
                 if (_error.isNotEmpty)
@@ -387,12 +223,12 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
     );
   }
 
-  Widget _card(String kind, String title, String hint) {
+  Widget _card(String kind, String title) {
     final doc = _docs[kind];
-    final busy = _busyKind == kind;
-    final kept = _kept[kind];
+    final (label, fg, bg) = _stateOf(doc);
+    final date = _dateFor(kind);
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -406,180 +242,85 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
               child: Text(title,
                   style: const TextStyle(
                       fontFamily: 'Tajawal',
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
                       color: kInk)),
             ),
-            _stateChip(doc),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                  color: bg, borderRadius: BorderRadius.circular(99)),
+              child: Text(label,
+                  style: TextStyle(
+                      fontFamily: 'Tajawal',
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: fg)),
+            ),
           ]),
-          const SizedBox(height: 4),
-          Text(hint,
-              textAlign: TextAlign.right,
-              style: const TextStyle(
-                  fontFamily: 'Tajawal',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: kMuted)),
-          if (doc?.rejected == true && doc!.note.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: doc?.url == null
+                ? Container(
+                    height: 150,
+                    color: const Color(0xFFF0F3FA),
+                    alignment: Alignment.center,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.image_not_supported_outlined,
+                            size: 28, color: Color(0xFF9AA8C0)),
+                        const SizedBox(height: 6),
+                        Text(doc == null || !doc.uploaded
+                                ? 'مفيش صورة مرفوعة'
+                                : 'الصورة مش متاحة دلوقتي',
+                            style: const TextStyle(
+                                fontFamily: 'Tajawal',
+                                fontSize: 12,
+                                color: Color(0xFF9AA8C0))),
+                      ],
+                    ),
+                  )
+                : Image.network(doc!.url!,
+                    height: 150,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stack) => Container(
+                          height: 150,
+                          color: const Color(0xFFF0F3FA),
+                          alignment: Alignment.center,
+                          child: const Text('الصورة مش متاحة دلوقتي',
+                              style: TextStyle(
+                                  fontFamily: 'Tajawal',
+                                  fontSize: 12,
+                                  color: Color(0xFF9AA8C0))),
+                        )),
+          ),
+          if (_dateColumns.containsKey(kind)) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              const Icon(Icons.event_outlined, size: 16, color: kMuted),
+              const SizedBox(width: 6),
+              Text(date == null
+                      ? 'مفيش تاريخ مسجّل'
+                      : 'ينتهي في ${_dateText(date)}',
+                  style: const TextStyle(
+                      fontFamily: 'Tajawal',
+                      fontSize: 12.5,
+                      color: kMuted)),
+            ]),
+          ],
+          if (doc != null && doc.status == 'rejected' && doc.note.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('ملاحظة المراجعة: ${doc.note}',
-                textAlign: TextAlign.right,
+            Text('ملاحظة الإدارة: ${doc.note}',
                 style: const TextStyle(
                     fontFamily: 'Tajawal',
                     fontSize: 12,
-                    height: 1.4,
-                    fontWeight: FontWeight.w700,
+                    height: 1.5,
                     color: Color(0xFFB3352B))),
-          ],
-          if (doc?.url != null) ...[
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Image.network(doc!.url!,
-                  height: 130,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-            ),
-          ],
-          if (_dateColumns.containsKey(kind)) ...[
-            const SizedBox(height: 10),
-            _dateRow(kind, busy),
-          ],
-          const SizedBox(height: 12),
-          Row(children: [
-            if (kept != null)
-              Expanded(
-                child: OutlinedButton(
-                  onPressed:
-                      busy ? null : () => _upload(kind, kept.bytes, kept.path),
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: kBlue,
-                      side: const BorderSide(color: kBlue),
-                      minimumSize: const Size(0, 44)),
-                  child: const Text('ارفع تاني',
-                      style: TextStyle(
-                          fontFamily: 'Tajawal',
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800)),
-                ),
-              )
-            else ...[
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => doc?.approved == true
-                          ? _confirmReplace(kind)
-                          : _pick(kind, camera: true),
-                  icon: const Icon(Icons.photo_camera_outlined, size: 18),
-                  label: Text(doc?.uploaded == true ? 'صوّرها تاني' : 'صوّرها',
-                      style: const TextStyle(
-                          fontFamily: 'Tajawal',
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800)),
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: kBlue,
-                      side: const BorderSide(color: kBlue),
-                      minimumSize: const Size(0, 44)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => doc?.approved == true
-                          ? _confirmReplace(kind)
-                          : _pick(kind, camera: false),
-                  icon: const Icon(Icons.photo_library_outlined, size: 18),
-                  label: const Text('من المعرض',
-                      style: TextStyle(
-                          fontFamily: 'Tajawal',
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800)),
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: kInkSoft,
-                      side: const BorderSide(color: kLine),
-                      minimumSize: const Size(0, 44)),
-                ),
-              ),
-            ],
-          ]),
-          if (busy) ...[
-            const SizedBox(height: 8),
-            const LinearProgressIndicator(minHeight: 2),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _stateChip(_Doc? doc) {
-    late String label;
-    late Color bg;
-    late Color fg;
-    if (doc == null || !doc.uploaded) {
-      label = 'مش مرفوعة';
-      bg = const Color(0xFFF1F4FA);
-      fg = kMuted;
-    } else if (doc.approved) {
-      label = 'معتمدة';
-      bg = const Color(0xFFDDF4E8);
-      fg = const Color(0xFF0B6B4F);
-    } else if (doc.rejected) {
-      label = 'مرفوضة';
-      bg = const Color(0xFFFCE3E1);
-      fg = const Color(0xFFB3352B);
-    } else {
-      label = 'تحت المراجعة';
-      bg = const Color(0xFFFCF0DA);
-      fg = const Color(0xFF8A5A12);
-    }
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration:
-          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
-      child: Text(label,
-          style: TextStyle(
-              fontFamily: 'Tajawal',
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: fg)),
-    );
-  }
-
-  Widget _dateRow(String kind, bool busy) {
-    final date = _dateFor(kind);
-    final days = date == null
-        ? null
-        : DateTime(date.year, date.month, date.day).difference(_today).inDays;
-    final expired = days != null && days < 0;
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: busy ? null : () => _editDate(kind),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(children: [
-          const Icon(Icons.edit_calendar_outlined, size: 17, color: kBlue),
-          const SizedBox(width: 8),
-          Text(
-              date == null
-                  ? 'حدّد تاريخ الانتهاء'
-                  : 'بينتهي ${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
-              style: TextStyle(
-                  fontFamily: 'Tajawal',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: expired ? const Color(0xFFB3352B) : kInkSoft)),
-          const Spacer(),
-          if (expired)
-            const Text('منتهية',
-                style: TextStyle(
-                    fontFamily: 'Tajawal',
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFB3352B))),
-        ]),
       ),
     );
   }
@@ -587,16 +328,22 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
   Widget _note() => Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-            color: const Color(0xFFEAF1FF),
-            borderRadius: BorderRadius.circular(14)),
-        child: const Text(
-            'المراجعة بتاخد يوم شغل. لو ورقة اترفضت، هتلاقي سببها مكتوب فوق، وصوّرها تاني من نفس المكان.',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-                fontFamily: 'Tajawal',
-                fontSize: 12,
-                height: 1.5,
-                fontWeight: FontWeight.w600,
-                color: kInkSoft)),
+          color: const Color(0xFFEAF1FE),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: const Row(children: [
+          Icon(Icons.lock_outline_rounded, size: 18, color: kBlue),
+          SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'المستندات دي بتتغير من إدارة المتجر. لو محتاج تعدّل حاجة كلّم الإدارة.',
+              style: TextStyle(
+                  fontFamily: 'Tajawal',
+                  fontSize: 12,
+                  height: 1.6,
+                  color: Color(0xFF16233F)),
+            ),
+          ),
+        ]),
       );
 }

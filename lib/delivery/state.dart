@@ -380,6 +380,14 @@ class DeliveryState extends ChangeNotifier {
   bool? _serverOnShift;
   String? workApprovalMessage;
 
+  /// 'pending', 'rejected', 'suspended', 'active', or null when the server
+  /// could not be asked. The waiting screen shows only on 'pending'.
+  String? approvalStatus;
+
+  /// True while the store has not activated this captain: the dashboard is not
+  /// reachable and the waiting screen stands in its place.
+  bool get pendingApproval => approvalStatus == 'pending';
+
   Future<void> _refreshWorkStatus() async {
     final client = SupabaseService.instance.client;
     if (client == null) return;
@@ -391,6 +399,7 @@ class DeliveryState extends ChangeNotifier {
       final raw = replies[0];
       if (raw is! Map) throw StateError('Missing work status');
       workApprovalMessage = approvalMessageFor(raw);
+      approvalStatus = approvalStatusOf(raw);
       final shift = replies[1];
       if (shift is! Map || shift['on_shift'] is! bool)
         throw StateError('Missing shift status');
@@ -399,6 +408,7 @@ class DeliveryState extends ChangeNotifier {
     } catch (_) {
       _serverOnShift = null;
       isOnline = false;
+      approvalStatus = null;
       workApprovalMessage = 'مش قادرين نتأكد من اعتماد حسابك دلوقتي.';
     }
   }
@@ -506,6 +516,13 @@ class DeliveryState extends ChangeNotifier {
     // up with a third of its minute already gone.
     PushService.onData = (data) {
       if (data['type'] == 'order_offer') {
+        unawaited(refresh());
+      }
+      // «تم تفعيل حسابك» or a rejection: ask the server what the account is
+      // now, so the waiting screen leaves on its own, without a restart.
+      if (data['type'] == 'driver_status' ||
+          data['type'] == 'driver_approved' ||
+          data['type'] == 'driver_rejected') {
         unawaited(refresh());
       }
     };

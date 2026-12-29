@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import 'delivery_auth_page.dart';
 import 'delivery_dashboard_page.dart';
+import 'driver_pending_page.dart';
 import 'safety/safety_service.dart';
 import 'safety/speed_nudge.dart';
 import 'state.dart';
@@ -62,9 +63,14 @@ class _DeliveryHomeState extends State<DeliveryHome> {
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: DeliveryState.instance,
-      builder: (_, __) => DeliveryState.instance.authReady
-          ? const DeliveryDashboard()
-          : const DeliveryAuthPage(),
+      builder: (_, __) {
+        final state = DeliveryState.instance;
+        if (!state.authReady) return const DeliveryAuthPage();
+        // A captain the store has not activated does not get the dashboard at
+        // all: he gets the waiting screen, and the work gate stays shut.
+        if (state.pendingApproval) return const DriverPendingPage();
+        return const DeliveryDashboard();
+      },
     );
   }
 }
