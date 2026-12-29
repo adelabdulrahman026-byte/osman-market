@@ -215,6 +215,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
                 children: [
                   _addressCard(state),
+                  // A social account arrives without a number, and delivery is
+                  // the first thing that needs one. It sits here, on its own,
+                  // and asks for nothing else: the rest of the screen works
+                  // whether it is filled or not.
+                  if (state.profile != null &&
+                      state.profile!.phone.trim().isEmpty) ...[
+                    const SizedBox(height: 12),
+                    _phoneCard(state),
+                  ],
                   SizedBox(height: 20),
                   Text(
                     tr('checkout.paymentMethod'),
@@ -344,6 +353,143 @@ class _CheckoutPageState extends State<CheckoutPage> {
   static bool _looksLikePhone(String value) {
     final digits = value.replaceAll(RegExp(r'[^0-9\u0660-\u0669]'), '');
     return digits.length >= 7;
+  }
+
+  /// The one thing a Google or Facebook account is missing for delivery: a
+  /// number the rider can call. Saving it writes it to the account, so it is
+  /// asked once and never again.
+  Widget _phoneCard(AppState state) {
+    return AppCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _askPhone(state),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: kBlue.withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.phone_rounded, color: kBlue, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('checkout.addPhoneTitle'),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: kInk,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      tr('checkout.addPhoneBody'),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        height: 1.5,
+                        fontWeight: FontWeight.w700,
+                        color: kMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_left_rounded, color: kMuted, size: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// One field, one button. It writes the number to the account through the
+  /// same function the sign-in screen uses, so nothing can drift.
+  Future<void> _askPhone(AppState state) async {
+    final controller = TextEditingController();
+    String? error;
+    final saved = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+              20, 18, 20, 22 + MediaQuery.of(sheetContext).viewInsets.bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                tr('checkout.addPhoneTitle'),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: kInk,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr('checkout.addPhoneBody'),
+                style: const TextStyle(fontSize: 12, color: kMuted, height: 1.7),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: controller,
+                keyboardType: TextInputType.phone,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: tr('checkout.addPhoneField'),
+                  errorText: error,
+                  prefixIcon: const Icon(Icons.phone_rounded, size: 20),
+                ),
+              ),
+              const SizedBox(height: 14),
+              PrimaryButton(
+                label: tr('common.save'),
+                onTap: () {
+                  final phone = normalizePhone(controller.text);
+                  if (!isValidEgyptianPhone(phone)) {
+                    setSheet(() => error = tr('auth.completePhoneError'));
+                    return;
+                  }
+                  Navigator.pop(sheetContext, phone);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    controller.dispose();
+    if (saved == null || !mounted) return;
+    final client = SupabaseService.instance.client;
+    if (client == null) return;
+    try {
+      await client.rpc('customer_set_phone', params: {'p_phone': saved});
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(tr('auth.socialPhoneFailed')),
+        ));
+      debugPrint('Saving the delivery number failed: $error');
+      return;
+    }
+    if (!mounted) return;
+    state.setPhoneFromServer(saved);
   }
 
   Widget _addressCard(AppState state) {

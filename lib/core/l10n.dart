@@ -1758,6 +1758,23 @@ const Map<String, List<String>> kStrings = {
     'Tap to set the delivery place',
     'Touchez pour choisir le lieu de livraison',
   ],
+  // A social account arrives without a phone number. Delivery is the first
+  // thing that needs one, so it is asked here, once, and saved on the account.
+  'checkout.addPhoneTitle': [
+    'رقم الموبايل للتوصيل',
+    'Delivery mobile number',
+    'Numéro de téléphone pour la livraison',
+  ],
+  'checkout.addPhoneBody': [
+    'ضيفه عشان الطيار يوصلك، وهيتحفظ على حسابك',
+    'Add it so the rider can reach you, and it is saved to your account',
+    'Ajoutez-le pour que le livreur vous joigne, il est enregistré sur votre compte',
+  ],
+  'checkout.addPhoneField': [
+    'رقم الموبايل',
+    'Mobile number',
+    'Numéro de mobile',
+  ],
   'checkout.setLocation': [
     'حدد موقعك',
     'Set your location',

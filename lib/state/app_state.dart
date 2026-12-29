@@ -1843,6 +1843,17 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The number a social account added at checkout. The server already has it
+  /// (customer_set_phone wrote it), so this only keeps the screen in step and
+  /// stops the question being asked twice.
+  void setPhoneFromServer(String phone) {
+    final current = profile;
+    if (current == null) return;
+    profile = current.copyWith(phone: phone);
+    _persistProfile();
+    notifyListeners();
+  }
+
   void setBiometricsEnabled(bool value) {
     final current = profile;
     if (current == null) return;
