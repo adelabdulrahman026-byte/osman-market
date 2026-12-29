@@ -21,7 +21,8 @@ void main() {
     expect(find.byType(DeliveryApp), findsOneWidget);
     expect(find.byType(MerchantApp), findsNothing);
     expect(find.byType(AuthPage), findsNothing);
-    expect(find.textContaining('يا كابتن'), findsOneWidget);
+    // The captain sign-in is the customer app's screen now, with its own words.
+    expect(find.textContaining('دخول الكابتن'), findsOneWidget);
     expect(find.text('كلمة المرور'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.settleFor();

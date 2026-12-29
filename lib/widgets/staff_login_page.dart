@@ -1,23 +1,30 @@
 import 'package:flutter/material.dart';
 
 import '../core/config.dart';
-import '../core/theme.dart';
 import '../services/push_service.dart';
 import '../services/supabase_service.dart';
-import '../widgets/ui.dart';
-import 'login_motion.dart';
-import 'login_character.dart';
+import 'staff_sign_in.dart';
 
 /// Password sign-in for provisioned staff accounts. Never assigns staff roles.
+///
+/// The screen is the customer app's sign-in screen in the same order and
+/// styling, so the three apps look like one family. What stays the same is
+/// everything that worked before: the email-or-mobile and password fields, the
+/// role check after the password is accepted, the push warning, and the demo
+/// door when the build is a demo.
 class StaffLoginPage extends StatefulWidget {
   const StaffLoginPage(
       {super.key,
       required this.driver,
       required this.onSignedIn,
-      required this.onDemo});
+      required this.onDemo,
+      this.onSignUp});
   final bool driver;
   final Future<void> Function() onSignedIn;
   final VoidCallback onDemo;
+
+  /// Riders apply from the sign-in screen; the merchant app passes null.
+  final VoidCallback? onSignUp;
   @override
   State<StaffLoginPage> createState() => _StaffLoginPageState();
 }
@@ -28,7 +35,10 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
   bool _busy = false;
   bool _hidden = true;
   String? _error;
+  String? _errorDetail;
   String? _pushWarning;
+
+  String get _role => widget.driver ? 'driver' : 'merchant';
 
   @override
   void dispose() {
@@ -37,16 +47,44 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
     super.dispose();
   }
 
+  /// What the account is allowed to do, checked the same way after a password
+  /// sign-in and after a provider sign-in.
+  Future<bool> _acceptRole() async {
+    final client = SupabaseService.instance.client!;
+    final row = await client
+        .from('profiles')
+        .select('role')
+        .eq('id', client.auth.currentUser!.id)
+        .single();
+    if (row['role'] == _role) return true;
+    await client.auth.signOut();
+    _error = widget.driver
+        ? 'الحساب ده مش مفعّل للمندوب. راجع إدارة المتجر.'
+        : 'الحساب ده مش مفعّل للتاجر. راجع إدارة المتجر.';
+    return false;
+  }
+
+  Future<void> _afterSignIn() async {
+    await widget.onSignedIn();
+    await PushService.syncFromSession();
+    final problem = PushService.lastError;
+    if (mounted && problem != null) setState(() => _pushWarning = problem);
+  }
+
   Future<void> _login() async {
     if (_busy) return;
     final identity = _identity.text.trim();
     if (identity.isEmpty || _password.text.isEmpty) {
-      setState(() => _error = 'اكتب البريد أو الموبايل وكلمة المرور');
+      setState(() {
+        _error = 'اكتب البريد أو الموبايل وكلمة المرور';
+        _errorDetail = null;
+      });
       return;
     }
     setState(() {
       _busy = true;
       _error = null;
+      _errorDetail = null;
     });
     try {
       final service = SupabaseService.instance;
@@ -63,26 +101,8 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
         phone: email ? null : phone,
         password: _password.text,
       );
-      final row = await client
-          .from('profiles')
-          .select('role')
-          .eq('id', client.auth.currentUser!.id)
-          .single();
-      if (row['role'] != (widget.driver ? 'driver' : 'merchant')) {
-        await client.auth.signOut();
-        throw StateError(
-            'الحساب ده مش مفعّل ${widget.driver ? 'للمندوب' : 'للتاجر'}. راجع إدارة المتجر.');
-      }
-      await widget.onSignedIn();
-      // Push registration used to fail with nothing on screen: a staff account
-      // signed in by email has no phone in its session, the token was never
-      // saved, and no alert would ever arrive. Ask once, and say so if it did
-      // not land.
-      await PushService.syncFromSession();
-      final problem = PushService.lastError;
-      if (mounted && problem != null) {
-        setState(() => _pushWarning = problem);
-      }
+      if (!await _acceptRole()) return;
+      await _afterSignIn();
     } catch (_) {
       await SupabaseService.instance.client?.auth.signOut();
       if (mounted)
@@ -94,147 +114,18 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          backgroundColor: kBg,
-          body: LoginMotion(
-              child: SafeArea(
-                  child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                          colors: [kBlueDeep, kBlue],
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft),
-                      borderRadius: BorderRadius.circular(30),
-                      boxShadow: [
-                        BoxShadow(
-                            color: kBlue.withValues(alpha: .2),
-                            blurRadius: 28,
-                            offset: const Offset(0, 12))
-                      ],
-                    ),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Center(
-                              child: LoginCharacter(
-                                  role: widget.driver ? 'driver' : 'merchant',
-                                  height: 132)),
-                          const SizedBox(height: 8),
-                          const Text('عثمان ماركت',
-                              style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 27,
-                                  fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 6),
-                          Text(
-                              widget.driver
-                                  ? 'كل توصيلة بتفرق 🛵'
-                                  : 'متجرك.. كله في إيدك ✨',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 8),
-                          Text(
-                              widget.driver
-                                  ? 'طلباتك ومسارك ومتابعة التسليم في مكان واحد'
-                                  : 'تابع الطلبات والمنتجات والتصنيفات بسهولة',
-                              style: const TextStyle(
-                                  color: Colors.white70, fontSize: 12)),
-                        ]),
-                  ),
-                  const SizedBox(height: 22),
-                  Text(
-                      widget.driver
-                          ? 'أهلاً يا كابتن 👋'
-                          : 'أهلاً بشريك النجاح 👋',
-                      style: const TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w900,
-                          color: kInk)),
-                  const SizedBox(height: 6),
-                  const Text('سجّل دخولك بحسابك المفعّل من الإدارة',
-                      style: TextStyle(color: kMuted)),
-                  const SizedBox(height: 20),
-                  AppCard(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(children: [
-                        TextField(
-                            controller: _identity,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: const InputDecoration(
-                                labelText: 'البريد الإلكتروني أو الموبايل',
-                                prefixIcon:
-                                    Icon(Icons.person_outline_rounded))),
-                        const SizedBox(height: 14),
-                        TextField(
-                            controller: _password,
-                            obscureText: _hidden,
-                            onSubmitted: (_) => _login(),
-                            decoration: InputDecoration(
-                                labelText: 'كلمة المرور',
-                                prefixIcon:
-                                    const Icon(Icons.lock_outline_rounded),
-                                suffixIcon: IconButton(
-                                    onPressed: () =>
-                                        setState(() => _hidden = !_hidden),
-                                    icon: Icon(_hidden
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined)))),
-                        if (_error != null)
-                          Padding(
-                              padding: const EdgeInsets.only(top: 12),
-                              child: Text(_error!,
-                                  style: const TextStyle(color: kRose))),
-                        const SizedBox(height: 20),
-                        PrimaryButton(
-                            label: 'دخول الحساب',
-                            icon: Icons.arrow_back_rounded,
-                            loading: _busy,
-                            onTap: _login),
-                      ])),
-                  if (_pushWarning != null)
-                    Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                              color: kAmber.withValues(alpha: .12),
-                              borderRadius: BorderRadius.circular(16)),
-                          child: Row(children: [
-                            const Icon(Icons.notifications_off_outlined,
-                                color: kAmber),
-                            const SizedBox(width: 10),
-                            Expanded(
-                                child: Text(
-                                    'الإشعارات مش متفعّلة على الجهاز ده، فممكن يوصلك طلب من غير تنبيه.\n$_pushWarning',
-                                    style: const TextStyle(
-                                        color: kInk, fontSize: 12))),
-                          ]),
-                        )),
-                  if (AppConfig.isDemo)
-                    Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: TextButton.icon(
-                            onPressed: _busy ? null : widget.onDemo,
-                            icon: const Icon(Icons.bolt_rounded),
-                            label: const Text('دخول سريع للتجربة'))),
-                  const SizedBox(height: 12),
-                  const Text(
-                      'حسابات الفريق بتتفعّل من إدارة المتجر لحماية بياناتك',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: kMuted, fontSize: 11)),
-                ]),
-          ))),
-        ),
+  Widget build(BuildContext context) => StaffSignIn(
+        driver: widget.driver,
+        identity: _identity,
+        password: _password,
+        hidden: _hidden,
+        busy: _busy,
+        onToggleHidden: () => setState(() => _hidden = !_hidden),
+        onSubmit: _login,
+        error: _error,
+        errorDetail: _errorDetail,
+        pushWarning: _pushWarning,
+        onSignUp: widget.onSignUp,
+        onDemo: AppConfig.isDemo ? widget.onDemo : null,
       );
 }

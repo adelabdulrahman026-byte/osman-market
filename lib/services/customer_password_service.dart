@@ -63,8 +63,10 @@ class CustomerPasswordService {
       required String password,
       String name = ''}) async {
     final value = normalizePhone(phone);
-    if (password.length < 6 || password.length > 128)
-      throw const AuthFailure('كلمة المرور لازم تكون من ٦ إلى ١٢٨ حرف أو رقم');
+    // No rule on the password itself: anything non-empty is accepted, the
+    // same as the create-account screen says.
+    if (password.trim().isEmpty)
+      throw const AuthFailure('اكتب كلمة المرور');
     if (purpose == 'signup' && name.trim().length < 3)
       throw const AuthFailure('اكتب اسمك الكامل');
     if (AppConfig.isDemo) {
