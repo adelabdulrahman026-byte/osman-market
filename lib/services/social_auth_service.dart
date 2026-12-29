@@ -2,7 +2,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -23,9 +22,12 @@ class SocialAuthService {
 
   static final SocialAuthService instance = SocialAuthService._();
 
-  String? _redirect;
   String? _lastError;
   bool _nativeCancelled = false;
+
+  /// True when he closed the provider's sheet himself. That is not a failure
+  /// and must not put an error on the screen.
+  bool get wasCancelled => _nativeCancelled;
 
   /// Test seam: the providers to answer with instead of asking the project.
   @visibleForTesting
@@ -37,23 +39,6 @@ class SocialAuthService {
   bool get ready =>
       AppConfig.hasSupabase && SupabaseService.instance.client != null;
 
-  /// Where Supabase sends the customer back to. The scheme is the running
-  /// app's own package name, so the merchant and delivery builds never answer
-  /// the customer app's sign-in link.
-  Future<String> redirectUrl() async {
-    final cached = _redirect;
-    if (cached != null) return cached;
-    var scheme = 'com.osmanmarket.osman_market';
-    try {
-      final info = await PackageInfo.fromPlatform();
-      if (info.packageName.trim().isNotEmpty) {
-        scheme = info.packageName.trim();
-      }
-    } catch (error) {
-      debugPrint('Package name unavailable: $error');
-    }
-    return _redirect = '$scheme://login-callback';
-  }
 
   /// The providers the project has switched on, read from the project itself:
   /// one turned on later lights its button up without a new build.
@@ -165,13 +150,13 @@ class SocialAuthService {
     }
   }
 
-  /// Signs in, in the app first and in the browser only as a last resort.
+  /// Signs in with the provider's own sheet, inside the app, and nothing else.
   ///
-  /// The browser path stays until both providers are registered for this
-  /// package: until the console knows the signing certificate, the native
-  /// sheets refuse with a configuration error and a dead button is worse than
-  /// a browser. Once they are registered the native path always answers and
-  /// this fallback is never reached.
+  /// There is no browser path any more. It was the thing that asked Facebook
+  /// for the customer's email address, which this app never uses and has not
+  /// been reviewed for, and Facebook answered the whole page with «Invalid
+  /// Scopes: email» instead of signing him in. When the sheet cannot finish,
+  /// the customer gets a sentence, not a page he cannot use.
   Future<bool> start(String provider) async {
     _lastError = null;
     _nativeCancelled = false;
@@ -180,46 +165,7 @@ class SocialAuthService {
       _lastError = 'الخادم مش متاح دلوقتي، جرّب تاني';
       return false;
     }
-    if (await _startNative(provider)) return true;
-    // He closed the sheet: do not open a browser on top of that.
-    if (_lastError == null && _nativeCancelled) return false;
-    try {
-      final launched = await client.auth.signInWithOAuth(
-        provider == 'facebook' ? OAuthProvider.facebook : OAuthProvider.google,
-        redirectTo: await redirectUrl(),
-        // Facebook shows its whole page away when the app asks for a scope it
-        // has not been reviewed for, and «Invalid Scopes: email» is what the
-        // customer saw. Accounts here are made with a phone number, so the
-        // address is not needed: public_profile is all this app asks Facebook
-        // for. Google is left on the client's own defaults.
-        scopes: provider == 'facebook' ? 'public_profile' : null,
-      );
-      if (!launched) {
-        _lastError = 'مفتحش المتصفح، جرّب تاني';
-      }
-      return launched;
-    } on AuthException catch (error) {
-      _lastError = _sentence(error.message);
-      return false;
-    } catch (error) {
-      debugPrint('Social sign-in failed: $error');
-      _lastError = 'مش قادر أفتح صفحة الدخول، جرّب تاني';
-      return false;
-    }
+    return _startNative(provider);
   }
 
-  /// The server's own words are English plumbing; the customer gets a sentence
-  /// he can act on.
-  String _sentence(String serverMessage) {
-    final text = serverMessage.toLowerCase();
-    if (text.contains('not enabled') ||
-        text.contains('unsupported provider') ||
-        text.contains('provider is not enabled')) {
-      return 'الدخول بالطريقة دي لسه مش مفعّل، استخدم رقم الموبايل دلوقتي';
-    }
-    if (text.contains('redirect') && text.contains('not allowed')) {
-      return 'إعداد الرجوع للتطبيق ناقص على الخادم';
-    }
-    return serverMessage;
-  }
 }

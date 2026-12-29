@@ -526,8 +526,11 @@ class _SignupOptions extends StatelessWidget {
     final launched = await SocialAuthService.instance.start(provider);
     if (!context.mounted) return;
     if (!launched) {
-      _say(context,
-          SocialAuthService.instance.lastError ?? tr('auth.socialFailed'));
+      // Closing the sheet himself is not a failure.
+      if (!SocialAuthService.instance.wasCancelled) {
+        _say(context,
+            SocialAuthService.instance.lastError ?? tr('auth.socialFailed'));
+      }
       return;
     }
     // The browser is up and the customer comes back through the deep link.

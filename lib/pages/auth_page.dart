@@ -985,7 +985,11 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
       _loading = false;
       if (!launched) {
         _socialPending = null;
-        _error = SocialAuthService.instance.lastError ?? tr('auth.socialFailed');
+        // Closing the sheet himself is not a failure.
+        if (!SocialAuthService.instance.wasCancelled) {
+          _error =
+              SocialAuthService.instance.lastError ?? tr('auth.socialFailed');
+        }
       }
     });
   }
