@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -294,6 +295,18 @@ class SocialAuthService {
       _lastCode = seam.$1;
       _lastDetail = seam.$2;
       _lastError = seam.$3;
+      return false;
+    }
+    try {
+      // The provider's own sheet can stop answering, and a button that spins
+      // for ever is worse than a sentence: the customer gets the sentence.
+      return await _startNative(provider).timeout(const Duration(seconds: 60));
+    } on TimeoutException {
+      _lastCode = 'timeout';
+      _lastDetail = 'no answer from $provider in 60s';
+      _lastError = provider == 'facebook'
+          ? 'فيسبوك ماردش، جرّب تاني'
+          : 'جوجل ماردش، جرّب تاني';
       return false;
     }
     final client = SupabaseService.instance.client;
