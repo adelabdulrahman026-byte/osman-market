@@ -290,11 +290,19 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
                           height: 150,
                           color: const Color(0xFFF0F3FA),
                           alignment: Alignment.center,
-                          child: const Text('الصورة مش متاحة دلوقتي',
-                              style: TextStyle(
-                                  fontFamily: 'Tajawal',
-                                  fontSize: 12,
-                                  color: Color(0xFF9AA8C0))),
+                          child: const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.image_not_supported_outlined,
+                                  size: 28, color: Color(0xFF9AA8C0)),
+                              SizedBox(height: 6),
+                              Text('الصورة مش ظاهرة دلوقتي',
+                                  style: TextStyle(
+                                      fontFamily: 'Tajawal',
+                                      fontSize: 12,
+                                      color: Color(0xFF9AA8C0))),
+                            ],
+                          ),
                         )),
           ),
           if (_dateColumns.containsKey(kind)) ...[
