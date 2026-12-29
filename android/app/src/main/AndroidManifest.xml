@@ -50,44 +50,17 @@
         <!-- The sign-in link is read by the auth client itself, not by
              Flutter's route handler; leaving the route handler on would push
              the callback URL as a screen. -->
-        <!-- Facebook's own sign-in sheet, inside the app. The SDK launches
-             these two activities by name, and facebook-login does not declare
-             them itself, so without them the sheet can never open: the login
-             fails with ActivityNotFoundException before Facebook is asked
-             anything. FacebookActivity is the sheet when the Facebook app is
-             installed; CustomTabActivity is the fallback browser tab when it
-             is not. -->
+        <!-- Facebook's own sign-in sheet, inside the app. -->
         <meta-data
             android:name="com.facebook.sdk.ApplicationId"
             android:value="@string/facebook_app_id" />
         <meta-data
             android:name="com.facebook.sdk.ClientToken"
             android:value="@string/facebook_client_token" />
-        <activity
-            android:name="com.facebook.FacebookActivity"
-            android:configChanges="keyboard|keyboardHidden|screenLayout|screenSize|orientation"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-        <activity
-            android:name="com.facebook.CustomTabActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <!-- fb1712440700437146, the app id above. -->
-                <data android:scheme="@string/fb_login_protocol_scheme" />
-            </intent-filter>
-        </activity>
         <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
         <meta-data android:name="flutterEmbedding" android:value="2" />
     </application>
     <queries>
-        <!-- Android 11+ hides installed apps unless they are named here. The
-             Facebook SDK asks whether the Facebook app is installed to choose
-             its sign-in sheet; without these it always thinks it is missing. -->
-        <package android:name="com.facebook.katana" />
-        <package android:name="com.facebook.orca" />
-        <provider android:authorities="com.facebook.katana.provider.PlatformProvider" />
         <intent><action android:name="android.intent.action.PROCESS_TEXT" /><data android:mimeType="text/plain" /></intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
