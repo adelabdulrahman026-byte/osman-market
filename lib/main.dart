@@ -20,7 +20,6 @@ import 'services/push_service.dart';
 import 'state/app_scope.dart';
 import 'services/storage_service.dart';
 import 'state/app_state.dart';
-import 'widgets/opening_video.dart';
 import 'widgets/splash_intro.dart';
 
 /// A nudge about a pending substitute offer, arriving while the app is not in
@@ -140,9 +139,7 @@ class _AppRoot extends StatelessWidget {
     }
     final child = switch (state.phase) {
       AppPhase.booting => const BootScreen(key: ValueKey('boot')),
-      // His own opening plays once, in front of the sign-in screen.
-      AppPhase.auth => const OpeningGate(
-          key: ValueKey('opening'), child: AuthPage(key: ValueKey('auth'))),
+      AppPhase.auth => const AuthPage(key: ValueKey('auth')),
       AppPhase.ready => const AppShell(key: ValueKey('shell')),
     };
     return AnimatedSwitcher(
