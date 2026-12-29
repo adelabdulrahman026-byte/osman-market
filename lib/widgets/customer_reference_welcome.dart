@@ -253,7 +253,7 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
       );
 
   Widget _field(String hint, IconData icon, bool password) => SizedBox(
-      height: 43,
+      height: 48,
       child: TextField(
           controller:
               password ? widget.passwordController : widget.phoneController,

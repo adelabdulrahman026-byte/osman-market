@@ -1421,10 +1421,10 @@ const Map<String, List<String>> kStrings = {
     'Les deux mots de passe ne correspondent pas',
   ],
   'signup.password': ['كلمة المرور', 'Password', 'Mot de passe'],
-  'signup.passwordHelper': [
-    'من ٦ إلى ١٢٨ حرف أو رقم',
-    '6 to 128 letters or digits',
-    'De 6 à 128 lettres ou chiffres',
+  'signup.passwordRequired': [
+    'اكتب كلمة المرور',
+    'Enter a password',
+    'Saisissez un mot de passe',
   ],
   'signup.createAccount': [
     'إنشاء الحساب',
@@ -1491,11 +1491,6 @@ const Map<String, List<String>> kStrings = {
     'وافق على الشروط والأحكام الأول',
     'Accept the terms first',
     'Acceptez d\'abord les conditions',
-  ],
-  'signup.passwordRule': [
-    'كلمة المرور من ٦ إلى ١٢٨ حرف أو رقم',
-    'The password is 6 to 128 letters or digits',
-    'Le mot de passe fait de 6 à 128 lettres ou chiffres',
   ],
   'signup.providerNotReady': [
     'الدخول ب{provider} لسه مش متاح، استخدم رقم موبايلك',

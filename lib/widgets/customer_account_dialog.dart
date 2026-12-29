@@ -76,8 +76,9 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
         if (!widget.reset && confirm.text != password.text) {
           throw FormatException(tr('signup.passwordMismatch'));
         }
-        if (password.text.length < 6 || password.text.length > 128) {
-          throw FormatException(tr('signup.passwordRule'));
+        // No rule on the password itself: anything non-empty is accepted.
+        if (password.text.isEmpty) {
+          throw FormatException(tr('signup.passwordRequired'));
         }
         if (!widget.reset && name.text.trim().length < 3) {
           throw FormatException(tr('signup.nameRequired'));
@@ -248,24 +249,32 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
             delay: const Duration(milliseconds: 220),
             child: _field(
                 password, tr('signup.password'), Icons.lock_outline_rounded,
-                secret: true, helper: tr('signup.passwordHelper'))),
+                secret: true)),
         if (!widget.reset) ...[
           const SizedBox(height: 10),
           FadeSlideIn(
               delay: const Duration(milliseconds: 250),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _field(confirm, tr('signup.passwordAgain'),
-                      Icons.lock_outline_rounded,
-                      secret: true,
-                      onChanged: (_) => setState(() {}),
-                      helper: _confirmMismatch
-                          ? tr('signup.passwordMismatch')
-                          : null,
-                      helperIsError: _confirmMismatch),
-                ],
-              )),
+              child: _field(confirm, tr('signup.passwordAgain'),
+                  Icons.lock_outline_rounded,
+                  secret: true, onChanged: (_) => setState(() {}))),
+          // The mismatch words sit under the box, never inside it, so the
+          // confirmation box stays the same size as every other box.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 150),
+            child: _confirmMismatch
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 4, right: 14),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(tr('signup.passwordMismatch'),
+                          style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFDC2626))),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
+          ),
           const SizedBox(height: 12),
           FadeSlideIn(
               delay: const Duration(milliseconds: 270), child: _termsRow()),
@@ -428,8 +437,6 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
   Widget _field(TextEditingController c, String hint, IconData icon,
           {TextInputType? keyboard,
           bool secret = false,
-          String? helper,
-          bool helperIsError = false,
           ValueChanged<String>? onChanged}) =>
       SizedBox(
           height: 48,
@@ -447,15 +454,6 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   filled: true,
                   fillColor: const Color(0xFFEAF0FF),
-                  helperText: helper,
-                  helperStyle: TextStyle(
-                      fontSize: 10.5,
-                      color: helperIsError
-                          ? const Color(0xFFDC2626)
-                          : const Color(0xFF5D6677),
-                      fontWeight:
-                          helperIsError ? FontWeight.bold : FontWeight.normal),
-                  helperMaxLines: 1,
                   prefixIcon:
                       Icon(icon, size: 22, color: const Color(0xFF162E4A)),
                   suffixIcon: secret

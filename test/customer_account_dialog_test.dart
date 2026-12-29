@@ -25,13 +25,42 @@ void main() {
     await tester.tap(find.text('إنشاء الحساب'));
     await tester.settleFor();
     expect(find.text('اكتب كود التأكيد'), findsOneWidget);
-    expect(find.text('كلمة المرور، ٦ أحرف أو أرقام على الأقل'), findsNothing);
+    expect(find.text('من ٦ إلى ١٢٨ حرف أو رقم'), findsNothing);
     expect(find.textContaining('عرض تجريبي فقط'), findsOneWidget);
     expect(tester.takeException(), null);
     tester.view.viewInsets = const FakeViewPadding(bottom: 280);
     await tester.settleFor();
     expect(tester.takeException(), null);
     addTearDown(tester.view.resetViewInsets);
+  });
+
+  testWidgets('every box is the same size and a one-letter password is fine',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(body: CustomerAccountDialog(reset: false)),
+      ),
+    ));
+    final boxes = find.byType(TextField);
+    expect(boxes, findsNWidgets(4));
+    final sizes = [
+      for (var i = 0; i < 4; i++) tester.getSize(boxes.at(i)),
+    ];
+    for (final size in sizes) {
+      expect(size.height, sizes.first.height);
+      expect(size.width, sizes.first.width);
+    }
+    await tester.enterText(boxes.at(0), 'Test User');
+    await tester.enterText(boxes.at(1), '01212345678');
+    await tester.enterText(boxes.at(2), '1');
+    await tester.enterText(boxes.at(3), '1');
+    await tester.ensureVisible(find.text('إنشاء الحساب'));
+    await tester.settleFor();
+    await tester.tap(find.text('إنشاء الحساب'));
+    await tester.settleFor();
+    expect(find.text('اكتب كود التأكيد'), findsOneWidget);
+    expect(tester.takeException(), null);
   });
 
   testWidgets('create account blocks until both passwords match',
