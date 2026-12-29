@@ -17,7 +17,8 @@ class CustomerReferenceWelcome extends StatefulWidget {
       this.passwordController,
       this.onRememberChanged,
       this.loading = false,
-      this.error});
+      this.error,
+      this.errorDetail});
   final VoidCallback onContinue;
   final VoidCallback? onDemo, onSignup, onForgot, onBiometric, onGoogle,
       onFacebook;
@@ -25,6 +26,10 @@ class CustomerReferenceWelcome extends StatefulWidget {
   final ValueChanged<bool>? onRememberChanged;
   final bool loading;
   final String? error;
+
+  /// The provider's own words and a short code for the failure, in small
+  /// print under [error], selectable so a screenshot can be read exactly.
+  final String? errorDetail;
   @override
   State<CustomerReferenceWelcome> createState() =>
       _CustomerReferenceWelcomeState();
@@ -177,6 +182,18 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
                                     color: Colors.red,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          if ((widget.errorDetail ?? '').isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: SelectableText(
+                                widget.errorDetail!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: Color(0xFF7A8494),
+                                    fontSize: 9.5,
+                                    height: 1.4),
                               ),
                             ),
                           if (widget.onBiometric != null)

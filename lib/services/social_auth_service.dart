@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -23,6 +24,8 @@ class SocialAuthService {
   static final SocialAuthService instance = SocialAuthService._();
 
   String? _lastError;
+  String? _lastCode;
+  String? _lastDetail;
   bool _nativeCancelled = false;
 
   /// True when he closed the provider's sheet himself. That is not a failure
@@ -33,8 +36,28 @@ class SocialAuthService {
   @visibleForTesting
   static Set<String>? debugProviders;
 
+  /// Test seam: a failure to answer with instead of opening the provider's
+  /// sheet, as (code, the provider's own words, the sentence). It lets the
+  /// screens be checked for the line a screenshot has to carry.
+  @visibleForTesting
+  static (String, String, String)? debugFailure;
+
   /// The last failure in words, when there is one.
   String? get lastError => _lastError;
+
+  /// A short machine code for the last failure, such as `fb:key-hash`, so a
+  /// screenshot says which failure it was without guessing from the sentence.
+  String? get lastCode => _lastCode;
+
+  /// The provider's own words for the last failure, exactly as it sent them.
+  String? get lastDetail => _lastDetail;
+
+  /// The code and the provider's words in one line, for the small print under
+  /// the sentence. Empty when the failure has neither.
+  String get lastTrace => [
+        if ((_lastCode ?? '').isNotEmpty) _lastCode!,
+        if ((_lastDetail ?? '').isNotEmpty) _lastDetail!,
+      ].join(' · ');
 
   bool get ready =>
       AppConfig.hasSupabase && SupabaseService.instance.client != null;
@@ -123,7 +146,12 @@ class SocialAuthService {
         return false;
       }
     }
-    if (!AppConfig.facebookSignInReady) return false;
+    if (!AppConfig.facebookSignInReady) {
+      _lastCode = 'fb:no-app-id';
+      _lastDetail = 'AppConfig.facebookAppId is empty';
+      _lastError = 'إعداد فيسبوك في التطبيق ناقص (App ID)';
+      return false;
+    }
     try {
       final result = await FacebookAuth.instance
           .login(permissions: const ['public_profile']);
@@ -134,20 +162,119 @@ class SocialAuthService {
       }
       final token = result.accessToken?.tokenString;
       if (result.status != LoginStatus.success || token == null) {
-        debugPrint('Native Facebook sign-in failed: ${result.message}');
-        _lastError = 'مش قادر أفتح حساب فيسبوك، جرّب تاني';
+        _facebookFailure(result.message);
         return false;
       }
-      await client.auth.signInWithIdToken(
-        provider: OAuthProvider.facebook,
-        idToken: token,
-      );
+      try {
+        await client.auth.signInWithIdToken(
+          provider: OAuthProvider.facebook,
+          idToken: token,
+        );
+      } on AuthException catch (error) {
+        // Facebook handed over a token and the project refused it. The
+        // project's own words are what says which side is misconfigured.
+        _lastCode = 'supabase:${error.statusCode ?? 'rejected'}';
+        _lastDetail = error.message;
+        _lastError = 'فيسبوك رجّع توكن، والخادم رفضه';
+        debugPrint('Supabase refused the Facebook token: ${error.message}');
+        return false;
+      }
       return true;
+    } on PlatformException catch (error) {
+      _facebookFailure(error.message, code: error.code);
+      return false;
     } catch (error) {
-      debugPrint('Native Facebook sign-in failed: $error');
-      _lastError = 'مش قادر أفتح حساب فيسبوك، جرّب تاني';
+      _facebookFailure(error.toString());
       return false;
     }
+  }
+
+  /// Which Facebook failure the SDK's own words describe.
+  ///
+  /// The SDK reports every failure through one error, so this reads its
+  /// message. Exposed for tests so the mapping is checked without a phone.
+  @visibleForTesting
+  static String facebookFailureCode(String? message) {
+    final words = (message ?? '').toLowerCase();
+    bool has(List<String> needles) => needles.any(words.contains);
+    if (has(['key hash', 'keyhash', 'key_hash'])) return 'fb:key-hash';
+    if (has([
+      'activitynotfound',
+      'unable to find explicit activity',
+      'activity not found',
+    ])) {
+      return 'fb:no-activity';
+    }
+    if (has([
+      'client token',
+      'clienttoken',
+      'app id',
+      'appid',
+      'application id',
+      'not initialized',
+      'misconfig',
+      'invalid application',
+      'no app',
+    ])) {
+      return 'fb:config';
+    }
+    if (has([
+      'not active',
+      'development mode',
+      'in development',
+      'not available',
+      'tester',
+      'in review',
+      'app not active',
+    ])) {
+      return 'fb:app-not-active';
+    }
+    if (has(['permission', 'scope', 'public_profile'])) return 'fb:permission';
+    if (has([
+      'network',
+      'socket',
+      'unable to resolve host',
+      'timeout',
+      'timed out',
+      'connection',
+      'failed to connect',
+      'ssl',
+      'offline',
+    ])) {
+      return 'fb:network';
+    }
+    return 'fb:failed';
+  }
+
+  /// The one Arabic sentence the screen shows for a Facebook failure code.
+  static String facebookSentence(String code) => switch (code) {
+        'fb:key-hash' =>
+          'مفتاح التطبيق مش مسجّل عند فيسبوك (Key hash)',
+        'fb:no-activity' =>
+          'شاشة فيسبوك مش مسجّلة في التطبيق (FacebookActivity)',
+        'fb:config' =>
+          'إعداد فيسبوك في التطبيق غلط (App ID أو Client token)',
+        'fb:app-not-active' =>
+          'تطبيق فيسبوك لسه مش متاح للحساب ده (وضع التطوير أو مش tester)',
+        'fb:permission' =>
+          'فيسبوك رفض الصلاحية المطلوبة (public_profile)',
+        'fb:network' =>
+          'مفيش اتصال بفيسبوك، اتأكد من النت وجرّب تاني',
+        _ => 'مش قادر أفتح حساب فيسبوك، جرّب تاني',
+      };
+
+  /// Records a Facebook failure: the code, the SDK's own words, and the
+  /// sentence the screen shows.
+  void _facebookFailure(String? message, {String? code}) {
+    final raw = (message ?? '').trim();
+    var mapped = facebookFailureCode(raw);
+    if (mapped == 'fb:failed' && code != null && code.isNotEmpty) {
+      mapped = 'fb:$code';
+    }
+    _lastCode = mapped;
+    _lastError = facebookSentence(mapped);
+    _lastDetail = raw.isEmpty ? null : raw;
+    debugPrint('Facebook sign-in failed [$mapped]: $raw');
   }
 
   /// Signs in with the provider's own sheet, inside the app, and nothing else.
@@ -159,7 +286,16 @@ class SocialAuthService {
   /// the customer gets a sentence, not a page he cannot use.
   Future<bool> start(String provider) async {
     _lastError = null;
+    _lastCode = null;
+    _lastDetail = null;
     _nativeCancelled = false;
+    final seam = debugFailure;
+    if (seam != null) {
+      _lastCode = seam.$1;
+      _lastDetail = seam.$2;
+      _lastError = seam.$3;
+      return false;
+    }
     final client = SupabaseService.instance.client;
     if (client == null) {
       _lastError = 'الخادم مش متاح دلوقتي، جرّب تاني';

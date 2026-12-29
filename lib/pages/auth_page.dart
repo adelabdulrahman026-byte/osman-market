@@ -272,6 +272,10 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     });
   }
 
+  /// The provider's own words for the last social failure, shown under the
+  /// sentence so a screenshot carries the reason.
+  String? _errorDetail;
+
   void _back() {
     if (_step == 0) return;
     setState(() {
@@ -293,6 +297,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         onRememberChanged: (value) => _remember = value,
         loading: _loading,
         error: _error,
+        errorDetail: _errorDetail,
         onBiometric: null,
         onGoogle: () => _startSocial('google'),
         onFacebook: () => _startSocial('facebook'),
@@ -979,6 +984,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
     setState(() {
       _loading = true;
       _error = null;
+      _errorDetail = null;
       _socialPending = provider;
     });
     final launched = await SocialAuthService.instance.start(provider);
@@ -991,6 +997,7 @@ class _AuthPageState extends State<AuthPage> with WidgetsBindingObserver {
         if (!SocialAuthService.instance.wasCancelled) {
           _error =
               SocialAuthService.instance.lastError ?? tr('auth.socialFailed');
+          _errorDetail = SocialAuthService.instance.lastTrace;
         }
       }
     });

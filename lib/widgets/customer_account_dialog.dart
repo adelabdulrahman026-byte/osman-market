@@ -531,20 +531,35 @@ class _SignupOptions extends StatelessWidget {
 
   final VoidCallback onPhone;
 
-  void _say(BuildContext context, String message) {
+  void _say(BuildContext context, String message, {String? detail}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         duration: const Duration(seconds: 3),
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF162E4A),
-        content: Text(message,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w700)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(message,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700)),
+            // The provider's own words and a short code, so a screenshot says
+            // which failure it was instead of only the sentence.
+            if ((detail ?? '').isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: SelectableText(
+                  detail!,
+                  style: const TextStyle(
+                      color: Color(0xFFBFD3EC), fontSize: 9.5, height: 1.3),
+                ),
+              ),
+          ],
+        ),
       ));
   }
 
@@ -569,7 +584,8 @@ class _SignupOptions extends StatelessWidget {
       // Closing the sheet himself is not a failure.
       if (!SocialAuthService.instance.wasCancelled) {
         _say(context,
-            SocialAuthService.instance.lastError ?? tr('auth.socialFailed'));
+            SocialAuthService.instance.lastError ?? tr('auth.socialFailed'),
+            detail: SocialAuthService.instance.lastTrace);
       }
       return;
     }
