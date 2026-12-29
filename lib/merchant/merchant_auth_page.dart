@@ -9,5 +9,7 @@ class MerchantAuthPage extends StatelessWidget {
         driver: false,
         onSignedIn: () => MerchantState.instance.completeLogin(),
         onDemo: () => MerchantState.instance.quickDemoLogin(),
+        // Every merchant account is opened by the store, so this screen has no
+        // create-account link at all.
       );
 }

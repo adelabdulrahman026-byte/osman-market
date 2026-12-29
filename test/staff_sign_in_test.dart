@@ -35,15 +35,17 @@ void main() {
     expect(find.text('أو'), findsNothing);
     // The merchant has no sign-up, and the screen says why.
     expect(find.text('إنشاء حساب'), findsNothing);
-    expect(find.textContaining('بتتفعّل من إدارة المتجر'), findsOneWidget);
+    expect(find.textContaining('مفيش تسجيل من هنا'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(tester.takeException(), null);
   });
 
-  testWidgets('the delivery app offers the rider sign-up', (tester) async {
+  testWidgets('only the delivery app offers a sign-up, and the store activates it',
+      (tester) async {
     var tapped = false;
     await open(tester, driver: true, onSignUp: () => tapped = true);
     expect(find.text('إنشاء حساب'), findsOneWidget);
+    expect(find.textContaining('لو لسه معندكش حساب'), findsOneWidget);
     await tester.ensureVisible(find.text('إنشاء حساب'));
     await tester.tap(find.text('إنشاء حساب'));
     await tester.settleFor();

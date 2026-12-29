@@ -153,7 +153,7 @@ class StaffSignIn extends StatelessWidget {
                             ),
                           Text(
                             onSignUp != null
-                                ? 'لو لسه معندكش حساب، سجّل بياناتك والمتجر هيعتمدك قبل ما تقدر تستلم طلبات.'
+                                ? 'لو لسه معندكش حساب، سجّل بياناتك والمتجر يفعّل حسابك قبل ما تستلم طلبات.'
                                 : 'حسابات المتجر بتتفعّل من إدارة المتجر، مفيش تسجيل من هنا.',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
