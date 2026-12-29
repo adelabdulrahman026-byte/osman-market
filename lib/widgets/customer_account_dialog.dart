@@ -29,7 +29,8 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
   final phone = TextEditingController(),
       name = TextEditingController(),
       code = TextEditingController(),
-      password = TextEditingController();
+      password = TextEditingController(),
+      confirm = TextEditingController();
   bool sent = false, busy = false, success = false, _hidden = true;
   String? error;
   int errorTick = 0, _left = 0;
@@ -41,6 +42,7 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
     name.dispose();
     code.dispose();
     password.dispose();
+    confirm.dispose();
     super.dispose();
   }
 
@@ -71,6 +73,9 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
     try {
       final purpose = widget.reset ? 'reset' : 'signup';
       if (!sent) {
+        if (!widget.reset && confirm.text != password.text) {
+          throw FormatException(tr('signup.passwordMismatch'));
+        }
         if (password.text.length < 6 || password.text.length > 128) {
           throw FormatException(tr('signup.passwordRule'));
         }
@@ -245,6 +250,22 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                 password, tr('signup.password'), Icons.lock_outline_rounded,
                 secret: true, helper: tr('signup.passwordHelper'))),
         if (!widget.reset) ...[
+          const SizedBox(height: 10),
+          FadeSlideIn(
+              delay: const Duration(milliseconds: 250),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _field(confirm, tr('signup.passwordAgain'),
+                      Icons.lock_outline_rounded,
+                      secret: true,
+                      onChanged: (_) => setState(() {}),
+                      helper: _confirmMismatch
+                          ? tr('signup.passwordMismatch')
+                          : null,
+                      helperIsError: _confirmMismatch),
+                ],
+              )),
           const SizedBox(height: 12),
           FadeSlideIn(
               delay: const Duration(milliseconds: 270), child: _termsRow()),
@@ -256,7 +277,8 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                 widget.reset
                     ? tr('signup.sendCode')
                     : tr('signup.createAccount'),
-                continueArrow(context))),
+                continueArrow(context),
+                enabled: widget.reset || !_confirmMismatch)),
         const SizedBox(height: 4),
         TextButton(
             onPressed: busy ? null : () => Navigator.pop(context),
@@ -404,11 +426,16 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
   }
 
   Widget _field(TextEditingController c, String hint, IconData icon,
-          {TextInputType? keyboard, bool secret = false, String? helper}) =>
+          {TextInputType? keyboard,
+          bool secret = false,
+          String? helper,
+          bool helperIsError = false,
+          ValueChanged<String>? onChanged}) =>
       SizedBox(
           height: 48,
           child: TextField(
               controller: c,
+              onChanged: onChanged,
               obscureText: secret && _hidden,
               keyboardType: keyboard ??
                   (secret ? TextInputType.visiblePassword : TextInputType.text),
@@ -421,8 +448,13 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                   filled: true,
                   fillColor: const Color(0xFFEAF0FF),
                   helperText: helper,
-                  helperStyle:
-                      const TextStyle(fontSize: 10.5, color: Color(0xFF5D6677)),
+                  helperStyle: TextStyle(
+                      fontSize: 10.5,
+                      color: helperIsError
+                          ? const Color(0xFFDC2626)
+                          : const Color(0xFF5D6677),
+                      fontWeight:
+                          helperIsError ? FontWeight.bold : FontWeight.normal),
                   helperMaxLines: 1,
                   prefixIcon:
                       Icon(icon, size: 22, color: const Color(0xFF162E4A)),
@@ -442,8 +474,18 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
                       borderRadius: BorderRadius.circular(28),
                       borderSide: const BorderSide(color: Color(0xFF0061E9), width: 2)))));
 
-  Widget _gradientButton(String label, IconData icon) => Pressable(
-      onTap: busy ? null : submit,
+  /// True while the confirmation box says something different from the
+  /// password. Empty boxes are not a mismatch: the button stays on until he
+  /// starts typing, and submit() refuses it either way.
+  bool get _confirmMismatch =>
+      !widget.reset &&
+      confirm.text.isNotEmpty &&
+      confirm.text != password.text;
+
+  Widget _gradientButton(String label, IconData icon,
+          {bool enabled = true}) =>
+      Pressable(
+      onTap: busy || !enabled ? null : submit,
       child: Container(
           height: 48,
           decoration: BoxDecoration(
@@ -451,7 +493,7 @@ class _CustomerAccountDialogState extends State<CustomerAccountDialog> {
               gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: busy
+                  colors: busy || !enabled
                       ? const [Color(0xFF9DB6D8), Color(0xFF7C94B8)]
                       : const [
                           Color(0xFF19C5F3),

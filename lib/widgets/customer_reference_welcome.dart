@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../core/l10n.dart';
-import 'motion.dart';
 
 /// Native controls over the supplied artwork. Authentication is wired separately.
 class CustomerReferenceWelcome extends StatefulWidget {
@@ -36,203 +35,222 @@ class _CustomerReferenceWelcomeState extends State<CustomerReferenceWelcome> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        backgroundColor: const Color(0xFFF5F8FF),
-        body: SafeArea(
-          child: LayoutBuilder(builder: (context, size) {
-            final width = size.maxWidth > 520 ? 520.0 : size.maxWidth;
-            return SingleChildScrollView(
-                child: Center(
-                    child: SizedBox(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: LayoutBuilder(builder: (context, size) {
+          final width = size.maxWidth > 520 ? 520.0 : size.maxWidth;
+          final pad = width < 360 ? 20.0 : 26.0;
+          return Center(
+            child: SizedBox(
               width: width,
-              child: ColoredBox(
-                  color: const Color(0xFFF5F8FF),
-                  child: Column(children: [
-                    // The artwork carries the shop name, so it keeps its own
-                    // aspect ratio: cover used to cut «عثمان ماركت» in half.
-                    SlowZoom(
-                        child: Image.asset('assets/customer_login_hero.jpg',
-                            width: width,
-                            height: width * .765,
-                            fit: BoxFit.cover,
-                            alignment: Alignment.topCenter)),
-                    Padding(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: width < 360 ? 22 : 42),
-                        child: Column(children: [
-                          FadeSlideIn(
-                              delay: const Duration(milliseconds: 150),
-                              child: _field(tr('auth.phoneNumber'),
-                                  Icons.phone_android_rounded, false)),
-                          SizedBox(height: 10),
-                          FadeSlideIn(
-                              delay: const Duration(milliseconds: 250),
-                              child: _field(tr('signup.password'),
-                                  Icons.lock_outline_rounded, true)),
-                          Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Row(mainAxisSize: MainAxisSize.min, children: [
-                                  SizedBox(
-                                      width: 26,
-                                      child: Checkbox(
+              height: size.maxHeight,
+              child: Column(
+                children: [
+                  // The artwork, whole: it is never cropped or zoomed, and it
+                  // keeps the shop's own name and words as they were sent.
+                  Image.asset(
+                    'assets/customer_login_hero.jpg',
+                    width: width,
+                    fit: BoxFit.fitWidth,
+                    alignment: Alignment.topCenter,
+                  ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(pad, 18, pad, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            tr('login.signIn'),
+                            textAlign: TextAlign.start,
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF06336F),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          _field(tr('auth.phoneNumber'),
+                              Icons.phone_android_rounded, false),
+                          const SizedBox(height: 10),
+                          _field(tr('signup.password'),
+                              Icons.lock_outline_rounded, true),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(
+                                        width: 24,
+                                        child: Checkbox(
                                           value: _remember,
                                           activeColor: const Color(0xFF0053B5),
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          visualDensity: VisualDensity.compact,
                                           onChanged: (v) {
-                                            setState(
-                                                () => _remember = v ?? false);
+                                            setState(() => _remember = v ?? false);
                                             widget.onRememberChanged
                                                 ?.call(_remember);
-                                          })),
-                                  Text(tr('login.remember'),
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF162E4A),
-                                          fontWeight: FontWeight.bold))
-                                ]),
-                                TextButton(
-                                    onPressed:
-                                        widget.onForgot ?? widget.onContinue,
-                                    child: Text(tr('login.forgot'),
-                                        style: TextStyle(
-                                            decoration:
-                                                TextDecoration.underline,
-                                            fontSize: 10))),
-                              ]),
-                          Container(
-                              height: 48,
-                              decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(28),
-                                  gradient: const LinearGradient(
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                      colors: [
-                                        Color(0xFF19C5F3),
-                                        Color(0xFF0061E9),
-                                        Color(0xFF002A96)
-                                      ]),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                        color: Color(0x33005ED5),
-                                        blurRadius: 12,
-                                        offset: Offset(0, 5))
-                                  ]),
-                              child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                      borderRadius: BorderRadius.circular(28),
-                                      onTap: widget.loading
-                                          ? null
-                                          : widget.onContinue,
-                                      child: Center(
-                                          child: FittedBox(
-                                              fit: BoxFit.scaleDown,
-                                              child: Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  children: [
-                                                    Text(tr('login.signIn'),
-                                                        style: TextStyle(
-                                                            color: Colors.white,
-                                                            fontSize: 21,
-                                                            fontWeight:
-                                                                FontWeight
-                                                                    .w900)),
-                                                    SizedBox(width: 14),
-                                                    CircleAvatar(
-                                                        radius: 15,
-                                                        backgroundColor: Colors
-                                                            .white,
-                                                        child: Icon(
-                                                            continueArrow(
-                                                                context),
-                                                            color: const Color(
-                                                                0xFF0055BB),
-                                                            size: 23))
-                                                  ])))))),
-                          const SizedBox(height: 13),
-                          SizedBox(
-                              height: 43,
-                              width: double.infinity,
-                              child: OutlinedButton(
-                                  onPressed:
-                                      widget.onSignup ?? widget.onContinue,
-                                  style: OutlinedButton.styleFrom(
-                                      side: const BorderSide(
-                                          color: Color(0xFF17527F)),
-                                      shape: const StadiumBorder()),
-                                  child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Text(tr('login.createAccount'),
-                                                style: TextStyle(
-                                                    fontSize: 18,
-                                                    fontWeight: FontWeight.w900,
-                                                    color: Color(0xFF002664))),
-                                            SizedBox(width: 10),
-                                            Icon(Icons.person_add_alt_outlined,
-                                                color: Color(0xFF002664),
-                                                size: 25)
-                                          ])))),
-                        ])),
-                    // The two providers, on the sign-in screen itself: a
-                    // customer who has a Google or Facebook account should not
-                    // have to walk into «إنشاء حساب» to find them.
-                    if (widget.onGoogle != null || widget.onFacebook != null) ...[
-                      const SizedBox(height: 4),
-                      Row(children: [
-                        Expanded(
-                          child: _SocialPill(
-                            label: tr('provider.google'),
-                            icon: Icons.g_mobiledata_rounded,
-                            color: const Color(0xFFDB4437),
-                            onTap: widget.onGoogle,
+                                          },
+                                        ),
+                                      ),
+                                      Flexible(
+                                        child: Text(tr('login.remember'),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Color(0xFF162E4A),
+                                                fontWeight: FontWeight.bold)),
+                                      ),
+                                    ]),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                onPressed:
+                                    widget.onForgot ?? widget.onContinue,
+                                child: Text(tr('login.forgot'),
+                                    style: const TextStyle(
+                                        decoration: TextDecoration.underline,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700)),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _SocialPill(
-                            label: tr('provider.facebook'),
-                            icon: Icons.facebook_rounded,
-                            color: const Color(0xFF1877F2),
-                            onTap: widget.onFacebook,
+                          const SizedBox(height: 6),
+                          _primary(tr('login.signIn')),
+                          const SizedBox(height: 20),
+                          Row(children: [
+                            const Expanded(
+                                child: Divider(color: Color(0xFFE4EBF6))),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 10),
+                              child: Text('أو',
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.grey.shade600)),
+                            ),
+                            const Expanded(
+                                child: Divider(color: Color(0xFFE4EBF6))),
+                          ]),
+                          const SizedBox(height: 14),
+                          Row(children: [
+                            Expanded(
+                              child: _SocialPill(
+                                label: tr('provider.google'),
+                                icon: Icons.g_mobiledata_rounded,
+                                color: const Color(0xFFDB4437),
+                                onTap: widget.onGoogle,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _SocialPill(
+                                label: tr('provider.facebook'),
+                                icon: Icons.facebook_rounded,
+                                color: const Color(0xFF1877F2),
+                                onTap: widget.onFacebook,
+                              ),
+                            ),
+                          ]),
+                          if (widget.loading)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 10),
+                              child: LinearProgressIndicator(minHeight: 3),
+                            ),
+                          if (widget.error != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                widget.error!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          if (widget.onBiometric != null)
+                            TextButton.icon(
+                              onPressed: widget.onBiometric,
+                              icon: const Icon(Icons.fingerprint, size: 20),
+                              label: Text(tr('login.biometric')),
+                            ),
+                          const SizedBox(height: 18),
+                          Center(
+                            child: TextButton(
+                              onPressed: widget.loading
+                                  ? null
+                                  : (widget.onSignup ?? widget.onContinue),
+                              child: Text(
+                                tr('login.createAccount'),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w900,
+                                  color: Color(0xFF0B5FD0),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ]),
-                      const SizedBox(height: 6),
-                    ],
-                    if (widget.onBiometric != null)
-                      TextButton.icon(
-                          onPressed: widget.onBiometric,
-                          icon: Icon(Icons.fingerprint),
-                          label: Text(tr('login.biometric'))),
-                    if (widget.loading) const LinearProgressIndicator(),
-                    if (widget.error != null)
-                      Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Text(widget.error!,
-                              style: const TextStyle(color: Colors.red))),
-                    SizedBox(height: 10),
-                    if (widget.onDemo != null)
-                      TextButton(
-                          onPressed: widget.onDemo,
-                          style: TextButton.styleFrom(
-                              foregroundColor: const Color(0xFF0053B5),
-                              minimumSize: const Size(160, 40)),
-                          child: Text(tr('login.quickDemo'),
-                              style: TextStyle(
-                                  fontSize: 13,
+                          // The demo door exists only in a build with no server
+                          // behind it; a real shop never draws it.
+                          if (widget.onDemo != null)
+                            TextButton(
+                              onPressed: widget.onDemo,
+                              child: Text(
+                                tr('login.quickDemo'),
+                                style: const TextStyle(
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  decoration: TextDecoration.underline))),
-                    const SizedBox(height: 18),
-                  ])),
-            )));
-          }),
-        ));
+                                  color: Color(0xFF7B879B),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ),
+    );
   }
+
+  Widget _primary(String label) => SizedBox(
+        height: 54,
+        child: ElevatedButton(
+          onPressed: widget.loading ? null : widget.onContinue,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF0B5FD0),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.w900)),
+              const SizedBox(width: 10),
+              Icon(continueArrow(context), color: Colors.white, size: 22),
+            ]),
+          ),
+        ),
+      );
 
   Widget _field(String hint, IconData icon, bool password) => SizedBox(
       height: 43,

@@ -24,7 +24,8 @@ void main() {
     expect(find.byType(MerchantApp), findsNothing);
     expect(find.byType(DeliveryApp), findsNothing);
     expect(find.byType(AuthPage), findsOneWidget);
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    // Design 2: the heading and the primary button share the same label.
+    expect(find.text('تسجيل الدخول'), findsNWidgets(2));
     expect(find.byType(TextField), findsNWidgets(2));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

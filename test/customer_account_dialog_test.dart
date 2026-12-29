@@ -18,7 +18,8 @@ void main() {
     ));
     await tester.enterText(find.byType(TextField).at(0), 'Test User');
     await tester.enterText(find.byType(TextField).at(1), '01212345678');
-    await tester.enterText(find.byType(TextField).last, '123456');
+    await tester.enterText(find.byType(TextField).at(2), '123456');
+    await tester.enterText(find.byType(TextField).at(3), '123456');
     await tester.ensureVisible(find.text('إنشاء الحساب'));
     await tester.settleFor();
     await tester.tap(find.text('إنشاء الحساب'));
@@ -31,6 +32,36 @@ void main() {
     await tester.settleFor();
     expect(tester.takeException(), null);
     addTearDown(tester.view.resetViewInsets);
+  });
+
+  testWidgets('create account blocks until both passwords match',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(body: CustomerAccountDialog(reset: false)),
+      ),
+    ));
+    await tester.enterText(find.byType(TextField).at(0), 'Test User');
+    await tester.enterText(find.byType(TextField).at(1), '01212345678');
+    await tester.enterText(find.byType(TextField).at(2), '123456');
+    await tester.enterText(find.byType(TextField).at(3), '123457');
+    await tester.settleFor();
+    expect(find.text('كلمتا المرور مش متطابقتين'), findsOneWidget);
+    await tester.ensureVisible(find.text('إنشاء الحساب'));
+    await tester.settleFor();
+    await tester.tap(find.text('إنشاء الحساب'));
+    await tester.settleFor();
+    expect(find.text('اكتب كود التأكيد'), findsNothing);
+    await tester.enterText(find.byType(TextField).at(3), '123456');
+    await tester.settleFor();
+    expect(find.text('كلمتا المرور مش متطابقتين'), findsNothing);
+    await tester.ensureVisible(find.text('إنشاء الحساب'));
+    await tester.settleFor();
+    await tester.tap(find.text('إنشاء الحساب'));
+    await tester.settleFor();
+    expect(find.text('اكتب كود التأكيد'), findsOneWidget);
+    expect(tester.takeException(), null);
   });
 
   testWidgets('recovery takes phone and new password before OTP',

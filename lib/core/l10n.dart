@@ -1410,6 +1410,16 @@ const Map<String, List<String>> kStrings = {
     'Entrez votre numéro et un nouveau mot de passe, puis confirmez avec un code WhatsApp',
   ],
   'signup.fullName': ['الاسم الكامل', 'Full name', 'Nom complet'],
+  'signup.passwordAgain': [
+    'تأكيد كلمة المرور',
+    'Confirm the password',
+    'Confirmez le mot de passe',
+  ],
+  'signup.passwordMismatch': [
+    'كلمتا المرور مش متطابقتين',
+    'The two passwords do not match',
+    'Les deux mots de passe ne correspondent pas',
+  ],
   'signup.password': ['كلمة المرور', 'Password', 'Mot de passe'],
   'signup.passwordHelper': [
     'من ٦ إلى ١٢٨ حرف أو رقم',

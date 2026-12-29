@@ -60,7 +60,8 @@ Future<void> _demoLogin(WidgetTester tester) async {
 void main() {
   testWidgets('boots to the WhatsApp welcome screen', (tester) async {
     await _pumpApp(tester);
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    // Design 2 shows the heading and the primary button with the same label.
+    expect(find.text('تسجيل الدخول'), findsNWidgets(2));
     expect(find.text('إنشاء حساب جديد'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
   });
