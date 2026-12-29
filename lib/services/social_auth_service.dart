@@ -297,6 +297,11 @@ class SocialAuthService {
       _lastError = seam.$3;
       return false;
     }
+    final client = SupabaseService.instance.client;
+    if (client == null) {
+      _lastError = 'الخادم مش متاح دلوقتي، جرّب تاني';
+      return false;
+    }
     try {
       // The provider's own sheet can stop answering, and a button that spins
       // for ever is worse than a sentence: the customer gets the sentence.
@@ -309,12 +314,6 @@ class SocialAuthService {
           : 'جوجل ماردش، جرّب تاني';
       return false;
     }
-    final client = SupabaseService.instance.client;
-    if (client == null) {
-      _lastError = 'الخادم مش متاح دلوقتي، جرّب تاني';
-      return false;
-    }
-    return _startNative(provider);
   }
 
 }
