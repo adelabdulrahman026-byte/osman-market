@@ -700,6 +700,30 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// The feed loaded and there is nothing in it: say so, and offer the way
+  /// back. Never drawn while the catalogue is still loading or after an error,
+  /// which has its own banner.
+  Widget _emptyFeed(BuildContext context, AppState state) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+        child: Column(
+          children: [
+            const Icon(Icons.storefront_outlined, size: 40, color: kMuted),
+            const SizedBox(height: 10),
+            Text(
+              tr('home.emptyFeed'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12.5, color: kMuted, height: 1.6),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: state.retryCatalog,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(tr('home.retry')),
+            ),
+          ],
+        ),
+      );
+
   Widget _catalogErrorBanner(BuildContext context, AppState state) {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
@@ -770,6 +794,13 @@ class _HomePageState extends State<HomePage> {
       const SliverToBoxAdapter(child: SizedBox(height: 14)),
       if (state.catalogError != null)
         SliverToBoxAdapter(child: _catalogErrorBanner(context, state)),
+      // A first page that came back with nothing used to leave a blank grey
+      // body with no words and no way back. This says what happened and gives
+      // him the button; it changes nothing while there are products.
+      if (state.catalogError == null &&
+          !state.catalogBusy &&
+          state.products.isEmpty)
+        SliverToBoxAdapter(child: _emptyFeed(context, state)),
       // Categories first, in the calm order the reference uses: big rounded
       // tiles, one word each, then the wide promo banner under them.
       SliverToBoxAdapter(child: _categories(state)),

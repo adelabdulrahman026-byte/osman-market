@@ -2609,6 +2609,11 @@ const Map<String, List<String>> kStrings = {
     'La livraison dépend de votre quartier',
   ],
   'home.noResultsShort': ['مفيش نتائج', 'No results', 'Aucun résultat'],
+  'home.emptyFeed': [
+    'مفيش منتجات تظهر دلوقتي. جرّب تحدّث الصفحة.',
+    'Nothing to show right now. Try again.',
+    'Rien à afficher pour le moment. Réessayez.',
+  ],
   'home.retry': ['إعادة المحاولة', 'Try again', 'Réessayer'],
   'home.specialOffers': ['عروض خاصة', 'Special offers', 'Offres spéciales'],
   'home.seeAll': ['عرض الكل', 'See all', 'Tout voir'],
