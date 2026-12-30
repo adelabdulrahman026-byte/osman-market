@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import 'driver_pending_page.dart';
+import 'camera_guide_page.dart';
 import 'id_example_card.dart';
 
 /// What a captain sends the store before he can take work.
@@ -214,16 +215,33 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
     if (_busy) return;
     setState(() => _error = null);
     try {
-      final shot = await _picker.pickImage(
-        source: ImageSource.camera,
-        preferredCameraDevice:
-            front ? CameraDevice.front : CameraDevice.rear,
-        maxWidth: 1080,
-        imageQuality: 70,
-      );
+      // The ID and the selfie are shot inside the app so the frame can be
+      // drawn over the live preview. Everything else keeps the phone's own
+      // camera: a guide would say nothing about a licence or a plate.
+      XFile? shot;
+      if (CaptainSignupPage.pickerForTests == null) {
+        shot = await Navigator.of(context).push<XFile>(MaterialPageRoute(
+          builder: (_) => CameraGuidePage(
+            card: cardShot(kind),
+            face: faceShot(kind),
+            front: faceShot(kind),
+            caption: guideCaption(kind),
+            title: guideTitle(kind),
+          ),
+        ));
+      } else {
+        shot = await _picker.pickImage(
+          source: ImageSource.camera,
+          preferredCameraDevice:
+              front ? CameraDevice.front : CameraDevice.rear,
+          maxWidth: 1080,
+          imageQuality: 70,
+        );
+      }
       if (shot == null) return;
+      final taken = shot;
       if (!mounted) return;
-      setState(() => _photos[kind] = shot);
+      setState(() => _photos[kind] = taken);
       if (kind == 'id_front' || kind == 'id_back') await _readId();
     } catch (error) {
       if (!mounted) return;
