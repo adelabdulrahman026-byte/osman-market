@@ -75,7 +75,7 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
     'اسم الأب',
     'اسم الجد',
     'اسم الجد التاني',
-    'اللقب أو اسم العيلة',
+    'اسم العيلة',
   ];
 
   @override
@@ -487,6 +487,13 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
             for (var i = 0; i < 5; i++) ...[
               _label(_arLabels[i]),
               _field(_ar[i], hint: _arLabels[i], arabic: true),
+              if (i == 4)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6, bottom: 2),
+                  child: Text('اكتبه زي ما هو مكتوب في البطاقة بالظبط',
+                      style:
+                          TextStyle(fontSize: 11.5, color: Color(0xFF7C879B))),
+                ),
               const SizedBox(height: 10),
             ],
             const SizedBox(height: 6),

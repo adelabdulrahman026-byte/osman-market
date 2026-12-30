@@ -28,10 +28,11 @@ void main() {
       'اسم الأب',
       'اسم الجد',
       'اسم الجد التاني',
-      'اللقب أو اسم العيلة',
+      'اسم العيلة',
     ]) {
       expect(find.text(label), findsWidgets);
     }
+    expect(find.text('اكتبه زي ما هو مكتوب في البطاقة بالظبط'), findsOneWidget);
     expect(find.text('First name'), findsOneWidget);
     expect(find.text('Family name'), findsOneWidget);
     expect(tester.takeException(), null);
