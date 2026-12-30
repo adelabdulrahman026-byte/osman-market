@@ -1,32 +1,34 @@
 import 'package:flutter/material.dart';
 
+import '../core/config.dart';
 import '../core/theme.dart';
 import '../services/auth_service.dart';
-import '../services/customer_password_service.dart';
-import '../widgets/login_character.dart';
-import '../widgets/motion.dart';
+import '../services/supabase_service.dart';
+import 'login_character.dart';
+import 'motion.dart';
 
-/// A rider applies for an account himself: name, mobile, password, then the
-/// same WhatsApp code the customer app uses to prove the number.
+/// A staff account is asked for here: name, mobile, password, then the same
+/// WhatsApp code the customer app uses to prove the number.
 ///
-/// The account this creates is not a working captain account on its own: the
-/// store still has to approve it before he can take work, and the screen says
-/// so at the end rather than letting him believe he is in.
-class RiderSignupPage extends StatefulWidget {
-  const RiderSignupPage({super.key});
+/// The account this creates is not a working staff account on its own: the
+/// store still has to activate it, and the screen says so at the end rather
+/// than letting anyone believe they are in.
+class StaffSignupPage extends StatefulWidget {
+  const StaffSignupPage({super.key, required this.driver});
+
+  /// A captain account or a merchant one; only the words differ.
+  final bool driver;
 
   @override
-  State<RiderSignupPage> createState() => _RiderSignupPageState();
+  State<StaffSignupPage> createState() => _StaffSignupPageState();
 }
 
-class _RiderSignupPageState extends State<RiderSignupPage> {
+class _StaffSignupPageState extends State<StaffSignupPage> {
   final _name = TextEditingController();
   final _phone = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
-  final _code = TextEditingController();
 
-  bool _sent = false;
   bool _busy = false;
   bool _done = false;
   bool _hidden = true;
@@ -41,7 +43,6 @@ class _RiderSignupPageState extends State<RiderSignupPage> {
     _phone.dispose();
     _password.dispose();
     _confirm.dispose();
-    _code.dispose();
     super.dispose();
   }
 
@@ -56,29 +57,35 @@ class _RiderSignupPageState extends State<RiderSignupPage> {
       _error = null;
     });
     try {
-      if (!_sent) {
-        if (_name.text.trim().length < 3) {
-          throw const AuthFailure('اكتب اسمك بالكامل');
-        }
-        if (_password.text.isEmpty) {
-          throw const AuthFailure('اكتب كلمة المرور');
-        }
-        if (_confirm.text != _password.text) {
-          throw const AuthFailure('كلمتا المرور مش متطابقتين');
-        }
-        await CustomerPasswordService.instance
-            .request(_phone.text, 'signup');
-        if (mounted) setState(() => _sent = true);
-      } else {
-        await CustomerPasswordService.instance.confirm(
-          phone: _phone.text,
-          purpose: 'signup',
-          code: _code.text,
-          password: _password.text,
-          name: _name.text,
-        );
-        if (mounted) setState(() => _done = true);
+      if (_name.text.trim().length < 3) {
+        throw const AuthFailure('اكتب اسمك بالكامل');
       }
+      if (_password.text.isEmpty) {
+        throw const AuthFailure('اكتب كلمة المرور');
+      }
+      if (_confirm.text != _password.text) {
+        throw const AuthFailure('كلمتا المرور مش متطابقتين');
+      }
+      // No code, no waiting, and nothing sent to the phone: the account is
+      // made on the server and stays inactive until the store activates it.
+      if (!AppConfig.isDemo) {
+        final service = SupabaseService.instance;
+        await service.init();
+        if (service.client == null) {
+          throw const AuthFailure('الخدمة مش متصلة، جرّب تاني');
+        }
+        final result = await service.invoke('staff-apply', {
+          'name': _name.text.trim(),
+          'phone': _phone.text.trim(),
+          'password': _password.text,
+          'role': widget.driver ? 'driver' : 'merchant',
+        });
+        if (result?['ok'] != true) {
+          throw AuthFailure(result?['error']?.toString() ??
+              'تعذر إنشاء الحساب. جرّب تسجيل الدخول.');
+        }
+      }
+      if (mounted) setState(() => _done = true);
     } catch (e) {
       if (mounted) setState(() => _error = _message(e));
     } finally {
@@ -110,21 +117,22 @@ class _RiderSignupPageState extends State<RiderSignupPage> {
                   Center(
                       child: LoginCharacter(role: 'driver', height: 104)),
                   const SizedBox(height: 8),
-                  const Text('إنشاء حساب كابتن',
+                  Text(widget.driver ? 'إنشاء حساب كابتن' : 'إنشاء حساب متجر',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.w900,
                           color: Color(0xFF002664))),
                   const SizedBox(height: 6),
-                  const Text(
-                      'اكتب بياناتك، وهنبعتلك كود على واتساب، وبعدها المتجر يعتمد حسابك.',
+                  Text(
+                      widget.driver
+                          ? 'اكتب بياناتك، وهيتعمل حسابك على طول، والمتجر يفعّله قبل ما تستلم طلبات.'
+                          : 'اكتب بياناتك، وهيتعمل حسابك على طول، وإدارة المتجر تفعّله.',
                       textAlign: TextAlign.center,
-                      style:
-                          TextStyle(fontSize: 12.5, color: Color(0xFF6B7A93))),
+                      style: const TextStyle(
+                          fontSize: 12.5, color: Color(0xFF6B7A93))),
                   const SizedBox(height: 18),
-                  if (!_sent) ...[
-                    _field(_name, 'الاسم الكامل', Icons.person_outline_rounded),
+                  _field(_name, 'الاسم الكامل', Icons.person_outline_rounded),
                     const SizedBox(height: 10),
                     _field(_phone, 'رقم الموبايل', Icons.phone_android_rounded,
                         keyboard: TextInputType.phone),
@@ -135,18 +143,15 @@ class _RiderSignupPageState extends State<RiderSignupPage> {
                     _field(_confirm, 'تأكيد كلمة المرور',
                         Icons.lock_outline_rounded,
                         secret: true),
-                    if (_mismatch)
-                      const Padding(
-                        padding: EdgeInsets.only(top: 6, right: 14),
-                        child: Text('كلمتا المرور مش متطابقتين',
-                            style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFDC2626))),
-                      ),
-                  ] else
-                    _field(_code, 'كود التأكيد', Icons.sms_outlined,
-                        keyboard: TextInputType.number),
+                  if (_mismatch)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6, right: 14),
+                      child: Text('كلمتا المرور مش متطابقتين',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFDC2626))),
+                    ),
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -170,7 +175,7 @@ class _RiderSignupPageState extends State<RiderSignupPage> {
                         borderRadius: BorderRadius.circular(28),
                       ),
                       child: Text(
-                          _sent ? 'تأكيد وإنشاء الحساب' : 'أبعت كود التأكيد',
+                          'إنشاء الحساب',
                           style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
@@ -194,10 +199,12 @@ class _RiderSignupPageState extends State<RiderSignupPage> {
                           fontWeight: FontWeight.w900,
                           color: Color(0xFF002664))),
                   const SizedBox(height: 10),
-                  const Text(
-                      'حسابك مستني اعتماد المتجر. أول ما يتعتمد هتقدر تدخل بنفس الرقم وكلمة المرور وتستلم طلبات.',
+                  Text(
+                      widget.driver
+                          ? 'حسابك اتعمل ومستني تفعيل المتجر. أول ما يتفعّل هتقدر تدخل بنفس الرقم وكلمة المرور وتستلم طلبات.'
+                          : 'حسابك اتعمل ومستني تفعيل إدارة المتجر. أول ما يتفعّل هتقدر تدخل بنفس الرقم وكلمة المرور.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: const TextStyle(
                           fontSize: 13, color: Color(0xFF162E4A), height: 1.7)),
                   const SizedBox(height: 20),
                   TextButton(

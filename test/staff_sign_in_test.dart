@@ -25,27 +25,32 @@ void main() {
     await tester.settleFor();
   }
 
-  testWidgets('both apps get the customer sign-in screen, without providers',
+  testWidgets('the merchant gets his own greeting, and no sign-up',
       (tester) async {
     await open(tester, driver: false);
-    expect(find.text('تسجيل الدخول'), findsOneWidget);
+    expect(find.text('أهلاً يا تاجر'), findsOneWidget);
+    expect(find.text('سجّل دخولك وتابع طلبات متجرك'), findsOneWidget);
+    expect(find.text('دخول'), findsOneWidget);
+    expect(find.text('عثمان ماركت • التاجر'), findsOneWidget);
     // Providers belong to the customer app only.
     expect(find.text('جوجل'), findsNothing);
     expect(find.text('فيسبوك'), findsNothing);
     expect(find.text('أو'), findsNothing);
-    // The merchant has no sign-up, and the screen says why.
+    // The merchant has no sign-up: the store opens the account.
     expect(find.text('إنشاء حساب'), findsNothing);
-    expect(find.textContaining('مفيش تسجيل من هنا'), findsOneWidget);
     expect(find.byType(TextField), findsNWidgets(2));
     expect(tester.takeException(), null);
   });
 
-  testWidgets('only the delivery app offers a sign-up, and the store activates it',
+  testWidgets('the captain gets his own greeting and can apply from here',
       (tester) async {
     var tapped = false;
     await open(tester, driver: true, onSignUp: () => tapped = true);
+    expect(find.text('أهلاً يا كابتن'), findsOneWidget);
+    expect(find.text('سجّل دخولك وتشوف الطلبات اللي مستنياك'), findsOneWidget);
+    expect(find.text('دخول'), findsOneWidget);
+    expect(find.text('عثمان ماركت • المندوب'), findsOneWidget);
     expect(find.text('إنشاء حساب'), findsOneWidget);
-    expect(find.textContaining('لو لسه معندكش حساب'), findsOneWidget);
     await tester.ensureVisible(find.text('إنشاء حساب'));
     await tester.tap(find.text('إنشاء حساب'));
     await tester.settleFor();

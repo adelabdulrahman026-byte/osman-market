@@ -1,16 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
-import 'login_character.dart';
 import 'motion.dart';
 
 /// The sign-in screen the merchant and delivery apps share.
 ///
-/// It is the customer app's sign-in screen, in the same order: the artwork
-/// whole at the top, white under it, the heading, the two fields, one big blue
-/// button, the «أو» divider and the two provider pills. What differs is only
-/// what belongs to each app: the character, the words, and the line at the
-/// bottom (a rider can apply; a merchant account is opened by the store).
+/// The layout is the one the store approved: the role's scene as artwork at
+/// the top, fading into white, the greeting, one line under it, the two fields
+/// and one blue button. Only the words and the scene differ between the two
+/// apps; a rider can open an account from here, a merchant account is opened
+/// by the store.
 class StaffSignIn extends StatelessWidget {
   const StaffSignIn({
     super.key,
@@ -40,9 +39,12 @@ class StaffSignIn extends StatelessWidget {
   final String? pushWarning;
 
   /// Riders apply from here. A merchant account is opened by the store, so the
-  /// merchant app passes null and gets the line that says so instead.
+  /// merchant app passes null and the link is not drawn.
   final VoidCallback? onSignUp;
   final VoidCallback? onDemo;
+
+  static const _navy = Color(0xFF0B2A5B);
+  static const _button = Color(0xFF11307C);
 
   @override
   Widget build(BuildContext context) {
@@ -51,49 +53,55 @@ class StaffSignIn extends StatelessWidget {
       body: SafeArea(
         child: LayoutBuilder(builder: (context, size) {
           final width = size.maxWidth > 520 ? 520.0 : size.maxWidth;
-          final pad = width < 360 ? 20.0 : 26.0;
+          final pad = width < 360 ? 20.0 : 28.0;
+          // The scene takes the top of the screen; the words and fields take
+          // the rest, so nothing scrolls on a normal phone.
+          final heroHeight = (size.maxHeight * (driver ? .50 : .44))
+              .clamp(180.0, 460.0);
           return Center(
             child: SizedBox(
               width: width,
               height: size.maxHeight,
               child: Column(
                 children: [
-                  // The character, whole: never cropped and never zoomed.
-                  _Hero(driver: driver, width: width),
+                  _Hero(driver: driver, width: width, height: heroHeight),
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(pad, 20, pad, 24),
+                      padding: EdgeInsets.fromLTRB(pad, 4, pad, 16),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            'تسجيل الدخول',
+                            driver ? 'أهلاً يا كابتن' : 'أهلاً يا تاجر',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                                fontSize: 26,
+                                fontSize: 30,
                                 fontWeight: FontWeight.w900,
-                                color: Color(0xFF002664)),
+                                color: _navy,
+                                height: 1.15),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
                           Text(
                             driver
-                                ? 'دخول الكابتن بحسابك المفعّل من المتجر'
-                                : 'دخول المتجر بحسابك المفعّل من الإدارة',
+                                ? 'سجّل دخولك وتشوف الطلبات اللي مستنياك'
+                                : 'سجّل دخولك وتابع طلبات متجرك',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                                fontSize: 12.5, color: Color(0xFF6B7A93)),
+                                fontSize: 13.5,
+                                color: Color(0xFF7C879B),
+                                height: 1.5),
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 20),
                           _field(
                             controller: identity,
-                            hint: 'البريد الإلكتروني أو الموبايل',
-                            icon: Icons.person_outline_rounded,
+                            hint: 'رقم الموبايل أو الإيميل',
+                            icon: Icons.phone_iphone_rounded,
                             keyboard: TextInputType.emailAddress,
                           ),
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
                           _field(
                             controller: password,
-                            hint: 'كلمة المرور',
+                            hint: 'كلمة السر',
                             icon: Icons.lock_outline_rounded,
                             secret: true,
                             onSubmitted: (_) => onSubmit(),
@@ -118,9 +126,8 @@ class StaffSignIn extends StatelessWidget {
                                       fontSize: 9.5,
                                       height: 1.4)),
                             ),
-                          const SizedBox(height: 16),
-                          _primary(),
                           const SizedBox(height: 18),
+                          _primary(),
                           if (pushWarning != null)
                             Padding(
                               padding: const EdgeInsets.only(top: 14),
@@ -142,8 +149,8 @@ class StaffSignIn extends StatelessWidget {
                                 ]),
                               ),
                             ),
-                          const SizedBox(height: 16),
-                          if (onSignUp != null)
+                          if (onSignUp != null) ...[
+                            const SizedBox(height: 6),
                             TextButton(
                               onPressed: busy ? null : onSignUp,
                               child: const Text('إنشاء حساب',
@@ -151,22 +158,24 @@ class StaffSignIn extends StatelessWidget {
                                       fontSize: 14,
                                       fontWeight: FontWeight.w800)),
                             ),
-                          Text(
-                            onSignUp != null
-                                ? 'لو لسه معندكش حساب، سجّل بياناتك والمتجر يفعّل حسابك قبل ما تستلم طلبات.'
-                                : 'حسابات المتجر بتتفعّل من إدارة المتجر، مفيش تسجيل من هنا.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                                color: kMuted, fontSize: 11, height: 1.6),
-                          ),
+                          ],
                           if (onDemo != null)
                             Padding(
-                              padding: const EdgeInsets.only(top: 10),
+                              padding: const EdgeInsets.only(top: 6),
                               child: TextButton.icon(
                                   onPressed: busy ? null : onDemo,
                                   icon: const Icon(Icons.bolt_rounded),
                                   label: const Text('دخول سريع للتجربة')),
                             ),
+                          const SizedBox(height: 14),
+                          Text(
+                            driver
+                                ? 'عثمان ماركت • المندوب'
+                                : 'عثمان ماركت • التاجر',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                color: Color(0xFF9AA4B6), fontSize: 11.5),
+                          ),
                         ],
                       ),
                     ),
@@ -189,7 +198,7 @@ class StaffSignIn extends StatelessWidget {
     ValueChanged<String>? onSubmitted,
   }) =>
       SizedBox(
-        height: 48,
+        height: 56,
         child: TextField(
           controller: controller,
           obscureText: secret && hidden,
@@ -200,12 +209,12 @@ class StaffSignIn extends StatelessWidget {
               secret ? TextInputAction.done : TextInputAction.next,
           decoration: InputDecoration(
             hintText: hint,
-            hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF5D6677)),
+            hintStyle: const TextStyle(fontSize: 14, color: Color(0xFF8A94A6)),
             contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             filled: true,
-            fillColor: const Color(0xFFEAF0FF),
-            prefixIcon: Icon(icon, size: 22, color: const Color(0xFF162E4A)),
+            fillColor: const Color(0xFFF3F6FC),
+            prefixIcon: Icon(icon, size: 21, color: const Color(0xFF46536B)),
             suffixIcon: secret
                 ? IconButton(
                     onPressed: onToggleHidden,
@@ -214,18 +223,17 @@ class StaffSignIn extends StatelessWidget {
                             ? Icons.visibility_off_outlined
                             : Icons.visibility_outlined,
                         size: 20,
-                        color: const Color(0xFF687280)))
+                        color: const Color(0xFF8A94A6)))
                 : null,
             border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(28),
-                borderSide: const BorderSide(color: Color(0xFFB1B9CB))),
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none),
             enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(28),
-                borderSide: const BorderSide(color: Color(0xFFB1B9CB))),
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none),
             focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(28),
-                borderSide:
-                    const BorderSide(color: Color(0xFF0061E9), width: 2)),
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: _button, width: 1.6)),
           ),
         ),
       );
@@ -233,11 +241,17 @@ class StaffSignIn extends StatelessWidget {
   Widget _primary() => Pressable(
         onTap: busy ? null : onSubmit,
         child: Container(
-          height: 52,
+          height: 56,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: busy ? const Color(0xFF9DB6D8) : const Color(0xFF0053B5),
-            borderRadius: BorderRadius.circular(28),
+            color: busy ? const Color(0xFF9DB6D8) : _button,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
+              BoxShadow(
+                  color: _button.withValues(alpha: .22),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6)),
+            ],
           ),
           child: busy
               ? const SizedBox(
@@ -245,56 +259,49 @@ class StaffSignIn extends StatelessWidget {
                   height: 22,
                   child: CircularProgressIndicator(
                       strokeWidth: 2.4, color: Colors.white))
-              : const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text('دخول الحساب',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900)),
-                    SizedBox(width: 10),
-                    Icon(Icons.arrow_back_rounded,
-                        color: Colors.white, size: 20),
-                  ],
-                ),
+              : const Text('دخول',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900)),
         ),
       );
-
 }
 
-/// The top band: the role's character on the shop's blue, the shop's name and
-/// one line about the app. It fills the width and is never cropped.
+/// The role's scene, filling the top of the screen and fading into the white
+/// the fields sit on.
 class _Hero extends StatelessWidget {
-  const _Hero({required this.driver, required this.width});
+  const _Hero(
+      {required this.driver, required this.width, required this.height});
   final bool driver;
   final double width;
+  final double height;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => SizedBox(
         width: width,
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-              colors: [kBlueDeep, kBlue],
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft),
-        ),
-        child: Column(children: [
-          LoginCharacter(role: driver ? 'driver' : 'merchant', height: 118),
-          const SizedBox(height: 6),
-          const Text('عثمان ماركت',
-              style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text(
-            driver ? 'كل توصيلة بتفرق' : 'متجرك.. كله في إيدك',
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.w700),
+        height: height,
+        child: Stack(fit: StackFit.expand, children: [
+          Image.asset(
+            driver
+                ? 'assets/delivery_login_hero.png'
+                : 'assets/merchant_login_hero.png',
+            fit: BoxFit.cover,
+            alignment: driver ? const Alignment(0, -.12) : Alignment.topCenter,
+          ),
+          // The scene dissolves into the page instead of ending on a hard edge.
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [.62, .9, 1],
+                  colors: [
+                    Color(0x00FFFFFF),
+                    Color(0xCCFFFFFF),
+                    Color(0xFFFFFFFF)
+                  ]),
+            ),
           ),
         ]),
       );

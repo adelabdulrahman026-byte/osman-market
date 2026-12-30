@@ -21,10 +21,10 @@ void main() {
     expect(find.byType(MerchantApp), findsOneWidget);
     expect(find.byType(DeliveryApp), findsNothing);
     expect(find.byType(AuthPage), findsNothing);
-    // The merchant sign-in is the customer app's screen now, with its own
-    // words: it still has to be the merchant login and not the customer one.
-    expect(find.textContaining('دخول المتجر'), findsOneWidget);
-    expect(find.text('كلمة المرور'), findsOneWidget);
+    // The merchant sign-in is the approved screen, with its own words: it
+    // still has to be the merchant login and not the customer one.
+    expect(find.textContaining('أهلاً يا تاجر'), findsOneWidget);
+    expect(find.text('كلمة السر'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.settleFor();
   });
