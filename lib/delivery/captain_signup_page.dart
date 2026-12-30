@@ -485,6 +485,10 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
 
   List<Widget> _body() => switch (_step) {
         _Step.name => [
+            // First thing on the step: the card example, running by itself,
+            // before any field.
+            IdExampleCard.inline(context),
+            const SizedBox(height: 16),
             for (var i = 0; i < 5; i++) ...[
               _label(_arLabels[i]),
               _field(_ar[i], hint: _arLabels[i], arabic: true),
@@ -497,8 +501,6 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
                 ),
               const SizedBox(height: 10),
             ],
-            const SizedBox(height: 8),
-            IdExampleCard.slot(context),
             const SizedBox(height: 14),
             _label('الاسم بالإنجليزي'),
             Row(children: [
