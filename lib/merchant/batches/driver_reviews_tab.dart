@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -134,10 +136,41 @@ class _DriverReviewPage extends StatefulWidget {
 class _DriverReviewPageState extends State<_DriverReviewPage> {
   static const _kinds = {
     'photo': 'صورة الكابتن',
+    'selfie_right': 'صورة يمين',
+    'selfie_left': 'صورة شمال',
+    'id_front': 'البطاقة من الوش',
+    'id_back': 'البطاقة من الضهر',
     'licence': 'رخصة القيادة',
+    'vehicle': 'المركبة',
+    'plate': 'لوحة الأرقام',
     'moto_licence': 'رخصة الموتوسيكل',
     'insurance': 'التأمين',
   };
+
+  /// What the captain wrote that the profile row has no column for: the
+  /// English name, the second number and the national number travel in the
+  /// note of the ID row.
+  Map<String, String> get _application {
+    final note = _papers['id_front']?['note'];
+    if (note is! String || note.trim().isEmpty) return const {};
+    try {
+      final raw = jsonDecode(note);
+      if (raw is! Map) return const {};
+      return {
+        for (final e in raw.entries)
+          if (e.value is String && (e.value as String).trim().isNotEmpty)
+            e.key.toString(): (e.value as String).trim(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Every photo he actually sent has to be opened before an approval. A
+  /// captain who applied earlier without some of them is not blocked by the
+  /// ones he never had.
+  bool get _allSeen =>
+      _papers.keys.where(_kinds.containsKey).every(_checked.contains);
   Map<String, dynamic>? _review;
   final Set<String> _checked = {};
   String? _error;
@@ -242,7 +275,7 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
     final version = _version;
     if (_busy || _photoOpen || version == null) return;
     final approve = status == 'approved';
-    if (approve && !_kinds.keys.every(_checked.contains)) return;
+    if (approve && !_allSeen) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -269,6 +302,7 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
       if (saved['ok'] == true &&
           saved['driver_id'] == widget.driverId &&
           saved['status'] == status) {
+        await _notifyCaptain(status);
         await _load();
       } else {
         final nested = saved['error'];
@@ -295,6 +329,21 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
       await _showDecisionError(null);
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+
+  /// The decision is saved; this only tells his phone. A push that cannot be
+  /// sent never undoes or hides the decision the store just made.
+  Future<void> _notifyCaptain(String status) async {
+    try {
+      await _client.client!.functions.invoke('driver-notify', body: {
+        'driver_id': widget.driverId,
+        'status': status,
+      }).timeout(const Duration(seconds: 20));
+    } catch (_) {
+      // Nothing to say to the store: the captain still sees the decision the
+      // next time the app asks.
     }
   }
 
@@ -370,6 +419,13 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
                     if (driver?['status_reason'] != null)
                       Text('سبب الرفض: ${driver?['status_reason']}'),
                     const Divider(),
+                    if (_application.isNotEmpty) ...[
+                      const Divider(),
+                      Text('الاسم بالإنجليزي: ${_application['name_en'] ?? '—'}'),
+                      Text('رقم تاني: ${_application['phone2'] ?? '—'}'),
+                      Text(
+                          'الرقم القومي: ${_application['national_id'] ?? '—'}'),
+                    ],
                     for (final entry in _kinds.entries)
                       ListTile(
                         title: Text(entry.value),
@@ -399,17 +455,17 @@ class _DriverReviewPageState extends State<_DriverReviewPage> {
                           color: Theme.of(context).colorScheme.error,
                         ),
                       ),
-                    if (!_kinds.keys.every(_checked.contains))
+                    if (!_allSeen)
                       const Padding(
                         padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text('راجع الصور الأربع قبل ما تعتمد الحساب.'),
+                        child: Text('افتح كل صورة وراجعها قبل ما تعتمد الحساب.'),
                       ),
                     if (_busy || _photoOpen) const LinearProgressIndicator(),
                     FilledButton(
                       onPressed: _busy ||
                               _photoOpen ||
                               _version == null ||
-                              !_kinds.keys.every(_checked.contains)
+                              !_allSeen
                           ? null
                           : () => _decide('approved'),
                       child: const Text('اعتمد الحساب'),
