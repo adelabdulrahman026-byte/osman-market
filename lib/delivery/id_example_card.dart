@@ -1,103 +1,88 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lottie/lottie.dart';
 
 import '../core/theme.dart';
 
-/// The explainer the store is having made: his blank ID card, dummy data, the
-/// mascot's photo and a moving highlight over each field. Null until the file
-/// is in the tree; the card drawn over his own blank image stands in until
-/// then, and the slot does not move.
-const String? kIdExampleAnimation = null;
-
-/// The blank card the store sent, used as the example's own background.
-const String _blank = 'assets/id_example_blank.jpg';
-
-/// One field of the card, as fractions of the card's own box, with the words
-/// that belong in it. The five parts of the name are the first two lines.
-class _Field {
-  const _Field(this.left, this.top, this.width, this.height, this.value,
-      this.label, this.align);
-  final double left, top, width, height;
-  final String value;
-  final String label;
-  final TextAlign align;
-}
-
-const List<_Field> _fields = [
-  // «الإسم الأول» and «باقي الإسم» are the two name lines on the card; the
-  // invented values sit under the printed labels, in the card's own places.
-  _Field(.74, .372, .20, .050, 'أحمد', 'اسمك', TextAlign.right),
-  _Field(.56, .467, .38, .050, 'محمد محمود السيد', 'اسم الأب والجد واللقب',
-      TextAlign.right),
-  _Field(.56, .562, .38, .050, 'الإسكندرية — العجمي', 'محل الإقامة',
-      TextAlign.right),
-  _Field(.64, .855, .30, .050, '29802040101234', 'الرقم القومي',
-      TextAlign.right),
-  _Field(.12, .808, .28, .050, '١٩٩٨/٠٢/٠٤', 'تاريخ الميلاد', TextAlign.left),
-];
-
-/// The example card: his blank ID, filled with invented data, with a highlight
-/// that walks the fields one by one and stops on the name split.
+/// The card example on the name step, drawn by the app itself.
+///
+/// His own card is the base. A highlight box walks the four names on it one at
+/// a time, then the birth date and the national number, and the line under the
+/// card says which field of this form that part goes into. It ends on the name
+/// split across the five fields, then starts again, for as long as the step is
+/// open. No video, no sound, no button to press, and no legend row: the
+/// explanation belongs to the walk itself.
 class IdExampleCard extends StatefulWidget {
-  const IdExampleCard({super.key, this.animate = true});
+  const IdExampleCard({super.key, this.width = 200});
 
-  final bool animate;
+  final double width;
 
-  @override
-  State<IdExampleCard> createState() => _IdExampleCardState();
+  /// One stop of the walk: where the box sits on the card, and what the line
+  /// under the card says about it.
+  static const List<(double, double, double, double, String, String)> stops = [
+    (
+      .700,
+      .300,
+      .230,
+      .095,
+      'عثمان',
+      'ده «اسمك». بيتكتب في خانة اسمك، أول خانة في الشاشة دي.'
+    ),
+    (.700, .415, .230, .095, 'احمد', 'ده «اسم الأب». بيتكتب في خانة اسم الأب.'),
+    (.700, .530, .230, .095, 'محمد', 'ده «اسم الجد». بيتكتب في خانة اسم الجد.'),
+    (
+      .700,
+      .645,
+      .230,
+      .095,
+      'عثمان',
+      'ده «اسم العيلة». بيتكتب في خانة اسم العيلة.'
+    ),
+    (
+      .070,
+      .790,
+      .260,
+      .090,
+      'تاريخ الميلاد',
+      'تاريخ الميلاد بنقراه من البطاقة، مش بنطلبه منك.'
+    ),
+    (
+      .640,
+      .790,
+      .300,
+      .090,
+      'الرقم القومي',
+      'الرقم القومي بتكتبه في خطوة البطاقة، وبنطابقه باللي على الكارت.'
+    ),
+  ];
 
-  /// The five parts of the name, as the card splits them.
-  static Widget legend() => Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        alignment: WrapAlignment.center,
-        children: [
-          for (final (word, label, color) in const [
-            ('أحمد', 'اسمك', Color(0xFF11307C)),
-            ('محمد', 'اسم الأب', Color(0xFF1F4FA8)),
-            ('محمود', 'اسم الجد', Color(0xFF2E6FCB)),
-            ('السيد', 'اسم العيلة', Color(0xFF3E8FDB)),
-          ])
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .1),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text('$label = $word',
-                  style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: color)),
-            ),
-        ],
-      );
-
-  /// The example as it sits on the step: running by itself, looping, and
-  /// tapped only if he wants it bigger.
-  static Widget inline(BuildContext context) => InkWell(
-        onTap: () => showIdExample(context),
-        borderRadius: BorderRadius.circular(12),
-        child: Column(children: [
-          if (kIdExampleAnimation case final asset?)
-            SizedBox(
-              width: 360,
-              height: 204,
-              child: Lottie.asset(asset,
-                  fit: BoxFit.contain, repeat: true, animate: true),
-            )
-          else
-            const IdExampleCard(),
-          const SizedBox(height: 8),
-          legend(),
-        ]),
-      );
-
-  /// The row that opens the example, with his card as its thumbnail.
+  /// The row that opens the example bigger, for anyone who wants it.
   static Widget slot(BuildContext context) => InkWell(
-        onTap: () => showIdExample(context),
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (ctx) => Dialog(
+            backgroundColor: Colors.white,
+            insetPadding: const EdgeInsets.all(18),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('إزاي اسمك مكتوب في البطاقة',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF0B2A5B))),
+                const SizedBox(height: 12),
+                const IdExampleCard(width: 320),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('فهمت'),
+                ),
+              ]),
+            ),
+          ),
+        ),
         borderRadius: BorderRadius.circular(14),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -108,11 +93,12 @@ class IdExampleCard extends StatefulWidget {
           ),
           child: Row(children: [
             SizedBox(
-              width: 58,
-              height: 33,
+              width: 52,
+              height: 35,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(5),
-                child: Image.asset(_blank, fit: BoxFit.cover),
+                child: Image.asset('assets/id_example_card.jpg',
+                    fit: BoxFit.cover),
               ),
             ),
             const SizedBox(width: 10),
@@ -123,72 +109,29 @@ class IdExampleCard extends StatefulWidget {
                       fontWeight: FontWeight.w800,
                       color: kInk)),
             ),
-            const Icon(Icons.play_circle_outline_rounded,
-                size: 22, color: Color(0xFF11307C)),
+            const Icon(Icons.open_in_full_rounded,
+                size: 16, color: Color(0xFF7C879B)),
           ]),
         ),
       );
 
-  static Future<void> showIdExample(BuildContext context) => showDialog<void>(
-        context: context,
-        builder: (ctx) => Dialog(
-          backgroundColor: Colors.white,
-          insetPadding: const EdgeInsets.all(14),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-          child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('إزاي اسمك مكتوب في البطاقة',
-                      style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF0B2A5B))),
-                  const SizedBox(height: 4),
-                  const Text('الأرقام والأسماء هنا وهمية للتوضيح بس',
-                      textAlign: TextAlign.center,
-                      style:
-                          TextStyle(fontSize: 11.5, color: Color(0xFF7C879B))),
-                  const SizedBox(height: 12),
-                  if (kIdExampleAnimation case final asset?)
-                    SizedBox(
-                      width: 340,
-                      height: 210,
-                      child: Lottie.asset(asset, fit: BoxFit.contain),
-                    )
-                  else ...[
-                    const IdExampleCard(),
-                    const SizedBox(height: 10),
-                    legend(),
-                  ],
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('فهمت'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-
+  @override
+  State<IdExampleCard> createState() => _IdExampleCardState();
 }
 
 class _IdExampleCardState extends State<IdExampleCard> {
   int _step = 0;
   Timer? _timer;
 
+  /// The walk plus the closing shot.
+  int get _total => IdExampleCard.stops.length + 1;
+
   @override
   void initState() {
     super.initState();
-    if (widget.animate) {
-      _timer = Timer.periodic(const Duration(milliseconds: 1700), (_) {
-        if (mounted) setState(() => _step = (_step + 1) % _fields.length);
-      });
-    }
+    _timer = Timer.periodic(const Duration(milliseconds: 2400), (_) {
+      if (mounted) setState(() => _step = (_step + 1) % _total);
+    });
   }
 
   @override
@@ -198,97 +141,89 @@ class _IdExampleCardState extends State<IdExampleCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AspectRatio(
-        aspectRatio: 1080 / 612,
-        child: LayoutBuilder(builder: (context, size) {
-          final w = size.maxWidth, h = size.maxHeight;
-          final active = _fields[_step];
-          return Stack(children: [
-            // The card itself: his own image, at its own proportions.
-            Positioned.fill(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.asset(_blank, fit: BoxFit.fill),
-              ),
-            ),
-            // The mascot in the photo box.
-            Positioned(
-              left: w * .095,
-              top: h * .16,
-              width: w * .185,
-              height: h * .40,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: Image.asset('assets/dept3d/all_mascot.png', fit: BoxFit.cover),
-              ),
-            ),
-            // The invented data, in the card's own places.
-            for (final f in _fields)
-              Positioned(
-                left: w * f.left,
-                top: h * f.top,
-                width: w * f.width,
-                height: h * f.height,
-                child: Align(
-                  alignment: f.align == TextAlign.right
-                      ? Alignment.centerRight
-                      : Alignment.centerLeft,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFDF6E6).withValues(alpha: .88),
-                        borderRadius: BorderRadius.circular(3),
+  Widget build(BuildContext context) {
+    final closing = _step == IdExampleCard.stops.length;
+    final stop = IdExampleCard.stops[closing ? 0 : _step];
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: widget.width,
+          child: AspectRatio(
+            aspectRatio: 1536 / 1024,
+            child: LayoutBuilder(builder: (context, size) {
+              final w = size.maxWidth, h = size.maxHeight;
+              return Stack(children: [
+                Positioned.fill(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(9),
+                    child: Image.asset('assets/id_example_card.jpg',
+                        fit: BoxFit.fill),
+                  ),
+                ),
+                if (!closing)
+                  AnimatedPositioned(
+                    duration: const Duration(milliseconds: 500),
+                    curve: Curves.easeOutCubic,
+                    left: w * stop.$1,
+                    top: h * stop.$2,
+                    width: w * stop.$3,
+                    height: h * stop.$4,
+                    child: IgnorePointer(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(
+                              color: const Color(0xFF11307C), width: 2),
+                          color: const Color(0xFF11307C).withValues(alpha: .12),
+                        ),
                       ),
-                      child: Text(f.value,
-                          style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: Color(0xFF1B2A3D))),
                     ),
                   ),
-                ),
-              ),
-            // The moving highlight, with the field's own label on it.
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 450),
-              curve: Curves.easeOutCubic,
-              left: w * active.left - w * .012,
-              top: h * active.top - h * .012,
-              width: w * active.width + w * .024,
-              height: h * active.height + h * .024,
-              child: IgnorePointer(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                        color: const Color(0xFF11307C), width: 2.2),
-                    color: const Color(0xFF11307C).withValues(alpha: .10),
-                  ),
-                ),
-              ),
-            ),
-          ]);
-        }),
+              ]);
+            }),
           ),
-          const SizedBox(height: 6),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            child: Text(
-              '${_fields[_step].label}: ${_fields[_step].value}',
-              key: ValueKey(_step),
-              style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF11307C)),
+        ),
+        const SizedBox(height: 8),
+        // Fixed height so the fields under the card never move between stops.
+        SizedBox(
+          height: 56,
+          child: Center(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: closing
+                  ? const Text(
+                      'الاسم بيتقسم على خانات التطبيق: اسمك، اسم الأب، اسم الجد، '
+                      'اسم الجد التاني، اسم العيلة',
+                      key: ValueKey('closing'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.5,
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF11307C)),
+                    )
+                  : Column(
+                      key: ValueKey(_step),
+                      children: [
+                        Text(stop.$5,
+                            style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                color: Color(0xFF0B2A5B))),
+                        const SizedBox(height: 2),
+                        Text(stop.$6,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 11,
+                                height: 1.45,
+                                color: Color(0xFF5D6B82))),
+                      ],
+                    ),
             ),
           ),
-        ],
-      );
-
+        ),
+      ],
+    );
+  }
 }

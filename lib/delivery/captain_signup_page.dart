@@ -36,15 +36,15 @@ class CaptainSignupPage extends StatefulWidget {
   State<CaptainSignupPage> createState() => _CaptainSignupPageState();
 }
 
-enum _Step { name, contact, password, selfie, id, vehicle, review }
+enum _Step { name, nameEn, contact, password, selfie, papers, review }
 
 const _stepTitles = {
   _Step.name: 'اسمك',
+  _Step.nameEn: 'اسمك بالإنجليزي',
   _Step.contact: 'رقمك',
   _Step.password: 'كلمة السر',
   _Step.selfie: 'صورتك',
-  _Step.id: 'بطاقتك',
-  _Step.vehicle: 'مركبتك',
+  _Step.papers: 'ورقك ومركبتك',
   _Step.review: 'مراجعة',
 };
 
@@ -100,13 +100,13 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
       '${_enFirst.text.trim()} ${_enLast.text.trim()}'.trim();
   bool get _onFoot => _vehicle == 'foot';
 
-  List<_Step> get _steps => [
+  List<_Step> get _steps => const [
         _Step.name,
+        _Step.nameEn,
         _Step.contact,
         _Step.password,
         _Step.selfie,
-        _Step.id,
-        _Step.vehicle,
+        _Step.papers,
         _Step.review,
       ];
 
@@ -120,6 +120,8 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
         if (_ar.any((c) => c.text.trim().length < 2)) {
           return 'اكتب الاسم العربي بخمس أجزاء كاملة.';
         }
+        return null;
+      case _Step.nameEn:
         if (_enFirst.text.trim().isEmpty || _enLast.text.trim().isEmpty) {
           return 'اكتب الاسم بالإنجليزي: الاسم الأول واسم العيلة.';
         }
@@ -154,7 +156,7 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
           }
         }
         return null;
-      case _Step.id:
+      case _Step.papers:
         if (!_photos.containsKey('id_front') ||
             !_photos.containsKey('id_back')) {
           return 'صوّر البطاقة من الوش والضهر.';
@@ -165,8 +167,6 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
         if (_idReadNumber.isEmpty && !_idConfirmed) {
           return 'راجع إن الرقم اللي كتبته مطابق للبطاقة، وعلّم على التأكيد.';
         }
-        return null;
-      case _Step.vehicle:
         if (_onFoot) return null;
         if (!_photos.containsKey('licence')) return 'صوّر رخصة القيادة.';
         if (!_photos.containsKey('vehicle')) return 'صوّر المركبة.';
@@ -446,7 +446,11 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
     final (title, sub) = switch (_step) {
       _Step.name => (
           'اسمك زي البطاقة',
-          'اكتب الاسم العربي بخمس أجزاء، والاسم الإنجليزي زي ما عايز العملاء يشوفوه.'
+          'خمس أجزاء، من اليمين للشمال، زي ما هما مكتوبين على الكارت.'
+        ),
+      _Step.nameEn => (
+          'اسمك بالإنجليزي',
+          'ده الاسم اللي العملاء هيشوفوه على الطلب. الاسم الأول واسم العيلة بس.'
         ),
       _Step.contact => (
           'رقم الواتساب',
@@ -457,14 +461,11 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
           'صوّر نفسك',
           'تلات صور من الكاميرا: قدام، يمين، شمال. من غير فلتر ومن غير جاليري.'
         ),
-      _Step.id => (
-          'بطاقة الرقم القومي',
-          'صوّر الوش والضهر. هنقرأ الاسم والرقم القومي ونطابقهم باللي كتبته.'
+      _Step.papers => (
+          'ورقك ومركبتك',
+          'البطاقة من الوش والضهر، والرقم القومي، ورخصة القيادة، والمركبة واللوحة. ولو شغال على رجلك اختارها ومحتاجش غير صورتك وبطاقتك.'
         ),
-      _Step.vehicle => (
-          'مركبتك',
-          'موتوسيكل أو عجلة: صوّر الرخصة والمركبة واللوحة. ولو شغال على رجلك اختارها ومحتاجش غير صورتك وبطاقتك.'
-        ),
+
       _Step.review => ('راجع بياناتك', 'بعد ما تبعت، الحساب يستنى اعتماد المتجر.'),
     };
     return Column(
@@ -486,12 +487,16 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
   List<Widget> _body() => switch (_step) {
         _Step.name => [
             // First thing on the step: the card example, running by itself,
-            // before any field.
-            IdExampleCard.inline(context),
-            const SizedBox(height: 16),
+            // before any field, small enough to leave the fields room.
+            Center(
+              child: IdExampleCard(
+                  width: (MediaQuery.sizeOf(context).width * .34)
+                      .clamp(118.0, 170.0)),
+            ),
+            const SizedBox(height: 4),
             for (var i = 0; i < 5; i++) ...[
               _label(_arLabels[i]),
-              _field(_ar[i], hint: _arLabels[i], arabic: true),
+              _field(_ar[i], hint: _arLabels[i], arabic: true, height: 46),
               if (i == 4)
                 const Padding(
                   padding: EdgeInsets.only(top: 6, bottom: 2),
@@ -499,18 +504,18 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
                       style:
                           TextStyle(fontSize: 11.5, color: Color(0xFF7C879B))),
                 ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 2),
             ],
-            const SizedBox(height: 14),
-            _label('الاسم بالإنجليزي'),
-            Row(children: [
-              Expanded(
-                  child: _field(_enFirst,
-                      hint: 'First name', latin: true)),
-              const SizedBox(width: 10),
-              Expanded(
-                  child: _field(_enLast, hint: 'Family name', latin: true)),
-            ]),
+          ],
+        _Step.nameEn => [
+            _label('الاسم الأول'),
+            _field(_enFirst, hint: 'First name', latin: true),
+            const SizedBox(height: 12),
+            _label('اسم العيلة'),
+            _field(_enLast, hint: 'Family name', latin: true),
+            const SizedBox(height: 10),
+            const Text('بحروف إنجليزية بس، وده اللي العملاء هيشوفوه.',
+                style: TextStyle(fontSize: 11.5, color: Color(0xFF7C879B))),
           ],
         _Step.contact => [
             _label('رقم الواتساب'),
@@ -540,14 +545,12 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
             _shotTile('selfie_right', 'يمين', front: true),
             _shotTile('selfie_left', 'شمال', front: true),
           ],
-        _Step.id => [
+        _Step.papers => [
             _label('الرقم القومي (١٤ رقم)'),
             _field(_nid,
                 hint: '2xxxxxxxxxxxxx',
                 keyboard: TextInputType.number,
                 latin: true),
-            const SizedBox(height: 12),
-            IdExampleCard.slot(context),
             const SizedBox(height: 12),
             _shotTile('id_front', 'وش البطاقة'),
             _shotTile('id_back', 'ضهر البطاقة'),
@@ -562,8 +565,7 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
                     'الرقم اللي كتبته هو نفسه اللي على البطاقة',
                     style: TextStyle(fontSize: 12.5)),
               ),
-          ],
-        _Step.vehicle => [
+            const SizedBox(height: 10),
             _vehicleChoice(),
             if (!_onFoot) ...[
               const SizedBox(height: 12),
@@ -595,7 +597,7 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
       };
 
   Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.only(bottom: 4),
         child: Text(text,
             style: const TextStyle(
                 fontSize: 12.5,
@@ -610,9 +612,10 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
     bool arabic = false,
     bool latin = false,
     TextInputType? keyboard,
+    double height = 54,
   }) =>
       SizedBox(
-        height: 54,
+        height: height,
         child: TextField(
           controller: controller,
           obscureText: secret && _hidden,

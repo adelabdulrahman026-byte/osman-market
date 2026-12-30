@@ -33,6 +33,10 @@ void main() {
       expect(find.text(label), findsWidgets);
     }
     expect(find.text('اكتبه زي ما هو مكتوب في البطاقة بالظبط'), findsOneWidget);
+    await _fillArabicName(tester);
+    await tester.tap(find.text('التالي'));
+    await tester.settleFor();
+    expect(find.text('اسمك بالإنجليزي'), findsWidgets);
     expect(find.text('First name'), findsOneWidget);
     expect(find.text('Family name'), findsOneWidget);
     expect(tester.takeException(), null);
@@ -49,12 +53,10 @@ void main() {
   testWidgets('a full name opens the number step, and a bad number stays',
       (tester) async {
     await open(tester);
-    final fields = find.byType(TextField);
-    for (var i = 0; i < 5; i++) {
-      await tester.enterText(fields.at(i), 'اسم$i');
-    }
-    await tester.enterText(fields.at(5), 'Ahmed');
-    await tester.enterText(fields.at(6), 'Adel');
+    await _fillArabicName(tester);
+    await tester.tap(find.text('التالي'));
+    await tester.settleFor();
+    await _fillEnglishName(tester);
     await tester.tap(find.text('التالي'));
     await tester.settleFor();
     expect(find.text('رقم الواتساب'), findsWidgets);
@@ -74,12 +76,10 @@ void main() {
 
   testWidgets('the two passwords have to agree', (tester) async {
     await open(tester);
-    final fields = find.byType(TextField);
-    for (var i = 0; i < 5; i++) {
-      await tester.enterText(fields.at(i), 'اسم$i');
-    }
-    await tester.enterText(fields.at(5), 'Ahmed');
-    await tester.enterText(fields.at(6), 'Adel');
+    await _fillArabicName(tester);
+    await tester.tap(find.text('التالي'));
+    await tester.settleFor();
+    await _fillEnglishName(tester);
     await tester.tap(find.text('التالي'));
     await tester.settleFor();
     await tester.enterText(find.byType(TextField).first, '01091390470');
@@ -114,17 +114,30 @@ void main() {
 
 }
 
+/// Fills the five Arabic name parts on the first step.
+Future<void> _fillArabicName(WidgetTester tester) async {
+  final fields = find.byType(TextField);
+  for (var i = 0; i < 5; i++) {
+    await tester.enterText(fields.at(i), 'اسم$i');
+  }
+}
+
+/// Fills the two English name parts on the second step.
+Future<void> _fillEnglishName(WidgetTester tester) async {
+  final fields = find.byType(TextField);
+  await tester.enterText(fields.at(0), 'Ahmed');
+  await tester.enterText(fields.at(1), 'Adel');
+}
+
 /// Walks the wizard to the named step by filling what each one wants.
 Future<void> _toStep(WidgetTester tester, String title) async {
   var guard = 0;
-  while (find.textContaining(title).evaluate().isEmpty && guard++ < 8) {
+  while (find.textContaining(title).evaluate().isEmpty && guard++ < 10) {
     final fields = find.byType(TextField);
     if (find.text('اسمك زي البطاقة').evaluate().isNotEmpty) {
-      for (var i = 0; i < 5; i++) {
-        await tester.enterText(fields.at(i), 'اسم$i');
-      }
-      await tester.enterText(fields.at(5), 'Ahmed');
-      await tester.enterText(fields.at(6), 'Adel');
+      await _fillArabicName(tester);
+    } else if (find.text('اسمك بالإنجليزي').evaluate().isNotEmpty) {
+      await _fillEnglishName(tester);
     } else if (find.text('رقم الواتساب').evaluate().isNotEmpty) {
       await tester.enterText(fields.at(0), '01091390470');
     } else if (find.text('كلمة السر').evaluate().isNotEmpty) {
