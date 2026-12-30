@@ -71,11 +71,11 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
   final _camera = ImagePicker();
 
   static const _arLabels = [
-    'الاسم الأول',
-    'الاسم الثاني',
-    'الاسم الثالث',
-    'الاسم الرابع',
-    'اللقب',
+    'اسمك',
+    'اسم الأب',
+    'اسم الجد',
+    'اسم الجد التاني',
+    'اللقب أو اسم العيلة',
   ];
 
   @override

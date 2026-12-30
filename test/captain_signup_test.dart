@@ -24,11 +24,11 @@ void main() {
     await open(tester);
     expect(find.text('اسمك زي البطاقة'), findsOneWidget);
     for (final label in const [
-      'الاسم الأول',
-      'الاسم الثاني',
-      'الاسم الثالث',
-      'الاسم الرابع',
-      'اللقب',
+      'اسمك',
+      'اسم الأب',
+      'اسم الجد',
+      'اسم الجد التاني',
+      'اللقب أو اسم العيلة',
     ]) {
       expect(find.text(label), findsWidgets);
     }
