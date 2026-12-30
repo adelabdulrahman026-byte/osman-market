@@ -187,10 +187,15 @@ void main() {
     await _snap(tester, 'merchant_driver_reviews');
     await tester.tap(find.text('أحمد سيد'));
     await tester.settleFor(500);
-    expect(find.text('افتح الصورة وراجعها'), findsNWidgets(4));
+    // The list is lazy: only the rows on screen are built, and the screen now
+    // lists the captain's selfie angles and ID as well.
+    expect(find.text('افتح الصورة وراجعها'), findsAtLeastNWidgets(2));
     final approve = find.widgetWithText(FilledButton, 'اعتمد الحساب');
-    await tester.ensureVisible(approve);
+    await tester.scrollUntilVisible(approve, 220,
+        scrollable: find.byType(Scrollable).first);
+    await tester.settleFor(200);
     expect(tester.widget<FilledButton>(approve).enabled, isFalse);
+    expect(find.text('البطاقة من الوش'), findsOneWidget);
     await _snap(tester, 'merchant_driver_review_detail');
   });
 }
