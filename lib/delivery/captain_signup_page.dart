@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import 'driver_pending_page.dart';
+import 'id_example_card.dart';
 
 /// What a captain sends the store before he can take work.
 ///
@@ -496,7 +497,9 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
                 ),
               const SizedBox(height: 10),
             ],
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
+            IdExampleCard.slot(context),
+            const SizedBox(height: 14),
             _label('الاسم بالإنجليزي'),
             Row(children: [
               Expanded(
@@ -541,6 +544,8 @@ class _CaptainSignupPageState extends State<CaptainSignupPage> {
                 hint: '2xxxxxxxxxxxxx',
                 keyboard: TextInputType.number,
                 latin: true),
+            const SizedBox(height: 12),
+            IdExampleCard.slot(context),
             const SizedBox(height: 12),
             _shotTile('id_front', 'وش البطاقة'),
             _shotTile('id_back', 'ضهر البطاقة'),
