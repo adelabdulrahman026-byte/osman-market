@@ -21,7 +21,7 @@ import 'order_detail_page.dart';
 
 /// The hero animation on the orders list. One constant, so swapping the
 /// artwork later is a one-line change and no layout moves.
-const String kOrdersHeroArt = 'assets/lottie/order_delivered.json';
+const String kOrdersHeroArt = 'assets/lottie/scooter_banner.json';
 
 class OrdersPage extends StatefulWidget {
   const OrdersPage({super.key});
