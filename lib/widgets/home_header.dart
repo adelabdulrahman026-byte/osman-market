@@ -45,6 +45,12 @@ class HomeHeader extends StatefulWidget {
   State<HomeHeader> createState() => _HomeHeaderState();
 }
 
+/// The shop's delivery estimate, in minutes. One place to change it: the
+/// merchant app will write this pair into the store settings later, and the
+/// header will read it from there instead of these two numbers.
+const int kDeliveryEstimateMin = 30;
+const int kDeliveryEstimateMax = 45;
+
 class _HomeHeaderState extends State<HomeHeader> {
   bool _asked = false;
 
@@ -280,6 +286,7 @@ class _HomeHeaderState extends State<HomeHeader> {
         inside ? Icons.location_on_rounded : Icons.wrong_location_rounded,
         false,
         outside,
+        showEta: true,
       );
     }
     if (inside) {
@@ -289,6 +296,7 @@ class _HomeHeaderState extends State<HomeHeader> {
         Icons.location_on_rounded,
         false,
         false,
+        showEta: true,
       );
     }
     return _ZoneLine(
@@ -324,21 +332,49 @@ class _HomeHeaderState extends State<HomeHeader> {
           // Room for the pin badge, which is drawn above the character.
           SizedBox(width: badge + .010 * w),
           Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                line.text,
-                maxLines: 1,
-                softWrap: false,
-                textAlign: TextAlign.start,
-                style: TextStyle(
-                  fontSize: .058 * w,
-                  fontWeight: FontWeight.w800,
-                  color: kBlueDeep,
-                  height: 1.05,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    line.text,
+                    maxLines: 1,
+                    softWrap: false,
+                    textAlign: TextAlign.start,
+                    style: TextStyle(
+                      fontSize: .050 * w,
+                      fontWeight: FontWeight.w800,
+                      color: kBlueDeep,
+                      height: 1.05,
+                    ),
+                  ),
                 ),
-              ),
+                // The delivery estimate rides under the address, inside the
+                // same pill, so the card keeps its height and the search bar
+                // never moves. It is the shop's own number, one place to
+                // change it: kDeliveryEstimateMin/Max below.
+                if (line.showEta)
+                  Padding(
+                    padding: EdgeInsets.only(top: .004 * w),
+                    child: Text(
+                      tr('home.deliveryEta', vars: {
+                        'range':
+                            '${trNum(kDeliveryEstimateMin)}–${trNum(kDeliveryEstimateMax)}',
+                      }),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: .030 * w,
+                        fontWeight: FontWeight.w700,
+                        color: kMuted,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           SizedBox(width: .010 * w),
@@ -508,14 +544,20 @@ class _ZoneLine {
     this.accent,
     this.icon,
     this.busy,
-    this.vote,
-  );
+    this.vote, {
+    this.showEta = false,
+  });
 
   final String text;
   final Color accent;
   final IconData icon;
   final bool busy;
   final bool vote;
+
+  /// The estimate is shown once we know where the customer is: an address, or
+  /// a zone he is inside. Not while locating, and not before he shares his
+  /// location.
+  final bool showEta;
 }
 
 /// The light sky above the band, then the dark blue band itself with a torn
