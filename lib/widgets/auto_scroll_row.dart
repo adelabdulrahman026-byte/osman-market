@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter/material.dart';
 
@@ -48,6 +49,7 @@ class _AutoScrollRowState extends State<AutoScrollRow> {
   /// for the screen to settle wait forever, so the drift only runs on a real
   /// device.
   static bool get _driftEnabled {
+    if (kIsWeb) return true;
     final env = Platform.environment;
     return env['FLUTTER_TEST'] == null || env['FLUTTER_TEST'] == 'false';
   }

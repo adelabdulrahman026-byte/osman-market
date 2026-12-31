@@ -267,7 +267,11 @@ class ReviewService {
     Object? eqValue,
     int limit = 50,
   }) async {
-    Future<List<Map<String, dynamic>>> run(String cols) => supabase.select(
+    // selectOrNull, not select: select answers an empty list on a failed
+    // request, so a missing avatar column would look like "no reviews" and the
+    // retry below would never run.
+    Future<List<Map<String, dynamic>>?> run(String cols) =>
+        supabase.selectOrNull(
           'product_reviews',
           columns: cols,
           eqColumn: eqColumn,
@@ -275,13 +279,11 @@ class ReviewService {
           orderBy: 'created_at',
           limit: limit,
         );
-    try {
-      return await run(columns);
-    } catch (_) {
-      final without = columns.replaceAll(',avatar_id', '');
-      if (without == columns) rethrow;
-      return run(without);
-    }
+    final first = await run(columns);
+    if (first != null) return first;
+    final without = columns.replaceAll(',avatar_id', '');
+    if (without == columns) return const [];
+    return await run(without) ?? const [];
   }
 
   bool _missingAvatarColumn(SupabaseService supabase) {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -59,6 +60,8 @@ class _HomePageState extends State<HomePage> {
   static const _kRecent = 'recent_searches';
 
   static bool get _driftEnabled {
+    // Platform.environment throws on web; drift is harmless there.
+    if (kIsWeb) return true;
     final env = Platform.environment;
     // A screenshot harness can switch the drift back on inside a test run.
     if (env['OSMAN_DRIFT'] == '1') return true;
