@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../widgets/force_update_gate.dart';
 import 'delivery_auth_page.dart';
 import 'delivery_dashboard_page.dart';
 import 'driver_pending_page.dart';
@@ -31,9 +32,12 @@ class _DeliveryAppState extends State<DeliveryApp> {
       navigatorKey: deliveryNavigatorKey,
       title: 'عثمان ماركت — كابتن',
       theme: buildAppTheme(isMerchant: true),
-      builder: (context, child) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => ForceUpdateGate(
+        app: 'delivery',
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
+        ),
       ),
       routes: {
         '/': (context) => const DeliveryHome(),

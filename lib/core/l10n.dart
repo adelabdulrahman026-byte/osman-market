@@ -3327,6 +3327,19 @@ const Map<String, List<String>> kStrings = {
     'Code modifié ✅',
   ],
   'account.editName': ['تعديل الاسم', 'Edit the name', 'Modifier le nom'],
+  'update.title': [
+    'فيه نسخة جديدة من التطبيق',
+    'There is a new version of the app',
+    'Une nouvelle version de l’application est là',
+  ],
+  'update.body': [
+    'لازم تحدّث عشان تكمّل. النسخة اللي معاك قديمة ومش هتشتغل.',
+    'Update to carry on. The version you have is out of date and will not run.',
+    'Mettez à jour pour continuer. Votre version est trop ancienne.',
+  ],
+  'update.yours': ['نسختك', 'Yours', 'La vôtre'],
+  'update.required': ['المطلوبة', 'Required', 'Requise'],
+  'update.button': ['حدّث دلوقتي', 'Update now', 'Mettre à jour'],
   'account.avatarTitle': ['صورتك', 'Your picture', 'Votre photo'],
   'account.avatarHint': [
     'اختار صورة من الستة، بتتحفظ على طول',

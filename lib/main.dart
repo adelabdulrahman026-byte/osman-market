@@ -20,6 +20,7 @@ import 'services/push_service.dart';
 import 'state/app_scope.dart';
 import 'services/storage_service.dart';
 import 'state/app_state.dart';
+import 'widgets/force_update_gate.dart';
 import 'widgets/splash_intro.dart';
 
 /// A nudge about a pending substitute offer, arriving while the app is not in
@@ -116,9 +117,13 @@ class _OsmanMarketAppState extends State<OsmanMarketApp> {
               GlobalWidgetsLocalizations.delegate,
               GlobalCupertinoLocalizations.delegate,
             ],
-            builder: (context, child) => Directionality(
-              textDirection: lang.isRtl ? TextDirection.rtl : TextDirection.ltr,
-              child: child ?? const SizedBox.shrink(),
+            builder: (context, child) => ForceUpdateGate(
+              app: 'customer',
+              child: Directionality(
+                textDirection:
+                    lang.isRtl ? TextDirection.rtl : TextDirection.ltr,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
             home: const _AppRoot(),
           );
