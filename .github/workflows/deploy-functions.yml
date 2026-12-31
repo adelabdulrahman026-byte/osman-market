@@ -63,7 +63,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_PAT || secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ inputs.project_ref || 'jswandwvasileehciyyt' }}
-          FUNCTIONS: ${{ inputs.functions || 'merchant/nudge-substitution,send-push,merchant/propose-substitute,merchant/export,staff-apply,driver-notify' }}
+          FUNCTIONS: ${{ inputs.functions || 'merchant/nudge-substitution,send-push,merchant/propose-substitute,merchant/export,staff-apply,driver-notify,customer-delete-account' }}
         run: |
           set -euo pipefail
           # Stage a copy with the nested folders flattened to the hyphen slugs
