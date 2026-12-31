@@ -130,15 +130,15 @@ class _HomeHeaderState extends State<HomeHeader> {
           ),
           // The pin badge sits on the card, and عم عثمان is drawn after it so
           // his fingers cover the badge, exactly as the mock stacks them.
-          Positioned(
-            right: .058 * w,
+          PositionedDirectional(
+            start: .058 * w,
             top: cardTop + (cardH - badge) / 2,
             width: badge,
             height: badge,
             child: _pinBadge(badge),
           ),
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            start: 0,
             top: top + .123 * w,
             width: .633 * w,
             height: .462 * w,
@@ -151,8 +151,8 @@ class _HomeHeaderState extends State<HomeHeader> {
             height: searchH,
             child: _searchBar(searchH),
           ),
-          Positioned(
-            left: .032 * w,
+          PositionedDirectional(
+            end: .032 * w,
             top: top + .151 * w,
             height: pill,
             child: _pills(state, pill),
@@ -317,12 +317,9 @@ class _HomeHeaderState extends State<HomeHeader> {
         ],
       ),
       padding: EdgeInsets.symmetric(horizontal: .017 * w),
-      // The card keeps the mock's arrangement in every language: the pin on
-      // the right where عم عثمان leans, the button on the left. Only the words
-      // change with the language.
-      child: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Row(
+      // The card mirrors with the header: the pin and the address at the
+      // leading edge where عم عثمان leans, the button at the trailing one.
+      child: Row(
         children: [
           // Room for the pin badge, which is drawn above the character.
           SizedBox(width: badge + .010 * w),
@@ -360,7 +357,6 @@ class _HomeHeaderState extends State<HomeHeader> {
             _cardPill(tr('zone.locate'), pillH,
                 () => state.detectZone(silent: false)),
         ],
-        ),
       ),
     );
   }
