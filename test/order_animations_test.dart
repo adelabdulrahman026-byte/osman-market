@@ -1,6 +1,6 @@
-// The two animations the owner placed on طلباتي: the scooter on the blue
-// banner, the courier on the on-the-way card. This keeps them where he put
-// them and keeps the banner's disc solid white.
+// The owner asked for exactly one animation on طلباتي: the hero at the top.
+// The cards below it carry plain icons, so this guards both halves of that
+// rule — the hero is there, and nothing else on the page plays.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:osman_market/core/theme.dart';
@@ -13,7 +13,7 @@ import 'package:osman_market/widgets/lottie_art.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  testWidgets('the banner and the on-the-way card carry their animations',
+  testWidgets('the page plays one animation: the hero, and nothing else',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     StorageService.resetForTests();
@@ -67,14 +67,10 @@ void main() {
         .widgetList<LottieArt>(find.byType(LottieArt))
         .map((art) => art.asset)
         .toList();
-    expect(arts, contains('assets/lottie/scooter_banner.json'));
-    expect(arts, contains('assets/lottie/scooter_delivery.json'));
-    // Only the on-the-way card wears the courier; the card waiting for the
-    // merchant keeps its own icon.
-    expect(
-      arts.where((a) => a == 'assets/lottie/scooter_delivery.json').length,
-      1,
-    );
+    expect(arts, ['assets/lottie/scooter_banner.json']);
+    // One animation on the whole screen, and it is the hero. A second art
+    // anywhere below it is the thing the owner asked to remove.
+    expect(arts.length, 1);
     await tester.pump(const Duration(seconds: 2));
   });
 }

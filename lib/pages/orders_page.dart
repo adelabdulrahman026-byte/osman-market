@@ -908,36 +908,12 @@ class _MiniTracker extends StatelessWidget {
   }
 }
 
-/// The status tile's picture. Each of the owner's animations sits in the same
-/// 42 px tile, zoomed to fill it, and anything without one keeps its icon.
-Widget _statusArt(Order order, Color color) {
-  final (asset, fallback) = switch (order.status) {
-    OrderStatus.onTheWay => (
-        'assets/lottie/scooter_delivery.json',
-        Icons.two_wheeler_rounded
-      ),
-    OrderStatus.awaitingMerchant => (
-        'assets/lottie/timer.json',
-        Icons.hourglass_empty_rounded
-      ),
-    OrderStatus.confirmed => (
-        'assets/lottie/task_checklist.json',
-        Icons.check_circle_outline_rounded
-      ),
-    _ => (null, null),
-  };
-  if (asset == null) {
-    return Icon(order.status.icon, color: color, size: 21);
-  }
-  return ClipRRect(
-    borderRadius: BorderRadius.circular(12),
-    child: Transform.scale(
-      scale: 1.35,
-      child: LottieArt(
-        asset,
-        size: 42,
-        fallback: Icon(fallback, color: color, size: 21),
-      ),
-    ),
-  );
-}
+/// The status tile's picture: one plain icon, always.
+///
+/// The owner looked at the approved screen and asked for a single animation on
+/// it, the hero at the top. The little pictures the tile used to play (the
+/// timer, the courier, the checklist) are gone with no other change to the
+/// card: the tile keeps its size, its tint and its rounded corner.
+Widget _statusArt(Order order, Color color) =>
+    Icon(order.status.icon, color: color, size: 21);
+
