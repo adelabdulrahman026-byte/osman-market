@@ -67,7 +67,8 @@ void main() {
         .widgetList<LottieArt>(find.byType(LottieArt))
         .map((art) => art.asset)
         .toList();
-    expect(arts, ['assets/lottie/scooter_banner.json']);
+    // The owner picked the delivery-at-the-door piece for the hero card.
+    expect(arts, ['assets/lottie/order_delivered.json']);
     // One animation on the whole screen, and it is the hero. A second art
     // anywhere below it is the thing the owner asked to remove.
     expect(arts.length, 1);
