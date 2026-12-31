@@ -893,19 +893,28 @@ class _NavBar extends StatelessWidget {
       child: Center(
         child: Padding(
           padding: const EdgeInsetsDirectional.only(start: 3),
-          child: SizedBox(
-            width: 46,
-            height: 46,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 40,
+                height: 40,
             child: Stack(
               clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
                 Container(
-                  width: 46,
-                  height: 46,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: kHeroGradient,
+                    // The same blue as the app's primary button, not the deep
+                    // navy hero gradient: on the bar it read as almost black.
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF4A82FF), kBlue],
+                    ),
                     boxShadow: [
                       BoxShadow(
                         color: kBlue.withValues(alpha: .28),
@@ -950,6 +959,18 @@ class _NavBar extends StatelessWidget {
                   ),
               ],
             ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                tr('nav.cart'),
+                style: const TextStyle(
+                  fontSize: 9,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: kBlue,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -979,7 +1000,7 @@ class _NavBar extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: const EdgeInsets.symmetric(vertical: 5),
         decoration: BoxDecoration(
-          color: active ? kBlue.withValues(alpha: .08) : Colors.transparent,
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(

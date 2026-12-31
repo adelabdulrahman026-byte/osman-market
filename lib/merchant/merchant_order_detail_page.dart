@@ -28,6 +28,10 @@ class MerchantOrderDetailPage extends StatefulWidget {
 class _OrderDetailState extends State<MerchantOrderDetailPage> {
   final Set<String> _verified = {};
 
+  /// One store step is in flight: both buttons go dead so a double tap cannot
+  /// send preparing and ready at once.
+  bool _busyStep = false;
+
   String _codeOf(CartLine line) => line.product.id;
 
   /// The code a scanned barcode must match for this line.
@@ -323,6 +327,33 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
           content: Text(error ?? 'اتبعت عرض التبديل للعميل 🔄'),
         ),
       );
+  }
+
+  Future<void> _startPreparing() async {
+    setState(() => _busyStep = true);
+    final error =
+        await MerchantState.instance.startPreparing(widget.order.id);
+    if (!mounted) return;
+    setState(() => _busyStep = false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(error ?? 'الطلب بقى قيد التجهيز 🧺'),
+          backgroundColor: error == null ? kMint : kRose));
+  }
+
+  /// «تم التجهيز»: the order leaves the shop. The server captures the hold
+  /// and moves it to onTheWay, which is the moment a captain can carry it.
+  Future<void> _markReady() async {
+    setState(() => _busyStep = true);
+    final error = await MerchantState.instance.markReady(widget.order.id);
+    if (!mounted) return;
+    setState(() => _busyStep = false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(error ?? 'الطلب جاهز — الكابتن يقدر يستلمه 🛵'),
+          backgroundColor: error == null ? kMint : kRose));
   }
 
   Future<void> _confirm() async {
@@ -849,8 +880,36 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
               ],
             )
           else
-            Text(order.status.label,
-                style: const TextStyle(fontSize: 12.5, color: kMuted)),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(order.status.label,
+                    style: const TextStyle(fontSize: 12.5, color: kMuted)),
+                // The two steps after confirmation. Without them the order sat
+                // on «confirmed» for ever: the captain only sees an order once
+                // it is ready, so the shop had no way to hand it over.
+                if (order.status == OrderStatus.confirmed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: SoftButton(
+                      label: 'ابدأ التجهيز',
+                      icon: Icons.shopping_basket_rounded,
+                      color: kBlue,
+                      onTap: _busyStep ? null : _startPreparing,
+                    ),
+                  ),
+                if (order.status == OrderStatus.preparing)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: SoftButton(
+                      label: 'تم التجهيز — جاهز للكابتن',
+                      icon: Icons.local_shipping_rounded,
+                      color: kMint,
+                      onTap: _busyStep ? null : _markReady,
+                    ),
+                  ),
+              ],
+            ),
           const SizedBox(height: 10),
           SoftButton(
             label: 'محادثة مع العميل 💬',

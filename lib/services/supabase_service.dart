@@ -94,14 +94,15 @@ class SupabaseService {
 
   Future<Map<String, dynamic>?> invoke(
     String functionName,
-    Map<String, dynamic> body,
-  ) async {
+    Map<String, dynamic> body, {
+    int timeoutSeconds = 45,
+  }) async {
     final supabase = client;
     if (supabase == null) return null;
     try {
       final response = await supabase.functions
           .invoke(functionName.replaceAll('/', '-'), body: body)
-          .timeout(const Duration(seconds: 20));
+          .timeout(Duration(seconds: timeoutSeconds));
       final data = response.data;
       if (data is Map<String, dynamic>) return data;
       if (data is Map) return Map<String, dynamic>.from(data);

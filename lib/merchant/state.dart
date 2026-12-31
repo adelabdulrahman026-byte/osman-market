@@ -715,7 +715,10 @@ class MerchantState extends ChangeNotifier {
     try {
       final supabase = SupabaseService.instance;
       if (supabase.isReady) {
-        final prods = await supabase.invoke('merchant/my-products', {});
+        // The products query is heavy; the server answers in 5-9s and the old
+        // 20s client cut-off was firing on real, successful responses.
+        final prods =
+            await supabase.invoke('merchant/my-products', {}, timeoutSeconds: 60);
         if (prods == null || prods['error'] != null) {
           loadError =
               'مشكلة في تحميل المنتجات: ${prods?['error'] ?? supabase.lastError ?? 'السيرفر مش بيرد'}';
@@ -726,7 +729,8 @@ class MerchantState extends ChangeNotifier {
           ];
           unawaited(_notifyLowStock());
         }
-        final data = await supabase.invoke('merchant/my-orders', {});
+        final data =
+            await supabase.invoke('merchant/my-orders', {}, timeoutSeconds: 60);
         if (data == null || data['error'] != null) {
           loadError =
               'مشكلة في تحميل الطلبات: ${data?['error'] ?? supabase.lastError ?? 'السيرفر مش بيرد'}';
@@ -1436,7 +1440,7 @@ class MerchantState extends ChangeNotifier {
       final result = await supabase.invoke('merchant/update-status', {
         'order_id': id,
         'status': 'preparing',
-      });
+      }, timeoutSeconds: 60);
       if (result?['ok'] != true) {
         return result?['error']?.toString() ??
             'مقدرناش نحدّث الحالة: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
@@ -1445,6 +1449,30 @@ class MerchantState extends ChangeNotifier {
       final index = orders.indexWhere((o) => o.id == id);
       if (index >= 0)
         orders[index] = orders[index].copyWith(status: OrderStatus.preparing);
+    }
+    await refresh();
+    return null;
+  }
+
+  /// «تم التجهيز»: the order leaves the shop and a captain can carry it.
+  /// The server captures any authorized hold before it lets the status move.
+  Future<String?> markReady(String id) async {
+    final supabase = SupabaseService.instance;
+    if (supabase.isReady) {
+      final result = await supabase.invoke(
+        'merchant/update-status',
+        {'order_id': id, 'status': 'onTheWay'},
+        timeoutSeconds: 60,
+      );
+      if (result?['ok'] != true) {
+        return result?['error']?.toString() ??
+            'مقدرناش نحدّد الطلب جاهز: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+      }
+    } else {
+      final index = orders.indexWhere((o) => o.id == id);
+      if (index >= 0) {
+        orders[index] = orders[index].copyWith(status: OrderStatus.onTheWay);
+      }
     }
     await refresh();
     return null;

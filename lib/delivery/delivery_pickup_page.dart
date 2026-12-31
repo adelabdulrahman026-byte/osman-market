@@ -77,7 +77,17 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
 
     if (_photoUrl == null) {
       final bytes = await _shoot(front: false);
-      if (bytes == null) return;
+      if (bytes == null) {
+        // The camera closed without a photo. The button has to come back, or
+        // it sits on «بيسجل خروج الطلب…» for good.
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            if (_error.isEmpty) _error = 'مفيش صورة اتاخدت. جرّب تاني.';
+          });
+        }
+        return;
+      }
       final url = await state.uploadOrderPhoto(bytes, 'jpg', widget.jobId);
       if (!mounted) return;
       if (url == null) {
@@ -89,7 +99,15 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
 
     if (_selfiePath == null) {
       final bytes = await _shoot(front: true);
-      if (bytes == null) return;
+      if (bytes == null) {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            if (_error.isEmpty) _error = 'مفيش صورة اتاخدت. جرّب تاني.';
+          });
+        }
+        return;
+      }
       final path =
           await state.uploadPrivateProof(bytes, 'jpg', widget.jobId, 'selfie');
       if (!mounted) return;

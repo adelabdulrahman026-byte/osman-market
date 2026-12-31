@@ -1096,6 +1096,21 @@ const Map<String, List<String>> kStrings = {
     'You have {count} orders in progress',
     'Vous avez {count} commandes en cours',
   ],
+  'orders.subtitleCounts': [
+    '{active} طلب جاري · {past} سابق',
+    '{active} in progress · {past} past',
+    '{active} en cours · {past} passées',
+  ],
+  'orders.heroTitle': [
+    'طلبك في أيد أمينة',
+    'Your order is in safe hands',
+    'Votre commande est entre de bonnes mains',
+  ],
+  'orders.heroBody': [
+    'مش هيتخصم غير بعد تأكيد المتجر',
+    'You are only charged after the shop confirms',
+    'Vous ne payez qu\'après confirmation du magasin',
+  ],
   'orders.emptyPastTitle': [
     'مفيش طلبات سابقة',
     'No past orders',

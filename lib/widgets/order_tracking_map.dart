@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:maplibre_gl/maplibre_gl.dart';
@@ -477,7 +478,10 @@ class _TrackingMapState extends State<OrderTrackingMap> {
               if (location != null && (stale || location.stopped))
                 const EtaCaveatLine(),
               SizedBox(
-                  height: 260,
+                  // The browser has no native map surface for this widget, so
+                  // a tall block there is a white rectangle: keep it short on
+                  // the web and full height on the phone.
+                  height: kIsWeb ? 120 : 260,
                   child: Stack(children: [
                     Positioned.fill(child: _mapOrSpinner(start)),
                     // expand: the corner button is the explicit way in; the

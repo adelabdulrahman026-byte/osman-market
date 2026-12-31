@@ -332,7 +332,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   static String orderStateLottie(OrderStatus status) => switch (status) {
         OrderStatus.awaitingPayment ||
         OrderStatus.awaitingMerchant =>
-          'assets/lottie/order_received.json',
+          'assets/lottie/shopping_basket.json',
         OrderStatus.confirmed => 'assets/lottie/order_confirmed.json',
         OrderStatus.preparing => 'assets/lottie/order_preparing.json',
         OrderStatus.onTheWay => 'assets/lottie/order_riding.json',
@@ -366,6 +366,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _hero(BuildContext context, Order order) {
     final top = MediaQuery.of(context).padding.top;
+    // A delivered order has no arrival estimate left to count down: the header
+    // shows when it actually arrived instead of a number that stopped meaning
+    // anything the moment the captain handed it over.
+    final deliveredAt = order.deliveredAt;
     final arrivalAt = DateTime.now().add(Duration(minutes: order.etaMinutes));
     final hour12 = arrivalAt.hour % 12 == 0 ? 12 : arrivalAt.hour % 12;
     final arrival = toArabicDigits(
@@ -418,36 +422,50 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             ],
           ),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                toArabicDigits('${order.etaMinutes}'),
-                style: const TextStyle(
-                  color: kInk,
-                  fontSize: 58,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                ),
+          if (deliveredAt != null)
+            Text(
+              clockTime(deliveredAt),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: kInk,
+                fontSize: 40,
+                fontWeight: FontWeight.w900,
+                height: 1.1,
               ),
-              const SizedBox(width: 10),
-              const Padding(
-                padding: EdgeInsets.only(top: 16),
-                child: Text(
-                  'دقيقة',
-                  style: TextStyle(
-                    color: kInkSoft,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
+            )
+          else
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  toArabicDigits('${order.etaMinutes}'),
+                  style: const TextStyle(
+                    color: kInk,
+                    fontSize: 58,
+                    fontWeight: FontWeight.w900,
+                    height: 1,
                   ),
                 ),
-              ),
-            ],
-          ),
+                const SizedBox(width: 10),
+                const Padding(
+                  padding: EdgeInsets.only(top: 16),
+                  child: Text(
+                    'دقيقة',
+                    style: TextStyle(
+                      color: kInkSoft,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           const SizedBox(height: 8),
           Text(
-            'باقية على وصول طلبك · $arrival',
+            deliveredAt != null
+                ? 'طلبك وصل · ${clockTime(deliveredAt)}'
+                : 'باقية على وصول طلبك · $arrival',
             textAlign: TextAlign.center,
             style: const TextStyle(
               color: kBlue,
@@ -496,7 +514,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
-                    etaLine(order.etaMinutes),
+                    deliveredAt != null
+                        ? 'اتسلّم ${clockTime(deliveredAt)}'
+                        : etaLine(order.etaMinutes),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1216,6 +1236,9 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
 
   Widget _trackerCard(Order order) {
     final current = order.timelineStep;
+    // Delivered means the whole track is behind the customer, so the last
+    // circle is a tick like the rest, not an open ring still waiting.
+    final done = order.deliveredAt != null ? 5 : current;
     final labels = <String>[
       tr('order.stepReceived'),
       tr('order.stepConfirmed'),
@@ -1235,21 +1258,21 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   height: 44,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: i < current
+                    color: i < done
                         ? kBlue
-                        : (i == current ? Colors.white : const Color(0xFFEDF1F9)),
+                        : (i == done ? Colors.white : const Color(0xFFEDF1F9)),
                     shape: BoxShape.circle,
-                    border: i == current
+                    border: i == done
                         ? Border.all(color: kBlue, width: 2.5)
                         : null,
                   ),
-                  child: i < current
+                  child: i < done
                       ? const Icon(Icons.check_rounded,
                           color: Colors.white, size: 22)
                       : Text(
                           toArabicDigits('${i + 1}'),
                           style: TextStyle(
-                            color: i == current ? kBlue : kMuted,
+                            color: i == done ? kBlue : kMuted,
                             fontSize: 15,
                             fontWeight: FontWeight.w900,
                           ),
@@ -1264,7 +1287,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w800,
-                    color: i == current ? kBlue : kMuted,
+                    color: i == done ? kBlue : kMuted,
                   ),
                 ),
               ],

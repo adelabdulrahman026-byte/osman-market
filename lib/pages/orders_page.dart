@@ -19,6 +19,10 @@ import 'notifications_page.dart';
 import 'ask_osman_page.dart';
 import 'order_detail_page.dart';
 
+/// The hero animation on the orders list. One constant, so swapping the
+/// artwork later is a one-line change and no layout moves.
+const String kOrdersHeroArt = 'assets/lottie/order_delivered.json';
+
 class OrdersPage extends StatefulWidget {
   const OrdersPage({super.key});
 
@@ -131,10 +135,13 @@ class _OrdersPageState extends State<OrdersPage> {
             SliverToBoxAdapter(
               child: AppPageHeader(
                 title: tr('orders.title'),
-                subtitle: state.activeOrders.isEmpty
+                subtitle: state.activeOrders.isEmpty &&
+                        state.pastOrders.isEmpty
                     ? tr('orders.subtitleEmpty')
-                    : tr('orders.subtitleActive',
-                        vars: {'count': state.activeOrders.length}),
+                    : tr('orders.subtitleCounts', vars: {
+                        'active': _count(state.activeOrders.length),
+                        'past': _count(state.pastOrders.length),
+                      }),
                 showBack: false,
                 actions: [
                   CircleIconButton(
@@ -149,7 +156,7 @@ class _OrdersPageState extends State<OrdersPage> {
                 ],
               ),
             ),
-            SliverToBoxAdapter(child: _stats(state)),
+            SliverToBoxAdapter(child: _hero(state)),
             if (state.unsentOrders.isNotEmpty)
               SliverToBoxAdapter(child: _unsentStrip(state)),
             if (state.syncError != null)
@@ -303,93 +310,116 @@ class _OrdersPageState extends State<OrdersPage> {
     );
   }
 
-  Widget _stats(AppState state) {
+  /// Arabic-Indic numerals in Arabic, plain digits in the other two languages.
+  String _count(int value) =>
+      LanguageController.instance.lang == AppLang.ar
+          ? toArabicDigits('$value')
+          : '$value';
+
+  /// The approved hero: the courier handing the bag over at the door, with the
+  /// promise that nothing is charged before the shop confirms. The animation
+  /// file lives in one constant so the artwork can be swapped without touching
+  /// this layout.
+  Widget _hero(AppState state) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-      child: AppCard(
-        padding: const EdgeInsets.all(15),
-        gradient: kHeroGradient,
-        child: Row(
-          children: [
-            // The scooter sits on a soft translucent disc so its own blue
-            // body has something to stand against on the blue banner. Same
-            // 48 px footprint as the icon it replaces: nothing else moves.
-            Container(
-              width: 48,
-              height: 48,
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              // The artwork is drawn with empty margins around it, so it is
-              // scaled up inside the disc and clipped to it: the scooter reads
-              // bigger without the disc growing into the banner's text.
-              child: ClipOval(
-                child: Transform.scale(
-                  scale: 1.3,
-                  child: const LottieArt(
-                    'assets/lottie/scooter_banner.json',
-                    size: 48,
-                    fallback: Icon(
-                      Icons.delivery_dining_rounded,
-                      color: Colors.white,
-                      size: 25,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    state.activeOrders.isEmpty
-                        ? tr('orders.allDelivered')
-                        : tr('orders.safe'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    tr('orders.protected'),
-                    maxLines: 2,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .72),
-                      fontSize: 9.5,
-                      height: 1.45,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              children: [
-                Text(
-                  '${state.syncedOrders.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                Text(
-                  tr('orders.orderWord'),
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: .7),
-                    fontSize: 9,
-                  ),
-                ),
-              ],
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(30),
+          gradient: const LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: [Colors.white, Color(0xFFEAF1FF)],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: kBlue.withValues(alpha: .10),
+              blurRadius: 26,
+              offset: const Offset(0, 10),
             ),
           ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(30),
+          child: Stack(
+            children: [
+              // A soft glow behind the artwork, the way the mockup lights it.
+              Positioned(
+                left: -30,
+                top: -30,
+                child: Container(
+                  width: 210,
+                  height: 210,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        kBlue.withValues(alpha: .13),
+                        kBlue.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 8, 18),
+                child: LayoutBuilder(builder: (context, box) {
+                  final artWidth =
+                      (box.maxWidth * .52).clamp(120.0, 206.0);
+                  return Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            tr('orders.heroTitle'),
+                            maxLines: 2,
+                            style: const TextStyle(
+                              color: kInk,
+                              fontSize: 17.5,
+                              height: 1.35,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            tr('orders.heroBody'),
+                            maxLines: 2,
+                            style: TextStyle(
+                              color: kInk.withValues(alpha: .55),
+                              fontSize: 11.5,
+                              height: 1.6,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    SizedBox(
+                      // About 206 x 212 on a normal phone, never more than
+                      // half the card on the narrowest one.
+                      width: artWidth,
+                      height: artWidth * 1.03,
+                      child: LottieArt(
+                        kOrdersHeroArt,
+                        fit: BoxFit.contain,
+                        fallback: Icon(
+                          Icons.delivery_dining_rounded,
+                          color: kBlue.withValues(alpha: .5),
+                          size: 54,
+                        ),
+                      ),
+                    ),
+                  ],
+                  );
+                }),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -540,9 +570,7 @@ class _OrderCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: active ? _statusColor.withValues(alpha: .18) : kLine,
-          ),
+          border: Border.all(color: kLine.withValues(alpha: .55)),
           boxShadow: kShadowSoft,
         ),
         child: Column(
@@ -609,24 +637,13 @@ class _OrderCard extends StatelessWidget {
             const SizedBox(height: 11),
             Row(
               children: [
-                ...order.lines.take(3).map(
-                      (line) => Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Text(
-                          line.product.emoji,
-                          style: const TextStyle(fontSize: 18),
-                        ),
-                      ),
-                    ),
-                if (order.lines.length > 3)
-                  Text(
-                    '+${order.lines.length - 3}',
-                    style: const TextStyle(
-                      fontSize: 9,
-                      color: kMuted,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                // A vector cart from the app's own icon family: no emoji is
+                // ever used as an icon on this screen.
+                Icon(
+                  Icons.shopping_cart_outlined,
+                  size: 15,
+                  color: kMuted.withValues(alpha: .9),
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -681,6 +698,7 @@ class _OrderCard extends StatelessWidget {
                       label: tr('orders.track'),
                       icon: Icons.local_shipping_rounded,
                       expand: true,
+                      filled: true,
                       onTap: onTrack,
                     ),
                   ),
@@ -914,7 +932,7 @@ Widget _statusArt(Order order, Color color) {
   return ClipRRect(
     borderRadius: BorderRadius.circular(12),
     child: Transform.scale(
-      scale: 1.7,
+      scale: 1.35,
       child: LottieArt(
         asset,
         size: 42,

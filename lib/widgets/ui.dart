@@ -482,6 +482,7 @@ class SoftButton extends StatelessWidget {
     this.color = kBlue,
     this.expand = false,
     this.height = 46,
+    this.filled = false,
   });
 
   final String label;
@@ -490,6 +491,10 @@ class SoftButton extends StatelessWidget {
   final Color color;
   final bool expand;
   final double height;
+
+  /// Solid fill with white text, for the one primary action in a group.
+  /// The default is the soft tinted button every other screen uses.
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
@@ -500,16 +505,18 @@ class SoftButton extends StatelessWidget {
         width: expand ? double.infinity : null,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: .08),
+          color: filled ? color : color.withValues(alpha: .08),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withValues(alpha: .16)),
+          border: Border.all(
+            color: filled ? color : color.withValues(alpha: .16),
+          ),
         ),
         child: Row(
           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, color: color, size: 18),
+              Icon(icon, color: filled ? Colors.white : color, size: 18),
               const SizedBox(width: 7),
             ],
             Flexible(
@@ -518,7 +525,7 @@ class SoftButton extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: color,
+                  color: filled ? Colors.white : color,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
                 ),
