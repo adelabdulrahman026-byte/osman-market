@@ -464,17 +464,47 @@ class _HeaderBackdrop extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, size.width, bandTop));
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, bandTop + 1), sky);
 
-    // A torn sheet, not a straight line: teeth of uneven width and depth.
+    // A torn sheet, not a straight line and not a saw blade: two low
+    // frequency waves with a little fine noise on top, drawn as a smooth
+    // curve so the bites stay shallow (about 6-12dp) and rounded, the way the
+    // approved mock tears the paper.
+    final random = Random(20261231);
+    final phases = [
+      random.nextDouble() * pi * 2,
+      random.nextDouble() * pi * 2,
+      random.nextDouble() * pi * 2,
+    ];
+    const waves = [1.6, 3.7, 7.3];
+    const weights = [0.42, 0.34, 0.24];
+    const minDepth = 5.5;
+    const maxDepth = 12.0;
+    double edgeAt(double x) {
+      final t = x / size.width;
+      var v = 0.0;
+      for (var i = 0; i < waves.length; i++) {
+        v += weights[i] * sin(2 * pi * waves[i] * t + phases[i]);
+      }
+      final norm = (v + 1) / 2; // 0..1
+      return tearBase + minDepth + norm * (maxDepth - minDepth);
+    }
+
+    final points = <Offset>[];
+    const step = 4.0;
+    for (var x = 0.0; x <= size.width; x += step) {
+      points.add(Offset(x, edgeAt(x)));
+    }
+    points.add(Offset(size.width, edgeAt(size.width)));
+
     final path = Path()
       ..moveTo(0, bandTop)
-      ..lineTo(size.width, bandTop);
-    final random = Random(20261231);
-    var x = size.width;
-    while (x > 0) {
-      final depth = 1 + random.nextDouble() * (_kTearDepth - 1);
-      path.lineTo(x, tearBase + depth);
-      x -= 5 + random.nextDouble() * 9;
-      if (x > 0) path.lineTo(x, tearBase + random.nextDouble() * 3);
+      ..lineTo(size.width, bandTop)
+      ..lineTo(size.width, points.last.dy)
+      ..lineTo(points.last.dx, points.last.dy);
+    for (var i = points.length - 2; i >= 0; i--) {
+      final current = points[i];
+      final next = points[i + 1];
+      final mid = Offset((current.dx + next.dx) / 2, (current.dy + next.dy) / 2);
+      path.quadraticBezierTo(current.dx, current.dy, mid.dx, mid.dy);
     }
     path
       ..lineTo(0, tearBase)
