@@ -15,11 +15,11 @@ import '../widgets/current_place_banner.dart';
 import '../widgets/lottie_art.dart';
 import '../widgets/auto_scroll_row.dart';
 import '../widgets/remote_image.dart';
-import '../widgets/zone_status_strip.dart';
 import '../widgets/motion.dart';
 import '../services/storage_service.dart';
 import '../widgets/ui.dart';
 import '../widgets/walking_product.dart';
+import '../widgets/home_header.dart';
 import '../widgets/home_reviews.dart';
 import '../widgets/othman_logo.dart';
 import 'ask_osman_page.dart';
@@ -363,113 +363,26 @@ class _HomePageState extends State<HomePage> {
   // ─────────────────────────────  Header  ─────────────────────────────
 
   Widget _header(AppState state) {
-    final firstName = state.profile?.firstName;
-    // The gradient runs behind the status bar; the logo starts below it.
-    final topInset = MediaQuery.paddingOf(context).top;
-    return Container(
-      padding: EdgeInsets.fromLTRB(16, 10 + topInset, 16, 16),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFB9E2FD), Color(0xFFDCEEFE), Color(0xFFF4F8FF)],
-        ),
+    return HomeHeader(
+      searchController: _search,
+      onSearchTap: () => setState(() => _showSuggest = true),
+      onSearchChanged: (value) {
+        setState(() => _query = value);
+        state.searchCatalog(value);
+      },
+      onSearchClear: () {
+        _search.clear();
+        state.clearSearch();
+        setState(() {
+          _query = '';
+          _showSuggest = false;
+        });
+      },
+      onFilter: () => state.selectTab(1),
+      onAsk: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const AskOsmanPage()),
       ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              // The logo gives up the slack the header had and sits right, so
-              // the assistant entry has a pill of its own beside the bell
-              // instead of floating over the logo.
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Image.asset('assets/demo/logo.png',
-                      height: 62, fit: BoxFit.contain),
-                ),
-              ),
-              // The assistant entry. One tap, one destination: «اسأل عثمان».
-              Container(
-                height: 36,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: kShadowSoft,
-                ),
-                child: Material(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AskOsmanPage(),
-                      ),
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFFE3EEFB)),
-                      ),
-                      child: const Text(
-                        'اسألني',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: kBlueDeep,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                width: 44,
-                height: 44,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: kShadowSoft,
-                ),
-                child: const Icon(Icons.auto_awesome_rounded,
-                    size: 21, color: kBlue),
-              ),
-              const SizedBox(width: 8),
-              CircleIconButton(
-                icon: Icons.notifications_none_rounded,
-                background: Colors.white,
-                foreground: kBlue,
-                badgeCount: state.unreadNotifications,
-                onTap: _openNotifications,
-              ),
-            ],
-          ),
-          SizedBox(height: 12),
-          const ZoneStatusStrip(),
-          SizedBox(height: 12),
-          AppSearchBar(
-            controller: _search,
-            hint: tr('home.searchHint'),
-            onTap: () => setState(() => _showSuggest = true),
-            onChanged: (value) {
-              setState(() => _query = value);
-              state.searchCatalog(value);
-            },
-            onClear: () {
-              _search.clear();
-              state.clearSearch();
-              setState(() {
-                _query = '';
-                _showSuggest = false;
-              });
-            },
-            onFilter: () => state.selectTab(1),
-          ),
-        ],
-      ),
+      onNotifications: _openNotifications,
     );
   }
 
