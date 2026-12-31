@@ -2268,6 +2268,13 @@ const Map<String, List<String>> kStrings = {
     'He picked your order up and is on his way',
     'Il a récupéré votre commande et arrive',
   ],
+  // The same card after the order arrived: the captain no longer "is on his
+  // way", so the line says what he did.
+  'order.driverDelivered': [
+    'سلّم طلبك',
+    'He delivered your order',
+    'Il a livré votre commande',
+  ],
   'order.driverPicking': [
     'بيستلم طلبك من المتجر دلوقتي',
     'He is picking your order up now',
@@ -2307,6 +2314,12 @@ const Map<String, List<String>> kStrings = {
     'جهّز {total} كاش للمندوب. مفيش أي خصم من حسابك.',
     'Have {total} in cash ready for the driver. Nothing is taken from your account.',
     'Préparez {total} en espèces pour le livreur. Rien n\'est débité.',
+  ],
+  // After delivery the cash is no longer "ready", it is handed over.
+  'order.cashPaid': [
+    'اتدفع {total} كاش للمندوب.',
+    'Paid {total} in cash to the driver.',
+    'Payé {total} en espèces au livreur.',
   ],
   'order.paymentFailed': [
     'العملية فشلت',

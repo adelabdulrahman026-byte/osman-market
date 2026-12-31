@@ -959,9 +959,11 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 Text(
                   // No emoji here: on a device without a colour emoji font it
                   // renders as a bare box after the sentence.
-                  order.dispatchedAt != null
-                      ? tr('order.driverPickedUp')
-                      : tr('order.driverPicking'),
+                  order.deliveredAt != null
+                      ? tr('order.driverDelivered')
+                      : order.dispatchedAt != null
+                          ? tr('order.driverPickedUp')
+                          : tr('order.driverPicking'),
                   style: const TextStyle(fontSize: 9.5, color: kMuted),
                 ),
               ],
@@ -1074,7 +1076,10 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     kBlue,
                     Icons.payments_rounded,
                     tr('checkout.cashOnDelivery'),
-                    tr('order.cashBody', vars: {'total': money(order.total)}),
+                    order.deliveredAt != null
+                        ? tr('order.cashPaid', vars: {'total': money(order.total)})
+                        : tr('order.cashBody',
+                            vars: {'total': money(order.total)}),
                   ),
                 PaymentState.refunded => (
                     kMuted,
