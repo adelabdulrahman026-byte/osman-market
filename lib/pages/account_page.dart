@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../widgets/logout_sheet.dart';
 import 'package:flutter/services.dart';
@@ -39,7 +38,6 @@ class AccountPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final profile = state.profile;
-    final firstName = profile?.firstName ?? '';
 
     return Scaffold(
       backgroundColor: _cBg,
@@ -65,7 +63,7 @@ class AccountPage extends StatelessWidget {
             if (profile == null)
               SliverToBoxAdapter(child: _guestCard(context, state))
             else ...[
-              SliverToBoxAdapter(child: _accountCard(context, state, firstName)),
+              SliverToBoxAdapter(child: _accountCard(context, state)),
               SliverToBoxAdapter(child: _memberCard(context, state)),
               SliverToBoxAdapter(child: _tilesCard(context, state)),
               SliverToBoxAdapter(child: _biometricCard(context, state)),
@@ -144,9 +142,11 @@ class AccountPage extends StatelessWidget {
                       builder: (context, snap) => _row(
                         icon: Icons.info_outline_rounded,
                         title: tr('account.about'),
+                        // The version in Latin digits, exactly as it is
+                        // written on the store listing.
                         subtitle: snap.hasData
                             ? '${tr('account.version', vars: {
-                                    'version': trNum(snap.data!)
+                                    'version': snap.data!
                                   })} • ${tr('shop.name')}'
                             : tr('shop.name'),
                         onTap: () => showAboutSheet(context),
@@ -304,11 +304,8 @@ class AccountPage extends StatelessWidget {
     );
   }
 
-  Widget _accountCard(BuildContext context, AppState state, String firstName) {
+  Widget _accountCard(BuildContext context, AppState state) {
     final profile = state.profile;
-    final initial = firstName.trim().isEmpty
-        ? 'ع'
-        : String.fromCharCode(firstName.trim().runes.first);
     return _card(
       margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       child: Padding(
@@ -321,33 +318,10 @@ class AccountPage extends StatelessWidget {
                   child: Row(
                     children: [
                       GestureDetector(
-                        onTap: () => _pickProfilePhoto(context, state),
-                        child: Container(
-                          width: 52,
-                          height: 52,
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: _cBlue,
-                            shape: BoxShape.circle,
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: (profile?.photoBase64 != null ||
-                                  profile?.avatarUrl != null)
-                              ? _ProfilePhoto(
-                                  name: firstName,
-                                  photoBase64: profile?.photoBase64,
-                                  photoUrl: profile?.avatarUrl,
-                                  onTap: () =>
-                                      _pickProfilePhoto(context, state),
-                                )
-                              : Text(
-                                  initial,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 23,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
+                        onTap: () => _pickAvatar(context, state),
+                        child: CustomerAvatar(
+                          avatarId: profile?.avatarId ?? 1,
+                          size: 56,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -396,7 +370,7 @@ class AccountPage extends StatelessWidget {
                   ),
                 ),
                 GestureDetector(
-                  onTap: () => _editProfile(context, state),
+                  onTap: () => _pickAvatar(context, state),
                   child: Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -449,6 +423,44 @@ class AccountPage extends StatelessWidget {
     );
   }
 
+  /// The member code, the same widget in the card and in the enlarged dialog.
+  /// عثمان sits in the middle on a white tile with rounded corners; the code is
+  /// built at level H (it can lose a third of itself and still read), so the
+  /// covered middle does not cost the scan.
+  Widget _memberQr(String data, double size) {
+    final tile = size * 0.22;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          QrImageView(
+            data: data,
+            size: size,
+            padding: EdgeInsets.zero,
+            backgroundColor: Colors.white,
+            errorCorrectionLevel: QrErrorCorrectLevel.H,
+          ),
+          Container(
+            width: tile,
+            height: tile,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(tile * 0.18),
+            ),
+            child: Image.asset(
+              'assets/demo/mascot.png',
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _memberCard(BuildContext context, AppState state) {
     final phone = state.profile?.phone ?? '';
     final data = 'OTHMAN-MEMBER:$phone';
@@ -469,7 +481,7 @@ class AccountPage extends StatelessWidget {
                         fontWeight: FontWeight.w900,
                         color: _cInk)),
                 const SizedBox(height: 14),
-                QrImageView(data: data, size: 230, backgroundColor: Colors.white),
+                _memberQr(data, 230),
                 const SizedBox(height: 10),
                 Text(state.profile?.name ?? '',
                     style: const TextStyle(
@@ -529,12 +541,7 @@ class AccountPage extends StatelessWidget {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(13),
                 ),
-                child: QrImageView(
-                  data: data,
-                  size: 100,
-                  padding: EdgeInsets.zero,
-                  backgroundColor: Colors.white,
-                ),
+                child: _memberQr(data, 100),
               ),
             ],
           ),
@@ -1043,31 +1050,24 @@ Future<void> _editProfile(BuildContext context, AppState state) async {
   if (context.mounted) _toast(context, tr('account.nameUpdated'));
 }
 
-/// Lets the customer set his own picture. The picture is scaled down on the
-/// way in, kept with his profile, and shown wherever the avatar is drawn.
-Future<void> _pickProfilePhoto(BuildContext context, AppState state) async {
-  final picker = ImagePicker();
-  final XFile? picked;
-  try {
-    picked = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 480,
-      maxHeight: 480,
-      imageQuality: 72,
-    );
-  } catch (error) {
-    if (context.mounted) {
-      _toast(context, tr('account.photosFailed'));
-    }
-    return;
-  }
-  if (picked == null) return;
-  final bytes = await picked.readAsBytes();
-  if (bytes.isEmpty) return;
-  state.updateProfile(photoBase64: base64Encode(bytes));
-  // Put it on the account as well, so it is still there after a reinstall.
-  await state.uploadProfilePhoto(bytes);
-  if (context.mounted) _toast(context, tr('account.photoUpdated'));
+/// The customer picks one of the six ready pictures. The pick is saved the
+/// moment it is tapped and the sheet closes itself: there is nothing to
+/// confirm and nothing to upload.
+Future<void> _pickAvatar(BuildContext context, AppState state) async {
+  await showAppSheet<void>(
+    context,
+    (ctx) => _AvatarSheet(
+      selected: state.profile?.avatarId ?? 1,
+      onPick: (id) {
+        Navigator.pop(ctx);
+        state.setAvatarId(id);
+      },
+      onEditName: () {
+        Navigator.pop(ctx);
+        _editProfile(context, state);
+      },
+    ),
+  );
 }
 
 Future<void> _editAddress(BuildContext context, AppState state) async {
@@ -1306,8 +1306,7 @@ Future<void> showAboutSheet(BuildContext context) {
                 builder: (context, snap) => SheetHeader(
                   title: tr('shop.name'),
                   subtitle: snap.hasData
-                      ? tr('account.version',
-                          vars: {'version': trNum(snap.data!)})
+                      ? tr('account.version', vars: {'version': snap.data!})
                       : '',
                   onClose: () => Navigator.pop(ctx),
                 ),
@@ -1859,47 +1858,96 @@ class _AboutRow extends StatelessWidget {
   }
 }
 
-/// The customer's avatar with a small camera badge, so it is obvious it can be
-/// tapped to change the picture.
-class _ProfilePhoto extends StatelessWidget {
-  const _ProfilePhoto({
-    required this.name,
-    required this.photoBase64,
-    this.photoUrl,
-    required this.onTap,
+
+/// The six ready pictures in one small sheet. Tapping one saves it and closes
+/// the sheet; the name is one tap away underneath, because «تعديل» now opens
+/// this sheet instead of the name dialog.
+class _AvatarSheet extends StatelessWidget {
+  const _AvatarSheet({
+    required this.selected,
+    required this.onPick,
+    required this.onEditName,
   });
 
-  final String name;
-  final String? photoBase64;
-  final String? photoUrl;
-  final VoidCallback onTap;
+  final int selected;
+  final ValueChanged<int> onPick;
+  final VoidCallback onEditName;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AvatarCircle(
-            name: name,
-            size: 56,
-            photoBase64: photoBase64,
-            photoUrl: photoUrl,
-          ),
-          Positioned(
-            right: -2,
-            bottom: -2,
+          Center(
             child: Container(
-              width: 20,
-              height: 20,
+              width: 42,
+              height: 4,
               decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                border: Border.all(color: kBlue, width: 1.4),
+                color: const Color(0xFFE3E9F4),
+                borderRadius: BorderRadius.circular(2),
               ),
-              child: const Icon(Icons.photo_camera_rounded,
-                  size: 11, color: kBlue),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            tr('account.avatarTitle'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w900,
+              color: _cInk,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            tr('account.avatarHint'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 11, color: _cMuted),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (var id = 1; id <= CustomerAvatar.assets.length; id++)
+                GestureDetector(
+                  onTap: () => onPick(id),
+                  child: CustomerAvatar(
+                    avatarId: id,
+                    size: 42,
+                    selected: id == selected,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          GestureDetector(
+            onTap: onEditName,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              decoration: BoxDecoration(
+                color: _cBlueSoft,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.edit_rounded, size: 15, color: _cBlue),
+                  const SizedBox(width: 6),
+                  Text(
+                    tr('account.editName'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      color: _cBlue,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -1907,5 +1955,3 @@ class _ProfilePhoto extends StatelessWidget {
     );
   }
 }
-
-

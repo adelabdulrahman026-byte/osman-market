@@ -60,7 +60,6 @@ class AppState extends ChangeNotifier {
   static const _kOrders = 'osman.orders';
 
   /// Where a customer's own picture is kept on the account.
-  static const _kAvatarBucket = 'customer-avatars';
 
   /// Which account the local order list belongs to. Empty means the list is
   /// from guest orders placed before anyone signed in on this phone.
@@ -1461,34 +1460,28 @@ class AppState extends ChangeNotifier {
   /// URL is written into the account's own metadata, and the local copy stays
   /// as an offline cache. If the upload is refused the picture still shows on
   /// this phone; the account keeps whatever URL it already had.
-  Future<void> uploadProfilePhoto(Uint8List bytes) async {
+  /// Which of the six ready pictures is his. Saved on the account (auth
+  /// metadata, the same place the old picture lived), so it follows him to
+  /// another phone; the local copy answers first with no network.
+  void setAvatarId(int id) {
+    final current = profile;
+    if (current == null) return;
+    final picked = id.clamp(1, 6);
+    profile = current.copyWith(avatarId: picked);
+    _persistProfile();
+    notifyListeners();
+    unawaited(_saveAvatarId(picked));
+  }
+
+  Future<void> _saveAvatarId(int id) async {
     final supabase = SupabaseService.instance;
-    final uid = supabase.userId;
-    if (AppConfig.isDemo || !supabase.isReady || uid == null) return;
+    if (AppConfig.isDemo || !supabase.isReady) return;
     try {
-      final path = 'avatars/$uid.jpg';
-      await supabase.client!.storage.from(_kAvatarBucket).uploadBinary(
-            path,
-            bytes,
-            fileOptions: const FileOptions(
-              upsert: true,
-              contentType: 'image/jpeg',
-            ),
-          );
-      final base =
-          supabase.client!.storage.from(_kAvatarBucket).getPublicUrl(path);
-      final url = '$base?v=${DateTime.now().millisecondsSinceEpoch}';
       await supabase.client!.auth.updateUser(
-        UserAttributes(data: {'avatar_url': url}),
+        UserAttributes(data: {'avatar_id': id}),
       );
-      final current = profile;
-      if (current != null) {
-        profile = current.copyWith(avatarUrl: url);
-        _persistProfile();
-        notifyListeners();
-      }
     } catch (error) {
-      debugPrint('Profile photo upload failed: $error');
+      debugPrint('Avatar sync failed: $error');
     }
   }
 
@@ -1907,11 +1900,13 @@ class AppState extends ChangeNotifier {
       // and shows up on any phone this customer signs in on.
       final meta = service.client?.auth.currentUser?.userMetadata;
       final avatar = (meta?['avatar_url'] as String?)?.trim() ?? '';
+      final avatarId = (meta?['avatar_id'] as num?)?.toInt();
       profile = profile!.copyWith(
           points: (row['points'] as num?)?.toInt() ?? 0,
           walletBalance: (row['wallet_balance_egp'] as num?)?.toDouble() ?? 0,
           whatsappVerified: row['whatsapp_verified'] == true,
-          avatarUrl: avatar.isEmpty ? null : avatar);
+          avatarUrl: avatar.isEmpty ? null : avatar,
+          avatarId: avatarId?.clamp(1, 6));
       _persistProfile();
       // A name or number corrected in the account reaches the saved addresses
       // and the address in use.

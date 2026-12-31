@@ -1908,6 +1908,58 @@ class InfoRow extends StatelessWidget {
 
 // ─────────────────────────────  Misc  ─────────────────────────────
 
+/// The customer's own picture: one of the six that ship with the app, drawn in
+/// a circle. There is no upload any more, so this never needs a network, a
+/// permission or a file on the phone.
+class CustomerAvatar extends StatelessWidget {
+  const CustomerAvatar({
+    super.key,
+    required this.avatarId,
+    this.size = 56,
+    this.selected = false,
+  });
+
+  /// 1 to 6, as saved on the account. Anything outside that lands on the first
+  /// picture instead of an empty circle.
+  final int avatarId;
+  final double size;
+
+  /// Draws the blue ring the picker uses to show which one is his.
+  final bool selected;
+
+  static const List<String> assets = [
+    'assets/avatars/a1.png',
+    'assets/avatars/a2.png',
+    'assets/avatars/a3.png',
+    'assets/avatars/a4.png',
+    'assets/avatars/a5.png',
+    'assets/avatars/a6.png',
+  ];
+
+  static String assetFor(int id) => assets[(id - 1).clamp(0, assets.length - 1)];
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white,
+        border: selected ? Border.all(color: kBlue, width: 2.5) : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        assetFor(avatarId),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
+      ),
+    );
+  }
+}
+
 class AvatarCircle extends StatelessWidget {
   const AvatarCircle({
     super.key,

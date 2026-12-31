@@ -3222,9 +3222,9 @@ const Map<String, List<String>> kStrings = {
     'Supprimer mon compte',
   ],
   'account.deleteAccountBody': [
-    'هيتحذف حسابك نهائي: رقمك وكلمة المرور والرقم السري والعنوان والنقط والمفضلة. طلباتك القديمة هتفضل محفوظة عند المتجر. مفيش رجوع بعد الحذف.',
-    'Your account goes for good: your number, password, PIN, address, points and favourites. Your past orders stay with the shop. This cannot be undone.',
-    'Votre compte sera supprimé définitivement : numéro, mot de passe, code, adresse, points et favoris. Vos anciennes commandes restent chez le magasin. Action irréversible.',
+    'هيتحذف حسابك نهائي: رقمك وكلمة المرور والرقم السري والعنوان والنقط والمفضلة. مفيش رجوع بعد الحذف.',
+    'Your account goes for good: your number, password, PIN, address, points and favourites. This cannot be undone.',
+    'Votre compte sera supprimé définitivement : numéro, mot de passe, code, adresse, points et favoris. Action irréversible.',
   ],
   'account.deleteAccountConfirm': [
     'احذف حسابي',
@@ -3327,6 +3327,12 @@ const Map<String, List<String>> kStrings = {
     'Code modifié ✅',
   ],
   'account.editName': ['تعديل الاسم', 'Edit the name', 'Modifier le nom'],
+  'account.avatarTitle': ['صورتك', 'Your picture', 'Votre photo'],
+  'account.avatarHint': [
+    'اختار صورة من الستة، بتتحفظ على طول',
+    'Pick one of the six, it saves itself',
+    'Choisissez une des six, elle est enregistrée aussitôt',
+  ],
   'account.yourName': ['اسمك', 'Your name', 'Votre nom'],
   'account.cancel': ['إلغاء', 'Cancel', 'Annuler'],
   'account.save': ['حفظ', 'Save', 'Enregistrer'],

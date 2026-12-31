@@ -1398,6 +1398,7 @@ class UserProfile {
     this.whatsappVerified = false,
     this.photoBase64,
     this.avatarUrl,
+    this.avatarId = 1,
   }) : joinedAt = joinedAt ?? DateTime.now();
 
   final String name;
@@ -1423,6 +1424,10 @@ class UserProfile {
   /// there, because they work with no network.
   final String? avatarUrl;
 
+  /// Which of the six ready pictures is the customer's, 1 to 6. Default 1, so
+  /// an account made before the pictures existed still has one.
+  final int avatarId;
+
   String get firstName {
     final parts = name.trim().split(RegExp(r'\s+'));
     return parts.isEmpty || parts.first.isEmpty ? 'صديقنا' : parts.first;
@@ -1440,6 +1445,7 @@ class UserProfile {
     bool? whatsappVerified,
     String? photoBase64,
     String? avatarUrl,
+    int? avatarId,
   }) =>
       UserProfile(
         name: name ?? this.name,
@@ -1454,6 +1460,7 @@ class UserProfile {
         whatsappVerified: whatsappVerified ?? this.whatsappVerified,
         photoBase64: photoBase64 ?? this.photoBase64,
         avatarUrl: avatarUrl ?? this.avatarUrl,
+        avatarId: avatarId ?? this.avatarId,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1469,6 +1476,7 @@ class UserProfile {
         'whatsapp_verified': whatsappVerified,
         'photo_base64': photoBase64,
         'avatar_url': avatarUrl,
+        'avatar_id': avatarId,
       };
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
@@ -1483,6 +1491,7 @@ class UserProfile {
         whatsappVerified: json['whatsapp_verified'] as bool? ?? false,
         photoBase64: json['photo_base64'] as String?,
         avatarUrl: json['avatar_url'] as String?,
+        avatarId: ((json['avatar_id'] as num?)?.toInt() ?? 1).clamp(1, 6),
       );
 }
 
