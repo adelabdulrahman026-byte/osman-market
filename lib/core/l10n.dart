@@ -2587,6 +2587,11 @@ const Map<String, List<String>> kStrings = {
     'Recherches récentes'
   ],
   'home.topSearches': ['الأكثر بحثًا', 'Most searched', 'Les plus recherchés'],
+  'home.deliveryEta': [
+    'التوصيل {range} دقيقة',
+    'Delivery {range} min',
+    'Livraison {range} min'
+  ],
   'home.askMe': ['اسألني', 'Ask me', 'Demandez-moi'],
   'home.searchHint': [
     'ابحث عن أي منتج',
