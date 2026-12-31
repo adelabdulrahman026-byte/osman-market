@@ -15,6 +15,7 @@ class ProductReview {
     required this.text,
     required this.at,
     this.mine = false,
+    this.avatarId = 1,
   });
 
   final String productId;
@@ -24,12 +25,17 @@ class ProductReview {
   final DateTime at;
   final bool mine;
 
+  /// Which of the six ready avatars the author picked, 1 to 6. A review from
+  /// before the column existed has none, and the first picture stands in.
+  final int avatarId;
+
   Map<String, dynamic> toJson() => {
         'product': productId,
         'name': name,
         'stars': stars,
         'text': text,
         'at': at.toIso8601String(),
+        'avatar': avatarId,
       };
 
   factory ProductReview.fromJson(Map<String, dynamic> json) => ProductReview(
@@ -38,6 +44,7 @@ class ProductReview {
         stars: (json['stars'] as num?)?.toInt() ?? 5,
         text: json['text']?.toString() ?? '',
         at: DateTime.tryParse(json['at']?.toString() ?? '') ?? DateTime.now(),
+        avatarId: ((json['avatar'] as num?)?.toInt() ?? 1).clamp(1, 6),
       );
 }
 
@@ -100,14 +107,11 @@ class ReviewService {
     final supabase = SupabaseService.instance;
     if (supabase.isReady) {
       try {
-        final rows = await supabase.select(
-          'product_reviews',
-          columns: 'id,product_id,name,stars,body,created_at',
-          eqColumn: 'product_id',
-          eqValue: productId,
-          orderBy: 'created_at',
-          limit: 30,
-        );
+        final rows = await _rows(supabase,
+            columns: 'id,product_id,name,stars,body,created_at,avatar_id',
+            eqColumn: 'product_id',
+            eqValue: productId,
+            limit: 30);
         for (final row in rows) {
           final text = (row['body'] ?? '').toString().trim();
           if (text.isEmpty) continue;
@@ -120,6 +124,7 @@ class ReviewService {
             text: text,
             at: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
                 DateTime.now(),
+            avatarId: ((row['avatar_id'] as num?)?.toInt() ?? 1).clamp(1, 6),
           );
           final dup = all.any((r) =>
               r.text == review.text &&
@@ -144,12 +149,9 @@ class ReviewService {
     final supabase = SupabaseService.instance;
     if (supabase.isReady) {
       try {
-        final rows = await supabase.select(
-          'product_reviews',
-          columns: 'id,product_id,name,stars,body,created_at',
-          orderBy: 'created_at',
-          limit: limit,
-        );
+        final rows = await _rows(supabase,
+            columns: 'id,product_id,name,stars,body,created_at,avatar_id',
+            limit: limit);
         for (final row in rows) {
           final text = (row['body'] ?? '').toString().trim();
           if (text.isEmpty) continue;
@@ -162,6 +164,7 @@ class ReviewService {
             text: text,
             at: DateTime.tryParse(row['created_at']?.toString() ?? '') ??
                 DateTime.now(),
+            avatarId: ((row['avatar_id'] as num?)?.toInt() ?? 1).clamp(1, 6),
           );
           final dup = all.any((r) =>
               r.productId == review.productId &&
@@ -187,6 +190,7 @@ class ReviewService {
     required String text,
     String phone = '',
     String? orderId,
+    int avatarId = 1,
   }) async {
     await load();
     final review = ProductReview(
@@ -196,6 +200,7 @@ class ReviewService {
       text: text.trim(),
       at: DateTime.now(),
       mine: true,
+      avatarId: avatarId.clamp(1, 6),
     );
 
     final supabase = SupabaseService.instance;
@@ -211,6 +216,7 @@ class ReviewService {
       'name': review.name,
       'stars': review.stars,
       'body': review.text,
+      'avatar_id': review.avatarId,
     };
 
     var ok = false;
@@ -227,6 +233,16 @@ class ReviewService {
     } else {
       ok = await supabase.insert('product_reviews', base);
     }
+    // Same for the picture: a table that has not taken the avatar column yet
+    // keeps the review, without the picture.
+    if (!ok && _missingAvatarColumn(supabase)) {
+      final without = Map<String, dynamic>.from(base)..remove('avatar_id');
+      ok = await supabase.insert('product_reviews', {
+        ...without,
+        if (orderId != null && orderId.trim().isNotEmpty)
+          'order_id': orderId.trim(),
+      });
+    }
 
     if (!ok) {
       return ReviewSave(
@@ -239,6 +255,39 @@ class ReviewService {
     }
     await _keepLocally(review);
     return ReviewSave(review: review, saved: true);
+  }
+
+  /// Reads review rows with the avatar column, and without it on a table that
+  /// has not taken the migration yet: a missing column must cost the picture,
+  /// never the reviews.
+  Future<List<Map<String, dynamic>>> _rows(
+    SupabaseService supabase, {
+    required String columns,
+    String? eqColumn,
+    Object? eqValue,
+    int limit = 50,
+  }) async {
+    Future<List<Map<String, dynamic>>> run(String cols) => supabase.select(
+          'product_reviews',
+          columns: cols,
+          eqColumn: eqColumn,
+          eqValue: eqValue,
+          orderBy: 'created_at',
+          limit: limit,
+        );
+    try {
+      return await run(columns);
+    } catch (_) {
+      final without = columns.replaceAll(',avatar_id', '');
+      if (without == columns) rethrow;
+      return run(without);
+    }
+  }
+
+  bool _missingAvatarColumn(SupabaseService supabase) {
+    final code = supabase.lastServerCode ?? '';
+    final message = (supabase.lastServerMessage ?? '').toLowerCase();
+    return code == 'PGRST204' || message.contains('avatar_id');
   }
 
   bool _missingColumn(SupabaseService supabase) {

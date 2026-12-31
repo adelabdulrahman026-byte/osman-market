@@ -123,11 +123,13 @@ class _HomeReviewsStripState extends State<HomeReviewsStrip> {
           ),
           const SizedBox(height: 10),
           AutoScrollRow(
-            height: 146,
-            itemWidth: 268,
+            // The owner picked this shape: one full card with the next one
+            // showing at the edge, drifting slowly on its own.
+            height: 118,
+            itemWidth: 258,
             itemCount: _reviews.length,
             itemBuilder: (context, index) =>
-                _ReviewCard(review: _reviews[index]),
+                ReviewCard(review: _reviews[index]),
           ),
         ] else
           Padding(
@@ -202,8 +204,10 @@ class _InviteCard extends StatelessWidget {
   }
 }
 
-class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review});
+/// One review in the strip. Public so a render harness can draw the real card
+/// with real rows instead of a copy of it.
+class ReviewCard extends StatelessWidget {
+  const ReviewCard({super.key, required this.review});
 
   final ProductReview review;
 
@@ -213,79 +217,91 @@ class _ReviewCard extends StatelessWidget {
     if (days == 1) return tr('review.yesterday');
     if (days < 30) return tr('review.daysAgo', vars: {'count': trNum(days)});
     final months = (days / 30).floor();
-    if (months < 12)
+    if (months < 12) {
       return tr('review.monthsAgo', vars: {'count': trNum(months)});
+    }
     return tr('review.yearsAgo', vars: {'count': trNum((months / 12).floor())});
   }
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 268,
+      width: 258,
       child: AppCard(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                AvatarCircle(name: review.name, size: 30),
-                const SizedBox(width: 8),
+                // His own picture, the same one the account screen shows.
+                CustomerAvatar(avatarId: review.avatarId, size: 56),
+                const SizedBox(width: 9),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        review.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: kInk,
-                        ),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              review.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w900,
+                                color: kInk,
+                              ),
+                            ),
+                          ),
+                          if (review.mine) ...[
+                            const SizedBox(width: 5),
+                            Text(
+                              tr('review.yours'),
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                color: kBlue,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         _when(review.at),
-                        style: const TextStyle(fontSize: 9, color: kMuted),
+                        style: const TextStyle(fontSize: 9.5, color: kMuted),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: List.generate(
+                          5,
+                          (i) => Icon(
+                            i < review.stars
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 13,
+                            color: kAmber,
+                          ),
+                        ),
                       ),
                     ],
                   ),
                 ),
-                if (review.mine)
-                  Text(
-                    tr('review.yours'),
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      color: kBlue,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
               ],
-            ),
-            const SizedBox(height: 7),
-            Row(
-              children: List.generate(
-                5,
-                (i) => Icon(
-                  i < review.stars
-                      ? Icons.star_rounded
-                      : Icons.star_outline_rounded,
-                  size: 13,
-                  color: kAmber,
-                ),
-              ),
             ),
             const SizedBox(height: 6),
             Expanded(
               child: Text(
                 review.text,
-                maxLines: 4,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 11,
                   color: kInkSoft,
-                  height: 1.6,
+                  height: 1.5,
                 ),
               ),
             ),
@@ -419,6 +435,7 @@ Future<void> showStoreReviewSheet(BuildContext context) async {
                         stars: stars,
                         text: body,
                         phone: state.profile?.phone ?? '',
+                        avatarId: state.profile?.avatarId ?? 1,
                       );
                       if (!sheetContext.mounted) return;
                       setSheet(() {
