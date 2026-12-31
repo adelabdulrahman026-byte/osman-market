@@ -2,5 +2,5 @@
 <resources>
     <!-- The launch background is a colour resource: a literal here is rejected
          by resource linking as incompatible with the drawable attribute. -->
-    <color name="launch_bg">#FF071B5C</color>
+    <color name="launch_bg">#FF022482</color>
 </resources>

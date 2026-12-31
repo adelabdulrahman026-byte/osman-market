@@ -70,11 +70,24 @@ class LanguageController extends ChangeNotifier {
   static AppLang _deviceLang() =>
       languageFromDevice(PlatformDispatcher.instance.locale.languageCode);
 
+  /// Applies the new language first and stores it afterwards.
+  ///
+  /// The rebuild must never wait on the phone's storage: on Android the write
+  /// is a platform-channel call, and a screen that stays dark while it is in
+  /// flight is what the owner saw when he changed the language. The write is
+  /// fire-and-forget and every failure is already swallowed by
+  /// [StorageService], so a phone that refuses the write keeps the language
+  /// for this run instead of freezing.
   Future<void> set(AppLang lang) async {
     if (_lang == lang) return;
     _lang = lang;
-    await StorageService.write(kLanguageKey, lang.code);
     notifyListeners();
+    try {
+      await StorageService.write(kLanguageKey, lang.code);
+    } catch (_) {
+      // StorageService already swallows its own failures; this is belt and
+      // braces so a change of language can never throw at the caller.
+    }
   }
 
   /// Test and preview seam: set the language without touching storage.

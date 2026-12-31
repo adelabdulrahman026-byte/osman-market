@@ -15,6 +15,7 @@ import '../models.dart';
 import '../state/app_scope.dart';
 import '../widgets/motion_extra.dart';
 import '../state/app_state.dart';
+import '../widgets/lottie_art.dart';
 import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
 import '../widgets/driver_rating_summary.dart';
@@ -109,7 +110,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
             ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
               child: _trackerCard(order),
             ),
           ),
@@ -318,143 +319,180 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 ),
               ),
             ),
-          const SliverToBoxAdapter(child: SizedBox(height: 130)),
+          const SliverToBoxAdapter(child: SizedBox(height: 180)),
         ],
       ),
       bottomNavigationBar: _bottomBar(context, state, order),
     );
   }
 
+  /// The animation that belongs to this order's state. One big piece of art,
+  /// not a small badge: the state is the thing the customer opened the screen
+  /// for, so it gets the room.
+  static String orderStateLottie(OrderStatus status) => switch (status) {
+        OrderStatus.awaitingPayment ||
+        OrderStatus.awaitingMerchant =>
+          'assets/lottie/order_received.json',
+        OrderStatus.confirmed => 'assets/lottie/order_confirmed.json',
+        OrderStatus.preparing => 'assets/lottie/order_preparing.json',
+        OrderStatus.onTheWay => 'assets/lottie/order_riding.json',
+        OrderStatus.delivered => 'assets/lottie/order_delivered.json',
+        OrderStatus.cancelled => 'assets/lottie/cart_empty.json',
+      };
+
+  /// The source illustrations sit inside a square canvas with a lot of empty
+  /// margin, so each is zoomed to fill the hero card instead of floating small.
+  static const Map<String, double> _lottieZoom = {
+    'assets/lottie/order_received.json': 1.25,
+    'assets/lottie/order_confirmed.json': 1.5,
+    'assets/lottie/order_preparing.json': 1.25,
+    'assets/lottie/order_riding.json': 1.4,
+    'assets/lottie/order_delivered.json': 1.2,
+  };
+
+  Widget _lottieHero(BuildContext context, Order order) {
+    // A tall phone has room to spare under the status line; the illustration
+    // grows into it instead of leaving a gap above the fixed action bar.
+    final room = MediaQuery.of(context).size.height;
+    final side = (room * 0.26).clamp(200.0, 300.0);
+    return LottieArt(
+      orderStateLottie(order.status),
+      width: side,
+      height: side,
+      fit: BoxFit.contain,
+      fallback: Icon(order.status.icon, color: kBlue, size: 56),
+    );
+  }
+
   Widget _hero(BuildContext context, Order order) {
     final top = MediaQuery.of(context).padding.top;
+    final arrivalAt = DateTime.now().add(Duration(minutes: order.etaMinutes));
+    final hour12 = arrivalAt.hour % 12 == 0 ? 12 : arrivalAt.hour % 12;
+    final arrival = toArabicDigits(
+        '$hour12:${arrivalAt.minute.toString().padLeft(2, '0')}') +
+        ' ${arrivalAt.hour < 12 ? 'ص' : 'م'}';
     return Container(
-      padding: EdgeInsets.fromLTRB(20, top + 8, 20, 22),
-      decoration: const BoxDecoration(
-        gradient: kHeroGradient,
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
-      ),
+      padding: EdgeInsets.fromLTRB(16, top + 8, 16, 12),
+      decoration: const BoxDecoration(color: Color(0xFFF3F6FD)),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               CircleIconButton(
                 icon: backArrow(context),
-                background: Colors.white.withValues(alpha: .14),
-                foreground: Colors.white,
-                shadow: false,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: .16),
-                ),
+                background: Colors.white,
+                foreground: kInk,
+                shadow: true,
                 onTap: () => Navigator.of(context).maybePop(),
               ),
-              SizedBox(width: 10),
               Expanded(
+                child: Center(
+                  child: Text(
+                    'تتبع الطلب',
+                    style: const TextStyle(
+                      color: kInk,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE1EAFF),
+                  borderRadius: BorderRadius.circular(16),
+                ),
                 child: Text(
-                  tr('order.orderCode', vars: {'code': order.code}),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  order.code,
+                  textDirection: TextDirection.ltr,
                   style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
+                    color: kBlue,
+                    fontSize: 13,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
-              CircleIconButton(
-                icon: Icons.support_agent_rounded,
-                background: Colors.white.withValues(alpha: .14),
-                foreground: Colors.white,
-                shadow: false,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: .16),
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const AskOsmanPage(),
-                  ),
-                ),
-              ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: .16),
-                  ),
+              Text(
+                toArabicDigits('${order.etaMinutes}'),
+                style: const TextStyle(
+                  color: kInk,
+                  fontSize: 58,
+                  fontWeight: FontWeight.w900,
+                  height: 1,
                 ),
-                child: Icon(order.status.icon, color: Colors.white, size: 30),
               ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 380),
-                      switchInCurve: Curves.easeOutCubic,
-                      transitionBuilder: (child, animation) => FadeTransition(
-                        opacity: animation,
-                        child: SlideTransition(
-                          position: Tween<Offset>(
-                            begin: const Offset(0, .35),
-                            end: Offset.zero,
-                          ).animate(animation),
-                          child: child,
-                        ),
-                      ),
-                      child: Text(
-                        order.statusHeadline,
-                        key: ValueKey(
-                            '${order.status}-${order.dispatchedAt != null}'),
-                        maxLines: 2,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          height: 1.25,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      order.statusSubline,
-                      maxLines: 2,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .72),
-                        fontSize: 10,
-                        height: 1.5,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: 10),
+              const Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: Text(
+                  'دقيقة',
+                  style: TextStyle(
+                    color: kInkSoft,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 8),
+          Text(
+            'باقية على وصول طلبك · $arrival',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: kBlue,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (order.status != OrderStatus.onTheWay)
+            Center(child: _lottieHero(context, order)),
+          const SizedBox(height: 8),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 380),
+            switchInCurve: Curves.easeOutCubic,
+            child: Text(
+              order.statusHeadline,
+              key: ValueKey('${order.status}-${order.dispatchedAt != null}'),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              style: const TextStyle(
+                color: kInk,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                height: 1.25,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            order.statusSubline,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            style: const TextStyle(color: kInkSoft, fontSize: 11, height: 1.5),
+          ),
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: .1),
+              color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: .12),
-              ),
+              border: Border.all(color: const Color(0xFFE3E9F5)),
             ),
             child: Row(
               children: [
-                const Icon(
-                  Icons.schedule_rounded,
-                  color: kSky,
-                  size: 17,
-                ),
+                const Icon(Icons.schedule_rounded, color: kBlue, size: 17),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
@@ -462,7 +500,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      color: Colors.white,
+                      color: kInk,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
                     ),
@@ -472,7 +510,7 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                 Text(
                   money(order.total),
                   style: const TextStyle(
-                    color: Colors.white,
+                    color: kInk,
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
                   ),
@@ -1177,159 +1215,62 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
   }
 
   Widget _trackerCard(Order order) {
-    final cancelled = order.status == OrderStatus.cancelled;
     final current = order.timelineStep;
-    final steps = <(String, String, IconData)>[
-      (
-        tr('order.stepReceived'),
-        tr('order.stepReceivedBody'),
-        Icons.receipt_long_rounded
-      ),
-      (
-        tr('order.stepConfirmed'),
-        PaymentCopy.trackerConfirmStep,
-        Icons.storefront_rounded
-      ),
-      (
-        tr('order.stepPreparing'),
-        tr('order.stepPreparingBody'),
-        Icons.inventory_2_rounded
-      ),
-      (
-        tr('order.stepOnTheWay'),
-        tr('order.stepOnTheWayBody'),
-        Icons.delivery_dining_rounded
-      ),
-      (
-        tr('order.stepDelivered'),
-        tr('order.stepDeliveredBody'),
-        Icons.check_circle_rounded
-      ),
+    final labels = <String>[
+      tr('order.stepReceived'),
+      tr('order.stepConfirmed'),
+      tr('order.stepPreparing'),
+      tr('order.stepOnTheWay'),
+      tr('order.stepDelivered'),
     ];
-
-    return AppCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            tr('order.track'),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              color: kInk,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Column(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i < current
+                        ? kBlue
+                        : (i == current ? Colors.white : const Color(0xFFEDF1F9)),
+                    shape: BoxShape.circle,
+                    border: i == current
+                        ? Border.all(color: kBlue, width: 2.5)
+                        : null,
+                  ),
+                  child: i < current
+                      ? const Icon(Icons.check_rounded,
+                          color: Colors.white, size: 22)
+                      : Text(
+                          toArabicDigits('${i + 1}'),
+                          style: TextStyle(
+                            color: i == current ? kBlue : kMuted,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  labels[i],
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    color: i == current ? kBlue : kMuted,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 14),
-          ...List.generate(steps.length, (index) {
-            final step = steps[index];
-            final done = !cancelled && index < current;
-            final active = !cancelled && index == current;
-            final color = done || active ? kBlue : kLine;
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 30,
-                    child: Column(
-                      children: [
-                        if (active)
-                          PulseRing(
-                            size: 30,
-                            color: color,
-                            child: Container(
-                              width: 26,
-                              height: 26,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: color,
-                                border: Border.all(color: color, width: 2),
-                              ),
-                              child:
-                                  Icon(step.$3, size: 13, color: Colors.white),
-                            ),
-                          )
-                        else
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: done ? color : Colors.white,
-                              border: Border.all(color: color, width: 2),
-                            ),
-                            child: Icon(
-                              done ? Icons.check_rounded : step.$3,
-                              size: 13,
-                              color: done ? Colors.white : kMuted,
-                            ),
-                          ),
-                        if (index < steps.length - 1)
-                          Expanded(
-                            child: Container(
-                              width: 2,
-                              margin: const EdgeInsets.symmetric(vertical: 3),
-                              color: done ? kBlue.withValues(alpha: .5) : kLine,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        bottom: index < steps.length - 1 ? 14 : 0,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  step.$1,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: done || active
-                                        ? FontWeight.w900
-                                        : FontWeight.w700,
-                                    color: done || active ? kInk : kMuted,
-                                  ),
-                                ),
-                              ),
-                              if (active) ...[
-                                SizedBox(width: 6),
-                                StatusChip(
-                                  label: tr('order.now'),
-                                  color: kBlue,
-                                  solid: true,
-                                ),
-                              ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            step.$2,
-                            style: const TextStyle(
-                              fontSize: 9,
-                              color: kMuted,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
+      ],
     );
   }
 
@@ -1365,7 +1306,21 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
     IconData? primaryIcon;
     VoidCallback? primaryAction;
 
-    if (delivered) {
+    if (!delivered && !cancelled && order.driverName.isNotEmpty) {
+      primaryLabel = 'شات مع الكابتن';
+      primaryIcon = Icons.chat_bubble_rounded;
+      primaryAction = () {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => OrderChatPage(
+              orderId: order.id,
+              title: tr('order.chatTitle', vars: {'code': order.code}),
+              myRole: 'customer',
+            ),
+          ),
+        );
+      };
+    } else if (delivered) {
       primaryLabel = tr('order.orderAgain');
       primaryIcon = Icons.replay_rounded;
       primaryAction = () {
