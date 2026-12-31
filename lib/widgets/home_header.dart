@@ -12,9 +12,15 @@ import '../state/app_state.dart';
 import 'ui.dart';
 
 /// The top of the home screen, as the owner drew it: three white pills on the
-/// left, عم عثمان leaning on the location card with his hands resting on its
-/// top edge, and the dark blue band under the card carrying the search bar,
-/// torn along its bottom edge like a sheet of paper.
+/// left, عم عثمان leaning on the location card with his hands resting on it,
+/// and the dark blue band under the card carrying the search bar, torn along
+/// its bottom edge like a sheet of paper.
+///
+/// Every measure below is a fraction of the screen width, taken from the
+/// approved mock, which was drawn 780px wide: the character is .633W across
+/// and .462W tall with his feet at .585W, the card sits at .523W and is a full
+/// pill, the band starts at .600W, the search bar at .736W, and the torn edge
+/// ends the header at .938W.
 class HomeHeader extends StatefulWidget {
   const HomeHeader({
     super.key,
@@ -38,18 +44,6 @@ class HomeHeader extends StatefulWidget {
   @override
   State<HomeHeader> createState() => _HomeHeaderState();
 }
-
-// Every height the header is built from, so the band can be drawn behind the
-// widgets at the exact place the card overlaps it.
-const double _kTopGap = 20;
-const double _kPillSize = 42;
-const double _kPillsToCard = 84;
-const double _kCardHeight = 52;
-const double _kCardOverlap = 26;
-const double _kCardToSearch = 22;
-const double _kSearchHeight = 56;
-const double _kSearchToTear = 18;
-const double _kTearDepth = 14;
 
 class _HomeHeaderState extends State<HomeHeader> {
   bool _asked = false;
@@ -96,64 +90,70 @@ class _HomeHeaderState extends State<HomeHeader> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final width = MediaQuery.sizeOf(context).width;
-    final topInset = MediaQuery.paddingOf(context).top;
+    final w = MediaQuery.sizeOf(context).width;
+    // The header starts under the phone's status bar: the inset is added to
+    // every position and to the height, never squeezed into the design.
+    final top = MediaQuery.paddingOf(context).top;
 
-    final pillsTop = topInset + _kTopGap;
-    final cardTop = pillsTop + _kPillSize + _kPillsToCard;
-    final cardBottom = cardTop + _kCardHeight;
-    final bandTop = cardBottom - _kCardOverlap;
-    final searchTop = cardBottom + _kCardToSearch;
-    final tearBase = searchTop + _kSearchHeight + _kSearchToTear;
-    final height = tearBase + _kTearDepth;
+    final pill = .115 * w;
+    final cardTop = top + .523 * w;
+    final cardH = .149 * w;
+    final searchH = .151 * w;
+    final badge = .100 * w;
+    final tearDepth = .0333 * w;
 
-    // عم عثمان: as tall as the space between the pills and the card, his hands
-    // resting on the card's top edge.
-    final charHeight = (cardTop - pillsTop - _kPillSize + 68).clamp(120.0, 190.0);
-    final charWidth = charHeight * (1294 / 943);
+    final line = _zoneLine(state);
 
     return SizedBox(
-      height: height,
-      width: width,
+      height: top + .938 * w,
+      width: w,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: CustomPaint(
               painter: _HeaderBackdrop(
-                bandTop: bandTop,
-                tearBase: tearBase,
+                bandTop: top + .600 * w,
+                tearBase: top + .938 * w - tearDepth,
+                tearDepth: tearDepth,
               ),
             ),
           ),
-          // The character sits behind the card, so his hands stop exactly on
-          // the card's top edge.
+          // The card first, then عم عثمان over it so his hands rest on it, then
+          // the pin badge over his fingers, the way the mock stacks them.
           Positioned(
-            right: -width * .035,
-            top: cardTop + 6 - charHeight,
-            width: charWidth,
-            height: charHeight,
+            left: .036 * w,
+            right: .036 * w,
+            top: cardTop,
+            height: cardH,
+            child: _zoneCard(state, line, cardH, badge),
+          ),
+          Positioned(
+            right: 0,
+            top: top + .123 * w,
+            width: .633 * w,
+            height: .462 * w,
             child: const _OthmanCharacter(),
           ),
           Positioned(
-            left: 16,
-            right: 16,
-            top: cardTop,
-            height: _kCardHeight,
-            child: _zoneCard(state),
+            right: .058 * w,
+            top: cardTop + (cardH - badge) / 2,
+            width: badge,
+            height: badge,
+            child: _pinBadge(line.accent, line.icon, badge),
           ),
           Positioned(
-            left: 16,
-            right: 16,
-            top: searchTop,
-            height: _kSearchHeight,
-            child: _searchBar(),
+            left: .036 * w,
+            right: .036 * w,
+            top: top + .736 * w,
+            height: searchH,
+            child: _searchBar(searchH),
           ),
           Positioned(
-            left: 18,
-            top: pillsTop,
-            height: _kPillSize,
-            child: _pills(state),
+            left: .032 * w,
+            top: top + .151 * w,
+            height: pill,
+            child: _pills(state, pill),
           ),
         ],
       ),
@@ -162,35 +162,23 @@ class _HomeHeaderState extends State<HomeHeader> {
 
   // ───────────────────────────  the three pills  ───────────────────────────
 
-  Widget _pills(AppState state) {
+  Widget _pills(AppState state, double pill) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // «اسألني» is nearest the character, the bell furthest left.
-        _askPill(),
-        const SizedBox(width: 10),
-        Container(
-          width: _kPillSize,
-          height: _kPillSize,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Color(0x24122B6B),
-                blurRadius: 16,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
-          child: const Icon(Icons.auto_awesome_rounded, size: 20, color: kBlue),
+        // «اسألني» nearest the character, the bell furthest left.
+        _askPill(pill),
+        SizedBox(width: .020 * MediaQuery.sizeOf(context).width),
+        _whiteCircle(
+          pill,
+          const Icon(Icons.auto_awesome_rounded, color: kBlue),
         ),
-        const SizedBox(width: 10),
+        SizedBox(width: .020 * MediaQuery.sizeOf(context).width),
         CircleIconButton(
           icon: Icons.notifications_none_rounded,
           background: Colors.white,
           foreground: kBlue,
-          size: _kPillSize,
+          size: pill,
           badgeCount: state.unreadNotifications,
           onTap: widget.onNotifications,
         ),
@@ -198,12 +186,36 @@ class _HomeHeaderState extends State<HomeHeader> {
     );
   }
 
-  Widget _askPill() {
+  Widget _whiteCircle(double pill, Widget child) {
     return Container(
-      height: _kPillSize,
+      width: pill,
+      height: pill,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x24122B6B),
+            blurRadius: 16,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: IconTheme(
+        data: IconThemeData(size: pill * .46),
+        child: Center(child: child),
+      ),
+    );
+  }
+
+  Widget _askPill(double pill) {
+    final w = MediaQuery.sizeOf(context).width;
+    return Container(
+      height: pill,
+      width: .160 * w,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(_kPillSize / 2),
+        borderRadius: BorderRadius.circular(pill / 2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x24122B6B),
@@ -215,16 +227,15 @@ class _HomeHeaderState extends State<HomeHeader> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(_kPillSize / 2),
+          borderRadius: BorderRadius.circular(pill / 2),
           onTap: widget.onAsk,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            child: Center(
-              widthFactor: 1,
+          child: Center(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               child: Text(
                 tr('home.askMe'),
-                style: const TextStyle(
-                  fontSize: 14,
+                style: TextStyle(
+                  fontSize: pill * .34,
                   fontWeight: FontWeight.w800,
                   color: kBlueDeep,
                 ),
@@ -238,124 +249,140 @@ class _HomeHeaderState extends State<HomeHeader> {
 
   // ──────────────────────────  the location card  ──────────────────────────
 
-  Widget _zoneCard(AppState state) {
+  _ZoneLine _zoneLine(AppState state) {
     final place = state.placeLabel;
     final inside = state.zone != null;
     final outside = state.currentPoint != null && state.zone == null;
-
-    String line;
-    Color accent;
-    IconData icon;
     if (state.locating) {
-      line = tr('zone.locating');
-      accent = kBlue;
-      icon = Icons.location_searching_rounded;
-    } else if (state.currentPoint == null) {
-      line = tr('zone.enableLocation');
-      accent = kBlue;
-      icon = Icons.location_on_rounded;
-    } else if (place != null && place.trim().isNotEmpty) {
-      line = place.trim();
-      accent = inside ? kMint : kAmber;
-      icon = inside ? Icons.location_on_rounded : Icons.wrong_location_rounded;
-    } else if (inside) {
-      line = tr('zone.availableIn',
-          vars: {'minutes': trNum(state.zone!.etaMinutes)});
-      accent = kMint;
-      icon = Icons.location_on_rounded;
-    } else {
-      line = tr('zone.outOfRange');
-      accent = kAmber;
-      icon = Icons.wrong_location_rounded;
+      return _ZoneLine(
+        tr('zone.locating'),
+        kBlue,
+        Icons.location_searching_rounded,
+        state.locating,
+        false,
+      );
     }
+    if (state.currentPoint == null) {
+      return _ZoneLine(
+        tr('zone.enableLocation'),
+        kBlue,
+        Icons.location_on_rounded,
+        false,
+        false,
+      );
+    }
+    if (place != null && place.trim().isNotEmpty) {
+      return _ZoneLine(
+        place.trim(),
+        inside ? kMint : kAmber,
+        inside ? Icons.location_on_rounded : Icons.wrong_location_rounded,
+        false,
+        outside,
+      );
+    }
+    if (inside) {
+      return _ZoneLine(
+        tr('zone.availableIn', vars: {'minutes': trNum(state.zone!.etaMinutes)}),
+        kMint,
+        Icons.location_on_rounded,
+        false,
+        false,
+      );
+    }
+    return _ZoneLine(
+      tr('zone.outOfRange'),
+      kAmber,
+      Icons.wrong_location_rounded,
+      false,
+      true,
+    );
+  }
 
+  Widget _zoneCard(AppState state, _ZoneLine line, double cardH, double badge) {
+    final w = MediaQuery.sizeOf(context).width;
+    final pillH = .087 * w;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(_kCardHeight / 2),
+        // A full pill: the radius is exactly half the height.
+        borderRadius: BorderRadius.circular(cardH / 2),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x3D0B2A6B),
-            blurRadius: 20,
+            color: Color(0x400B2A6B),
+            blurRadius: 22,
             offset: Offset(0, 12),
           ),
         ],
       ),
+      padding: EdgeInsets.symmetric(horizontal: .017 * w),
       child: Row(
         children: [
-          // The pin sits at the far right, the vote button at the far left.
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 7),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: .14),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: accent, size: 21),
-            ),
-          ),
-          const SizedBox(width: 6),
+          // Room for the pin badge, which is drawn above the character.
+          SizedBox(width: badge + .010 * w),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                line,
+                line.text,
                 maxLines: 1,
                 softWrap: false,
                 textAlign: TextAlign.start,
-                style: const TextStyle(
-                  fontSize: 21,
+                style: TextStyle(
+                  fontSize: .058 * w,
                   fontWeight: FontWeight.w800,
                   color: kBlueDeep,
-                  height: 1.1,
+                  height: 1.05,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
-          if (state.locating)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 14),
+          SizedBox(width: .010 * w),
+          if (line.busy)
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: .035 * w),
               child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2.2),
+                width: .045 * w,
+                height: .045 * w,
+                child: const CircularProgressIndicator(strokeWidth: 2.2),
               ),
             )
-          else if (outside)
-            _cardPill(
-              label: tr('zone.voteButton'),
-              onTap: () => _vote(state),
-            )
+          else if (line.vote)
+            _cardPill(tr('zone.voteButton'), pillH, () => _vote(state))
           else if (state.currentPoint == null)
-            _cardPill(
-              label: tr('zone.locate'),
-              onTap: () => state.detectZone(silent: false),
-            ),
-          const SizedBox(width: 6),
+            _cardPill(tr('zone.locate'), pillH,
+                () => state.detectZone(silent: false)),
         ],
       ),
     );
   }
 
-  Widget _cardPill({required String label, required VoidCallback onTap}) {
+  Widget _pinBadge(Color accent, IconData icon, double badge) {
+    return Container(
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: .14),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(icon, color: accent, size: badge * .52),
+    );
+  }
+
+  Widget _cardPill(String label, double height, VoidCallback onTap) {
+    final w = MediaQuery.sizeOf(context).width;
     return Material(
       color: kBlue,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(height / 2),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(height / 2),
         onTap: onTap,
         child: Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          height: height,
+          padding: EdgeInsets.symmetric(horizontal: .038 * w),
           alignment: Alignment.center,
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 14,
+            style: TextStyle(
+              fontSize: .040 * w,
               fontWeight: FontWeight.w800,
               color: Colors.white,
             ),
@@ -367,11 +394,13 @@ class _HomeHeaderState extends State<HomeHeader> {
 
   // ────────────────────────────  the search bar  ────────────────────────────
 
-  Widget _searchBar() {
+  Widget _searchBar(double height) {
+    final w = MediaQuery.sizeOf(context).width;
+    final circle = .105 * w;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(_kSearchHeight / 2),
+        borderRadius: BorderRadius.circular(.042 * w),
         boxShadow: const [
           BoxShadow(
             color: Color(0x330B2A6B),
@@ -380,7 +409,7 @@ class _HomeHeaderState extends State<HomeHeader> {
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 7),
+      padding: EdgeInsets.symmetric(horizontal: .017 * w),
       child: Row(
         children: [
           Expanded(
@@ -389,28 +418,28 @@ class _HomeHeaderState extends State<HomeHeader> {
               onChanged: widget.onSearchChanged,
               onTap: widget.onSearchTap,
               textInputAction: TextInputAction.search,
-              style: const TextStyle(
-                fontSize: 14,
+              style: TextStyle(
+                fontSize: .040 * w,
                 fontWeight: FontWeight.w700,
                 color: kInk,
               ),
               decoration: InputDecoration(
                 hintText: tr('home.searchHint'),
-                hintStyle: const TextStyle(
-                  fontSize: 14,
+                hintStyle: TextStyle(
+                  fontSize: .040 * w,
                   fontWeight: FontWeight.w700,
-                  color: Color(0xFF8A96AE),
+                  color: const Color(0xFF8A96AE),
                 ),
                 filled: false,
                 isDense: true,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 18),
-                prefixIcon: const Icon(
+                contentPadding: EdgeInsets.symmetric(vertical: .050 * w),
+                prefixIcon: Icon(
                   Icons.search_rounded,
                   color: kBlue,
-                  size: 24,
+                  size: .070 * w,
                 ),
                 suffixIcon: widget.searchController.text.isNotEmpty
                     ? IconButton(
@@ -425,19 +454,19 @@ class _HomeHeaderState extends State<HomeHeader> {
               ),
             ),
           ),
-          const SizedBox(width: 6),
+          SizedBox(width: .008 * w),
           // The filter keeps its own pale blue circle at the left.
           GestureDetector(
             onTap: widget.onFilter,
             behavior: HitTestBehavior.opaque,
             child: Container(
-              width: 42,
-              height: 42,
+              width: circle,
+              height: circle,
               decoration: const BoxDecoration(
                 color: Color(0xFFE9F0FE),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.tune_rounded, color: kBlue, size: 20),
+              child: Icon(Icons.tune_rounded, color: kBlue, size: circle * .48),
             ),
           ),
         ],
@@ -446,13 +475,36 @@ class _HomeHeaderState extends State<HomeHeader> {
   }
 }
 
+/// What the location card says, and what it offers.
+class _ZoneLine {
+  const _ZoneLine(
+    this.text,
+    this.accent,
+    this.icon,
+    this.busy,
+    this.vote,
+  );
+
+  final String text;
+  final Color accent;
+  final IconData icon;
+  final bool busy;
+  final bool vote;
+}
+
 /// The light sky above the band, then the dark blue band itself with a torn
-/// bottom edge.
+/// bottom edge: a couple of low frequency waves with fine noise on top, drawn
+/// as a smooth curve, so the bites stay shallow and rounded like torn paper.
 class _HeaderBackdrop extends CustomPainter {
-  _HeaderBackdrop({required this.bandTop, required this.tearBase});
+  _HeaderBackdrop({
+    required this.bandTop,
+    required this.tearBase,
+    required this.tearDepth,
+  });
 
   final double bandTop;
   final double tearBase;
+  final double tearDepth;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -464,10 +516,6 @@ class _HeaderBackdrop extends CustomPainter {
       ).createShader(Rect.fromLTWH(0, 0, size.width, bandTop));
     canvas.drawRect(Rect.fromLTWH(0, 0, size.width, bandTop + 1), sky);
 
-    // A torn sheet, not a straight line and not a saw blade: two low
-    // frequency waves with a little fine noise on top, drawn as a smooth
-    // curve so the bites stay shallow (about 6-12dp) and rounded, the way the
-    // approved mock tears the paper.
     final random = Random(20261231);
     final phases = [
       random.nextDouble() * pi * 2,
@@ -476,8 +524,9 @@ class _HeaderBackdrop extends CustomPainter {
     ];
     const waves = [1.6, 3.7, 7.3];
     const weights = [0.42, 0.34, 0.24];
-    const minDepth = 5.5;
-    const maxDepth = 12.0;
+    final minDepth = tearDepth * .46;
+    final maxDepth = tearDepth;
+
     double edgeAt(double x) {
       final t = x / size.width;
       var v = 0.0;
@@ -489,7 +538,7 @@ class _HeaderBackdrop extends CustomPainter {
     }
 
     final points = <Offset>[];
-    const step = 4.0;
+    final step = max(3.0, size.width / 120);
     for (var x = 0.0; x <= size.width; x += step) {
       points.add(Offset(x, edgeAt(x)));
     }
@@ -516,13 +565,16 @@ class _HeaderBackdrop extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [Color(0xFF1257D6), Color(0xFF0E48B6)],
-      ).createShader(Rect.fromLTWH(0, bandTop, size.width, size.height - bandTop));
+      ).createShader(
+          Rect.fromLTWH(0, bandTop, size.width, size.height - bandTop));
     canvas.drawPath(path, band);
   }
 
   @override
   bool shouldRepaint(_HeaderBackdrop old) =>
-      old.bandTop != bandTop || old.tearBase != tearBase;
+      old.bandTop != bandTop ||
+      old.tearBase != tearBase ||
+      old.tearDepth != tearDepth;
 }
 
 /// عم عثمان, the owner's own artwork, with a soft shadow under him.
