@@ -128,19 +128,21 @@ class _HomeHeaderState extends State<HomeHeader> {
             height: cardH,
             child: _zoneCard(state, line, cardH, badge),
           ),
+          // The pin badge sits on the card, and عم عثمان is drawn after it so
+          // his fingers cover the badge, exactly as the mock stacks them.
+          Positioned(
+            right: .058 * w,
+            top: cardTop + (cardH - badge) / 2,
+            width: badge,
+            height: badge,
+            child: _pinBadge(badge),
+          ),
           Positioned(
             right: 0,
             top: top + .123 * w,
             width: .633 * w,
             height: .462 * w,
             child: const _OthmanCharacter(),
-          ),
-          Positioned(
-            right: .058 * w,
-            top: cardTop + (cardH - badge) / 2,
-            width: badge,
-            height: badge,
-            child: _pinBadge(line.accent, line.icon, badge),
           ),
           Positioned(
             left: .036 * w,
@@ -315,7 +317,12 @@ class _HomeHeaderState extends State<HomeHeader> {
         ],
       ),
       padding: EdgeInsets.symmetric(horizontal: .017 * w),
-      child: Row(
+      // The card keeps the mock's arrangement in every language: the pin on
+      // the right where عم عثمان leans, the button on the left. Only the words
+      // change with the language.
+      child: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Row(
         children: [
           // Room for the pin badge, which is drawn above the character.
           SizedBox(width: badge + .010 * w),
@@ -353,17 +360,40 @@ class _HomeHeaderState extends State<HomeHeader> {
             _cardPill(tr('zone.locate'), pillH,
                 () => state.detectZone(silent: false)),
         ],
+        ),
       ),
     );
   }
 
-  Widget _pinBadge(Color accent, IconData icon, double badge) {
+  /// The card's pin, in the mock's own colours: a pale mint circle with a
+  /// green pin and a white dot in its head.
+  Widget _pinBadge(double badge) {
     return Container(
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: .14),
+      decoration: const BoxDecoration(
+        color: Color(0xFFD8F0E9),
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, color: accent, size: badge * .52),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(
+            Icons.location_on_rounded,
+            color: const Color(0xFF0DA67C),
+            size: badge * .58,
+          ),
+          Align(
+            alignment: const Alignment(0, -0.30),
+            child: Container(
+              width: badge * .13,
+              height: badge * .13,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -578,13 +608,27 @@ class _HeaderBackdrop extends CustomPainter {
 }
 
 /// عم عثمان, the owner's own artwork, with a soft shadow under him.
+///
+/// The header mirrors in a left-to-right language, so the artwork has its own
+/// slot for that direction: the owner's mirrored copy drops in as
+/// `othman_header_ltr.png` and is used in English and French only. Until that
+/// file exists the same artwork is used in both, through the error builder.
 class _OthmanCharacter extends StatelessWidget {
   const _OthmanCharacter();
 
-  static const _asset = 'assets/demo/othman_header.png';
+  static const _assetRtl = 'assets/demo/othman_header.png';
+  static const _assetLtr = 'assets/demo/othman_header_ltr.png';
 
   @override
   Widget build(BuildContext context) {
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final asset = ltr ? _assetLtr : _assetRtl;
+    Widget art() => Image.asset(
+          asset,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) =>
+              Image.asset(_assetRtl, fit: BoxFit.contain),
+        );
     return Stack(
       clipBehavior: Clip.none,
       fit: StackFit.expand,
@@ -598,11 +642,11 @@ class _OthmanCharacter extends StatelessWidget {
                 Color(0x38071B4A),
                 BlendMode.srcIn,
               ),
-              child: Image.asset(_asset, fit: BoxFit.contain),
+              child: art(),
             ),
           ),
         ),
-        Image.asset(_asset, fit: BoxFit.contain),
+        art(),
       ],
     );
   }
