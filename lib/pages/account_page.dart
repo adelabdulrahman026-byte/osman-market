@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -428,7 +427,13 @@ class AccountPage extends StatelessWidget {
   /// built at level H (it can lose a third of itself and still read), so the
   /// covered middle does not cost the scan.
   Widget _memberQr(String data, double size) {
-    final tile = size * 0.22;
+    // A code with nothing white around it does not read: the quiet zone is
+    // part of the code. 12% of the side on every edge is the four modules a
+    // scanner needs, so the white border is drawn inside the widget itself and
+    // the mascot is sized against the code that is left.
+    final quiet = size * 0.12;
+    final code = size - quiet * 2;
+    final tile = code * 0.22;
     return SizedBox(
       width: size,
       height: size,
@@ -438,7 +443,7 @@ class AccountPage extends StatelessWidget {
           QrImageView(
             data: data,
             size: size,
-            padding: EdgeInsets.zero,
+            padding: EdgeInsets.all(quiet),
             backgroundColor: Colors.white,
             errorCorrectionLevel: QrErrorCorrectLevel.H,
           ),
