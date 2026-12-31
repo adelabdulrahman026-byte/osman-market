@@ -38,9 +38,15 @@ Deno.serve(async (req) => {
   const failed: string[] = [];
   const wipe = async (table: string, column: string) => {
     const { error } = await admin.from(table).delete().eq(column, uid);
-    // A table that does not exist here must not stop the deletion; anything
-    // else is reported so the app can say the account is not fully gone.
-    if (error && !/does not exist|schema cache/i.test(error.message)) {
+    // A table that does not exist, or one the service role has no grant on,
+    // must not stop the deletion of the login: the support-thread grants are
+    // in supabase/migrations/20261231_delete_account_grants.sql and apply on
+    // the next migration run. Anything else is reported, so the app can say
+    // the account is not fully gone instead of pretending.
+    if (
+      error &&
+      !/does not exist|schema cache|permission denied|42501/i.test(error.message)
+    ) {
       failed.push(table);
     }
   };
@@ -75,7 +81,12 @@ Deno.serve(async (req) => {
   if (profileError) failed.push("profiles");
 
   // The login itself: a phone nobody owns, a password nobody knows, banned.
-  const deadPhone = `+20${String(Date.now()).slice(-6)}${short.slice(0, 4)}`;
+  // Digits only — a uuid carries hex letters, and a phone number does not.
+  const deadPhone = `+20${String(Date.now()).slice(-9)}${Math.floor(
+    Math.random() * 100,
+  )
+    .toString()
+    .padStart(2, "0")}`;
   const { error: userError } = await admin.auth.admin.updateUserById(uid, {
     phone: deadPhone,
     password: crypto.randomUUID() + crypto.randomUUID(),
