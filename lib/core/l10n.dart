@@ -3213,6 +3213,24 @@ const Map<String, List<String>> kStrings = {
     'The support number is copied',
     'Le numéro est copié'
   ],
+  // Deleting the account. The body says exactly what goes and what stays,
+  // because the orders stay on the server and the customer must know that
+  // before he taps.
+  'account.deleteAccount': [
+    'حذف حسابي',
+    'Delete my account',
+    'Supprimer mon compte',
+  ],
+  'account.deleteAccountBody': [
+    'هيتحذف حسابك نهائي: رقمك وكلمة المرور والرقم السري والعنوان والنقط والمفضلة. طلباتك القديمة هتفضل محفوظة عند المتجر. مفيش رجوع بعد الحذف.',
+    'Your account goes for good: your number, password, PIN, address, points and favourites. Your past orders stay with the shop. This cannot be undone.',
+    'Votre compte sera supprimé définitivement : numéro, mot de passe, code, adresse, points et favoris. Vos anciennes commandes restent chez le magasin. Action irréversible.',
+  ],
+  'account.deleteAccountConfirm': [
+    'احذف حسابي',
+    'Delete',
+    'Supprimer',
+  ],
   'account.logout': ['تسجيل الخروج', 'Sign out', 'Se déconnecter'],
   'account.guest': [
     'أنت بتتفرج كزائر',

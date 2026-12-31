@@ -22,7 +22,6 @@ import '../state/app_scope.dart';
 import '../state/app_state.dart';
 import '../widgets/ui.dart';
 import 'notifications_page.dart';
-import '../services/full_screen_intent.dart';
 import 'ask_osman_page.dart';
 import 'legal_page.dart';
 import 'zone_page.dart';
@@ -43,204 +42,124 @@ class AccountPage extends StatelessWidget {
     final firstName = profile?.firstName ?? '';
 
     return Scaffold(
-      backgroundColor: kBg,
+      backgroundColor: _cBg,
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
           physics: const BouncingScrollPhysics(),
           slivers: [
+            SliverToBoxAdapter(child: _header(context, state)),
+            // The language sits at the top, one tap from the tab itself, and
+            // nowhere else: the owner asked for one place for it.
             SliverToBoxAdapter(
-              child: AppPageHeader(
-                title: tr('account.title'),
-                subtitle: tr('account.subtitle'),
-                showBack: false,
-                actions: profile == null
-                    ? const <Widget>[]
-                    : [
-                        CircleIconButton(
-                          icon: Icons.notifications_none_rounded,
-                          badgeCount: state.unreadNotifications,
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (_) => const NotificationsPage(),
-                            ),
-                          ),
-                        ),
-                      ],
-              ),
-            ),
-            // The language sits at the top, one tap from the tab itself. A
-            // phone that opened in the wrong language must not need a hunt:
-            // this is the first thing a customer looks for.
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-                child: AppCard(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                  child: SheetActionTile(
-                    icon: Icons.translate_rounded,
-                    color: kBlue,
-                    title: tr('lang.title'),
-                    subtitle: LanguageController.instance.lang.label,
-                    onTap: () => pickLanguage(context),
-                  ),
+              child: _card(
+                margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                child: _row(
+                  icon: Icons.translate_rounded,
+                  title: tr('lang.title'),
+                  subtitle: LanguageController.instance.lang.label,
+                  onTap: () => pickLanguage(context),
                 ),
               ),
             ),
-            // The ringing screen needs one switch from the phone, and it is
-            // off until the customer turns it on. It is shown here, honestly,
-            // instead of failing silently the night the shop is waiting.
-            SliverToBoxAdapter(child: _fullScreenCard(context)),
-            // One state only: a signed-in customer sees the profile card, a
-            // guest sees the sign-in card. Never both.
-            if (state.profile == null)
+            if (profile == null)
               SliverToBoxAdapter(child: _guestCard(context, state))
-            else
-              SliverToBoxAdapter(
-                  child: _profileCard(context, state, firstName)),
-            if (profile != null)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                  child: _quickGrid(context, state),
-                ),
-              ),
-            if (profile != null)
+            else ...[
+              SliverToBoxAdapter(child: _accountCard(context, state, firstName)),
+              SliverToBoxAdapter(child: _memberCard(context, state)),
+              SliverToBoxAdapter(child: _tilesCard(context, state)),
               SliverToBoxAdapter(child: _biometricCard(context, state)),
-            if (profile != null)
               SliverToBoxAdapter(
-                child: _sectionHeader(tr('account.security'), '🔐'),
+                child: _sectionTitle(tr('account.security')),
               ),
-            if (profile != null)
               SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: AppCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 4,
-                    ),
-                    child: Column(
-                      children: [
-                        SheetActionTile(
-                          icon: Icons.password_rounded,
-                          color: kViolet,
-                          title: tr('account.changePin'),
-                          subtitle: tr('account.changePinSub'),
-                          onTap: () => _changePin(context, state),
-                        ),
-                        const SoftDivider(),
-                        SheetActionTile(
-                          icon: Icons.shield_rounded,
-                          color: kMint,
-                          title: tr('account.twoStepTitle'),
-                          subtitle: PaymentCopy.accountRow,
-                          onTap: () => _paymentProtection(context),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            SliverToBoxAdapter(child: _sectionHeader(tr('account.help'), '🎧')),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 4,
-                  ),
+                child: _card(
+                  margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                   child: Column(
                     children: [
-                      // In-app support: complaints and questions never leave
-                      // the app for WhatsApp.
-                      SheetActionTile(
-                        icon: Icons.auto_awesome_rounded,
-                        color: const Color(0xFF7A5CFF),
-                        title: tr('account.askOthman'),
-                        subtitle: tr('account.askOthmanSub'),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AskOsmanPage(),
-                          ),
-                        ),
+                      _row(
+                        icon: Icons.lock_rounded,
+                        title: tr('account.changePin'),
+                        subtitle: tr('account.changePinSub'),
+                        onTap: () => _changePin(context, state),
                       ),
-                      const SoftDivider(),
-                      SheetActionTile(
-                        icon: Icons.support_agent_rounded,
-                        color: kBlue,
-                        title: tr('account.supportTitle'),
-                        subtitle: tr('account.supportSub'),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const AskOsmanPage(),
-                          ),
-                        ),
-                      ),
-                      const SoftDivider(),
-                      if (AppConfig.supportPhone != '01000000000') ...[
-                        SheetActionTile(
-                          icon: Icons.call_rounded,
-                          color: kBlue,
-                          title: tr('account.callUs'),
-                          subtitle: AppConfig.supportPhone,
-                          onTap: () {
-                            Clipboard.setData(
-                              const ClipboardData(
-                                text: AppConfig.supportPhone,
-                              ),
-                            );
-                            _toast(context, tr('account.phoneCopied'));
-                          },
-                        ),
-                        const SoftDivider(),
-                      ],
-                      SheetActionTile(
-                        icon: Icons.translate_rounded,
-                        color: kBlue,
-                        title: tr('lang.title'),
-                        subtitle: LanguageController.instance.lang.label,
-                        onTap: () {
-                          Navigator.pop(context);
-                          pickLanguage(context);
-                        },
-                      ),
-                      const SoftDivider(),
-                      FutureBuilder<String>(
-                        future: _appVersion,
-                        builder: (context, snap) => SheetActionTile(
-                          icon: Icons.info_outline_rounded,
-                          color: kMuted,
-                          title: tr('account.about'),
-                          subtitle: snap.hasData
-                              ? '${tr('account.version', vars: {
-                                      'version': trNum(snap.data!)
-                                    })} • ${tr('shop.name')}'
-                              : tr('shop.name'),
-                          onTap: () => showAboutSheet(context),
-                        ),
+                      const _RowDivider(),
+                      _row(
+                        icon: Icons.shield_rounded,
+                        title: tr('account.twoStepTitle'),
+                        subtitle: PaymentCopy.accountRow,
+                        onTap: () => _paymentProtection(context),
                       ),
                     ],
                   ),
                 ),
               ),
-            ),
-            if (profile != null)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-                  child: SoftButton(
-                    label: tr('account.logout'),
-                    icon: Icons.logout_rounded,
-                    color: kRose,
-                    expand: true,
-                    height: 50,
-                    onTap: () => _logout(context, state),
-                  ),
+            ],
+            SliverToBoxAdapter(child: _sectionTitle(tr('account.help'))),
+            SliverToBoxAdapter(
+              child: _card(
+                margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                child: Column(
+                  children: [
+                    // In-app support: complaints and questions never leave the
+                    // app for WhatsApp.
+                    _row(
+                      icon: Icons.auto_awesome_rounded,
+                      title: tr('account.askOthman'),
+                      subtitle: tr('account.askOthmanSub'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AskOsmanPage(),
+                        ),
+                      ),
+                    ),
+                    const _RowDivider(),
+                    _row(
+                      icon: Icons.support_agent_rounded,
+                      title: tr('account.supportTitle'),
+                      subtitle: tr('account.supportSub'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AskOsmanPage(),
+                        ),
+                      ),
+                    ),
+                    if (AppConfig.supportPhone != '01000000000') ...[
+                      const _RowDivider(),
+                      _row(
+                        icon: Icons.call_rounded,
+                        title: tr('account.callUs'),
+                        subtitle: AppConfig.supportPhone,
+                        onTap: () {
+                          Clipboard.setData(
+                            const ClipboardData(text: AppConfig.supportPhone),
+                          );
+                          _toast(context, tr('account.phoneCopied'));
+                        },
+                      ),
+                    ],
+                    const _RowDivider(),
+                    FutureBuilder<String>(
+                      future: _appVersion,
+                      builder: (context, snap) => _row(
+                        icon: Icons.info_outline_rounded,
+                        title: tr('account.about'),
+                        subtitle: snap.hasData
+                            ? '${tr('account.version', vars: {
+                                    'version': trNum(snap.data!)
+                                  })} • ${tr('shop.name')}'
+                            : tr('shop.name'),
+                        onTap: () => showAboutSheet(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+            ),
+            if (profile != null) ...[
+              SliverToBoxAdapter(child: _deleteCard(context, state)),
+              SliverToBoxAdapter(child: _logoutCard(context, state)),
+            ],
             SliverToBoxAdapter(
               child: SizedBox(height: shellBottomRoom(context)),
             ),
@@ -250,63 +169,133 @@ class AccountPage extends StatelessWidget {
     );
   }
 
-  /// What a guest sees where the profile card would be: the app is usable
-  /// without an account, and this says what an account adds.
-
-  /// «إذن الشاشة الكاملة»: on or off, and one button to the switch.
-  Widget _fullScreenCard(BuildContext context) => const _FullScreenCard();
+  Widget _header(BuildContext context, AppState state) {
+    final profile = state.profile;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('account.title'),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: _cInk,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  tr('account.subtitle'),
+                  style: const TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                    color: _cMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (profile != null)
+            GestureDetector(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const NotificationsPage(),
+                ),
+              ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: _cCardShadow,
+                    ),
+                    child: const Icon(
+                      Icons.notifications_none_rounded,
+                      size: 19,
+                      color: Color(0xFF41506E),
+                    ),
+                  ),
+                  if (state.unreadNotifications > 0)
+                    Positioned(
+                      top: -3,
+                      left: -3,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _cRed,
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          trNum(state.unreadNotifications),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _guestCard(BuildContext context, AppState state) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-      child: AppCard(
-        padding: const EdgeInsets.all(18),
-        gradient: kHeroGradient,
+    return _card(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .16),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Icon(Icons.person_outline_rounded,
-                      color: Colors.white, size: 26),
-                ),
-                SizedBox(width: 12),
+                _iconTile(Icons.person_outline_rounded),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         tr('account.guest'),
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
+                        style: const TextStyle(
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w900,
+                          color: _cInk,
                         ),
                       ),
-                      SizedBox(height: 3),
+                      const SizedBox(height: 2),
                       Text(
                         tr('account.guestSub'),
-                        style:
-                            TextStyle(color: Color(0xCCFFFFFF), fontSize: 11),
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: _cMuted,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            SizedBox(height: 14),
-            SoftButton(
+            const SizedBox(height: 12),
+            _blueButton(
               label: tr('account.signInOrCreate'),
-              icon: Icons.login_rounded,
-              color: Colors.white,
-              expand: true,
               onTap: state.requireAuth,
             ),
           ],
@@ -315,106 +304,143 @@ class AccountPage extends StatelessWidget {
     );
   }
 
-  Widget _profileCard(BuildContext context, AppState state, String firstName) {
+  Widget _accountCard(BuildContext context, AppState state, String firstName) {
     final profile = state.profile;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-      child: AppCard(
-        padding: const EdgeInsets.all(18),
-        gradient: kHeroGradient,
+    final initial = firstName.trim().isEmpty
+        ? 'ع'
+        : String.fromCharCode(firstName.trim().runes.first);
+    return _card(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 4),
         child: Column(
           children: [
             Row(
               children: [
-                _ProfilePhoto(
-                  name: firstName,
-                  photoBase64: profile?.photoBase64,
-                  photoUrl: profile?.avatarUrl,
-                  onTap: () => _pickProfilePhoto(context, state),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Row(
                     children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              profile?.name ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                      GestureDetector(
+                        onTap: () => _pickProfilePhoto(context, state),
+                        child: Container(
+                          width: 52,
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            color: _cBlue,
+                            shape: BoxShape.circle,
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: (profile?.photoBase64 != null ||
+                                  profile?.avatarUrl != null)
+                              ? _ProfilePhoto(
+                                  name: firstName,
+                                  photoBase64: profile?.photoBase64,
+                                  photoUrl: profile?.avatarUrl,
+                                  onTap: () =>
+                                      _pickProfilePhoto(context, state),
+                                )
+                              : Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 23,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    profile?.name ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: _cInk,
+                                    ),
+                                  ),
+                                ),
+                                if (profile?.whatsappVerified == true) ...[
+                                  const SizedBox(width: 5),
+                                  const Icon(
+                                    Icons.check_circle_rounded,
+                                    size: 15,
+                                    color: _cBlue,
+                                  ),
+                                ],
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              profile == null ? '' : maskPhone(profile.phone),
+                              textDirection: TextDirection.rtl,
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: _cMuted,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 5),
-                          const Icon(
-                            Icons.verified_rounded,
-                            color: kSky,
-                            size: 16,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        profile == null ? '' : maskPhone(profile.phone),
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .75),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: .5,
+                          ],
                         ),
                       ),
-                      if (profile?.whatsappVerified == true) ...[
-                        SizedBox(height: 6),
-                        TagChip(
-                          label: tr('account.verifiedWhatsapp'),
-                          icon: Icons.chat_rounded,
-                          bg: Colors.white.withValues(alpha: .16),
-                          fg: Colors.white,
-                          fontSize: 8.5,
-                        ),
-                      ],
                     ],
                   ),
                 ),
-                SoftButton(
-                  label: tr('account.edit'),
-                  icon: Icons.edit_rounded,
-                  color: kSky,
-                  height: 34,
+                GestureDetector(
                   onTap: () => _editProfile(context, state),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: _cBlueSoft,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.edit_rounded,
+                            size: 14, color: _cBlue),
+                        const SizedBox(width: 5),
+                        Text(
+                          tr('account.edit'),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: _cBlue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
             Container(
               height: 1,
-              color: Colors.white.withValues(alpha: .16),
+              color: _cLine,
+              margin: const EdgeInsets.only(top: 12, bottom: 4),
             ),
-            SizedBox(height: 14),
             Row(
               children: [
-                _ProfileStat(
-                  value: trNum(state.orders.length),
-                  label: tr('account.ordersWord'),
-                ),
-                _StatDivider(),
-                _ProfileStat(
-                  value: !AppConfig.isDemo && !state.serverPointsVerified
+                _statCell(trNum(state.orders.length),
+                    tr('account.ordersWord')),
+                const _StatDivider(),
+                _statCell(
+                  !AppConfig.isDemo && !state.serverPointsVerified
                       ? '—'
                       : trNum(profile?.points ?? 0),
-                  label: tr('account.pointsWord'),
+                  tr('account.pointsWord'),
                 ),
-                _StatDivider(),
-                _ProfileStat(
-                  value: money(state.totalSaved),
-                  label: tr('account.savedWord'),
-                ),
+                const _StatDivider(),
+                _statCell(money(state.totalSaved), tr('account.savedWord')),
               ],
             ),
           ],
@@ -423,417 +449,526 @@ class AccountPage extends StatelessWidget {
     );
   }
 
-  Widget _quickGrid(BuildContext context, AppState state) {
-    final favorites = state.products
-        .where((product) => state.favorites.contains(product.id))
-        .toList();
-    return Column(children: [
-      _memberCard(context, state),
-      const SizedBox(height: 10),
-      _quickRow(context, state, favorites),
-    ]);
-  }
-
   Widget _memberCard(BuildContext context, AppState state) {
-    final profile = state.profile;
-    final phone = profile?.phone ?? '';
+    final phone = state.profile?.phone ?? '';
     final data = 'OTHMAN-MEMBER:$phone';
-    return GestureDetector(
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (_) => Dialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          child: Padding(
-            padding: const EdgeInsets.all(22),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(tr('account.membershipShort'),
-                  style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      color: kBlueDeep)),
-              SizedBox(height: 14),
-              QrImageView(data: data, size: 230, backgroundColor: Colors.white),
-              SizedBox(height: 10),
-              Text(profile?.name ?? '',
-                  style: const TextStyle(fontWeight: FontWeight.w800)),
-              SizedBox(height: 4),
-              Text(tr('account.membershipHint'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: kInkSoft)),
-            ]),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: GestureDetector(
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (_) => Dialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(tr('account.membershipShort'),
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        color: _cInk)),
+                const SizedBox(height: 14),
+                QrImageView(data: data, size: 230, backgroundColor: Colors.white),
+                const SizedBox(height: 10),
+                Text(state.profile?.name ?? '',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: _cInk)),
+                const SizedBox(height: 4),
+                Text(tr('account.membershipHint'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 12, color: _cMuted)),
+              ]),
+            ),
           ),
         ),
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-              colors: [Color(0xFF1F5EFF), Color(0xFF0B2F9E)]),
-          borderRadius: BorderRadius.circular(22),
+        child: Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: _cBlue,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x382F6BFF),
+                blurRadius: 20,
+                offset: Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tr('account.membershipCard'),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr('account.points',
+                          vars: {'points': trNum(state.profile?.points ?? 0)}),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xD9FFFFFF),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: QrImageView(
+                  data: data,
+                  size: 100,
+                  padding: EdgeInsets.zero,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+            ],
+          ),
         ),
-        child: Row(children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-                color: Colors.white, borderRadius: BorderRadius.circular(12)),
-            child: QrImageView(data: data, size: 76, padding: EdgeInsets.zero),
-          ),
-          SizedBox(width: 14),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('account.membershipCard'),
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900)),
-              SizedBox(height: 4),
-              Text(
-                  tr('account.points',
-                      vars: {'points': trNum(profile?.points ?? 0)}),
-                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            ]),
-          ),
-        ]),
       ),
     );
   }
 
-  Widget _quickRow(
-      BuildContext context, AppState state, List<Product> favorites) {
-    return Row(
-      children: [
-        Expanded(
-          child: _QuickAction(
-            emoji: '📍',
+  Widget _tilesCard(BuildContext context, AppState state) {
+    final favorites = state.products
+        .where((product) => state.favorites.contains(product.id))
+        .toList();
+    return _card(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      // IntrinsicHeight so the two hairlines run the full height of the tallest
+      // cell instead of asking for an infinite one.
+      child: IntrinsicHeight(
+        child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _tile(
+            icon: Icons.location_on_outlined,
             title: tr('account.addresses'),
             subtitle: '${state.address.label} • ${state.zoneName}',
-            colors: const [Color(0xFF6FD4FF), Color(0xFF1F5EFF)],
             onTap: () => _editAddress(context, state),
           ),
-        ),
-        SizedBox(width: 10),
-        Expanded(
-          child: _QuickAction(
-            emoji: '❤️',
+          const _StatDivider(stretch: true),
+          _tile(
+            icon: Icons.favorite_border_rounded,
             title: tr('account.favourites'),
             subtitle: favorites.isEmpty
                 ? tr('account.noFavourites')
                 : tr('account.productsCount',
                     vars: {'count': trNum(favorites.length)}),
-            colors: const [Color(0xFFFF9CAE), Color(0xFFFF4D6D)],
             onTap: () => _favorites(context, state, favorites),
           ),
-        ),
-        SizedBox(width: 10),
-        Expanded(
-          child: _QuickAction(
-            emoji: '🗺️',
+          const _StatDivider(stretch: true),
+          _tile(
+            icon: Icons.map_outlined,
             title: tr('account.myZone'),
             subtitle: state.zoneName,
-            colors: const [Color(0xFF63E6BE), Color(0xFF0FAF77)],
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(builder: (_) => const ZonePage()),
             ),
           ),
+        ],
         ),
-      ],
+      ),
     );
   }
 
-  /// The biometric card: one clear block instead of a settings row, so the
-  /// customer can see at a glance whether the app is locked and flip it.
   Widget _biometricCard(BuildContext context, AppState state) {
     final on = state.profile?.biometricsEnabled == true;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [Color(0xFF0A2168), Color(0xFF1F5EFF)],
-          ),
-          boxShadow: kShadowBlue,
-        ),
+    return _card(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: Colors.white.withValues(alpha: .14),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: .22),
-                    ),
-                  ),
-                  child: Icon(
-                    on ? Icons.fingerprint_rounded : Icons.fingerprint_outlined,
-                    color: Colors.white,
-                    size: 30,
-                  ),
-                ),
-                SizedBox(width: 14),
+                _iconTile(Icons.fingerprint_rounded),
+                const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         tr('account.fingerprintLock'),
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 15.5,
+                        style: const TextStyle(
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w900,
+                          color: _cInk,
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 2),
                       Text(
                         on
                             ? tr('account.fingerprintOn')
                             : tr('account.fingerprintOff'),
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: .78),
-                          fontSize: 11.5,
-                          height: 1.6,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: _cMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .13),
-                    borderRadius: BorderRadius.circular(14),
+                    color: _cBlueSoft,
+                    borderRadius: BorderRadius.circular(9),
                   ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        on ? Icons.lock_rounded : Icons.lock_open_rounded,
-                        color: on
-                            ? const Color(0xFF7BF3C8)
-                            : Colors.white.withValues(alpha: .85),
-                        size: 15,
-                      ),
-                      SizedBox(width: 6),
-                      Text(
-                        on
-                            ? tr('account.biometricsOn')
-                            : tr('account.biometricsOff'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => _toggleBiometrics(context, state, !on),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        on
-                            ? tr('account.biometricsLock')
-                            : tr('account.biometricsEnable'),
-                        style: const TextStyle(
-                          color: Color(0xFF0A2168),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
+                  child: Text(
+                    on
+                        ? tr('account.biometricsOn')
+                        : tr('account.biometricsOff'),
+                    style: const TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                      color: _cBlue,
                     ),
                   ),
                 ),
               ],
             ),
+            const SizedBox(height: 11),
+            _blueButton(
+              label: on
+                  ? tr('account.biometricsLock')
+                  : tr('account.biometricsEnable'),
+              onTap: () => _toggleBiometrics(context, state, !on),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _sectionHeader(String title, String emoji) {
+  Widget _deleteCard(BuildContext context, AppState state) {
+    return _card(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: _row(
+        icon: Icons.delete_outline_rounded,
+        iconColor: _cRed,
+        iconBg: _cRedSoft,
+        title: tr('account.deleteAccount'),
+        titleColor: _cRed,
+        onTap: () => _deleteAccount(context, state),
+      ),
+    );
+  }
+
+  Widget _logoutCard(BuildContext context, AppState state) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 22, 20, 10),
-      child: Row(
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 16)),
-          const SizedBox(width: 6),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w900,
-              color: kInk,
-            ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      child: GestureDetector(
+        onTap: () => _logout(context, state),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFF6C9CB), width: 1.5),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────  Small widgets  ─────────────────────────────
-
-class _ProfileStat extends StatelessWidget {
-  const _ProfileStat({required this.value, required this.label});
-
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Column(
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: .68),
-              fontSize: 9,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatDivider extends StatelessWidget {
-  const _StatDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1,
-      height: 26,
-      color: Colors.white.withValues(alpha: .18),
-    );
-  }
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.emoji,
-    required this.title,
-    required this.subtitle,
-    required this.colors,
-    required this.onTap,
-  });
-
-  final String emoji;
-  final String title;
-
-  /// Drawn with the app icon font instead of an emoji character, so it renders
-  /// the same on every phone.
-  static IconData _iconFor(String emoji) {
-    switch (emoji) {
-      case '\u{1F4CD}':
-        return Icons.location_on_rounded;
-      case '\u2764\uFE0F':
-        return Icons.favorite_rounded;
-      case '\u{1F5FA}\uFE0F':
-        return Icons.map_rounded;
-      default:
-        return Icons.circle_rounded;
-    }
-  }
-
-  final String subtitle;
-  final List<Color> colors;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return PressableScale(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: kLine),
-          boxShadow: kShadowSoft,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                gradient: LinearGradient(
-                  colors: colors,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.logout_rounded, size: 18, color: _cRed),
+              const SizedBox(width: 8),
+              Text(
+                tr('account.logout'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: _cRed,
                 ),
               ),
-              child: Icon(_iconFor(emoji), color: Colors.white, size: 19),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteAccount(BuildContext context, AppState state) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(tr('account.deleteAccount'),
+            style: const TextStyle(
+                fontSize: 16, fontWeight: FontWeight.w900, color: _cInk)),
+        content: Text(
+          tr('account.deleteAccountBody'),
+          style: const TextStyle(fontSize: 12.5, height: 1.7, color: _cMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(tr('account.cancel'),
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: _cMuted)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(tr('account.deleteAccountConfirm'),
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: _cRed)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final failure = await state.deleteAccount();
+    if (failure != null && context.mounted) _toast(context, failure);
+  }
+
+  Widget _sectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
+          color: _cSection,
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────  Pieces of the screen  ─────────────────────────
+
+const Color _cBg = Color(0xFFF4F7FD);
+const Color _cBlue = Color(0xFF2F6BFF);
+const Color _cBlueSoft = Color(0xFFEAF1FF);
+const Color _cInk = Color(0xFF10203F);
+const Color _cMuted = Color(0xFF8A97B2);
+const Color _cRed = Color(0xFFE5484D);
+const Color _cRedSoft = Color(0xFFFEECEC);
+const Color _cLine = Color(0xFFEEF2FA);
+const Color _cChevron = Color(0xFFC3CBDD);
+const Color _cSection = Color(0xFF5A6B8C);
+const List<BoxShadow> _cCardShadow = [
+  BoxShadow(color: Color(0x0F10203F), blurRadius: 18, offset: Offset(0, 6)),
+];
+
+/// One white card: radius 20, the same soft shadow, nothing else.
+Widget _card({
+  required Widget child,
+  EdgeInsetsGeometry margin = EdgeInsets.zero,
+}) =>
+    Container(
+      margin: margin,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: _cCardShadow,
+      ),
+      child: child,
+    );
+
+Widget _iconTile(IconData icon, {Color color = _cBlue, Color bg = _cBlueSoft}) =>
+    Container(
+      width: 38,
+      height: 38,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(icon, size: 20, color: color),
+    );
+
+/// The chevron on the left of every row, exactly the one in the mock-up.
+Widget _chevron() =>
+    const Icon(Icons.chevron_left_rounded, size: 19, color: _cChevron);
+
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 1,
+        color: _cLine,
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+      );
+}
+
+Widget _row({
+  required IconData icon,
+  required String title,
+  String? subtitle,
+  VoidCallback? onTap,
+  Color? iconColor,
+  Color? iconBg,
+  Color? titleColor,
+}) =>
+    GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        child: Row(
+          children: [
+            _iconTile(icon,
+                color: iconColor ?? _cBlue, bg: iconBg ?? _cBlueSoft),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      color: titleColor ?? _cInk,
+                    ),
+                  ),
+                  if (subtitle != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        color: _cMuted,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 9),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                color: kInk,
+            _chevron(),
+          ],
+        ),
+      ),
+    );
+
+Widget _statCell(String value, String label) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Column(
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: _cInk,
+                ),
               ),
             ),
             const SizedBox(height: 2),
             Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 8.5, color: kMuted),
+              label,
+              style: const TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                color: _cMuted,
+              ),
             ),
           ],
         ),
       ),
     );
-  }
+
+class _StatDivider extends StatelessWidget {
+  const _StatDivider({this.stretch = false});
+
+  final bool stretch;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 1,
+        height: stretch ? null : 34,
+        color: _cLine,
+      );
 }
 
-// ─────────────────────────────  Actions  ─────────────────────────────
+Widget _tile({
+  required IconData icon,
+  required String title,
+  required String subtitle,
+  required VoidCallback onTap,
+}) =>
+    Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+          child: Column(
+            children: [
+              _iconTile(icon),
+              const SizedBox(height: 6),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: _cInk,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  color: _cMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
 
+Widget _blueButton({required String label, required VoidCallback onTap}) =>
+    GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: _cBlue,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
 Future<void> _toggleBiometrics(
   BuildContext context,
   AppState state,
@@ -1773,85 +1908,4 @@ class _ProfilePhoto extends StatelessWidget {
   }
 }
 
-/// The full-screen permission row: its own widget so it can re-read the state
-/// after the customer comes back from the system settings.
-class _FullScreenCard extends StatefulWidget {
-  const _FullScreenCard();
-
-  @override
-  State<_FullScreenCard> createState() => _FullScreenCardState();
-}
-
-class _FullScreenCardState extends State<_FullScreenCard>
-    with WidgetsBindingObserver {
-  bool? _allowed;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _read();
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    // Back from the system settings: read the switch again rather than
-    // trusting what it was before.
-    if (state == AppLifecycleState.resumed) _read();
-  }
-
-  Future<void> _read() async {
-    final allowed = await FullScreenIntent.allowed();
-    if (mounted) setState(() => _allowed = allowed);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final allowed = _allowed;
-    if (allowed == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
-      child: AppCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Icon(allowed ? Icons.fullscreen_rounded : Icons.fullscreen_exit_rounded,
-                color: allowed ? kMint : kRose),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('إشعار الشاشة الكاملة',
-                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 2),
-                  Text(
-                    allowed
-                        ? 'مسموح — شاشة البديل هتظهر لوحدها'
-                        : 'مش مسموح — الشاشة مش هتظهر لوحدها، بس الرنة هتشتغل',
-                    style: const TextStyle(fontSize: 11, color: kInkSoft),
-                  ),
-                ],
-              ),
-            ),
-            if (!allowed)
-              TextButton(
-                onPressed: () async {
-                  await FullScreenIntent.openSettings();
-                  await _read();
-                },
-                child: const Text('فعّلها'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 

@@ -1831,6 +1831,26 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Deletes the account on the server and then wipes this phone.
+  ///
+  /// The orders stay on the server — they are the shop's records — so the
+  /// function tombstones the login instead of removing the auth row (an auth
+  /// delete would cascade into the order history). Returns null when the
+  /// account is gone, or an Arabic line to show when it is not.
+  Future<String?> deleteAccount() async {
+    if (AppConfig.isDemo) {
+      await logout();
+      return null;
+    }
+    final result = await SupabaseService.instance
+        .invokeKeepingErrors('customer-delete-account', const {});
+    if (result == null || result['ok'] != true) {
+      return 'مقدرناش نحذف الحساب دلوقتي. جرّب تاني بعد شوية.';
+    }
+    await logout();
+    return null;
+  }
+
   void updateProfile({String? name, String? phone, String? photoBase64}) {
     final current = profile;
     if (current == null) return;
