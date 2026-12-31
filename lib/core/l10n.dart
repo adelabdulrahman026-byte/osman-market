@@ -261,6 +261,24 @@ String _pluralIn(String word, AppLang lang) {
 /// Use it for counts, limits and versions, so a screen never mixes «٣» with
 /// «3». Never use it for a phone number, a card's last four digits or an order
 /// code: those read the same in every language.
+/// How long ago, said the way the language says it.
+///
+/// Arabic counts in four forms, not two: one, two, three to ten, and eleven and
+/// up. «قبل ٨ يوم» is wrong; it is «قبل ٨ أيام». English and French take the
+/// singular for one and the plural for the rest. The number itself goes through
+/// [trNum], so Arabic reads ٨ and English reads 8.
+String trAgo(String unit, int count) {
+  final form = switch ((LanguageController.instance.lang, count)) {
+    (AppLang.ar, 1) => 'One',
+    (AppLang.ar, 2) => 'Two',
+    (AppLang.ar, <= 10) => 'Few',
+    (AppLang.ar, _) => 'Many',
+    (_, 1) => 'One',
+    _ => 'Many',
+  };
+  return tr('review.$unit$form', vars: {'count': trNum(count)});
+}
+
 String trNum(Object value) {
   final text = '$value';
   if (LanguageController.instance.lang != AppLang.ar) return text;
@@ -3010,12 +3028,52 @@ const Map<String, List<String>> kStrings = {
     '{count} days ago',
     'il y a {count} jours'
   ],
+  'review.daysAgoOne': ['قبل يوم', '{count} day ago', 'il y a {count} jour'],
+  'review.daysAgoTwo': ['قبل يومين', '{count} days ago', 'il y a {count} jours'],
+  'review.daysAgoFew': [
+    'قبل {count} أيام',
+    '{count} days ago',
+    'il y a {count} jours'
+  ],
+  'review.daysAgoMany': [
+    'قبل {count} يوم',
+    '{count} days ago',
+    'il y a {count} jours'
+  ],
   'review.monthsAgo': [
     'قبل {count} شهر',
     '{count} months ago',
     'il y a {count} mois'
   ],
+  'review.monthsAgoOne': ['قبل شهر', '{count} month ago', 'il y a {count} mois'],
+  'review.monthsAgoTwo': [
+    'قبل شهرين',
+    '{count} months ago',
+    'il y a {count} mois'
+  ],
+  'review.monthsAgoFew': [
+    'قبل {count} شهور',
+    '{count} months ago',
+    'il y a {count} mois'
+  ],
+  'review.monthsAgoMany': [
+    'قبل {count} شهر',
+    '{count} months ago',
+    'il y a {count} mois'
+  ],
   'review.yearsAgo': [
+    'قبل {count} سنة',
+    '{count} years ago',
+    'il y a {count} ans'
+  ],
+  'review.yearsAgoOne': ['قبل سنة', '{count} year ago', 'il y a {count} an'],
+  'review.yearsAgoTwo': ['قبل سنتين', '{count} years ago', 'il y a {count} ans'],
+  'review.yearsAgoFew': [
+    'قبل {count} سنين',
+    '{count} years ago',
+    'il y a {count} ans'
+  ],
+  'review.yearsAgoMany': [
     'قبل {count} سنة',
     '{count} years ago',
     'il y a {count} ans'

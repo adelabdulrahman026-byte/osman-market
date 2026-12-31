@@ -215,12 +215,10 @@ class ReviewCard extends StatelessWidget {
     final days = DateTime.now().difference(at).inDays;
     if (days <= 0) return tr('review.today');
     if (days == 1) return tr('review.yesterday');
-    if (days < 30) return tr('review.daysAgo', vars: {'count': trNum(days)});
+    if (days < 30) return trAgo('daysAgo', days);
     final months = (days / 30).floor();
-    if (months < 12) {
-      return tr('review.monthsAgo', vars: {'count': trNum(months)});
-    }
-    return tr('review.yearsAgo', vars: {'count': trNum((months / 12).floor())});
+    if (months < 12) return trAgo('monthsAgo', months);
+    return trAgo('yearsAgo', (months / 12).floor());
   }
 
   @override
