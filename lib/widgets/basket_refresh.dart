@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -85,17 +83,14 @@ class _BasketRefreshState extends State<BasketRefresh>
       }
     } else if (note is ScrollUpdateNotification) {
       // The finger's own movement, summed, is the truest measure of the pull:
-      // it does not depend on which physics the screen uses, and it does not
-      // go quiet the moment the list stops moving. Only at the very top, so a
-      // drag in the middle of the page never raises the basket.
+      // it does not depend on which physics the screen uses, and it does not go
+      // quiet the moment the list stops moving. Only at the very top, so a drag
+      // in the middle of the page never raises the basket. An upward delta is
+      // the page springing back: the band is left where it is and the release
+      // starts on the end of the scroll, so a wobble mid-drag cannot tip it.
       final delta = note.scrollDelta ?? 0;
-      if (note.dragDetails != null && note.metrics.extentBefore <= 0.5) {
-        if (delta != 0) _setPull(_pull.value - delta);
-      } else if (delta > 0 && _pull.value > 0) {
-        // The page is coming back up under its own momentum: the finger has
-        // let go. Start the release here, from the deepest pull, so the basket
-        // never blinks out between the pull and the tip.
-        _playRelease();
+      if (note.metrics.extentBefore <= 0.5 && delta < 0) {
+        _setPull(_pull.value - delta);
       }
     } else if (note is ScrollEndNotification) {
       // The end of the drag, whichever way the page got here: if there was a
@@ -223,9 +218,6 @@ class _BasketPainter extends CustomPainter {
   /// The pull the finger was at when it let go, in logical pixels.
   final double frozenPull;
 
-  static const Color _wood = Color(0xFFC98B4B);
-  static const Color _woodDark = Color(0xFFA76C34);
-  static const Color _woodLight = Color(0xFFE0A968);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -251,7 +243,7 @@ class _BasketPainter extends CustomPainter {
 
     // The basket rides just above the page edge, which is where the pull is.
     final basketY = band * 0.92 + 48 * sink;
-    final basketW = 86.0 + 14 * rise;
+    final basketW = 78.0 + 10 * rise;
 
     // Once the products are on their way up, the basket sinks away instead of
     // floating over the page: it fades out as it goes.
@@ -267,7 +259,7 @@ class _BasketPainter extends CustomPainter {
     );
     canvas.save();
     canvas.translate(cx, basketY);
-    canvas.rotate(-0.46 * tip);
+    canvas.rotate(-0.40 * tip);
     canvas.translate(0, -10 * fly);
 
     // The basket's own back, then the products sitting in it, then the front
@@ -279,15 +271,15 @@ class _BasketPainter extends CustomPainter {
       if (band / 96 < dropAt[i] * 0.9) continue;
       final t = Curves.easeOutBack
           .transform(((band / 96 - dropAt[i]) / 0.20).clamp(0.0, 1.0));
-      final restX = (i - 1) * (basketW * 0.28);
+      final restX = (i - 1) * (basketW * 0.34);
       // Sitting in the mouth of the basket: high enough that the rim in front
       // covers only their bottoms.
-      final restY = -38.0 - (i == 1 ? 5 : 0);
+      final restY = -16.0 - (i == 1 ? 3 : 0);
       final fromY = restY - 62 * (1 - t);
       final opacity = (1 - fly).clamp(0.0, 1.0);
       final fx = restX + (i - 1) * 14 * fly;
       final fy = fromY - 96 * fly;
-      _product(canvas, i, Offset(fx, fy), opacity, 1.22 - 0.1 * fly);
+      _product(canvas, i, Offset(fx, fy), opacity, 1.15 - 0.1 * fly);
     }
 
     _basketFront(canvas, basketW);
@@ -295,123 +287,182 @@ class _BasketPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _basketBack(Canvas canvas, double w) {
+  static const Color _outline = Color(0xFF6B4A2A);
+  static const Color _body = Color(0xFFEFC98D);
+  static const Color _bodyDark = Color(0xFFDDAF6B);
+  static const Color _bodyLight = Color(0xFFF9E3BB);
+  static const Color _rim = Color(0xFFC98B4B);
+  static const Color _rimDark = Color(0xFFA76C34);
+
+  /// The basket from the mock: a wide woven tub, darker rim across the top,
+  /// a lighter panel down the left, drawn with a thin dark outline.
+  Path _bodyPath(double w) {
     const h = 40.0;
-    final top = -h * 0.55;
-    final body = Paint()..color = _wood;
-    final path = Path()
-      ..moveTo(-w / 2, top)
-      ..lineTo(w / 2, top)
-      ..lineTo(w / 2 - 12, top + h)
-      ..lineTo(-w / 2 + 12, top + h)
+    return Path()
+      ..moveTo(-w / 2, -4)
+      ..lineTo(w / 2, -4)
+      ..lineTo(w / 2 - 11, h)
+      ..quadraticBezierTo(0, h + 5, -w / 2 + 11, h)
       ..close();
-    canvas.drawPath(path, body);
-    // Two weave lines, so the basket reads as woven and not as a box.
-    for (var i = 1; i <= 2; i++) {
-      final y = top + h * (i / 3);
-      canvas.drawLine(
-        Offset(-w / 2 + 3 * i, y),
-        Offset(w / 2 - 3 * i, y),
-        Paint()
-          ..color = _woodDark.withValues(alpha: 0.5)
-          ..strokeWidth = 2,
+  }
+
+  void _basketBack(Canvas canvas, double w) {
+    final body = _bodyPath(w);
+    canvas.drawPath(body, Paint()..color = _body);
+
+    // The weave: three bands and the seams between them.
+    canvas.save();
+    canvas.clipPath(body);
+    for (var i = 0; i < 3; i++) {
+      final y = 6.0 + i * 11.5;
+      canvas.drawRect(
+        Rect.fromLTWH(-w / 2, y, w, 9),
+        Paint()..color = _bodyDark.withValues(alpha: 0.55),
       );
     }
-    // A highlight down one side.
+    // The lighter panel down the left, as in the mock.
     canvas.drawPath(
       Path()
-        ..moveTo(-w / 2 + 6, top + 8)
-        ..lineTo(-w / 2 + 16, top + h - 4)
-        ..lineTo(-w / 2 + 24, top + h - 4)
-        ..lineTo(-w / 2 + 14, top + 8)
+        ..moveTo(-w / 2 + 6, -4)
+        ..lineTo(-w / 2 + 20, -4)
+        ..lineTo(-w / 2 + 26, 40)
+        ..lineTo(-w / 2 + 12, 40)
         ..close(),
-      Paint()..color = _woodLight,
+      Paint()..color = _bodyLight.withValues(alpha: 0.85),
     );
-    // The handle, behind everything.
-    final handle = Paint()
-      ..color = _woodDark
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 5
-      ..strokeCap = StrokeCap.round;
-    canvas.drawArc(
-      Rect.fromCenter(center: Offset(0, top), width: w * 0.72, height: 34),
-      math.pi,
-      math.pi,
-      false,
-      handle,
-    );
-  }
+    canvas.restore();
 
-  void _basketFront(Canvas canvas, double w) {
-    const h = 40.0;
-    final top = -h * 0.55;
-    // The rim in front of the products: the mouth of the basket.
+    canvas.drawPath(
+      body,
+      Paint()
+        ..color = _outline
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6,
+    );
+
+    // The rim: a thick bar across the mouth, slightly overhanging.
+    final rim = RRect.fromRectAndRadius(
+      Rect.fromLTWH(-w / 2 - 3, -11, w + 6, 13),
+      const Radius.circular(5),
+    );
+    canvas.drawRRect(rim, Paint()..color = _rim);
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(-w / 2, top - 4, w, 11),
-        const Radius.circular(4),
+        Rect.fromLTWH(-w / 2 - 3, -10, w + 6, 4),
+        const Radius.circular(3),
       ),
-      Paint()..color = _woodDark,
+      Paint()..color = _rimDark,
+    );
+    canvas.drawRRect(
+      rim,
+      Paint()
+        ..color = _outline
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
     );
   }
 
-  /// 0 bread, 1 eggs, 2 milk: the three things the shop sells most, drawn with
-  /// the same flat shapes as the rest of the app.
+  /// The front of the mouth, over the items' bottoms, so they sit inside.
+  void _basketFront(Canvas canvas, double w) {
+    final front = RRect.fromRectAndRadius(
+      Rect.fromLTWH(-w / 2 - 1, -6, w + 2, 7),
+      const Radius.circular(4),
+    );
+    canvas.drawRRect(front, Paint()..color = _rim);
+    canvas.drawRRect(
+      front,
+      Paint()
+        ..color = _outline
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.3,
+    );
+  }
+
+  /// The three items from the mock, in the same order: a loaf, a carton of
+  /// eggs, a bottle of milk. Flat shapes, dark outline, one white highlight.
   void _product(
       Canvas canvas, int kind, Offset at, double opacity, double scale) {
     canvas.save();
     canvas.translate(at.dx, at.dy);
     canvas.scale(scale);
-    final fade = Paint()..color = Colors.white.withValues(alpha: opacity);
+    final line = Paint()
+      ..color = _outline.withValues(alpha: opacity)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    Paint fill(Color c) => Paint()..color = c.withValues(alpha: opacity);
 
     switch (kind) {
-      case 0: // a loaf
+      case 0: // the loaf
+        final loaf = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: Offset.zero, width: 36, height: 19),
+          const Radius.circular(9),
+        );
+        canvas.drawRRect(loaf, fill(const Color(0xFFE3AC63)));
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: 30, height: 18),
-            const Radius.circular(9),
-          ),
-          Paint()..color = const Color(0xFFD9A05B).withValues(alpha: opacity),
-        );
-        canvas.drawLine(
-          const Offset(-8, -4),
-          const Offset(-4, 4),
-          Paint()
-            ..color = const Color(0xFFB77F3F).withValues(alpha: opacity)
-            ..strokeWidth = 2
-            ..strokeCap = StrokeCap.round,
-        );
-        break;
-      case 1: // an egg carton
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: 30, height: 16),
-            const Radius.circular(6),
-          ),
-          Paint()..color = const Color(0xFFEBD9BC).withValues(alpha: opacity),
-        );
-        for (var i = -1; i <= 1; i++) {
-          canvas.drawOval(
-            Rect.fromCenter(
-                center: Offset(i * 8.0, -3), width: 9, height: 11),
-            fade,
-          );
-        }
-        break;
-      default: // a milk bottle
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: const Offset(0, 2), width: 16, height: 24),
-            const Radius.circular(5),
-          ),
-          fade,
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromCenter(center: const Offset(0, -11), width: 8, height: 6),
+            Rect.fromLTWH(-16, -7, 32, 4),
             const Radius.circular(2),
           ),
-          Paint()..color = kBlue.withValues(alpha: opacity),
+          fill(const Color(0xFFF2C98A)),
+        );
+        for (var i = -1; i <= 1; i++) {
+          canvas.drawLine(
+            Offset(i * 8.0 - 2, -3),
+            Offset(i * 8.0 + 2, 3),
+            Paint()
+              ..color = const Color(0xFFB77F3F).withValues(alpha: opacity)
+              ..strokeWidth = 2
+              ..strokeCap = StrokeCap.round,
+          );
+        }
+        canvas.drawRRect(loaf, line);
+        break;
+      case 1: // the egg carton
+        final carton = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: const Offset(0, 2), width: 36, height: 17),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(carton, fill(const Color(0xFFF4E6CB)));
+        for (var i = -1; i <= 1; i++) {
+          canvas.drawOval(
+            Rect.fromCenter(center: Offset(i * 9.0, -4), width: 10, height: 12),
+            fill(Colors.white),
+          );
+        }
+        canvas.drawRect(
+          Rect.fromLTWH(-17, 4, 34, 5),
+          fill(const Color(0xFFC0583F)),
+        );
+        canvas.drawRRect(carton, line);
+        break;
+      default: // the milk bottle
+        final bottle = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: const Offset(0, 3), width: 17, height: 25),
+          const Radius.circular(4),
+        );
+        canvas.drawRRect(bottle, fill(Colors.white));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(-4, -13, 8, 5),
+            const Radius.circular(1.5),
+          ),
+          fill(kBlue),
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(-7, 2, 14, 9),
+          fill(kBlue),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(0, 6), width: 4, height: 5),
+          fill(Colors.white),
+        );
+        canvas.drawRRect(bottle, line);
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(-4, -13, 8, 5),
+            const Radius.circular(1.5),
+          ),
+          line,
         );
     }
     canvas.restore();
