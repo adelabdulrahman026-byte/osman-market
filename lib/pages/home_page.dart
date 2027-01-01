@@ -18,9 +18,11 @@ import '../widgets/auto_scroll_row.dart';
 import '../widgets/remote_image.dart';
 import '../widgets/motion.dart';
 import '../services/storage_service.dart';
+import '../widgets/restock_section.dart';
 import '../widgets/ui.dart';
 import '../widgets/walking_product.dart';
 import '../widgets/home_header.dart';
+import '../core/restock.dart';
 import '../widgets/home_reviews.dart';
 import '../widgets/othman_logo.dart';
 import 'ask_osman_page.dart';
@@ -706,6 +708,14 @@ class _HomePageState extends State<HomePage> {
     // out on purpose so the strip never waits on the network to fill up.
     final pictured = state.photoProducts.take(10).toList();
 
+    // «اللي ناقصك»: read off his own orders, so a brand-new account gets an
+    // empty list and the section never appears.
+    final restock = restockCandidates(
+      orders: state.orders,
+      catalog: state.products,
+      now: DateTime.now(),
+    );
+
     return [
       const SliverToBoxAdapter(child: SizedBox(height: 14)),
       if (state.catalogError != null)
@@ -827,7 +837,6 @@ class _HomePageState extends State<HomePage> {
           child: SectionHeader(
             title: tr('home.mostOrdered'),
             subtitle: tr('home.mostOrderedSub'),
-            emoji: '✨',
             actionLabel: tr('home.showAll'),
             onAction: () => state.selectTab(1),
           ),
@@ -890,6 +899,27 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ),
+      if (restock.isNotEmpty) ...[
+        const SliverToBoxAdapter(child: SizedBox(height: 26)),
+        SliverToBoxAdapter(
+          child: SectionHeader(
+            title: tr('home.restock'),
+            subtitle: tr('home.restockSub'),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: RestockSection(
+            items: restock,
+            onAdd: state.increment,
+            onAddAll: () {
+              for (final item in restock) {
+                state.increment(item.product);
+              }
+              state.selectTab(2);
+            },
+          ),
+        ),
+      ],
       if (pictured.isNotEmpty) ...[
         const SliverToBoxAdapter(child: SizedBox(height: 26)),
         SliverToBoxAdapter(
@@ -897,7 +927,6 @@ class _HomePageState extends State<HomePage> {
             title: tr('home.allInOne'),
             titleMaxLines: 2,
             subtitle: tr('home.productsAsIs'),
-            emoji: '🖼️',
             actionLabel: tr('home.showAll'),
             onAction: () => Navigator.of(context).push(
               MaterialPageRoute(
@@ -1029,7 +1058,6 @@ class _HomePageState extends State<HomePage> {
         SectionHeader(
           title: tr('home.byBrand'),
           subtitle: tr('home.byBrandSub'),
-          emoji: '🏷️',
           actionLabel: tr('home.allBrands'),
           onAction: _openBrands,
         ),
@@ -1134,7 +1162,6 @@ class _HomePageState extends State<HomePage> {
         // A way through to the whole الفئات page from the section itself.
         SectionHeader(
           title: tr('home.sections'),
-          emoji: '🧺',
           actionLabel: tr('home.allCategories'),
           onAction: () => state.selectTab(1),
         ),

@@ -2698,6 +2698,22 @@ const Map<String, List<String>> kStrings = {
     'Everything you need in one place',
     'Tout ce qu\'il vous faut au même endroit',
   ],
+  'home.restock': ['اللي ناقصك', 'Running low', 'Bientôt épuisé'],
+  'home.restockSub': [
+    'على حسب اللي بتشتريه كل أسبوع',
+    'Based on what you buy week after week',
+    'Selon vos achats habituels',
+  ],
+  'home.restockLast': [
+    'آخر مرة {ago}',
+    'Last bought {ago}',
+    'Dernier achat {ago}',
+  ],
+  'home.restockAddAll': [
+    'ضيف كل اللي ناقص',
+    'Add everything missing',
+    'Tout ajouter',
+  ],
   'home.productsAsIs': [
     'المنتجات زي ما هي عندنا',
     'The products exactly as we have them',
