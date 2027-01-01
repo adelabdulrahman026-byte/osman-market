@@ -16,6 +16,7 @@ import io
 import json
 import os
 import sys
+import time
 import urllib.parse
 import urllib.request
 
@@ -41,7 +42,14 @@ def api(url, key, path, body=None, method='POST'):
 def list_objects(url, key, bucket, prefix, limit=1000, offset=0):
     body = {'prefix': prefix, 'limit': limit, 'offset': offset,
             'sortBy': {'column': 'name', 'order': 'asc'}}
-    return json.loads(api(url, key, f'/storage/v1/object/list/{bucket}', body))
+    for attempt in range(5):
+        try:
+            return json.loads(api(url, key, f'/storage/v1/object/list/{bucket}', body))
+        except Exception as error:  # noqa: BLE001
+            wait = 2 + attempt * 3
+            print(f'  listing failed ({error}), retrying in {wait}s')
+            time.sleep(wait)
+    raise SystemExit('storage listing keeps failing; stopping')
 
 
 def fetch(url, key, bucket, name):
@@ -117,6 +125,7 @@ def main():
             except Exception as error:  # noqa: BLE001
                 failed += 1
                 print(f'  {name}: download failed ({error})')
+                time.sleep(1)
                 continue
             if raw[:4] == b'RIFF' and raw[8:12] == b'WEBP':
                 skipped += 1
