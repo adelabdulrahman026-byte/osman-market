@@ -278,7 +278,9 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
         child: BasketRefresh(
           onRefresh: _load,
           child: CustomScrollView(
-            physics: const BouncingScrollPhysics(),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: ClampingScrollPhysics(),
+            ),
             slivers: [
               SliverToBoxAdapter(child: _header()),
               SliverToBoxAdapter(child: _fraudWarning()),

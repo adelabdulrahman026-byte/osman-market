@@ -53,6 +53,17 @@ class _BasketRefreshState extends State<BasketRefresh>
 
   bool _running = false;
 
+  /// The page springing back up after the finger lets go.
+  late final AnimationController _spring = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: 260 * _slowmo),
+  )..addListener(() {
+      _pull.value =
+          _springFrom * (1 - Curves.easeOutCubic.transform(_spring.value));
+    });
+
+  double _springFrom = 0;
+
   /// The pull the basket was at when the finger let go. The page springs back
   /// at once, so without this the basket would jump to the top edge while it is
   /// still tipping; the release animation uses this instead of the live pull.
@@ -67,6 +78,7 @@ class _BasketRefreshState extends State<BasketRefresh>
   void dispose() {
     _pull.dispose();
     _release.dispose();
+    _spring.dispose();
     super.dispose();
   }
 
@@ -75,27 +87,17 @@ class _BasketRefreshState extends State<BasketRefresh>
     if (note is ScrollStartNotification) {
       _peakPull = 0;
     } else if (note is OverscrollNotification) {
-      // A clamping list does not move its pixels past the edge: the pull is
-      // the overscroll it reports, with the same resistance the indicator has.
-      final drag = note.dragDetails;
-      if (drag != null && note.overscroll < 0) {
-        _setPull(_pull.value - note.overscroll * 0.55);
+      // The page is moved by the pull itself, so the pull is the overscroll the
+      // list reports, one to one. Only at the very top, so a drag in the middle
+      // of the page never raises the basket.
+      if (note.overscroll < 0) {
+        _setPull(_pull.value - note.overscroll);
       }
     } else if (note is ScrollUpdateNotification) {
-      // The finger's own movement, summed, is the truest measure of the pull:
-      // it does not depend on which physics the screen uses, and it does not go
-      // quiet the moment the list stops moving. Only at the very top, so a drag
-      // in the middle of the page never raises the basket. An upward delta is
-      // the page springing back: the band is left where it is and the release
-      // starts on the end of the scroll, so a wobble mid-drag cannot tip it.
-      final delta = note.scrollDelta ?? 0;
-      if (note.metrics.extentBefore <= 0.5 && delta < 0) {
-        _setPull(_pull.value - delta);
-      }
+      // A bouncing list moves its pixels instead; keep that path working too.
+      final pixels = note.metrics.pixels;
+      if (pixels < 0) _setPull(-pixels);
     } else if (note is ScrollEndNotification) {
-      // The end of the drag, whichever way the page got here: if there was a
-      // real pull during it, the basket plays its release now. Whether Flutter
-      // armed a refresh is its own call and does not gate the animation.
       _playRelease();
     }
     return false;
@@ -112,13 +114,27 @@ class _BasketRefreshState extends State<BasketRefresh>
   /// basket sinking away are one 760ms sequence started from the deepest pull
   /// of the drag; the page springs back underneath it on its own schedule.
   void _playRelease() {
-    if (_peakPull < 32) return;
+    if (_peakPull < 32) {
+      _springBack();
+      return;
+    }
     if (_release.isAnimating || _release.value > 0) return;
     _frozenBand = _peakPull;
-    _pull.value = 0;
     _release.forward(from: 0).whenComplete(() {
       if (mounted) _release.value = 0;
     });
+    _springBack();
+  }
+
+  /// The page returns to where it was, and with it the gap the basket came up
+  /// through closes.
+  void _springBack() {
+    if (_pull.value <= 0.5) {
+      _pull.value = 0;
+      return;
+    }
+    _springFrom = _pull.value;
+    _spring.forward(from: 0);
   }
 
   /// Flutter decided to refresh. The data request goes out first; the tip is
@@ -132,7 +148,7 @@ class _BasketRefreshState extends State<BasketRefresh>
       await widget.onRefresh();
     } finally {
       _running = false;
-      _pull.value = 0;
+      _springBack();
     }
   }
 
@@ -144,7 +160,18 @@ class _BasketRefreshState extends State<BasketRefresh>
         onNotification: _onScroll,
         child: Stack(
           children: [
-            widget.child,
+            // The whole page moves down as one piece, header and all, opening
+            // the gap above it that the basket comes up through.
+            Positioned.fill(
+              child: ValueListenableBuilder<double>(
+                valueListenable: _pull,
+                builder: (context, pull, child) => Transform.translate(
+                  offset: Offset(0, pull),
+                  child: child,
+                ),
+                child: widget.child,
+              ),
+            ),
             // The overlay is clipped to the strip above the page's top edge, so
             // the basket only ever shows in the gap the pull opens: it comes up
             // from behind the page and the page edge cuts it off, instead of
@@ -189,10 +216,10 @@ class _BasketLayer extends StatelessWidget {
         if (p <= 0.001 && (r >= 1 || r <= 0)) {
           return const SizedBox(height: 0);
         }
-        // The page's top edge: the pull while the finger is down, and then the
-        // edge closing back to the top as the page settles after the let-go.
-        final close = Curves.easeInOut.transform((r / 0.45).clamp(0.0, 1.0));
-        final edge = r > 0 ? frozenBand() * (1 - close) : p * 96;
+        // The page's top edge is the page's own translation, so the clip closes
+        // exactly as the page springs back: the basket is swallowed by the edge
+        // rather than floating over the content.
+        final edge = pull.value;
         if (edge <= 0.5) return const SizedBox(height: 0);
         return SizedBox(
           height: 224,

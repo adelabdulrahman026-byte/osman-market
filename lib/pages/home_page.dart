@@ -311,7 +311,7 @@ class _HomePageState extends State<HomePage> {
       child: CustomScrollView(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
+          parent: ClampingScrollPhysics(),
         ),
         slivers: [
           SliverToBoxAdapter(child: _header(state)),

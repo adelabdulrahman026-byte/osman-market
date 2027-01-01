@@ -536,6 +536,9 @@ class _OrderChatPageState extends State<OrderChatPage> {
                     : BasketRefresh(
                         onRefresh: _load,
                         child: ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: ClampingScrollPhysics(),
+                          ),
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                           itemCount: _messages.length,
                           itemBuilder: (_, i) => _bubble(_messages[i]),
