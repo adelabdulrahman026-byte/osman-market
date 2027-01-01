@@ -40,3 +40,6 @@ Deno.serve(async (req) => {
   if (error) return json({ ok: false, error: error.message }, 400);
   return json({ products });
 });
+
+// Redeployed after the flag migration landed: the function reads
+// discount_active when the column exists and falls back one step at a time.
