@@ -145,6 +145,10 @@ class _BasketRefreshState extends State<BasketRefresh>
         child: Stack(
           children: [
             widget.child,
+            // The overlay is clipped to the strip above the page's top edge, so
+            // the basket only ever shows in the gap the pull opens: it comes up
+            // from behind the page and the page edge cuts it off, instead of
+            // reading as a sticker floating over the content.
             Positioned(
               top: 0,
               left: 0,
@@ -185,20 +189,42 @@ class _BasketLayer extends StatelessWidget {
         if (p <= 0.001 && (r >= 1 || r <= 0)) {
           return const SizedBox(height: 0);
         }
+        // The page's top edge: the pull while the finger is down, and then the
+        // edge closing back to the top as the page settles after the let-go.
+        final close = Curves.easeInOut.transform((r / 0.45).clamp(0.0, 1.0));
+        final edge = r > 0 ? frozenBand() * (1 - close) : p * 96;
+        if (edge <= 0.5) return const SizedBox(height: 0);
         return SizedBox(
           height: 224,
           width: double.infinity,
-          child: CustomPaint(
-            painter: _BasketPainter(
-              progress: p,
-              release: release.isAnimating || r > 0 ? r : 0,
-              frozenPull: frozenBand(),
+          child: ClipRect(
+            clipper: _EdgeClipper(edge),
+            child: CustomPaint(
+              painter: _BasketPainter(
+                progress: p,
+                release: release.isAnimating || r > 0 ? r : 0,
+                frozenPull: frozenBand(),
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+/// Keeps everything above the page's top edge, and nothing below it.
+class _EdgeClipper extends CustomClipper<Rect> {
+  const _EdgeClipper(this.edge);
+
+  final double edge;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width, edge.clamp(0.0, size.height));
+
+  @override
+  bool shouldReclip(_EdgeClipper old) => old.edge != edge;
 }
 
 /// The basket, and the products on their way into it or out of it.
@@ -241,8 +267,11 @@ class _BasketPainter extends CustomPainter {
         ? 0.0
         : Curves.easeInCubic.transform(((release - 0.58) / 0.42).clamp(0.0, 1.0));
 
-    // The basket rides just above the page edge, which is where the pull is.
-    final basketY = band * 0.92 + 48 * sink;
+    // The page edge is at the pull, so the basket is parked with its lower
+    // part past that edge, where the page covers it: it comes up from behind
+    // the page. On the release it lifts clear of the edge as it tips, then
+    // sinks back down behind it.
+    final basketY = band - 20 - 34 * tip + 46 * sink;
     final basketW = 78.0 + 10 * rise;
 
     // Once the products are on their way up, the basket sinks away instead of
