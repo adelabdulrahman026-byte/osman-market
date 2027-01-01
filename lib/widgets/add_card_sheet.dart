@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/card_gateway.dart';
+import '../core/format.dart';
+import 'othman_logo.dart';
 import '../core/theme.dart';
 import 'ui.dart';
 
@@ -11,24 +15,64 @@ import 'ui.dart';
 /// written to a file, to the app's storage, or to the shop's database. When the
 /// sheet closes the controllers are disposed and the digits are gone.
 class AddCardSheet extends StatefulWidget {
-  const AddCardSheet({super.key});
+  const AddCardSheet({
+    super.key,
+    this.payAmount,
+    this.includesDelivery = false,
+  });
+
+  /// When the sheet is the last step of a payment, the button says what is
+  /// being paid. Null on the Osman Pay screen, where the button saves.
+  final num? payAmount;
+  final bool includesDelivery;
 
   @override
   State<AddCardSheet> createState() => _AddCardSheetState();
 }
 
-class _AddCardSheetState extends State<AddCardSheet> {
+class _AddCardSheetState extends State<AddCardSheet>
+    with SingleTickerProviderStateMixin {
   final _number = TextEditingController();
   final _holder = TextEditingController();
   final _month = TextEditingController();
   final _year = TextEditingController();
   final _cvv = TextEditingController();
+
   final _numberFocus = FocusNode();
+  final _holderFocus = FocusNode();
+  final _monthFocus = FocusNode();
+  final _yearFocus = FocusNode();
   final _cvvFocus = FocusNode();
+
+  late final AnimationController _flip = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
 
   String? _error;
   String? _notice;
   bool _busy = false;
+
+  bool get _showingBack => _flip.value >= 0.5;
+
+  @override
+  void initState() {
+    super.initState();
+    // The card turns its back exactly when the customer is typing the CVV, and
+    // turns back the moment they leave that field.
+    _cvvFocus.addListener(() {
+      if (_cvvFocus.hasFocus) {
+        _flip.forward();
+      } else {
+        _flip.reverse();
+      }
+      setState(() {});
+    });
+    for (final field in [_number, _holder, _month, _year]) {
+      field.addListener(() => setState(() {}));
+    }
+    _cvv.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -39,7 +83,11 @@ class _AddCardSheetState extends State<AddCardSheet> {
     _year.dispose();
     _cvv.dispose();
     _numberFocus.dispose();
+    _holderFocus.dispose();
+    _monthFocus.dispose();
+    _yearFocus.dispose();
     _cvvFocus.dispose();
+    _flip.dispose();
     super.dispose();
   }
 
@@ -100,158 +148,653 @@ class _AddCardSheetState extends State<AddCardSheet> {
     });
   }
 
+  String get _buttonLabel {
+    final amount = widget.payAmount;
+    if (amount == null) return 'حفظ الكارت';
+    return 'ادفع ${egpAr(amount)}';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final digits = digitsOnly(_number.text);
+    final brand = cardNetworkOf(digits);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-          22, 18, 22, 26 + MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SheetHeader(
-              title: 'إضافة كارت',
-              subtitle: 'بيانات الكارت بتروح لبوابة الدفع مباشرة، وإحنا بنحفظ '
-                  'آخر ٤ أرقام ونوع الكارت والشهر والسنة بس.',
-            ),
-            const SizedBox(height: 14),
-            _Field(
-              label: 'رقم الكارت',
-              hint: '0000 0000 0000 0000',
-              controller: _number,
-              focus: _numberFocus,
-              keyboard: TextInputType.number,
-              digitsOnly: true,
-              maxLength: 19,
-              onChanged: (value) {
-                final digits = digitsOnly(value);
-                final formatted = formatCardNumber(digits);
-                if (formatted != _number.text) {
-                  _number.value = TextEditingValue(
-                    text: formatted,
-                    selection: TextSelection.collapsed(offset: formatted.length),
-                  );
-                }
-              },
-            ),
-            const SizedBox(height: 10),
-            _Field(
-              label: 'اسم صاحب الكارت',
-              hint: 'زي ما هو مطبوع على الكارت',
-              controller: _holder,
-              keyboard: TextInputType.name,
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _Field(
-                    label: 'الشهر',
-                    hint: 'MM',
-                    controller: _month,
-                    keyboard: TextInputType.number,
-                    digitsOnly: true,
-                    maxLength: 2,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: kLine,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _Field(
-                    label: 'السنة',
-                    hint: 'YY',
-                    controller: _year,
-                    keyboard: TextInputType.number,
-                    digitsOnly: true,
-                    maxLength: 4,
-                  ),
+              ),
+              const Text(
+                'إضافة كارت',
+                textAlign: TextAlign.right,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w900,
+                  color: kInk,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _Field(
-                    label: 'CVV',
-                    hint: '123',
-                    controller: _cvv,
-                    focus: _cvvFocus,
-                    keyboard: TextInputType.number,
-                    digitsOnly: true,
-                    maxLength: 4,
-                    obscure: true,
+              ),
+              const SizedBox(height: 14),
+              _FlippingCard(
+                animation: _flip,
+                digits: digits,
+                holder: _holder.text,
+                month: _month.text,
+                year: _year.text,
+                cvv: _cvv.text,
+                brand: brand,
+                onFlip: () {
+                  if (_showingBack) {
+                    _flip.reverse();
+                  } else {
+                    _flip.forward();
+                  }
+                  setState(() {});
+                },
+              ),
+              const SizedBox(height: 16),
+              _CardField(
+                label: 'رقم الكارت',
+                controller: _number,
+                focus: _numberFocus,
+                hint: '0000 0000 0000 0000',
+                keyboard: TextInputType.number,
+                trailing: _BrandMark(brand: brand, small: true),
+                onChanged: (value) {
+                  final only = digitsOnly(value);
+                  final formatted = formatCardNumber(only);
+                  if (formatted != _number.text) {
+                    _number.value = TextEditingValue(
+                      text: formatted,
+                      selection:
+                          TextSelection.collapsed(offset: formatted.length),
+                    );
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+              _CardField(
+                label: 'اسم صاحب الكارت',
+                controller: _holder,
+                focus: _holderFocus,
+                hint: 'زي ما هو مطبوع على الكارت',
+                keyboard: TextInputType.name,
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _CardField(
+                      label: 'CVV',
+                      controller: _cvv,
+                      focus: _cvvFocus,
+                      hint: '123',
+                      keyboard: TextInputType.number,
+                      digitsOnly: true,
+                      maxLength: 4,
+                      obscure: true,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _CardField(
+                      label: 'سنة',
+                      controller: _year,
+                      focus: _yearFocus,
+                      hint: 'YY',
+                      keyboard: TextInputType.number,
+                      digitsOnly: true,
+                      maxLength: 4,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _CardField(
+                      label: 'شهر',
+                      controller: _month,
+                      focus: _monthFocus,
+                      hint: 'MM',
+                      keyboard: TextInputType.number,
+                      digitsOnly: true,
+                      maxLength: 2,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const _SecurityNote(),
+              if (_error != null) ...[
+                const SizedBox(height: 10),
+                _Notice(
+                    text: _error!,
+                    color: kRose,
+                    icon: Icons.error_outline_rounded),
+              ],
+              if (_notice != null) ...[
+                const SizedBox(height: 10),
+                _Notice(
+                  text: _notice!,
+                  color: kBlue,
+                  icon: Icons.info_outline_rounded,
+                ),
+              ],
+              if (widget.payAmount != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: kBg,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          egpAr(widget.payAmount!),
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w900,
+                            color: kInk,
+                          ),
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          const Text(
+                            'الإجمالي',
+                            style: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                                color: kInk),
+                          ),
+                          if (widget.includesDelivery)
+                            const Text(
+                              'شامل التوصيل',
+                              style:
+                                  TextStyle(fontSize: 10.5, color: kMuted),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              _Notice(text: _error!, color: kRose, icon: Icons.error_outline_rounded),
-            ],
-            if (_notice != null) ...[
-              const SizedBox(height: 10),
-              _Notice(
-                text: _notice!,
-                color: kBlue,
-                icon: Icons.info_outline_rounded,
+              const SizedBox(height: 14),
+              PrimaryButton(
+                label: _busy ? '...' : _buttonLabel,
+                onTap: _busy ? null : _save,
+              ),
+              const SizedBox(height: 6),
+              Center(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('إلغاء'),
+                ),
               ),
             ],
-            const SizedBox(height: 16),
-            PrimaryButton(
-              label: _busy ? '...' : 'حفظ الكارت',
-              onTap: _busy ? null : _save,
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('إلغاء'),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Field extends StatelessWidget {
-  const _Field({
+// ─────────────────────────  The card itself  ─────────────────────────
+
+/// The card the customer is filling in, drawn on both sides and turned over
+/// with an animation. Its front reads what has been typed so far.
+class _FlippingCard extends StatelessWidget {
+  const _FlippingCard({
+    required this.animation,
+    required this.digits,
+    required this.holder,
+    required this.month,
+    required this.year,
+    required this.cvv,
+    required this.brand,
+    required this.onFlip,
+  });
+
+  final Animation<double> animation;
+  final String digits;
+  final String holder;
+  final String month;
+  final String year;
+  final String cvv;
+  final String brand;
+  final VoidCallback onFlip;
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 1.72,
+      child: AnimatedBuilder(
+        animation: animation,
+        builder: (context, _) {
+          final value = animation.value;
+          final angle = value * math.pi;
+          final showBack = value >= 0.5;
+          return Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, 0.0012)
+              ..rotateY(angle),
+            child: showBack
+                // The back is turned the other way round so its text is not
+                // mirrored when the card has finished turning.
+                ? Transform(
+                    alignment: Alignment.center,
+                    transform: Matrix4.identity()..rotateY(math.pi),
+                    child: _CardBack(cvv: cvv, onFlip: onFlip),
+                  )
+                : _CardFront(
+                    digits: digits,
+                    holder: holder,
+                    month: month,
+                    year: year,
+                    brand: brand,
+                    onFlip: onFlip,
+                  ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _CardFront extends StatelessWidget {
+  const _CardFront({
+    required this.digits,
+    required this.holder,
+    required this.month,
+    required this.year,
+    required this.brand,
+    required this.onFlip,
+  });
+
+  final String digits;
+  final String holder;
+  final String month;
+  final String year;
+  final String brand;
+  final VoidCallback onFlip;
+
+  @override
+  Widget build(BuildContext context) {
+    // Bullets for the digits still missing, so the card never jumps in width.
+    final shown = digits.padRight(16, '•');
+    final groups = [
+      for (var i = 0; i < 16; i += 4) shown.substring(i, i + 4)
+    ];
+    final expiry = (month.isEmpty && year.isEmpty)
+        ? '••/••'
+        : '${month.isEmpty ? '••' : month.padLeft(2, '0')}/'
+            '${year.isEmpty ? '••' : (year.length > 2 ? year.substring(year.length - 2) : year.padLeft(2, '0'))}';
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF14337E), Color(0xFF2E63E0)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF14337E).withValues(alpha: .28),
+            blurRadius: 22,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              // The chip and the contactless mark, drawn rather than shipped.
+              Container(
+                width: 34,
+                height: 26,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFF6D365), Color(0xFFD9A93B)],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.wifi_rounded, color: Colors.white70, size: 20),
+              const Spacer(),
+              GestureDetector(
+                onTap: onFlip,
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  padding: const EdgeInsets.all(4),
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                  ),
+                  child: ClipOval(child: OthmanLogo(size: 22)),
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          Row(
+            children: [
+              for (final group in groups)
+                Padding(
+                  padding: const EdgeInsets.only(left: 10),
+                  child: Text(
+                    group,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      letterSpacing: 1.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('صالح حتى',
+                        style: TextStyle(fontSize: 8.5, color: Colors.white70)),
+                    Text(
+                      expiry,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      holder.isEmpty ? 'اسم صاحب الكارت' : holder,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: holder.isEmpty ? Colors.white54 : Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _BrandMark(brand: brand, onDark: true),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardBack extends StatelessWidget {
+  const _CardBack({required this.cvv, required this.onFlip});
+
+  final String cvv;
+  final VoidCallback onFlip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF14337E), Color(0xFF2E63E0)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 26),
+          Container(height: 40, color: const Color(0xFF0B1B33)),
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Row(
+              children: [
+                Container(
+                  width: 92,
+                  height: 32,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    cvv.isEmpty ? '•••' : cvv,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: kInk,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text('CVV',
+                    style: TextStyle(fontSize: 11, color: Colors.white70)),
+                const Spacer(),
+                GestureDetector(
+                  onTap: onFlip,
+                  child: const Icon(Icons.autorenew_rounded,
+                      color: Colors.white70, size: 20),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(22, 0, 22, 18),
+            child: Text(
+              'عثمان ماركت • Alexandria',
+              style: TextStyle(fontSize: 10, color: Colors.white54),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Visa, MasterCard or meeza, drawn from type so no artwork is shipped.
+class _BrandMark extends StatelessWidget {
+  const _BrandMark({required this.brand, this.small = false, this.onDark = false});
+
+  final String brand;
+  final bool small;
+  final bool onDark;
+
+  @override
+  Widget build(BuildContext context) {
+    if (brand.isEmpty) {
+      return Icon(Icons.credit_card_rounded,
+          size: small ? 20 : 26,
+          color: onDark ? Colors.white70 : kMuted);
+    }
+    if (brand == 'mastercard') {
+      return SizedBox(
+        width: small ? 34 : 44,
+        height: small ? 20 : 26,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned(
+              right: small ? 10 : 14,
+              child: _dot(const Color(0xFFEB001B), small ? 18 : 24),
+            ),
+            Positioned(
+              left: small ? 10 : 14,
+              child: _dot(const Color(0xFFF79E1B), small ? 18 : 24),
+            ),
+          ],
+        ),
+      );
+    }
+    if (brand == 'meeza') {
+      return Text(
+        'meeza',
+        style: TextStyle(
+          fontSize: small ? 13 : 16,
+          fontWeight: FontWeight.w900,
+          color: onDark ? Colors.white : const Color(0xFF6B2C91),
+          fontStyle: FontStyle.italic,
+        ),
+      );
+    }
+    return Text(
+      'VISA',
+      style: TextStyle(
+        fontSize: small ? 13 : 17,
+        fontWeight: FontWeight.w900,
+        letterSpacing: 1,
+        fontStyle: FontStyle.italic,
+        color: onDark ? Colors.white : const Color(0xFF1A1F71),
+      ),
+    );
+  }
+
+  Widget _dot(Color color, double size) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      );
+}
+
+// ─────────────────────────  The fields  ─────────────────────────
+
+class _CardField extends StatelessWidget {
+  const _CardField({
     required this.label,
-    required this.hint,
     required this.controller,
+    required this.hint,
     this.focus,
     this.keyboard,
     this.digitsOnly = false,
     this.maxLength,
     this.obscure = false,
+    this.trailing,
     this.onChanged,
   });
 
   final String label;
-  final String hint;
   final TextEditingController controller;
+  final String hint;
   final FocusNode? focus;
   final TextInputType? keyboard;
   final bool digitsOnly;
   final int? maxLength;
   final bool obscure;
+  final Widget? trailing;
   final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      focusNode: focus,
-      keyboardType: keyboard,
-      obscureText: obscure,
-      onChanged: onChanged,
-      inputFormatters: [
-        if (digitsOnly) FilteringTextInputFormatter.digitsOnly,
-        if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
-      ],
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        counterText: '',
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF3F6FC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kLine),
+      ),
+      child: Row(
+        children: [
+          if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
+          Expanded(
+            child: TextField(
+              controller: controller,
+              focusNode: focus,
+              keyboardType: keyboard,
+              obscureText: obscure,
+              onChanged: onChanged,
+              textAlign: TextAlign.right,
+              inputFormatters: [
+                if (digitsOnly) FilteringTextInputFormatter.digitsOnly,
+                if (maxLength != null)
+                  LengthLimitingTextInputFormatter(maxLength),
+              ],
+              style: const TextStyle(
+                  fontSize: 14.5, fontWeight: FontWeight.w800, color: kInk),
+              decoration: InputDecoration(
+                labelText: label,
+                hintText: hint,
+                counterText: '',
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                labelStyle: const TextStyle(fontSize: 11.5, color: kMuted),
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SecurityNote extends StatelessWidget {
+  const _SecurityNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF3FF),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFCFE2FF)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.verified_rounded, size: 18, color: Color(0xFF1BA24B)),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'بياناتك مشفرة وآمنة. مش بتمر على أي حد من فريق عثمان ماركت، '
+              'ومحدش مننا هيكلمك ويطلب منك رقم الكارت.',
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.6,
+                fontWeight: FontWeight.w700,
+                color: kInk,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

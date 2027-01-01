@@ -35,15 +35,60 @@ void main() {
     expect(digitsOnly('4242-4242 42a42'), '424242424242');
   });
 
+  testWidgets('the card turns its back when the CVV is being typed',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(430, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(),
+      home: const Scaffold(body: SingleChildScrollView(child: AddCardSheet())),
+    ));
+
+    // The front first: the holder line is on it, the back's strip is not.
+    expect(find.text('عثمان ماركت • Alexandria'), findsNothing);
+
+    await tester.tap(find.byType(TextField).at(2));
+    await tester.pumpAndSettle();
+    expect(find.text('عثمان ماركت • Alexandria'), findsOneWidget);
+
+    // Leaving the field turns the card face up again.
+    await tester.tap(find.byType(TextField).at(1));
+    await tester.pumpAndSettle();
+    expect(find.text('عثمان ماركت • Alexandria'), findsNothing);
+  });
+
+  testWidgets('the brand follows the first digits as they are typed',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(430, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      theme: buildAppTheme(),
+      home: const Scaffold(body: SingleChildScrollView(child: AddCardSheet())),
+    ));
+    await tester.enterText(find.byType(TextField).first, '5555555555554444');
+    await tester.pumpAndSettle();
+    // MasterCard draws two circles and no wordmark; Visa draws its name.
+    expect(find.text('VISA'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, '4242424242424242');
+    await tester.pumpAndSettle();
+    expect(find.text('VISA'), findsWidgets);
+  });
+
   testWidgets('a bad number is refused in place, and nothing is stored',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(430, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(
       theme: buildAppTheme(),
-      home: const Scaffold(body: AddCardSheet()),
+      home: const Scaffold(body: SingleChildScrollView(child: AddCardSheet())),
     ));
 
     await tester.enterText(find.byType(TextField).first, '4242424242424243');
+    await tester.ensureVisible(find.text('حفظ الكارت'));
     await tester.tap(find.text('حفظ الكارت'));
     await tester.pumpAndSettle();
 
@@ -56,24 +101,27 @@ void main() {
   testWidgets('a good card says the gateway is not connected, then clears it',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
+    await tester.binding.setSurfaceSize(const Size(430, 1500));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(
       theme: buildAppTheme(),
-      home: const Scaffold(body: AddCardSheet()),
+      home: const Scaffold(body: SingleChildScrollView(child: AddCardSheet())),
     ));
 
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), '4242424242424242');
     await tester.enterText(fields.at(1), 'ABDULRAHMAN ADEL');
-    await tester.enterText(fields.at(2), '12');
+    await tester.enterText(fields.at(4), '12');
     await tester.enterText(fields.at(3), '30');
-    await tester.enterText(fields.at(4), '123');
+    await tester.enterText(fields.at(2), '123');
+    await tester.ensureVisible(find.text('حفظ الكارت'));
     await tester.tap(find.text('حفظ الكارت'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('الحفظ هيتفعّل'), findsOneWidget);
     // The digits do not stay on screen after the attempt.
     final number = tester.widget<TextField>(fields.at(0)).controller!.text;
-    final cvv = tester.widget<TextField>(fields.at(4)).controller!.text;
+    final cvv = tester.widget<TextField>(fields.at(2)).controller!.text;
     expect(number, isEmpty);
     expect(cvv, isEmpty);
 
