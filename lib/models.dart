@@ -117,6 +117,7 @@ class Product {
     required this.emoji,
     required this.tint,
     this.oldPrice,
+    this.onlinePrice,
     this.rating = 4.8,
     this.reviews = 120,
     this.badge,
@@ -157,6 +158,10 @@ class Product {
   /// The name the customer reads: their language, with Arabic as the fallback.
   String get displayName => nameInLang(name, nameEn, nameFr);
   final double? oldPrice;
+
+  /// The till's own online price for this product, when it has one. Lower than
+  /// [price] means the shop is running a promotion on it.
+  final double? onlinePrice;
   final String unit;
   final String categoryId;
 
@@ -279,7 +284,17 @@ class Product {
           ? gross * vatPercent / (100 + vatPercent)
           : gross * vatPercent / 100;
 
+  /// The discount the shop is running, as a percentage.
+  ///
+  /// The till sends its own online price for the products it has a promotion
+  /// on, and that is the price the customer is charged, so it wins when it is
+  /// lower than the shelf price. A struck-through old price is the fallback
+  /// for products the merchant discounted by hand.
   int get discountPercent {
+    final online = onlinePrice;
+    if (online != null && online > 0 && online < price) {
+      return (((price - online) / price) * 100).round();
+    }
     if (oldPrice == null || oldPrice! <= price) return 0;
     return (((oldPrice! - price) / oldPrice!) * 100).round();
   }
@@ -293,6 +308,7 @@ class Product {
         subtitle: subtitle,
         price: newPrice,
         oldPrice: oldPrice,
+        onlinePrice: onlinePrice,
         unit: unit,
         categoryId: categoryId,
         emoji: emoji,

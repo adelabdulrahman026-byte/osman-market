@@ -1011,9 +1011,12 @@ class AppState extends ChangeNotifier {
         // Two strips need rows the first page may not hold, so they are read
         // on their own, small and cheap: the offers, and the few products that
         // carry a real picture.
+        // Anything the shop has marked down, whether the till sent an online
+        // price or the merchant set a struck-through one.
         final offerRailF = supabase.selectOrNull('products',
             notFalseColumn: 'is_active',
-            notNullColumn: 'old_price',
+            orFilter:
+                'online_price.not.is.null,old_price.not.is.null',
             orderBy: 'id',
             ascending: true,
             limit: 40,
