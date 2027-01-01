@@ -129,8 +129,12 @@ class _RestockRow extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  tr('home.restockLast',
-                      vars: {'ago': trAgo('daysAgo', item.daysAgo)}),
+                  // Bought today has no number to print: «آخر مرة قبل ٠ أيام»
+                  // is not something the shop says.
+                  item.daysAgo < 1
+                      ? tr('home.restockToday')
+                      : tr('home.restockLast',
+                          vars: {'ago': trAgo('daysAgo', item.daysAgo)}),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(

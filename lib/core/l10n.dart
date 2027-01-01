@@ -2704,6 +2704,11 @@ const Map<String, List<String>> kStrings = {
     'Based on what you buy week after week',
     'Selon vos achats habituels',
   ],
+  'home.restockToday': [
+    'آخر مرة النهاردة',
+    'Last bought today',
+    'Dernier achat aujourd\'hui',
+  ],
   'home.restockLast': [
     'آخر مرة {ago}',
     'Last bought {ago}',
