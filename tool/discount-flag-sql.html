@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عثمان ماركت - تشغيل وإلغاء الخصم</title>
+<style>
+  body { margin:0; background:#EEF4FF; font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; color:#0B2A5B; -webkit-text-size-adjust:100%; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 20px 16px 44px; }
+  h1 { font-size: 22px; margin: 6px 0 4px; }
+  .sub { color:#4A6491; font-size: 15px; margin: 0 0 16px; line-height:1.6; }
+  .card { background:#fff; border-radius: 18px; padding: 18px; box-shadow: 0 6px 20px rgba(20,50,110,.08); margin-bottom: 14px; }
+  .step { display:flex; gap:12px; align-items:flex-start; margin: 12px 0; font-size: 17px; line-height: 1.55; }
+  .num { flex:0 0 28px; height:28px; border-radius:50%; background:#1D5FD0; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; }
+  button.copy { width:100%; border:0; border-radius:16px; background:#1D5FD0; color:#fff; font-size:20px; font-weight:800; padding:20px 10px; cursor:pointer; }
+  button.copy:active { background:#17489E; }
+  a.open { display:block; text-align:center; margin-top:12px; border-radius:16px; border:2px solid #1D5FD0; color:#1D5FD0; background:#fff; font-size:18px; font-weight:700; padding:16px 10px; text-decoration:none; }
+  .done { margin-top:12px; color:#0A7A43; font-weight:700; font-size:15px; min-height:20px; text-align:center; }
+  pre { direction: ltr; text-align: left; background:#0B1B33; color:#DCE7FF; border-radius:14px; padding:14px; overflow:auto; font-size: 12.5px; line-height:1.6; white-space:pre; margin:0; }
+  .meta { color:#4A6491; font-size: 13px; line-height:1.7; }
+  .pill { display:inline-block; background:#E7F0FF; color:#1D5FD0; border-radius:999px; padding:4px 10px; font-size:12px; font-weight:700; margin-bottom:8px; }
+  textarea#fallback { position:fixed; left:-9999px; top:0; width:10px; height:10px; opacity:0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <span class="pill">خطوتين بس</span>
+  <h1>تشغيل وإلغاء الخصم على المنتج</h1>
+  <p class="sub">ده اللي بيخلي زرار الخصم في تطبيق التاجر يشتغل. بيضيف عمود واحد على جدول المنتجات، وآمن لو اتشغل أكتر من مرة.</p>
+
+  <div class="card">
+    <div class="step"><div class="num">١</div><div>دوس الزرار الكبير <b>«انسخ الكود»</b>.</div></div>
+    <div class="step"><div class="num">٢</div><div>افتح صفحة سوبابيز من اللينك اللي تحت، الصق الكود في المربع الكبير، ودوس <b>Run</b>. لو ظهر <b>Success. No rows returned</b> يبقى خلصنا.</div></div>
+    <button class="copy" id="copy">انسخ الكود</button>
+    <div class="done" id="done"></div>
+    <a class="open" href="https://supabase.com/dashboard/project/jswandwvasileehciyyt/sql/new" target="_blank" rel="noopener">افتح صفحة SQL في سوبابيز</a>
+  </div>
+
+  <div class="card">
+    <p class="meta" style="margin:0 0 8px">الكود اللي هيتنسخ:</p>
+    <pre id="view"></pre>
+  </div>
+
+  <div class="card">
+    <p class="meta" style="margin:0">بعد ما تشغّل الكود، افتح تطبيق التاجر ← المنتجات ← «الخصومات»: هتلاقي ٢٣ صنف، وكل واحد بسويتش، وزرارين للكل.</p>
+  </div>
+</div>
+<textarea id="fallback" readonly></textarea>
+<script>
+var SQL = [
+  "-- عمود تشغيل/إلغاء الخصم على المنتج",
+  "alter table public.products",
+  "  add column if not exists discount_active boolean not null default true;",
+  "",
+  "-- وصف العمود، عشان اللي يفتح الجدول بعدين يعرف معناه",
+  "comment on column public.products.discount_active is",
+  "  'هل الخصم شغال على المنتج. القيمة بتفضل موجودة في online_price لو اتقفل.';"
+].join("\n");
+
+document.getElementById('view').textContent = SQL;
+
+function flash(text, ok) {
+  var d = document.getElementById('done');
+  d.textContent = text;
+  d.style.color = ok ? '#0A7A43' : '#B3261E';
+  setTimeout(function () { d.textContent = ''; }, 4000);
+}
+
+function legacyCopy() {
+  var t = document.getElementById('fallback');
+  t.value = SQL;
+  t.focus();
+  t.select();
+  t.setSelectionRange(0, SQL.length);
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  t.blur();
+  return ok;
+}
+
+document.getElementById('copy').addEventListener('click', function () {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(SQL).then(function () {
+      flash('اتنسخ ✓ دلوقتي الصقه في سوبابيز', true);
+    }).catch(function () {
+      flash(legacyCopy() ? 'اتنسخ ✓ دلوقتي الصقه في سوبابيز' : 'مقدرناش ننسخ — اضغط مطول على الكود تحت وانسخه', legacyCopy());
+    });
+  } else {
+    var ok = legacyCopy();
+    flash(ok ? 'اتنسخ ✓ دلوقتي الصقه في سوبابيز' : 'مقدرناش ننسخ — اضغط مطول على الكود تحت وانسخه', ok);
+  }
+});
+</script>
+</body>
+</html>
