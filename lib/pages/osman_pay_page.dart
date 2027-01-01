@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/l10n.dart';
 import '../core/pay_ledger.dart';
 import '../core/saved_cards.dart';
+import '../widgets/add_card_sheet.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/lottie_art.dart';
@@ -194,38 +195,12 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
   Future<void> _addCard() async {
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
-      builder: (sheetContext) => Padding(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 26),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SheetHeader(
-              title: tr('pay.addCard'),
-              subtitle: tr('pay.addCardSub'),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              tr('pay.addCardBody'),
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.7,
-                fontWeight: FontWeight.w600,
-                color: kMuted,
-              ),
-            ),
-            const SizedBox(height: 18),
-            PrimaryButton(
-              label: tr('common.ok'),
-              onTap: () => Navigator.pop(sheetContext),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => const AddCardSheet(),
     );
   }
 
