@@ -163,6 +163,18 @@ class AppState extends ChangeNotifier {
   /// Server-loaded catalog sections. Each falls back to the bundled demo
   /// data until the server returns rows for it.
   List<Product> _serverProducts = const [];
+
+  /// Products named by the customer's own orders that the page of the
+  /// catalogue held in memory does not contain. «اللي ناقصك» reads the orders,
+  /// and only the first page of the catalogue is loaded at launch, so without
+  /// this the section could only ever show what happens to be on that page.
+  final Map<String, Product> _orderProducts = <String, Product>{};
+
+  /// The catalogue the «اللي ناقصك» section reads: the loaded page plus the
+  /// products his own orders name.
+  List<Product> get restockCatalog => _orderProducts.isEmpty
+      ? _serverProducts
+      : <Product>[..._serverProducts, ..._orderProducts.values];
   List<Category> _serverCategories = const [];
   List<Shop> _serverShops = const [];
   List<Brand> _serverBrands = const [];
@@ -1443,6 +1455,7 @@ class AppState extends ChangeNotifier {
           changed = true;
         }
       }
+      unawaited(_loadProductsForOrders());
       // The read succeeded, so the server's list is the truth: a local order
       // it does not have, that this device does not owe it, is gone.
       DateTime? oldest;
@@ -2703,6 +2716,46 @@ class AppState extends ChangeNotifier {
     // Only ask about a code that looks finished; the answer is debounced so a
     // half-typed code never costs a round trip.
     if (code.length >= 3) unawaited(previewPromo());
+  }
+
+  /// Fetches the products his own orders name that are not in the loaded
+  /// page, so «اللي ناقصك» can show them with a name, a price and a picture
+  /// instead of a line it cannot draw. Fails quietly: the section is the only
+  /// thing that depends on it.
+  Future<void> _loadProductsForOrders() async {
+    final supabase = SupabaseService.instance;
+    if (supabase.client == null) return;
+    final known = <String>{
+      for (final product in _serverProducts) product.id,
+      ..._orderProducts.keys,
+    };
+    final wanted = <String>{};
+    for (final order in orders) {
+      for (final line in order.lines) {
+        final id = line.product.id;
+        if (id.isEmpty || id == 'unknown' || known.contains(id)) continue;
+        wanted.add(id);
+        if (wanted.length >= 60) break;
+      }
+      if (wanted.length >= 60) break;
+    }
+    if (wanted.isEmpty) return;
+    try {
+      final rows = await supabase.client!
+          .from('products')
+          .select()
+          .inFilter('id', wanted.toList())
+          .timeout(const Duration(seconds: 20));
+      if (rows is! List) return;
+      for (final raw in rows) {
+        final product =
+            _productFromServerRow((raw as Map).cast<String, dynamic>());
+        _orderProducts[product.id] = product;
+      }
+      notifyListeners();
+    } catch (_) {
+      // Nothing to do: the section keeps showing what it already had.
+    }
   }
 
   // ─────────────────────────────  Catalog  ─────────────────────────────

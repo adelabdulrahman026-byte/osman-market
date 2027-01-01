@@ -703,7 +703,7 @@ class _HomePageState extends State<HomePage> {
     // empty list and the section never appears.
     final restock = restockCandidates(
       orders: state.orders,
-      catalog: state.products,
+      catalog: state.restockCatalog,
       now: DateTime.now(),
     );
 
