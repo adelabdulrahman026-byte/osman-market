@@ -167,7 +167,11 @@ class _BasketRefreshState extends State<BasketRefresh>
                 valueListenable: _pull,
                 builder: (context, pull, child) => Transform.translate(
                   offset: Offset(0, pull),
-                  child: child,
+                  // The page is painted once and only moved from then on.
+                  // Without this boundary every frame of the drag repaints the
+                  // whole page, photos and all, which is what a phone shows as
+                  // jank.
+                  child: RepaintBoundary(child: child),
                 ),
                 child: widget.child,
               ),
@@ -208,68 +212,44 @@ class _BasketLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: Listenable.merge([pull, release]),
-      builder: (context, _) {
-        final p = (pull.value / 96).clamp(0.0, 1.35);
-        final r = release.value;
-        if (p <= 0.001 && (r >= 1 || r <= 0)) {
-          return const SizedBox(height: 0);
-        }
-        // The page's top edge is the page's own translation, so the clip closes
-        // exactly as the page springs back: the basket is swallowed by the edge
-        // rather than floating over the content.
-        final edge = pull.value;
-        if (edge <= 0.5) return const SizedBox(height: 0);
-        return SizedBox(
-          height: 224,
-          width: double.infinity,
-          child: ClipRect(
-            clipper: _EdgeClipper(edge),
-            child: CustomPaint(
-              painter: _BasketPainter(
-                progress: p,
-                release: release.isAnimating || r > 0 ? r : 0,
-                frozenPull: frozenBand(),
-              ),
-            ),
-          ),
-        );
-      },
+    // Built once. The painter listens to the pull and the release itself, so a
+    // frame of the drag repaints this small layer and rebuilds no widgets at
+    // all.
+    return SizedBox(
+      height: 224,
+      width: double.infinity,
+      child: CustomPaint(
+        painter: _BasketPainter(
+          pull: pull,
+          release: release,
+          frozenBand: frozenBand,
+        ),
+      ),
     );
   }
-}
-
-/// Keeps everything above the page's top edge, and nothing below it.
-class _EdgeClipper extends CustomClipper<Rect> {
-  const _EdgeClipper(this.edge);
-
-  final double edge;
-
-  @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(0, 0, size.width, edge.clamp(0.0, size.height));
-
-  @override
-  bool shouldReclip(_EdgeClipper old) => old.edge != edge;
 }
 
 /// The basket, and the products on their way into it or out of it.
 class _BasketPainter extends CustomPainter {
   _BasketPainter({
-    required this.progress,
+    required this.pull,
     required this.release,
-    required this.frozenPull,
-  });
+    required this.frozenBand,
+  }) : super(repaint: Listenable.merge([pull, release]));
 
-  /// 0 = no pull, 1 = full pull (the refresh is armed), up to 1.35 overpull.
-  final double progress;
+  /// The live pull, in logical pixels.
+  final ValueNotifier<double> pull;
 
   /// 0..1 through the release: tip, fly, settle.
-  final double release;
+  final AnimationController release;
 
   /// The pull the finger was at when it let go, in logical pixels.
-  final double frozenPull;
+  final double Function() frozenBand;
+
+  /// The tub's outline only changes when its width does, so it is built once
+  /// per width instead of once per frame.
+  double _bodyWidth = -1;
+  Path? _bodyCache;
 
 
   @override
@@ -279,20 +259,31 @@ class _BasketPainter extends CustomPainter {
 
     // A page that bounces reports the pull as negative pixels; one that clamps
     // reports it as overscroll. Either way it arrives here in logical pixels.
-    final liveBand = progress.clamp(0.0, 1.35) * 96;
-    final band = release > 0 ? frozenPull : liveBand;
+    final edge = pull.value;
+    final liveBand = (edge / 96).clamp(0.0, 1.35) * 96;
+    final rel = (release.isAnimating || release.value > 0) ? release.value : 0.0;
+    // The page edge is at the pull, so the basket is only drawn in the gap the
+    // pull opens: it comes up from behind the page, and the page edge cuts it
+    // off instead of it reading as a sticker over the content.
+    if (edge <= 0.5 || rel >= 1) return;
+    final band = rel > 0 ? frozenBand() : liveBand;
     if (band <= 0.5) return;
 
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromLTWH(0, 0, size.width, edge.clamp(0.0, size.height)),
+    );
+
     final rise = Curves.easeOutCubic.transform((band / 96).clamp(0.0, 1.0));
-    final tip = release <= 0
+    final tip = rel <= 0
         ? 0.0
-        : Curves.easeInOut.transform((release / 0.30).clamp(0.0, 1.0));
-    final fly = release <= 0.22
+        : Curves.easeInOut.transform((rel / 0.30).clamp(0.0, 1.0));
+    final fly = rel <= 0.22
         ? 0.0
-        : Curves.easeOutCubic.transform(((release - 0.22) / 0.48).clamp(0.0, 1.0));
-    final sink = release <= 0.58
+        : Curves.easeOutCubic.transform(((rel - 0.22) / 0.48).clamp(0.0, 1.0));
+    final sink = rel <= 0.58
         ? 0.0
-        : Curves.easeInCubic.transform(((release - 0.58) / 0.42).clamp(0.0, 1.0));
+        : Curves.easeInCubic.transform(((rel - 0.58) / 0.42).clamp(0.0, 1.0));
 
     // The page edge is at the pull, so the basket is parked with its lower
     // part past that edge, where the page covers it: it comes up from behind
@@ -303,16 +294,20 @@ class _BasketPainter extends CustomPainter {
 
     // Once the products are on their way up, the basket sinks away instead of
     // floating over the page: it fades out as it goes.
-    final fade = release <= 0.62
+    final fade = rel <= 0.62
         ? 1.0
         : 1.0 -
-            Curves.easeIn
-                .transform(((release - 0.62) / 0.38).clamp(0.0, 1.0));
+            Curves.easeIn.transform(((rel - 0.62) / 0.38).clamp(0.0, 1.0));
 
-    canvas.saveLayer(
-      Offset.zero & size,
-      Paint()..color = Colors.white.withValues(alpha: fade),
-    );
+    // The fade is the only thing that needs an offscreen buffer, and it only
+    // happens in the last third of the release: during the drag there is none.
+    final fading = fade < 0.999;
+    if (fading) {
+      canvas.saveLayer(
+        Offset.zero & size,
+        Paint()..color = Colors.white.withValues(alpha: fade),
+      );
+    }
     canvas.save();
     canvas.translate(cx, basketY);
     canvas.rotate(-0.40 * tip);
@@ -340,8 +335,13 @@ class _BasketPainter extends CustomPainter {
 
     _basketFront(canvas, basketW);
     canvas.restore();
+    if (fading) canvas.restore();
     canvas.restore();
   }
+
+  @override
+  bool shouldRepaint(covariant _BasketPainter old) =>
+      old.pull != pull || old.release != release;
 
   static const Color _outline = Color(0xFF6B4A2A);
   static const Color _body = Color(0xFFEFC98D);
@@ -354,7 +354,9 @@ class _BasketPainter extends CustomPainter {
   /// a lighter panel down the left, drawn with a thin dark outline.
   Path _bodyPath(double w) {
     const h = 40.0;
-    return Path()
+    if (_bodyCache != null && _bodyWidth == w) return _bodyCache!;
+    _bodyWidth = w;
+    return _bodyCache = Path()
       ..moveTo(-w / 2, -4)
       ..lineTo(w / 2, -4)
       ..lineTo(w / 2 - 11, h)
@@ -524,9 +526,4 @@ class _BasketPainter extends CustomPainter {
     canvas.restore();
   }
 
-  @override
-  bool shouldRepaint(_BasketPainter old) =>
-      old.progress != progress ||
-      old.release != release ||
-      old.frozenPull != frozenPull;
 }
