@@ -170,6 +170,10 @@ class AppState extends ChangeNotifier {
   /// this the section could only ever show what happens to be on that page.
   final Map<String, Product> _orderProducts = <String, Product>{};
 
+  /// Ids already asked for, so an id the server no longer has is not asked for
+  /// again on every orders load.
+  final Set<String> _orderProductsTried = <String>{};
+
   /// The catalogue the «اللي ناقصك» section reads: the loaded page plus the
   /// products his own orders name.
   List<Product> get restockCatalog => _orderProducts.isEmpty
@@ -2734,12 +2738,14 @@ class AppState extends ChangeNotifier {
       for (final line in order.lines) {
         final id = line.product.id;
         if (id.isEmpty || id == 'unknown' || known.contains(id)) continue;
+        if (_orderProductsTried.contains(id)) continue;
         wanted.add(id);
         if (wanted.length >= 60) break;
       }
       if (wanted.length >= 60) break;
     }
     if (wanted.isEmpty) return;
+    _orderProductsTried.addAll(wanted);
     try {
       final rows = await supabase.client!
           .from('products')
@@ -2747,12 +2753,13 @@ class AppState extends ChangeNotifier {
           .inFilter('id', wanted.toList())
           .timeout(const Duration(seconds: 20));
       if (rows is! List) return;
+      final before = _orderProducts.length;
       for (final raw in rows) {
         final product =
             _productFromServerRow((raw as Map).cast<String, dynamic>());
         _orderProducts[product.id] = product;
       }
-      notifyListeners();
+      if (_orderProducts.length != before) notifyListeners();
     } catch (_) {
       // Nothing to do: the section keeps showing what it already had.
     }
@@ -3533,7 +3540,39 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  Future<bool> detectZone({bool silent = false}) async {
+  /// One zone resolve at a time, and a recent one is not repeated.
+  ///
+  /// Three widgets ask for a fix when the app opens (the header, the zone
+  /// strip and the location gate), and each ask used to start its own GPS fix
+  /// and reverse geocode. The phone showed that as the location line falling
+  /// back to «بتحدد موقعك...» again seconds after it had already resolved,
+  /// which is the stall he filmed. A silent ask now joins the resolve that is
+  /// already running, or returns the one that just finished.
+  Future<bool> detectZone({bool silent = false}) {
+    final running = _zoneResolve;
+    if (running != null) return running;
+    final resolvedAt = _zoneResolvedAt;
+    if (silent &&
+        currentPoint != null &&
+        resolvedAt != null &&
+        DateTime.now().difference(resolvedAt) < _kZoneFresh) {
+      return Future<bool>.value(zone != null);
+    }
+    final run = _detectZone(silent: silent);
+    final tracked = run.whenComplete(() {
+      _zoneResolve = null;
+      _zoneResolvedAt = DateTime.now();
+    });
+    _zoneResolve = tracked;
+    return tracked;
+  }
+
+  static const Duration _kZoneFresh = Duration(minutes: 5);
+
+  Future<bool>? _zoneResolve;
+  DateTime? _zoneResolvedAt;
+
+  Future<bool> _detectZone({bool silent = false}) async {
     if (locating) return false;
     locating = true;
     locationError = null;
