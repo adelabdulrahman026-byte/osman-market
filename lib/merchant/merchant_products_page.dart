@@ -14,6 +14,7 @@ import '../widgets/othman_logo.dart';
 import 'scan_page.dart';
 import 'merchant_categories_page.dart';
 import 'catalog_edit.dart';
+import 'merchant_discounts_page.dart';
 import 'merchant_reorder_page.dart';
 import 'state.dart';
 
@@ -497,6 +498,19 @@ class _ProductsPageState extends State<MerchantProductsPage> {
                           loadBrands: true,
                         ),
                       ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SoftButton(
+                    label:
+                        'الخصومات (${toArabicDigits('${state.discountedProducts.length}')})',
+                    icon: Icons.percent_rounded,
+                    color: kDiscountRed,
+                    expand: true,
+                    height: 46,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const MerchantDiscountsPage()),
                     ),
                   ),
                   const SizedBox(height: 12),

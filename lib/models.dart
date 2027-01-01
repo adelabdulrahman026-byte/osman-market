@@ -118,6 +118,7 @@ class Product {
     required this.tint,
     this.oldPrice,
     this.onlinePrice,
+    this.discountActive = true,
     this.rating = 4.8,
     this.reviews = 120,
     this.badge,
@@ -162,6 +163,11 @@ class Product {
   /// The till's own online price for this product, when it has one. Lower than
   /// [price] means the shop is running a promotion on it.
   final double? onlinePrice;
+
+  /// Whether that promotion is switched on. Turning a discount off keeps the
+  /// online price on the row, so switching it back on restores the same
+  /// number instead of asking the merchant to type it again.
+  final bool discountActive;
   final String unit;
   final String categoryId;
 
@@ -290,6 +296,7 @@ class Product {
   /// the selling price whenever it is lower than the shelf price; otherwise
   /// the shelf price is what is charged.
   double get sellingPrice {
+    if (!discountActive) return price;
     final online = onlinePrice;
     if (online != null && online > 0 && online < price) return online;
     return price;
@@ -298,9 +305,18 @@ class Product {
   /// The price to strike through, when there is a real discount: the shelf
   /// price for an online price, or a hand-set old price.
   double? get compareAtPrice {
+    if (!discountActive) return null;
     if (sellingPrice < price) return price;
     if (oldPrice != null && oldPrice! > price) return oldPrice;
     return null;
+  }
+
+  /// Whether the row carries a discount at all, switched on or off. The
+  /// merchant screen lists these, so an off one can be switched back on.
+  bool get hasDiscountValue {
+    final online = onlinePrice;
+    if (online != null && online > 0 && online < price) return true;
+    return oldPrice != null && oldPrice! > price;
   }
 
   /// How much the customer saves on one, in pounds.
@@ -317,6 +333,7 @@ class Product {
   /// lower than the shelf price. A struck-through old price is the fallback
   /// for products the merchant discounted by hand.
   int get discountPercent {
+    if (!discountActive) return 0;
     final online = onlinePrice;
     if (online != null && online > 0 && online < price) {
       return (((price - online) / price) * 100).round();
@@ -324,6 +341,48 @@ class Product {
     if (oldPrice == null || oldPrice! <= price) return 0;
     return (((oldPrice! - price) / oldPrice!) * 100).round();
   }
+
+  /// The same product with its promotion switched on or off. The online price
+  /// stays on the row either way.
+  Product withDiscountActive(bool active) => Product(
+        id: id,
+        name: name,
+        nameEn: nameEn,
+        nameFr: nameFr,
+        subtitle: subtitle,
+        price: price,
+        oldPrice: oldPrice,
+        onlinePrice: onlinePrice,
+        discountActive: active,
+        unit: unit,
+        categoryId: categoryId,
+        categoryOverride: categoryOverride,
+        emoji: emoji,
+        tint: tint,
+        rating: rating,
+        reviews: reviews,
+        badge: badge,
+        description: description,
+        features: features,
+        shopName: shopName,
+        shopEmoji: shopEmoji,
+        isPopular: isPopular,
+        brandId: brandId,
+        imageUrl: imageUrl,
+        barcode: barcode,
+        stock: stock,
+        lowStockThreshold: lowStockThreshold,
+        vatPercent: vatPercent,
+        vatIncluded: vatIncluded,
+        priceLocked: priceLocked,
+        weightGrams: weightGrams,
+        weighedByCategory: weighedByCategory,
+        piecesPerUnit: piecesPerUnit,
+        unit2Label: unit2Label,
+        unit2Price: unit2Price,
+        unit2Barcode: unit2Barcode,
+        unit2Factor: unit2Factor,
+      );
 
   /// The same product at a different price. Used when the market site's live
   /// price must travel with the item into the cart, so the customer is never
@@ -335,6 +394,7 @@ class Product {
         price: newPrice,
         oldPrice: oldPrice,
         onlinePrice: onlinePrice,
+        discountActive: discountActive,
         unit: unit,
         categoryId: categoryId,
         emoji: emoji,

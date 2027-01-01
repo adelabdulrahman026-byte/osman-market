@@ -9,10 +9,26 @@ Deno.serve(async (req) => {
   if (guard.error) return guard.error;
 
   const admin = adminClient();
-  const { data: products, error } = await admin
+  const base =
+    "id, name, subtitle, barcode, image_url, stock, low_stock_threshold, vat_percent, vat_included, price, unit, unit_label_override, category_id, shop_id, emoji, is_popular";
+  // The discount columns are read when the database has them. A project where
+  // the flag has not been added yet still gets its products: the retry without
+  // the flag answers with every discount switched on, which is what the app
+  // did before the flag existed.
+  const withDiscount = `${base}, online_price, old_price, discount_active`;
+  let { data: products, error } = await admin
     .from("products")
-    .select("id, name, subtitle, barcode, image_url, stock, low_stock_threshold, vat_percent, vat_included, price, unit, unit_label_override, category_id, shop_id, emoji, is_popular")
+    .select(withDiscount)
     .order("name", { ascending: true });
+
+  if (error && /discount_active|online_price|old_price/i.test(error.message)) {
+    const retry = await admin
+      .from("products")
+      .select(base)
+      .order("name", { ascending: true });
+    products = retry.data;
+    error = retry.error;
+  }
 
   if (error) return json({ ok: false, error: error.message }, 400);
   return json({ products });

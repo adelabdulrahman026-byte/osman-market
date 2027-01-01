@@ -1911,6 +1911,73 @@ class MerchantState extends ChangeNotifier {
     return null;
   }
 
+  /// Every product the shop has a discount value on, whether the promotion is
+  /// switched on or off. The merchant screen lists these, so an off one is
+  /// still there to switch back on.
+  List<Product> get discountedProducts =>
+      [for (final p in products) if (p.hasDiscountValue) p];
+
+  /// Switch one product's promotion on or off. The online price stays on the
+  /// row, so switching it back on restores the same number. Returns an error
+  /// message or null.
+  Future<String?> setDiscountActive(String productId, bool active) async {
+    final supabase = SupabaseService.instance;
+    final at = products.indexWhere((p) => p.id == productId);
+    if (at < 0) return 'المنتج مش موجود في القايمة';
+    final previous = products[at];
+    if (previous.discountActive == active) return null;
+    products[at] = previous.withDiscountActive(active);
+    notifyListeners();
+    if (!supabase.isReady) return null;
+    final ok = await supabase.update(
+      'products',
+      {'discount_active': active},
+      eqColumn: 'id',
+      eqValue: productId,
+    );
+    if (!ok) {
+      products[at] = previous;
+      notifyListeners();
+      return 'مقدرناش نحفظ حالة الخصم: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    }
+    return null;
+  }
+
+  /// Switch the promotion on or off for a whole list of products. The rows go
+  /// one by one so a single refusal leaves the rest switched, and the message
+  /// says how many did not land. Returns an error message or null.
+  Future<String?> setDiscountActiveForAll(
+      List<String> productIds, bool active) async {
+    final supabase = SupabaseService.instance;
+    if (productIds.isEmpty) return null;
+    final before = <String, Product>{};
+    for (final id in productIds) {
+      final at = products.indexWhere((p) => p.id == id);
+      if (at < 0) continue;
+      before[id] = products[at];
+      products[at] = products[at].withDiscountActive(active);
+    }
+    notifyListeners();
+    if (!supabase.isReady) return null;
+    var failed = 0;
+    for (final id in before.keys) {
+      final ok = await supabase.update(
+        'products',
+        {'discount_active': active},
+        eqColumn: 'id',
+        eqValue: id,
+      );
+      if (!ok) {
+        failed++;
+        final at = products.indexWhere((p) => p.id == id);
+        if (at >= 0) products[at] = before[id]!;
+      }
+    }
+    notifyListeners();
+    if (failed == 0) return null;
+    return 'مقدرناش نحفظ $failed صنف — جرّب تاني';
+  }
+
   /// The shop's row in `stores`, carrying the point every delivery starts
   /// from. Null until it is loaded; `hasPin` is the only safe check for
   /// whether a real point exists.
