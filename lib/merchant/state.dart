@@ -1916,11 +1916,52 @@ class MerchantState extends ChangeNotifier {
     return null;
   }
 
+  /// The rows the discounts screen reads on its own. The product list the
+  /// merchant app loads stops at a thousand rows, so a discounted product far
+  /// down the catalogue would never be in it; this query asks the database for
+  /// the marked-down rows directly.
+  List<Product> discountRows = [];
+  bool discountsLoading = false;
+  String? discountsError;
+
   /// Every product the shop has a discount value on, whether the promotion is
   /// switched on or off. The merchant screen lists these, so an off one is
-  /// still there to switch back on.
-  List<Product> get discountedProducts =>
-      [for (final p in products) if (p.hasDiscountValue) p];
+  /// still there to switch back on. Falls back to the loaded product list when
+  /// the dedicated query has not run (a test, or a build with no server).
+  List<Product> get discountedProducts => discountRows.isNotEmpty
+      ? discountRows
+      : [for (final p in products) if (p.hasDiscountValue) p];
+
+  /// Read the marked-down products, whatever their position in the catalogue.
+  Future<void> loadDiscounts() async {
+    final supabase = SupabaseService.instance;
+    discountsLoading = true;
+    discountsError = null;
+    notifyListeners();
+    final client = supabase.isReady ? supabase.client : null;
+    if (client == null) {
+      discountsLoading = false;
+      notifyListeners();
+      return;
+    }
+    try {
+      final rows = await client
+          .from('products')
+          .select()
+          .or('online_price.not.is.null,old_price.not.is.null')
+          .eq('is_active', true)
+          .order('name', ascending: true)
+          .timeout(const Duration(seconds: 20));
+      discountRows = [
+        for (final row in (rows as List))
+          productFromServer(Map<String, dynamic>.from(row as Map))
+      ];
+    } catch (error) {
+      discountsError = 'مش قادرين نحمّل الخصومات: $error';
+    }
+    discountsLoading = false;
+    notifyListeners();
+  }
 
   /// Switch one product's promotion on or off. The online price stays on the
   /// row, so switching it back on restores the same number. Returns an error
@@ -1928,10 +1969,16 @@ class MerchantState extends ChangeNotifier {
   Future<String?> setDiscountActive(String productId, bool active) async {
     final supabase = SupabaseService.instance;
     final at = products.indexWhere((p) => p.id == productId);
-    if (at < 0) return 'المنتج مش موجود في القايمة';
-    final previous = products[at];
+    final inDiscounts = discountRows.indexWhere((p) => p.id == productId);
+    if (at < 0 && inDiscounts < 0) return 'المنتج مش موجود في القايمة';
+    final previous = at >= 0
+        ? products[at]
+        : discountRows[inDiscounts];
     if (previous.discountActive == active) return null;
-    products[at] = previous.withDiscountActive(active);
+    if (at >= 0) products[at] = previous.withDiscountActive(active);
+    if (inDiscounts >= 0) {
+      discountRows[inDiscounts] = previous.withDiscountActive(active);
+    }
     notifyListeners();
     if (!supabase.isReady) return null;
     final ok = await supabase.update(
@@ -1941,7 +1988,8 @@ class MerchantState extends ChangeNotifier {
       eqValue: productId,
     );
     if (!ok) {
-      products[at] = previous;
+      if (at >= 0) products[at] = previous;
+      if (inDiscounts >= 0) discountRows[inDiscounts] = previous;
       notifyListeners();
       return 'مقدرناش نحفظ حالة الخصم: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
     }
@@ -1958,9 +2006,14 @@ class MerchantState extends ChangeNotifier {
     final before = <String, Product>{};
     for (final id in productIds) {
       final at = products.indexWhere((p) => p.id == id);
-      if (at < 0) continue;
-      before[id] = products[at];
-      products[at] = products[at].withDiscountActive(active);
+      final inDiscounts = discountRows.indexWhere((p) => p.id == id);
+      if (at < 0 && inDiscounts < 0) continue;
+      before[id] = at >= 0 ? products[at] : discountRows[inDiscounts];
+      if (at >= 0) products[at] = products[at].withDiscountActive(active);
+      if (inDiscounts >= 0) {
+        discountRows[inDiscounts] =
+            discountRows[inDiscounts].withDiscountActive(active);
+      }
     }
     notifyListeners();
     if (!supabase.isReady) return null;
@@ -1976,6 +2029,8 @@ class MerchantState extends ChangeNotifier {
         failed++;
         final at = products.indexWhere((p) => p.id == id);
         if (at >= 0) products[at] = before[id]!;
+        final inDiscounts = discountRows.indexWhere((p) => p.id == id);
+        if (inDiscounts >= 0) discountRows[inDiscounts] = before[id]!;
       }
     }
     notifyListeners();

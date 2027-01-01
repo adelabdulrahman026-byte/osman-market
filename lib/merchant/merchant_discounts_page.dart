@@ -24,6 +24,14 @@ class _MerchantDiscountsPageState extends State<MerchantDiscountsPage> {
   bool _busy = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) MerchantState.instance.loadDiscounts();
+    });
+  }
+
+  @override
   void dispose() {
     _search.dispose();
     super.dispose();
@@ -208,8 +216,16 @@ class _MerchantDiscountsPageState extends State<MerchantDiscountsPage> {
                   ),
                 ),
               ),
+              if (state.discountsError case final message?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(message,
+                      style: const TextStyle(fontSize: 11, color: kRose)),
+                ),
               Expanded(
-                child: all.isEmpty
+                child: state.discountsLoading && all.isEmpty
+                    ? const Center(child: CircularProgressIndicator())
+                    : all.isEmpty
                     ? const EmptyState(
                         emoji: '٪',
                         title: 'مفيش منتجات عليها خصم',
