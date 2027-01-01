@@ -51,6 +51,11 @@ Product productFromServer(Map<dynamic, dynamic> m) => Product(
       vatIncluded: m['vat_included'] as bool? ?? true,
       lowStockThreshold: (m['low_stock_threshold'] as num?)?.toInt() ?? 5,
       price: (m['price'] as num?)?.toDouble() ?? 0,
+      oldPrice: (m['old_price'] as num?)?.toDouble(),
+      onlinePrice: (m['online_price'] as num?)?.toDouble(),
+      // A project without the flag yet reads as every discount switched on,
+      // which is how the shop ran before the flag existed.
+      discountActive: m['discount_active'] as bool? ?? true,
       unit: unitLabelFromServer(m),
       categoryId: m['category_id'] as String? ?? '',
       categoryOverride: m['category_override'] as String? ?? '',
