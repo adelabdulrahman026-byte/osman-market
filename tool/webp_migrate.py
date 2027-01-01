@@ -86,6 +86,9 @@ def main():
     ap.add_argument('--prefix', default='')
     ap.add_argument('--max-width', type=int, default=1200)
     ap.add_argument('--limit', type=int, default=0, help='0 = everything')
+    ap.add_argument('--offset', type=int, default=0,
+                    help='skip this many objects first, so a long run can be '
+                         'done in batches without re-walking what is done')
     ap.add_argument('--dry-run', action='store_true')
     args = ap.parse_args()
 
@@ -96,7 +99,7 @@ def main():
 
     done = skipped = failed = 0
     before = after = 0
-    offset = 0
+    offset = args.offset
     while True:
         rows = [r for r in list_objects(url, key, args.bucket, args.prefix, 100, offset)
                 if r.get('id')]
