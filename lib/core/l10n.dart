@@ -1190,6 +1190,13 @@ const Map<String, List<String>> kStrings = {
   ],
   // ── shared bits of a card ────────────────────────────────────────────────
   'ui.discount': ['خصم {percent}%', '{percent}% off', '-{percent}%'],
+  'ui.discountWord': ['خصم', 'OFF', 'REMISE'],
+  'ui.percentOnly': ['{percent}٪', '{percent}%', '{percent}%'],
+  'ui.savedAmount': [
+    'وفّرت {amount} جنيه',
+    'You saved {amount}',
+    'Économisé {amount}',
+  ],
   'ui.minutes': ['{count} دقيقة', '{count} min', '{count} min'],
   'ui.km': ['{count} كم', '{count} km', '{count} km'],
   // ── account ──────────────────────────────────────────────────────────────

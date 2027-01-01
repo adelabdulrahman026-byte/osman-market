@@ -284,6 +284,32 @@ class Product {
           ? gross * vatPercent / (100 + vatPercent)
           : gross * vatPercent / 100;
 
+  /// What the customer pays for one of these.
+  ///
+  /// The till's online price is the price the shop charges online, so it is
+  /// the selling price whenever it is lower than the shelf price; otherwise
+  /// the shelf price is what is charged.
+  double get sellingPrice {
+    final online = onlinePrice;
+    if (online != null && online > 0 && online < price) return online;
+    return price;
+  }
+
+  /// The price to strike through, when there is a real discount: the shelf
+  /// price for an online price, or a hand-set old price.
+  double? get compareAtPrice {
+    if (sellingPrice < price) return price;
+    if (oldPrice != null && oldPrice! > price) return oldPrice;
+    return null;
+  }
+
+  /// How much the customer saves on one, in pounds.
+  double get savingsAmount {
+    final compare = compareAtPrice;
+    if (compare == null) return 0;
+    return compare - sellingPrice;
+  }
+
   /// The discount the shop is running, as a percentage.
   ///
   /// The till sends its own online price for the products it has a promotion
@@ -548,7 +574,7 @@ class CartLine {
   double? priceOverride;
 
   /// The price one unit of this line costs.
-  double get price => priceOverride ?? product.price;
+  double get price => priceOverride ?? product.sellingPrice;
 
   /// Server-side order_lines.id — empty for cart lines and demo orders.
   String lineId;

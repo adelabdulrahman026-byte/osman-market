@@ -1044,6 +1044,9 @@ String? sizeLineFor(Product product) {
   return text;
 }
 
+/// Pounds are shown whole on a card: ٣.٥ would read as noise next to a price.
+double _roundPounds(double value) => value.roundToDouble();
+
 class ProductCard extends StatelessWidget {
   const ProductCard({
     super.key,
@@ -1197,29 +1200,42 @@ class ProductCard extends StatelessWidget {
                       ),
                     ),
                     if (product.discountPercent > 0)
+                      // Top-left on purpose: the favourite heart owns the right
+                      // corner, so the two never fight for the same thumb.
                       Positioned(
                         top: 0,
                         left: 0,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
+                          padding: const EdgeInsets.fromLTRB(9, 4, 9, 5),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFD84D),
-                            borderRadius: const BorderRadius.only(
-                              topLeft: Radius.circular(14),
-                              bottomRight: Radius.circular(14),
-                              topRight: Radius.circular(4),
-                              bottomLeft: Radius.circular(4),
-                            ),
+                            color: kDiscountRed,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(
-                            tr('ui.discount',
-                                vars: {'percent': product.discountPercent}),
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w900,
-                              color: kBlueDeep,
-                            ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                tr('ui.discountWord'),
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  height: 1,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                tr('ui.percentOnly', vars: {
+                                  'percent': trNum(product.discountPercent)
+                                }),
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  height: 1.05,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -1262,32 +1278,60 @@ class ProductCard extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Row(
-                          children: [
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // The struck price sits above the price he pays, and
+                          // only when there is a real discount behind it.
+                          if (product.compareAtPrice case final was?) 
                             Text(
-                              money(product.price),
+                              _price(was),
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                height: 1,
+                                color: kMuted,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              money(product.sellingPrice),
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,
-                                color: kBlueDeep,
+                                color: kInk,
                               ),
                             ),
-                            if (product.oldPrice != null) ...[
-                              const SizedBox(width: 6),
-                              Text(
-                                _price(product.oldPrice!),
+                          ),
+                          if (product.savingsAmount > 0) ...[
+                            const SizedBox(height: 2),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: kSavingsGreen,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                tr('ui.savedAmount', vars: {
+                                  'amount': trNum(_roundPounds(
+                                      product.savingsAmount)),
+                                }),
+                                maxLines: 1,
                                 style: const TextStyle(
-                                  fontSize: 10.5,
-                                  color: kMuted,
-                                  decoration: TextDecoration.lineThrough,
+                                  fontSize: 9,
+                                  height: 1.15,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
                                 ),
                               ),
-                            ],
+                            ),
                           ],
-                        ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 4),

@@ -287,3 +287,7 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
     ),
   );
 }
+
+/// The red of a discount tag, and the green of what it saves.
+const Color kDiscountRed = Color(0xFFB3261E);
+const Color kSavingsGreen = Color(0xFF12874A);
