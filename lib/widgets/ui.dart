@@ -1206,10 +1206,10 @@ class ProductCard extends StatelessWidget {
                         top: 0,
                         left: 0,
                         child: Container(
-                          padding: const EdgeInsets.fromLTRB(9, 4, 9, 5),
+                          padding: const EdgeInsets.fromLTRB(11, 5, 11, 7),
                           decoration: BoxDecoration(
                             color: kDiscountRed,
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -1217,7 +1217,7 @@ class ProductCard extends StatelessWidget {
                               Text(
                                 tr('ui.discountWord'),
                                 style: const TextStyle(
-                                  fontSize: 9,
+                                  fontSize: 10,
                                   height: 1,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
@@ -1229,7 +1229,7 @@ class ProductCard extends StatelessWidget {
                                   'percent': trNum(product.discountPercent)
                                 }),
                                 style: const TextStyle(
-                                  fontSize: 15,
+                                  fontSize: 18,
                                   height: 1.05,
                                   fontWeight: FontWeight.w900,
                                   color: Colors.white,
@@ -1289,12 +1289,15 @@ class ProductCard extends StatelessWidget {
                               _price(was),
                               maxLines: 1,
                               style: const TextStyle(
-                                fontSize: 10.5,
-                                height: 1,
+                                fontSize: 12.5,
+                                height: 1.1,
+                                fontWeight: FontWeight.w600,
                                 color: kMuted,
                                 decoration: TextDecoration.lineThrough,
                               ),
                             ),
+                          if (product.compareAtPrice != null)
+                            const SizedBox(height: 1),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerRight,
