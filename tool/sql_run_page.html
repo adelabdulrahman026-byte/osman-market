@@ -1,0 +1,2054 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>عثمان ماركت — تحديث قاعدة البيانات</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin:0; background:#EEF4FF; font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; color:#0B2A5B; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 22px 18px 40px; }
+  h1 { font-size: 22px; margin: 6px 0 4px; }
+  .sub { color:#4A6491; font-size: 15px; margin: 0 0 18px; }
+  .card { background:#fff; border-radius: 18px; padding: 18px; box-shadow: 0 6px 20px rgba(20,50,110,.08); margin-bottom: 14px; }
+  .step { display:flex; gap:12px; align-items:flex-start; margin: 10px 0; font-size: 17px; line-height: 1.55; }
+  .num { flex:0 0 28px; height:28px; border-radius:50%; background:#1D5FD0; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; }
+  button.copy { width:100%; border:0; border-radius:16px; background:#1D5FD0; color:#fff; font-size:20px; font-weight:800; padding:18px 10px; cursor:pointer; }
+  button.copy:active { transform: scale(.99); }
+  a.open { display:block; text-align:center; margin-top:12px; border-radius:16px; border:2px solid #1D5FD0; color:#1D5FD0; background:#fff; font-size:18px; font-weight:700; padding:15px 10px; text-decoration:none; }
+  .done { margin-top:12px; color:#0A7A43; font-weight:700; font-size:15px; min-height:20px; text-align:center; }
+  pre { direction: ltr; text-align: left; background:#0B1B33; color:#DCE7FF; border-radius:14px; padding:14px; overflow:auto; max-height: 260px; font-size: 12px; line-height:1.45; }
+  details summary { cursor:pointer; color:#4A6491; font-size:14px; }
+  .meta { color:#4A6491; font-size: 13px; line-height:1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>تحديث قاعدة البيانات</h1>
+  <p class="sub">تلات خطوات صغيرة وخلصنا. الكود بيشتغل بأمان لو اتشغل أكتر من مرة.</p>
+
+  <div class="card">
+    <div class="step"><div class="num">١</div><div>دوس الزرار الكبير تحت <b>«انسخ الكود»</b>.</div></div>
+    <div class="step"><div class="num">٢</div><div>افتح صفحة سوبابيز من اللينك اللي تحت، والصق الكود في المربع الكبير.</div></div>
+    <div class="step"><div class="num">٣</div><div>دوس <b>Run</b> واستنى ثانية. لو ظهر <b>Success</b> يبقى خلصنا.</div></div>
+    <button class="copy" id="copy">انسخ الكود</button>
+    <div class="done" id="done"></div>
+    <a class="open" href="https://supabase.com/dashboard/project/jswandwvasileehciyyt/sql/new" target="_blank" rel="noopener">افتح صفحة سوبابيز</a>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>الكود اللي هتنسخه (اضغط تشوفه)</summary>
+      <pre id="sql">-- ============================================================
+-- 20270345_merchant_stats_cairo_days.sql
+-- ============================================================
+
+-- 20270345_merchant_stats_cairo_days.sql
+--
+-- SUPERSEDES 20270342, 20270343 and 20270344. Apply this one file; the other
+-- three can be skipped. It creates both functions in their final form, so
+-- running the earlier three first and this one after also ends correct.
+--
+-- The bug this fixes: the live session runs in UTC while the shop lives in
+-- Alexandria. &quot;Today&quot; was therefore the UTC day, so between midnight and 2 AM
+-- Cairo the screen showed yesterday&#x27;s orders — four orders where the shop&#x27;s own
+-- day had none — and the shop&#x27;s day rolled over at 2 AM instead of midnight.
+--
+-- Every day boundary here is now written as a Cairo wall-clock time turned into
+-- an instant explicitly (`at time zone &#x27;Africa/Cairo&#x27;`), never as a
+-- session-relative today:
+--
+--   the quick periods (النهارده، يومين، ٣ أيام، أسبوع، شهر، سنة)
+--   the picked range, both ends as whole Cairo days
+--   the seven-day series under the hero number
+--   which Cairo day an order belongs to
+--   the customers sheet, which must cover the same days as the screen
+--
+-- The payload now also says which days it covered: first_day, last_day and the
+-- timezone, so the screen never has to guess.
+--
+-- Reversible: drop both functions; nothing else in the schema changes.
+
+-- 20270344_merchant_stats_date_range.sql
+--
+-- The owner wants to choose the period himself: «أنا اللي أختار المدة».
+--
+-- merchant_stats takes an optional from/to on top of the quick periods. Both
+-- ends are whole days — from 3 December to 9 December includes the 9th — and a
+-- range that is set wins over p_days, so the screen, the week chart and the
+-- Excel sheet all read the same window.
+--
+-- The old one-argument function is dropped rather than overloaded: two
+-- functions of the same name with defaults are ambiguous at the call site, and
+-- the app always sends what it means.
+--
+-- The customers sheet takes the same range, so the two exports never disagree
+-- about which days they cover.
+--
+-- Reversible: re-run 20270343_merchant_stats_visual.sql and 20270342_merchant_stats.sql.
+
+drop function if exists public.merchant_stats(integer);
+drop function if exists public.merchant_customers_export(integer);
+
+create or replace function public.merchant_stats(
+  p_days integer default 1,
+  p_from date default null,
+  p_to date default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  -- The shop&#x27;s day is Alexandria&#x27;s day. The database session may be in UTC (it
+  -- is), so every boundary here is written as a Cairo wall-clock time turned
+  -- into an instant explicitly, never as a session-relative &quot;today&quot;.
+  c_tz constant text := &#x27;Africa/Cairo&#x27;;
+  v_role text;
+  v_days integer;
+  v_first_day date;
+  v_last_day date;
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    raise exception &#x27;the shop stats are for the shop&#x27;;
+  end if;
+
+  -- A range the owner picked wins over the chips, and both ends are whole
+  -- Cairo days: &quot;from 3 December to 9 December&quot; means all of the 9th, up to
+  -- midnight in Alexandria at the end of it.
+  if p_from is not null and p_to is not null and p_to &gt;= p_from then
+    v_first_day := p_from;
+    v_last_day := p_to;
+  else
+    v_days := greatest(1, least(coalesce(p_days, 1), 3650));
+    v_last_day := (now() at time zone c_tz)::date;
+    v_first_day := v_last_day - (v_days - 1);
+  end if;
+
+  v_days := greatest(1, (v_last_day - v_first_day) + 1);
+  -- Midnight at the start of the first Cairo day, and midnight at the end of
+  -- the last one, as instants. Written this way they are correct whatever the
+  -- session&#x27;s TimeZone is, including the hour when UTC and Cairo disagree
+  -- about the date.
+  v_from := (v_first_day::timestamp at time zone c_tz);
+  v_to := ((v_last_day + 1)::timestamp at time zone c_tz);
+
+  return (
+    with o as (
+      select * from public.orders
+       where created_at &gt;= v_from
+         and created_at &lt; v_to
+         and upper(btrim(coalesce(zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+         and upper(coalesce(code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+    ),
+    d as (select * from o where status = &#x27;delivered&#x27;),
+    sold as (
+      select ol.product_id,
+             coalesce(nullif(btrim(max(p.name)), &#x27;&#x27;), max(ol.product_name)) as name,
+             coalesce(max(p.image_url), &#x27;&#x27;) as image_url,
+             sum(ol.quantity)::numeric as qty
+        from public.order_lines ol
+        join d on d.id = ol.order_id
+        left join public.products p on p.id = ol.product_id
+       group by ol.product_id
+      having sum(ol.quantity) &gt; 0
+    ),
+    r as (
+      select s.*,
+             row_number() over (order by s.qty desc, s.name) as rn,
+             count(*) over () as sold_count
+        from sold s
+    ),
+    methods as (values (&#x27;cash&#x27;), (&#x27;card&#x27;), (&#x27;fawry&#x27;), (&#x27;wallet&#x27;)),
+    pay as (
+      select m.column1 as method,
+             count(d.id)::integer as orders,
+             coalesce(sum(d.total), 0)::numeric as total
+        from methods m
+        left join d on d.payment_method = m.column1
+       group by m.column1
+    ),
+    -- The last seven days whatever the period is: the hero chart is about the
+    -- rhythm of the week, so a 30-day view still shows seven bars.
+    days as (
+      select generate_series(
+               v_last_day - 6,
+               v_last_day,
+               interval &#x27;1 day&#x27;)::date as day
+    ),
+    daily as (
+      select d.day,
+             coalesce(count(o.id), 0)::integer as delivered,
+             coalesce(sum(o.total), 0)::numeric as revenue
+        from days d
+        left join public.orders o
+          -- An order belongs to the Cairo day it was placed on.
+          on (o.created_at at time zone c_tz)::date = d.day
+         and o.status = &#x27;delivered&#x27;
+         and upper(btrim(coalesce(o.zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+         and upper(coalesce(o.code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+       group by d.day
+    ),
+    zone_orders as (
+      select btrim(o.zone_name) as name,
+             count(*)::integer as orders,
+             coalesce(sum(o.total), 0)::numeric as total
+        from o
+       where nullif(btrim(o.zone_name), &#x27;&#x27;) is not null
+       group by btrim(o.zone_name)
+    )
+    select jsonb_build_object(
+      &#x27;days&#x27;, v_days,
+      &#x27;from&#x27;, v_from,
+      &#x27;to&#x27;, v_to,
+      &#x27;first_day&#x27;, v_first_day,
+      &#x27;last_day&#x27;, v_last_day,
+      &#x27;timezone&#x27;, c_tz,
+      &#x27;orders&#x27;, jsonb_build_object(
+        &#x27;total&#x27;, (select count(*) from o),
+        &#x27;delivered&#x27;, (select count(*) from d),
+        &#x27;cancelled&#x27;, (select count(*) from o where status = &#x27;cancelled&#x27;),
+        &#x27;awaiting&#x27;, (select count(*) from o where status = &#x27;awaitingMerchant&#x27;),
+        &#x27;active&#x27;, (select count(*) from o where status not in (&#x27;delivered&#x27;, &#x27;cancelled&#x27;))
+      ),
+      &#x27;money&#x27;, jsonb_build_object(
+        &#x27;revenue&#x27;, (select coalesce(sum(total), 0) from d),
+        &#x27;average&#x27;, (select case when count(*) = 0 then 0
+                                else round(coalesce(sum(total), 0) / count(*), 2) end
+                      from d),
+        -- Delivered is what the shop earned; the two other sums are shown next
+        -- to it so the difference is visible instead of guessed.
+        &#x27;delivery_fees&#x27;, (select coalesce(sum(delivery_fee), 0) from d),
+        &#x27;discounts&#x27;, (select coalesce(sum(discount), 0) from d)
+      ),
+      &#x27;products&#x27;, jsonb_build_object(
+        &#x27;sold_products&#x27;, (select count(*) from sold),
+        &#x27;never_sold&#x27;, (select greatest((select count(*) from public.products)
+                                       - (select count(*) from sold), 0)),
+        &#x27;top&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.rn)
+            from (select * from r where rn &lt;= 10) x), &#x27;[]&#x27;::jsonb),
+        &#x27;mid&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.rn)
+            from (select * from r
+                   where rn &gt; 10 and rn &lt;= greatest(sold_count - 10, 10)
+                   order by rn limit 10) x), &#x27;[]&#x27;::jsonb),
+        &#x27;mid_count&#x27;, (select count(*) from r
+                       where rn &gt; 10 and rn &lt;= greatest(sold_count - 10, 10)),
+        &#x27;low&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.qty, x.name)
+            from (select * from r
+                   where rn &gt; 10 and rn &gt; sold_count - 10
+                   order by qty, name limit 10) x), &#x27;[]&#x27;::jsonb)
+      ),
+      &#x27;daily&#x27;, coalesce((
+        select jsonb_agg(jsonb_build_object(
+                 &#x27;day&#x27;, daily.day,
+                 &#x27;delivered&#x27;, daily.delivered,
+                 &#x27;revenue&#x27;, daily.revenue) order by daily.day)
+          from daily), &#x27;[]&#x27;::jsonb),
+      &#x27;payments&#x27;, coalesce((
+        select jsonb_agg(jsonb_build_object(&#x27;method&#x27;, p.method, &#x27;orders&#x27;, p.orders, &#x27;total&#x27;, p.total)
+                         order by p.orders desc, p.method)
+          from pay p), &#x27;[]&#x27;::jsonb),
+      &#x27;payments_total&#x27;, jsonb_build_object(
+        &#x27;orders&#x27;, (select coalesce(sum(orders), 0) from pay),
+        &#x27;total&#x27;, (select coalesce(sum(total), 0) from pay)
+      ),
+      -- Votes come from the zones table and are shown for every zone that has
+      -- any, open or closed: the screen used to drop the open ones, which is
+      -- exactly the zones the owner could not find.
+      &#x27;zones&#x27;, jsonb_build_object(
+        &#x27;voted&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(
+                   &#x27;name&#x27;, z.name,
+                   &#x27;votes&#x27;, z.votes,
+                   &#x27;active&#x27;, z.active,
+                   &#x27;orders&#x27;, coalesce(zo.orders, 0),
+                   &#x27;total&#x27;, coalesce(zo.total, 0))
+                 order by z.votes desc, z.name)
+            from (select name, coalesce(votes, 0) as votes, active
+                    from public.zones
+                   where coalesce(votes, 0) &gt; 0
+                   order by votes desc, name
+                   limit 30) z
+            left join zone_orders zo on zo.name = z.name), &#x27;[]&#x27;::jsonb),
+        &#x27;by_orders&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;name&#x27;, z.name, &#x27;orders&#x27;, z.orders, &#x27;total&#x27;, z.total)
+                           order by z.orders desc, z.name)
+            from (select * from zone_orders order by orders desc, name limit 5) z), &#x27;[]&#x27;::jsonb),
+        &#x27;least_orders&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;name&#x27;, z.name, &#x27;orders&#x27;, z.orders, &#x27;total&#x27;, z.total)
+                           order by z.orders, z.name)
+            from (select * from zone_orders order by orders asc, name limit 5) z), &#x27;[]&#x27;::jsonb)
+      )
+    )
+  );
+end;
+$$;
+
+comment on function public.merchant_stats(integer, date, date) is
+  &#x27;Every number on the shop&#x27;&#x27;s stats screen for the last p_days days, from the live tables: orders, money, products by sold quantity, payments by method with totals, and zones by votes and by orders.&#x27;;
+
+revoke all privileges on function public.merchant_stats(integer, date, date)
+  from public, anon, authenticated, service_role;
+grant execute on function public.merchant_stats(integer, date, date) to authenticated;
+
+create or replace function public.merchant_customers_export(
+  p_days integer default 3650,
+  p_from date default null,
+  p_to date default null
+)
+returns table (
+  customer_name text,
+  phone text,
+  zone text,
+  orders integer,
+  delivered integer,
+  total_spent numeric,
+  last_order_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  -- The shop&#x27;s day is Alexandria&#x27;s day. The database session may be in UTC (it
+  -- is), so every boundary here is written as a Cairo wall-clock time turned
+  -- into an instant explicitly, never as a session-relative &quot;today&quot;.
+  c_tz constant text := &#x27;Africa/Cairo&#x27;;
+  v_role text;
+  v_days integer;
+  v_first_day date;
+  v_last_day date;
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    raise exception &#x27;the customers list is for the shop&#x27;;
+  end if;
+
+  -- Same rule as merchant_stats, down to the day boundary: a picked range
+  -- wins, and both ends are whole Cairo days, so the sheet covers exactly what
+  -- the screen covered.
+  if p_from is not null and p_to is not null and p_to &gt;= p_from then
+    v_first_day := p_from;
+    v_last_day := p_to;
+  else
+    v_days := greatest(1, least(coalesce(p_days, 3650), 3650));
+    v_last_day := (now() at time zone c_tz)::date;
+    v_first_day := v_last_day - (v_days - 1);
+  end if;
+
+  v_from := (v_first_day::timestamp at time zone c_tz);
+  v_to := ((v_last_day + 1)::timestamp at time zone c_tz);
+
+  return query
+  with o as (
+    select * from public.orders
+     where created_at &gt;= v_from
+       and created_at &lt; v_to
+       and upper(btrim(coalesce(zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+       and upper(coalesce(code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+       and user_id is not null
+  )
+  select coalesce(nullif(btrim(p.name), &#x27;&#x27;), &#x27;&#x27;) as customer_name,
+         coalesce(nullif(btrim(p.phone), &#x27;&#x27;), &#x27;&#x27;) as phone,
+         coalesce((
+           select btrim(x.zone_name)
+             from o x
+            where x.user_id = p.id and nullif(btrim(x.zone_name), &#x27;&#x27;) is not null
+            group by btrim(x.zone_name)
+            order by count(*) desc, btrim(x.zone_name)
+            limit 1), &#x27;&#x27;) as zone,
+         count(*)::integer as orders,
+         count(*) filter (where o.status = &#x27;delivered&#x27;)::integer as delivered,
+         coalesce(sum(o.total) filter (where o.status = &#x27;delivered&#x27;), 0)::numeric as total_spent,
+         max(o.created_at) as last_order_at
+    from o
+    join public.profiles p on p.id = o.user_id
+   group by p.id, p.name, p.phone
+   order by count(*) desc, max(o.created_at) desc;
+end;
+$$;
+
+comment on function public.merchant_customers_export(integer, date, date) is
+  &#x27;One row per customer for the shop&#x27;&#x27;s Excel sheet: name, phone, the area they order to, their orders and delivered count, what they spent, and when they last ordered.&#x27;;
+
+revoke all privileges on function public.merchant_customers_export(integer, date, date)
+  from public, anon, authenticated, service_role;
+grant execute on function public.merchant_customers_export(integer, date, date) to authenticated;
+
+-- ============================================================
+-- 20270346_merchant_stats_requested_areas.sql
+-- ============================================================
+
+-- 20270346_merchant_stats_requested_areas.sql
+--
+-- SUPERSEDES 20270345. Apply this one; 45 can be skipped. It creates
+-- merchant_stats in its final form: the same figures, the Cairo day boundaries,
+-- the date range, and one addition — the areas customers asked for.
+--
+-- Why: a customer who asks for a new area is not voting for a zone. There is no
+-- zone row, so no vote can be counted and nothing the shop looks at could ever
+-- show it. The requests were being written to zone_requests and read by nobody.
+-- They now come back with the stats, with how many people asked and when the
+-- last one was, so «جربت أصوّت لمنطقة ومش ظاهرة» has somewhere to appear.
+--
+-- merchant_customers_export is unchanged from 45 and is included so this file
+-- is the only one needed.
+--
+-- Reversible: re-run 20270345_merchant_stats_cairo_days.sql.
+
+-- 20270345_merchant_stats_cairo_days.sql
+--
+-- SUPERSEDES 20270342, 20270343 and 20270344. Apply this one file; the other
+-- three can be skipped. It creates both functions in their final form, so
+-- running the earlier three first and this one after also ends correct.
+--
+-- The bug this fixes: the live session runs in UTC while the shop lives in
+-- Alexandria. &quot;Today&quot; was therefore the UTC day, so between midnight and 2 AM
+-- Cairo the screen showed yesterday&#x27;s orders — four orders where the shop&#x27;s own
+-- day had none — and the shop&#x27;s day rolled over at 2 AM instead of midnight.
+--
+-- Every day boundary here is now written as a Cairo wall-clock time turned into
+-- an instant explicitly (`at time zone &#x27;Africa/Cairo&#x27;`), never as a
+-- session-relative today:
+--
+--   the quick periods (النهارده، يومين، ٣ أيام، أسبوع، شهر، سنة)
+--   the picked range, both ends as whole Cairo days
+--   the seven-day series under the hero number
+--   which Cairo day an order belongs to
+--   the customers sheet, which must cover the same days as the screen
+--
+-- The payload now also says which days it covered: first_day, last_day and the
+-- timezone, so the screen never has to guess.
+--
+-- Reversible: drop both functions; nothing else in the schema changes.
+
+-- 20270344_merchant_stats_date_range.sql
+--
+-- The owner wants to choose the period himself: «أنا اللي أختار المدة».
+--
+-- merchant_stats takes an optional from/to on top of the quick periods. Both
+-- ends are whole days — from 3 December to 9 December includes the 9th — and a
+-- range that is set wins over p_days, so the screen, the week chart and the
+-- Excel sheet all read the same window.
+--
+-- The old one-argument function is dropped rather than overloaded: two
+-- functions of the same name with defaults are ambiguous at the call site, and
+-- the app always sends what it means.
+--
+-- The customers sheet takes the same range, so the two exports never disagree
+-- about which days they cover.
+--
+-- Reversible: re-run 20270343_merchant_stats_visual.sql and 20270342_merchant_stats.sql.
+
+drop function if exists public.merchant_stats(integer);
+drop function if exists public.merchant_customers_export(integer);
+
+create or replace function public.merchant_stats(
+  p_days integer default 1,
+  p_from date default null,
+  p_to date default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  -- The shop&#x27;s day is Alexandria&#x27;s day. The database session may be in UTC (it
+  -- is), so every boundary here is written as a Cairo wall-clock time turned
+  -- into an instant explicitly, never as a session-relative &quot;today&quot;.
+  c_tz constant text := &#x27;Africa/Cairo&#x27;;
+  v_role text;
+  v_days integer;
+  v_first_day date;
+  v_last_day date;
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    raise exception &#x27;the shop stats are for the shop&#x27;;
+  end if;
+
+  -- A range the owner picked wins over the chips, and both ends are whole
+  -- Cairo days: &quot;from 3 December to 9 December&quot; means all of the 9th, up to
+  -- midnight in Alexandria at the end of it.
+  if p_from is not null and p_to is not null and p_to &gt;= p_from then
+    v_first_day := p_from;
+    v_last_day := p_to;
+  else
+    v_days := greatest(1, least(coalesce(p_days, 1), 3650));
+    v_last_day := (now() at time zone c_tz)::date;
+    v_first_day := v_last_day - (v_days - 1);
+  end if;
+
+  v_days := greatest(1, (v_last_day - v_first_day) + 1);
+  -- Midnight at the start of the first Cairo day, and midnight at the end of
+  -- the last one, as instants. Written this way they are correct whatever the
+  -- session&#x27;s TimeZone is, including the hour when UTC and Cairo disagree
+  -- about the date.
+  v_from := (v_first_day::timestamp at time zone c_tz);
+  v_to := ((v_last_day + 1)::timestamp at time zone c_tz);
+
+  return (
+    with o as (
+      select * from public.orders
+       where created_at &gt;= v_from
+         and created_at &lt; v_to
+         and upper(btrim(coalesce(zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+         and upper(coalesce(code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+    ),
+    d as (select * from o where status = &#x27;delivered&#x27;),
+    sold as (
+      select ol.product_id,
+             coalesce(nullif(btrim(max(p.name)), &#x27;&#x27;), max(ol.product_name)) as name,
+             coalesce(max(p.image_url), &#x27;&#x27;) as image_url,
+             sum(ol.quantity)::numeric as qty
+        from public.order_lines ol
+        join d on d.id = ol.order_id
+        left join public.products p on p.id = ol.product_id
+       group by ol.product_id
+      having sum(ol.quantity) &gt; 0
+    ),
+    r as (
+      select s.*,
+             row_number() over (order by s.qty desc, s.name) as rn,
+             count(*) over () as sold_count
+        from sold s
+    ),
+    methods as (values (&#x27;cash&#x27;), (&#x27;card&#x27;), (&#x27;fawry&#x27;), (&#x27;wallet&#x27;)),
+    pay as (
+      select m.column1 as method,
+             count(d.id)::integer as orders,
+             coalesce(sum(d.total), 0)::numeric as total
+        from methods m
+        left join d on d.payment_method = m.column1
+       group by m.column1
+    ),
+    -- The last seven days whatever the period is: the hero chart is about the
+    -- rhythm of the week, so a 30-day view still shows seven bars.
+    days as (
+      select generate_series(
+               v_last_day - 6,
+               v_last_day,
+               interval &#x27;1 day&#x27;)::date as day
+    ),
+    daily as (
+      select d.day,
+             coalesce(count(o.id), 0)::integer as delivered,
+             coalesce(sum(o.total), 0)::numeric as revenue
+        from days d
+        left join public.orders o
+          -- An order belongs to the Cairo day it was placed on.
+          on (o.created_at at time zone c_tz)::date = d.day
+         and o.status = &#x27;delivered&#x27;
+         and upper(btrim(coalesce(o.zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+         and upper(coalesce(o.code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+       group by d.day
+    ),
+    zone_orders as (
+      select btrim(o.zone_name) as name,
+             count(*)::integer as orders,
+             coalesce(sum(o.total), 0)::numeric as total
+        from o
+       where nullif(btrim(o.zone_name), &#x27;&#x27;) is not null
+       group by btrim(o.zone_name)
+    )
+    select jsonb_build_object(
+      &#x27;days&#x27;, v_days,
+      &#x27;from&#x27;, v_from,
+      &#x27;to&#x27;, v_to,
+      &#x27;first_day&#x27;, v_first_day,
+      &#x27;last_day&#x27;, v_last_day,
+      &#x27;timezone&#x27;, c_tz,
+      &#x27;orders&#x27;, jsonb_build_object(
+        &#x27;total&#x27;, (select count(*) from o),
+        &#x27;delivered&#x27;, (select count(*) from d),
+        &#x27;cancelled&#x27;, (select count(*) from o where status = &#x27;cancelled&#x27;),
+        &#x27;awaiting&#x27;, (select count(*) from o where status = &#x27;awaitingMerchant&#x27;),
+        &#x27;active&#x27;, (select count(*) from o where status not in (&#x27;delivered&#x27;, &#x27;cancelled&#x27;))
+      ),
+      &#x27;money&#x27;, jsonb_build_object(
+        &#x27;revenue&#x27;, (select coalesce(sum(total), 0) from d),
+        &#x27;average&#x27;, (select case when count(*) = 0 then 0
+                                else round(coalesce(sum(total), 0) / count(*), 2) end
+                      from d),
+        -- Delivered is what the shop earned; the two other sums are shown next
+        -- to it so the difference is visible instead of guessed.
+        &#x27;delivery_fees&#x27;, (select coalesce(sum(delivery_fee), 0) from d),
+        &#x27;discounts&#x27;, (select coalesce(sum(discount), 0) from d)
+      ),
+      &#x27;products&#x27;, jsonb_build_object(
+        &#x27;sold_products&#x27;, (select count(*) from sold),
+        &#x27;never_sold&#x27;, (select greatest((select count(*) from public.products)
+                                       - (select count(*) from sold), 0)),
+        &#x27;top&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.rn)
+            from (select * from r where rn &lt;= 10) x), &#x27;[]&#x27;::jsonb),
+        &#x27;mid&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.rn)
+            from (select * from r
+                   where rn &gt; 10 and rn &lt;= greatest(sold_count - 10, 10)
+                   order by rn limit 10) x), &#x27;[]&#x27;::jsonb),
+        &#x27;mid_count&#x27;, (select count(*) from r
+                       where rn &gt; 10 and rn &lt;= greatest(sold_count - 10, 10)),
+        &#x27;low&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.qty, x.name)
+            from (select * from r
+                   where rn &gt; 10 and rn &gt; sold_count - 10
+                   order by qty, name limit 10) x), &#x27;[]&#x27;::jsonb)
+      ),
+      &#x27;daily&#x27;, coalesce((
+        select jsonb_agg(jsonb_build_object(
+                 &#x27;day&#x27;, daily.day,
+                 &#x27;delivered&#x27;, daily.delivered,
+                 &#x27;revenue&#x27;, daily.revenue) order by daily.day)
+          from daily), &#x27;[]&#x27;::jsonb),
+      &#x27;payments&#x27;, coalesce((
+        select jsonb_agg(jsonb_build_object(&#x27;method&#x27;, p.method, &#x27;orders&#x27;, p.orders, &#x27;total&#x27;, p.total)
+                         order by p.orders desc, p.method)
+          from pay p), &#x27;[]&#x27;::jsonb),
+      &#x27;payments_total&#x27;, jsonb_build_object(
+        &#x27;orders&#x27;, (select coalesce(sum(orders), 0) from pay),
+        &#x27;total&#x27;, (select coalesce(sum(total), 0) from pay)
+      ),
+      -- Votes come from the zones table and are shown for every zone that has
+      -- any, open or closed: the screen used to drop the open ones, which is
+      -- exactly the zones the owner could not find.
+      &#x27;zones&#x27;, jsonb_build_object(
+        &#x27;voted&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(
+                   &#x27;name&#x27;, z.name,
+                   &#x27;votes&#x27;, z.votes,
+                   &#x27;active&#x27;, z.active,
+                   &#x27;orders&#x27;, coalesce(zo.orders, 0),
+                   &#x27;total&#x27;, coalesce(zo.total, 0))
+                 order by z.votes desc, z.name)
+            from (select name, coalesce(votes, 0) as votes, active
+                    from public.zones
+                   where coalesce(votes, 0) &gt; 0
+                   order by votes desc, name
+                   limit 30) z
+            left join zone_orders zo on zo.name = z.name), &#x27;[]&#x27;::jsonb),
+        &#x27;by_orders&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;name&#x27;, z.name, &#x27;orders&#x27;, z.orders, &#x27;total&#x27;, z.total)
+                           order by z.orders desc, z.name)
+            from (select * from zone_orders order by orders desc, name limit 5) z), &#x27;[]&#x27;::jsonb),
+        &#x27;least_orders&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;name&#x27;, z.name, &#x27;orders&#x27;, z.orders, &#x27;total&#x27;, z.total)
+                           order by z.orders, z.name)
+            from (select * from zone_orders order by orders asc, name limit 5) z), &#x27;[]&#x27;::jsonb),
+        -- Areas customers asked for that the shop does not deliver to yet. They
+        -- are not zones, so they can never appear as a voted zone; without this
+        -- the shop never sees the request at all.
+        &#x27;requested&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(
+                   &#x27;name&#x27;, r.name,
+                   &#x27;count&#x27;, r.n,
+                   &#x27;last_at&#x27;, r.last_at) order by r.n desc, r.name)
+            from (select btrim(name) as name,
+                         count(*)::integer as n,
+                         max(created_at) as last_at
+                    from public.zone_requests
+                   where nullif(btrim(name), &#x27;&#x27;) is not null
+                   group by btrim(name)
+                   order by count(*) desc, btrim(name)
+                   limit 20) r), &#x27;[]&#x27;::jsonb)
+      )
+    )
+  );
+end;
+$$;
+
+comment on function public.merchant_stats(integer, date, date) is
+  &#x27;Every number on the shop&#x27;&#x27;s stats screen for the last p_days days, from the live tables: orders, money, products by sold quantity, payments by method with totals, and zones by votes and by orders.&#x27;;
+
+revoke all privileges on function public.merchant_stats(integer, date, date)
+  from public, anon, authenticated, service_role;
+grant execute on function public.merchant_stats(integer, date, date) to authenticated;
+
+create or replace function public.merchant_customers_export(
+  p_days integer default 3650,
+  p_from date default null,
+  p_to date default null
+)
+returns table (
+  customer_name text,
+  phone text,
+  zone text,
+  orders integer,
+  delivered integer,
+  total_spent numeric,
+  last_order_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  -- The shop&#x27;s day is Alexandria&#x27;s day. The database session may be in UTC (it
+  -- is), so every boundary here is written as a Cairo wall-clock time turned
+  -- into an instant explicitly, never as a session-relative &quot;today&quot;.
+  c_tz constant text := &#x27;Africa/Cairo&#x27;;
+  v_role text;
+  v_days integer;
+  v_first_day date;
+  v_last_day date;
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    raise exception &#x27;the customers list is for the shop&#x27;;
+  end if;
+
+  -- Same rule as merchant_stats, down to the day boundary: a picked range
+  -- wins, and both ends are whole Cairo days, so the sheet covers exactly what
+  -- the screen covered.
+  if p_from is not null and p_to is not null and p_to &gt;= p_from then
+    v_first_day := p_from;
+    v_last_day := p_to;
+  else
+    v_days := greatest(1, least(coalesce(p_days, 3650), 3650));
+    v_last_day := (now() at time zone c_tz)::date;
+    v_first_day := v_last_day - (v_days - 1);
+  end if;
+
+  v_from := (v_first_day::timestamp at time zone c_tz);
+  v_to := ((v_last_day + 1)::timestamp at time zone c_tz);
+
+  return query
+  with o as (
+    select * from public.orders
+     where created_at &gt;= v_from
+       and created_at &lt; v_to
+       and upper(btrim(coalesce(zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+       and upper(coalesce(code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+       and user_id is not null
+  )
+  select coalesce(nullif(btrim(p.name), &#x27;&#x27;), &#x27;&#x27;) as customer_name,
+         coalesce(nullif(btrim(p.phone), &#x27;&#x27;), &#x27;&#x27;) as phone,
+         coalesce((
+           select btrim(x.zone_name)
+             from o x
+            where x.user_id = p.id and nullif(btrim(x.zone_name), &#x27;&#x27;) is not null
+            group by btrim(x.zone_name)
+            order by count(*) desc, btrim(x.zone_name)
+            limit 1), &#x27;&#x27;) as zone,
+         count(*)::integer as orders,
+         count(*) filter (where o.status = &#x27;delivered&#x27;)::integer as delivered,
+         coalesce(sum(o.total) filter (where o.status = &#x27;delivered&#x27;), 0)::numeric as total_spent,
+         max(o.created_at) as last_order_at
+    from o
+    join public.profiles p on p.id = o.user_id
+   group by p.id, p.name, p.phone
+   order by count(*) desc, max(o.created_at) desc;
+end;
+$$;
+
+comment on function public.merchant_customers_export(integer, date, date) is
+  &#x27;One row per customer for the shop&#x27;&#x27;s Excel sheet: name, phone, the area they order to, their orders and delivered count, what they spent, and when they last ordered.&#x27;;
+
+revoke all privileges on function public.merchant_customers_export(integer, date, date)
+  from public, anon, authenticated, service_role;
+grant execute on function public.merchant_customers_export(integer, date, date) to authenticated;
+
+-- ============================================================
+-- 20270347_merchant_stats_zones_products_watchlist.sql
+-- ============================================================
+
+-- 20270347_merchant_stats_zones_products_watchlist.sql
+--
+-- SUPERSEDES 20270346 (and 45 and 44 and 43 and 42). Apply this one file only.
+--
+-- What changed, all of it from what the shop owner found on the screen:
+--
+-- 1. Zones are the areas the shop worked, every one of them, each with its
+--    share of the period&#x27;s orders. The card used to show votes only, which said
+--    nothing about where the work happened.
+-- 2. «uncovered»: the areas customers asked for and the shop does not cover —
+--    votes on a zone that is not open, and requests for an area with no zone.
+-- 3. «watchlist»: the products customers asked to be told about («بلّغني»),
+--    with how many people are waiting and the stock right now. That demand had
+--    no screen anywhere.
+-- 4. last_order_day: the day of the shop&#x27;s last order, so a screen showing
+--    zeros can say which day the shop actually traded.
+-- 5. The customers sheet lists every customer account, not only those who
+--    ordered inside the window. It was built from orders, so with «النهارده»
+--    selected it exported an empty file while the accounts existed.
+-- 6. The products list counts every product in every order that was not
+--    cancelled, not only the delivered ones. It read delivered alone, so the
+--    block showed one product next to «كل الطلبات ٨», which the owner saw as
+--    wrong numbers. Money is still delivered-only and says so.
+--
+-- Everything else is as it was: Cairo day boundaries, the picked range, the
+-- payment split, the product groups, and the seven-day series.
+
+-- 20270346_merchant_stats_requested_areas.sql
+--
+-- SUPERSEDES 20270345. Apply this one; 45 can be skipped. It creates
+-- merchant_stats in its final form: the same figures, the Cairo day boundaries,
+-- the date range, and one addition — the areas customers asked for.
+--
+-- Why: a customer who asks for a new area is not voting for a zone. There is no
+-- zone row, so no vote can be counted and nothing the shop looks at could ever
+-- show it. The requests were being written to zone_requests and read by nobody.
+-- They now come back with the stats, with how many people asked and when the
+-- last one was, so «جربت أصوّت لمنطقة ومش ظاهرة» has somewhere to appear.
+--
+-- merchant_customers_export is unchanged from 45 and is included so this file
+-- is the only one needed.
+--
+-- Reversible: re-run 20270345_merchant_stats_cairo_days.sql.
+
+-- 20270345_merchant_stats_cairo_days.sql
+--
+-- SUPERSEDES 20270342, 20270343 and 20270344. Apply this one file; the other
+-- three can be skipped. It creates both functions in their final form, so
+-- running the earlier three first and this one after also ends correct.
+--
+-- The bug this fixes: the live session runs in UTC while the shop lives in
+-- Alexandria. &quot;Today&quot; was therefore the UTC day, so between midnight and 2 AM
+-- Cairo the screen showed yesterday&#x27;s orders — four orders where the shop&#x27;s own
+-- day had none — and the shop&#x27;s day rolled over at 2 AM instead of midnight.
+--
+-- Every day boundary here is now written as a Cairo wall-clock time turned into
+-- an instant explicitly (`at time zone &#x27;Africa/Cairo&#x27;`), never as a
+-- session-relative today:
+--
+--   the quick periods (النهارده، يومين، ٣ أيام، أسبوع، شهر، سنة)
+--   the picked range, both ends as whole Cairo days
+--   the seven-day series under the hero number
+--   which Cairo day an order belongs to
+--   the customers sheet, which must cover the same days as the screen
+--
+-- The payload now also says which days it covered: first_day, last_day and the
+-- timezone, so the screen never has to guess.
+--
+-- Reversible: drop both functions; nothing else in the schema changes.
+
+-- 20270344_merchant_stats_date_range.sql
+--
+-- The owner wants to choose the period himself: «أنا اللي أختار المدة».
+--
+-- merchant_stats takes an optional from/to on top of the quick periods. Both
+-- ends are whole days — from 3 December to 9 December includes the 9th — and a
+-- range that is set wins over p_days, so the screen, the week chart and the
+-- Excel sheet all read the same window.
+--
+-- The old one-argument function is dropped rather than overloaded: two
+-- functions of the same name with defaults are ambiguous at the call site, and
+-- the app always sends what it means.
+--
+-- The customers sheet takes the same range, so the two exports never disagree
+-- about which days they cover.
+--
+-- Reversible: re-run 20270343_merchant_stats_visual.sql and 20270342_merchant_stats.sql.
+
+drop function if exists public.merchant_stats(integer);
+drop function if exists public.merchant_customers_export(integer);
+
+create or replace function public.merchant_stats(
+  p_days integer default 1,
+  p_from date default null,
+  p_to date default null
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  -- The shop&#x27;s day is Alexandria&#x27;s day. The database session may be in UTC (it
+  -- is), so every boundary here is written as a Cairo wall-clock time turned
+  -- into an instant explicitly, never as a session-relative &quot;today&quot;.
+  c_tz constant text := &#x27;Africa/Cairo&#x27;;
+  v_role text;
+  v_days integer;
+  v_first_day date;
+  v_last_day date;
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    raise exception &#x27;the shop stats are for the shop&#x27;;
+  end if;
+
+  -- A range the owner picked wins over the chips, and both ends are whole
+  -- Cairo days: &quot;from 3 December to 9 December&quot; means all of the 9th, up to
+  -- midnight in Alexandria at the end of it.
+  if p_from is not null and p_to is not null and p_to &gt;= p_from then
+    v_first_day := p_from;
+    v_last_day := p_to;
+  else
+    v_days := greatest(1, least(coalesce(p_days, 1), 3650));
+    v_last_day := (now() at time zone c_tz)::date;
+    v_first_day := v_last_day - (v_days - 1);
+  end if;
+
+  v_days := greatest(1, (v_last_day - v_first_day) + 1);
+  -- Midnight at the start of the first Cairo day, and midnight at the end of
+  -- the last one, as instants. Written this way they are correct whatever the
+  -- session&#x27;s TimeZone is, including the hour when UTC and Cairo disagree
+  -- about the date.
+  v_from := (v_first_day::timestamp at time zone c_tz);
+  v_to := ((v_last_day + 1)::timestamp at time zone c_tz);
+
+  return (
+    with o as (
+      select * from public.orders
+       where created_at &gt;= v_from
+         and created_at &lt; v_to
+         and upper(btrim(coalesce(zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+         and upper(coalesce(code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+    ),
+    d as (select * from o where status = &#x27;delivered&#x27;),
+    -- What the shop sold in the period is every product in every order that was
+    -- not cancelled — not only the delivered ones. Built from delivered alone,
+    -- the products block showed one product while «كل الطلبات» said eight, and
+    -- the owner read that as broken figures. Money stays delivered-only; the
+    -- products list is what customers took.
+    sold as (
+      select ol.product_id,
+             coalesce(nullif(btrim(max(p.name)), &#x27;&#x27;), max(ol.product_name)) as name,
+             coalesce(max(p.image_url), &#x27;&#x27;) as image_url,
+             sum(ol.quantity)::numeric as qty
+        from public.order_lines ol
+        join o on o.id = ol.order_id and o.status &lt;&gt; &#x27;cancelled&#x27;
+        left join public.products p on p.id = ol.product_id
+       group by ol.product_id
+      having sum(ol.quantity) &gt; 0
+    ),
+    r as (
+      select s.*,
+             row_number() over (order by s.qty desc, s.name) as rn,
+             count(*) over () as sold_count
+        from sold s
+    ),
+    methods as (values (&#x27;cash&#x27;), (&#x27;card&#x27;), (&#x27;fawry&#x27;), (&#x27;wallet&#x27;)),
+    pay as (
+      select m.column1 as method,
+             count(d.id)::integer as orders,
+             coalesce(sum(d.total), 0)::numeric as total
+        from methods m
+        left join d on d.payment_method = m.column1
+       group by m.column1
+    ),
+    -- The last seven days whatever the period is: the hero chart is about the
+    -- rhythm of the week, so a 30-day view still shows seven bars.
+    days as (
+      select generate_series(
+               v_last_day - 6,
+               v_last_day,
+               interval &#x27;1 day&#x27;)::date as day
+    ),
+    daily as (
+      select d.day,
+             coalesce(count(o.id), 0)::integer as delivered,
+             coalesce(sum(o.total), 0)::numeric as revenue
+        from days d
+        left join public.orders o
+          -- An order belongs to the Cairo day it was placed on.
+          on (o.created_at at time zone c_tz)::date = d.day
+         and o.status = &#x27;delivered&#x27;
+         and upper(btrim(coalesce(o.zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+         and upper(coalesce(o.code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+       group by d.day
+    ),
+    zone_orders as (
+      select btrim(o.zone_name) as name,
+             count(*)::integer as orders,
+             coalesce(sum(o.total), 0)::numeric as total
+        from o
+       where nullif(btrim(o.zone_name), &#x27;&#x27;) is not null
+       group by btrim(o.zone_name)
+    )
+    select jsonb_build_object(
+      &#x27;days&#x27;, v_days,
+      &#x27;from&#x27;, v_from,
+      &#x27;to&#x27;, v_to,
+      &#x27;first_day&#x27;, v_first_day,
+      &#x27;last_day&#x27;, v_last_day,
+      &#x27;timezone&#x27;, c_tz,
+      &#x27;orders&#x27;, jsonb_build_object(
+        &#x27;total&#x27;, (select count(*) from o),
+        &#x27;delivered&#x27;, (select count(*) from d),
+        &#x27;cancelled&#x27;, (select count(*) from o where status = &#x27;cancelled&#x27;),
+        &#x27;awaiting&#x27;, (select count(*) from o where status = &#x27;awaitingMerchant&#x27;),
+        &#x27;active&#x27;, (select count(*) from o where status not in (&#x27;delivered&#x27;, &#x27;cancelled&#x27;))
+      ),
+      &#x27;money&#x27;, jsonb_build_object(
+        &#x27;revenue&#x27;, (select coalesce(sum(total), 0) from d),
+        &#x27;average&#x27;, (select case when count(*) = 0 then 0
+                                else round(coalesce(sum(total), 0) / count(*), 2) end
+                      from d),
+        -- Delivered is what the shop earned; the two other sums are shown next
+        -- to it so the difference is visible instead of guessed.
+        &#x27;delivery_fees&#x27;, (select coalesce(sum(delivery_fee), 0) from d),
+        &#x27;discounts&#x27;, (select coalesce(sum(discount), 0) from d)
+      ),
+      &#x27;products&#x27;, jsonb_build_object(
+        &#x27;sold_products&#x27;, (select count(*) from sold),
+        &#x27;never_sold&#x27;, (select greatest((select count(*) from public.products)
+                                       - (select count(*) from sold), 0)),
+        &#x27;top&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.rn)
+            from (select * from r where rn &lt;= 10) x), &#x27;[]&#x27;::jsonb),
+        &#x27;mid&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.rn)
+            from (select * from r
+                   where rn &gt; 10 and rn &lt;= greatest(sold_count - 10, 10)
+                   order by rn limit 10) x), &#x27;[]&#x27;::jsonb),
+        &#x27;mid_count&#x27;, (select count(*) from r
+                       where rn &gt; 10 and rn &lt;= greatest(sold_count - 10, 10)),
+        &#x27;low&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, x.product_id, &#x27;name&#x27;, x.name, &#x27;qty&#x27;, x.qty, &#x27;image_url&#x27;, x.image_url)
+                           order by x.qty, x.name)
+            from (select * from r
+                   where rn &gt; 10 and rn &gt; sold_count - 10
+                   order by qty, name limit 10) x), &#x27;[]&#x27;::jsonb)
+      ),
+      &#x27;daily&#x27;, coalesce((
+        select jsonb_agg(jsonb_build_object(
+                 &#x27;day&#x27;, daily.day,
+                 &#x27;delivered&#x27;, daily.delivered,
+                 &#x27;revenue&#x27;, daily.revenue) order by daily.day)
+          from daily), &#x27;[]&#x27;::jsonb),
+      &#x27;payments&#x27;, coalesce((
+        select jsonb_agg(jsonb_build_object(&#x27;method&#x27;, p.method, &#x27;orders&#x27;, p.orders, &#x27;total&#x27;, p.total)
+                         order by p.orders desc, p.method)
+          from pay p), &#x27;[]&#x27;::jsonb),
+      &#x27;payments_total&#x27;, jsonb_build_object(
+        &#x27;orders&#x27;, (select coalesce(sum(orders), 0) from pay),
+        &#x27;total&#x27;, (select coalesce(sum(total), 0) from pay)
+      ),
+      -- The areas the shop actually worked, every one of them, with its share of
+      -- the period&#x27;s orders. The old card listed only votes, which said nothing
+      -- about where the work was.
+      &#x27;zones&#x27;, jsonb_build_object(
+        &#x27;by_orders&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(
+                   &#x27;name&#x27;, z.name,
+                   &#x27;orders&#x27;, z.orders,
+                   &#x27;total&#x27;, z.total,
+                   &#x27;share&#x27;, case when (select coalesce(sum(orders), 0) from zone_orders) = 0
+                                 then 0
+                                 else round(100.0 * z.orders
+                                            / (select sum(orders) from zone_orders), 1) end)
+                 order by z.orders desc, z.name)
+            from zone_orders z), &#x27;[]&#x27;::jsonb),
+        &#x27;orders_total&#x27;, (select coalesce(sum(orders), 0) from zone_orders),
+        -- Areas customers asked for that the shop does not cover: votes on a
+        -- zone that is not open, and requests for an area with no zone at all.
+        &#x27;uncovered&#x27;, coalesce((
+          select jsonb_agg(jsonb_build_object(
+                   &#x27;name&#x27;, u.name, &#x27;votes&#x27;, u.votes, &#x27;requests&#x27;, u.requests)
+                 order by u.votes desc, u.requests desc, u.name)
+            from (
+              -- A closed zone that still took orders in the period is not
+              -- &quot;uncovered&quot;: it is in the worked list above, and listing it in
+              -- both places reads as a bug.
+              select z.name,
+                     coalesce(z.votes, 0) as votes,
+                     0 as requests
+                from public.zones z
+               where z.active = false and coalesce(z.votes, 0) &gt; 0
+                 and not exists (select 1 from zone_orders zo
+                                  where upper(btrim(zo.name)) = upper(btrim(z.name)))
+              union all
+              select btrim(r.name) as name,
+                     0 as votes,
+                     count(*)::integer as requests
+                from public.zone_requests r
+               where nullif(btrim(r.name), &#x27;&#x27;) is not null
+               group by btrim(r.name)
+            ) u), &#x27;[]&#x27;::jsonb)
+      ),
+      -- «بلّغني»: what customers asked to be told about. A watch is a demand the
+      -- shop can act on, and it had no screen anywhere.
+      &#x27;watchlist&#x27;, coalesce((
+        select jsonb_agg(jsonb_build_object(
+                 &#x27;id&#x27;, w.product_id,
+                 &#x27;name&#x27;, w.name,
+                 &#x27;image_url&#x27;, w.image_url,
+                 &#x27;watchers&#x27;, w.watchers,
+                 &#x27;stock&#x27;, w.stock)
+               order by w.watchers desc, w.name)
+          from (select sw.product_id,
+                       coalesce(nullif(btrim(p.name), &#x27;&#x27;), sw.product_id) as name,
+                       coalesce(p.image_url, &#x27;&#x27;) as image_url,
+                       coalesce(p.stock, 0) as stock,
+                       count(*)::integer as watchers
+                  from public.stock_watch sw
+                  left join public.products p on p.id = sw.product_id
+                 group by sw.product_id, p.name, p.image_url, p.stock
+                 order by count(*) desc, p.name
+                 limit 30) w), &#x27;[]&#x27;::jsonb),
+      &#x27;last_order_day&#x27;, (select max((created_at at time zone c_tz)::date)
+                           from public.orders)
+    )
+  );
+end;
+$$;
+
+comment on function public.merchant_stats(integer, date, date) is
+  &#x27;Every number on the shop&#x27;&#x27;s stats screen for the last p_days days, from the live tables: orders, money, products by sold quantity, payments by method with totals, and zones by votes and by orders.&#x27;;
+
+revoke all privileges on function public.merchant_stats(integer, date, date)
+  from public, anon, authenticated, service_role;
+grant execute on function public.merchant_stats(integer, date, date) to authenticated;
+
+create or replace function public.merchant_customers_export(
+  p_days integer default 3650,
+  p_from date default null,
+  p_to date default null
+)
+returns table (
+  customer_name text,
+  phone text,
+  zone text,
+  orders integer,
+  delivered integer,
+  total_spent numeric,
+  last_order_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  c_tz constant text := &#x27;Africa/Cairo&#x27;;
+  v_role text;
+  v_days integer;
+  v_first_day date;
+  v_last_day date;
+  v_from timestamptz;
+  v_to timestamptz;
+begin
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    raise exception &#x27;the customers list is for the shop&#x27;;
+  end if;
+
+  -- Every customer the shop has, not only the ones who ordered inside the
+  -- window: the sheet used to be built from orders alone, so a shop with no
+  -- orders today exported an empty file while its customer accounts existed.
+  -- The period now only scopes the money and the counts.
+  if p_from is not null and p_to is not null and p_to &gt;= p_from then
+    v_first_day := p_from;
+    v_last_day := p_to;
+  else
+    v_days := greatest(1, least(coalesce(p_days, 3650), 3650));
+    v_last_day := (now() at time zone c_tz)::date;
+    v_first_day := v_last_day - (v_days - 1);
+  end if;
+
+  v_from := (v_first_day::timestamp at time zone c_tz);
+  v_to := ((v_last_day + 1)::timestamp at time zone c_tz);
+
+  return query
+  with o as (
+    select * from public.orders
+     where created_at &gt;= v_from
+       and created_at &lt; v_to
+       and upper(btrim(coalesce(zone_name, &#x27;&#x27;))) not in (&#x27;QA&#x27;, &#x27;TEST&#x27;)
+       and upper(coalesce(code, &#x27;&#x27;)) not like &#x27;%QA%&#x27;
+       and user_id is not null
+  ),
+  mine as (
+    -- A cancelled order is not a purchase: it does not count towards «عدد
+    -- الطلبات» nor towards what the customer spent.
+    select o.user_id,
+           count(*) filter (where o.status &lt;&gt; &#x27;cancelled&#x27;)::integer as orders,
+           count(*) filter (where o.status = &#x27;delivered&#x27;)::integer as delivered,
+           coalesce(sum(o.total) filter (where o.status = &#x27;delivered&#x27;), 0)::numeric as spent,
+           max(o.created_at) as last_at
+      from o group by o.user_id
+  ),
+  last_zone as (
+    select distinct on (o.user_id) o.user_id, btrim(o.zone_name) as zone
+      from o
+     where nullif(btrim(o.zone_name), &#x27;&#x27;) is not null
+     order by o.user_id, o.created_at desc
+  )
+  select coalesce(nullif(btrim(p.name), &#x27;&#x27;), &#x27;&#x27;) as customer_name,
+         coalesce(nullif(btrim(p.phone), &#x27;&#x27;), &#x27;&#x27;) as phone,
+         coalesce(lz.zone, &#x27;&#x27;) as zone,
+         coalesce(m.orders, 0) as orders,
+         coalesce(m.delivered, 0) as delivered,
+         coalesce(m.spent, 0) as total_spent,
+         m.last_at as last_order_at
+    from public.profiles p
+    left join mine m on m.user_id = p.id
+    left join last_zone lz on lz.user_id = p.id
+   where p.role = &#x27;customer&#x27;
+   order by coalesce(m.orders, 0) desc, m.last_at desc nulls last, p.name;
+end;
+$$;
+
+comment on function public.merchant_customers_export(integer, date, date) is
+  &#x27;One row per customer for the shop&#x27;&#x27;s Excel sheet: name, phone, the area they order to, their orders and delivered count, what they spent, and when they last ordered.&#x27;;
+
+revoke all privileges on function public.merchant_customers_export(integer, date, date)
+  from public, anon, authenticated, service_role;
+grant execute on function public.merchant_customers_export(integer, date, date) to authenticated;
+
+-- ============================================================
+-- 20270348_zone_requests_read_own.sql
+-- ============================================================
+
+-- 20270348_zone_requests_read_own.sql
+--
+-- The customer app now keeps its vote and request state on the server instead
+-- of in local storage. zone_votes already had a read-own policy; zone_requests
+-- had none, so a customer could not read back the areas he asked for. Without
+-- this the app can record a request and then lose sight of it on the next
+-- launch — the same class of bug as the ghost vote, one table over.
+--
+-- Read own only: a customer sees his own requests, never another customer&#x27;s.
+-- No update or delete policy is added; a request is the shop&#x27;s to act on.
+--
+-- Reversible: drop policy &quot;zone_requests_read_own&quot; on public.zone_requests;
+
+drop policy if exists &quot;zone_requests_read_own&quot; on public.zone_requests;
+
+create policy &quot;zone_requests_read_own&quot; on public.zone_requests
+  for select
+  using (auth.uid() = user_id);
+
+-- ============================================================
+-- 20270349_merchant_broadcast_notifications.sql
+-- ============================================================
+
+-- 20270349_merchant_broadcast_notifications.sql
+--
+-- The shop sends its own notifications: «عايز يبقى في أبلكيشن تاجر جزء أبعت منه
+-- الإشعارات». One message, a choice of who receives it, and a destination the
+-- customer lands on when he taps it.
+--
+-- What this adds:
+--
+-- 1. notifications gains the destination it opens (home / product / category /
+--    offer / chat / link) and who sent it. Until now a notification could only
+--    be about an order, so there was nothing to open.
+-- 2. merchant_broadcasts: one row per send, with the audience, the zones, the
+--    destination, how many people it reached and when — the history screen.
+-- 3. merchant_send_notification(): the only way to write one. It checks the
+--    caller is the shop, resolves the audience, refuses a link that is not
+--    http(s), falls back to «الرئيسية» when the chosen product or category no
+--    longer exists, writes one notification per customer, and drops the same
+--    words into that customer&#x27;s thread with the shop so it survives the
+--    notification shade.
+--
+-- Reversible: drop function merchant_send_notification, drop table
+-- merchant_broadcasts, drop the four added columns.
+
+-- ── 1. what a notification opens ───────────────────────────────────────────
+alter table public.notifications
+  add column if not exists destination_kind text,
+  add column if not exists destination_id text,
+  add column if not exists sent_by uuid,
+  add column if not exists broadcast_id uuid;
+
+comment on column public.notifications.destination_kind is
+  &#x27;Where tapping it lands: home, product, category, offer, chat or link.&#x27;;
+comment on column public.notifications.destination_id is
+  &#x27;The product or category id, or the offer id. Null for home, chat and link.&#x27;;
+
+-- ── 2. the history ─────────────────────────────────────────────────────────
+create table if not exists public.merchant_broadcasts (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  body text not null default &#x27;&#x27;,
+  audience text not null default &#x27;all&#x27; check (audience in (&#x27;all&#x27;, &#x27;zones&#x27;)),
+  zones text[] not null default &#x27;{}&#x27;,
+  destination_kind text not null default &#x27;home&#x27;
+    check (destination_kind in (&#x27;home&#x27;, &#x27;product&#x27;, &#x27;category&#x27;, &#x27;offer&#x27;, &#x27;chat&#x27;, &#x27;link&#x27;)),
+  destination_id text,
+  link_url text,
+  reach integer not null default 0,
+  sent_by uuid references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists merchant_broadcasts_created_idx
+  on public.merchant_broadcasts (created_at desc);
+
+alter table public.merchant_broadcasts enable row level security;
+
+revoke all privileges on table public.merchant_broadcasts
+  from public, anon, authenticated, service_role;
+grant select on table public.merchant_broadcasts to authenticated;
+
+-- The shop reads the history; nobody writes it by hand, only through the
+-- function below.
+drop policy if exists &quot;merchant_broadcasts_read_shop&quot; on public.merchant_broadcasts;
+create policy &quot;merchant_broadcasts_read_shop&quot; on public.merchant_broadcasts
+  for select
+  using (
+    exists (
+      select 1 from public.profiles p
+       where p.id = auth.uid()
+         and p.role in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;)
+    )
+  );
+
+-- ── 3. sending ─────────────────────────────────────────────────────────────
+drop function if exists
+  public.merchant_send_notification(text, text, text, text[], text, text, text);
+
+create or replace function public.merchant_send_notification(
+  p_title text,
+  p_body text,
+  p_audience text default &#x27;all&#x27;,
+  p_zones text[] default &#x27;{}&#x27;,
+  p_destination_kind text default &#x27;home&#x27;,
+  p_destination_id text default null,
+  p_link text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, extensions, net, vault
+as $$
+declare
+  v_role text;
+  v_me uuid := auth.uid();
+  v_title text := btrim(coalesce(p_title, &#x27;&#x27;));
+  v_body text := btrim(coalesce(p_body, &#x27;&#x27;));
+  v_audience text := lower(btrim(coalesce(p_audience, &#x27;all&#x27;)));
+  v_kind text := lower(btrim(coalesce(p_destination_kind, &#x27;home&#x27;)));
+  v_id text := nullif(btrim(coalesce(p_destination_id, &#x27;&#x27;)), &#x27;&#x27;);
+  v_link text := nullif(btrim(coalesce(p_link, &#x27;&#x27;)), &#x27;&#x27;);
+  v_reach integer := 0;
+  v_targets uuid[] := &#x27;{}&#x27;;
+  v_broadcast uuid;
+  v_push_key text;
+  v_row record;
+begin
+  select p.role into v_role from public.profiles p where p.id = v_me;
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;not_the_shop&#x27;);
+  end if;
+
+  if length(v_title) &lt; 3 then
+    return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;title_too_short&#x27;);
+  end if;
+  if length(v_body) &lt; 3 then
+    return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;body_too_short&#x27;);
+  end if;
+
+  if v_audience not in (&#x27;all&#x27;, &#x27;zones&#x27;) then
+    v_audience := &#x27;all&#x27;;
+  end if;
+  if v_audience = &#x27;zones&#x27; then
+    -- Empty or blank zone names would send to nobody, which reads as a broken
+    -- send. Treat it as &quot;everyone&quot; only when nothing usable was picked.
+    p_zones := coalesce((
+      select array_agg(btrim(z)) from unnest(coalesce(p_zones, &#x27;{}&#x27;)) z
+       where nullif(btrim(z), &#x27;&#x27;) is not null
+    ), &#x27;{}&#x27;);
+    if array_length(p_zones, 1) is null then
+      return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;no_zones&#x27;);
+    end if;
+  end if;
+
+  -- The destination has to be something that opens. A product or category the
+  -- shop deleted between picking it and pressing send falls back to the home
+  -- screen instead of a notification that opens nothing.
+  if v_kind not in (&#x27;home&#x27;, &#x27;product&#x27;, &#x27;category&#x27;, &#x27;offer&#x27;, &#x27;chat&#x27;, &#x27;link&#x27;) then
+    v_kind := &#x27;home&#x27;;
+  end if;
+  if v_kind = &#x27;product&#x27; then
+    if v_id is null or not exists (select 1 from public.products p where p.id = v_id) then
+      v_kind := &#x27;home&#x27;;
+      v_id := null;
+    end if;
+  elsif v_kind = &#x27;category&#x27; then
+    if v_id is null or not exists (select 1 from public.categories c where c.id = v_id) then
+      v_kind := &#x27;home&#x27;;
+      v_id := null;
+    end if;
+  elsif v_kind = &#x27;offer&#x27; then
+    if v_id is null or not exists (select 1 from public.offers o where o.id::text = v_id) then
+      v_kind := &#x27;home&#x27;;
+      v_id := null;
+    end if;
+  elsif v_kind = &#x27;link&#x27; then
+    -- Only a real http(s) address with a host. Anything else is refused with a
+    -- reason, never sent as a notification that opens nothing.
+    if v_link is null
+       or v_link !~* &#x27;^https?://[^\s/$.?#].[^\s]*$&#x27;
+       or split_part(split_part(v_link, &#x27;://&#x27;, 2), &#x27;/&#x27;, 1) = &#x27;&#x27; then
+      return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;bad_link&#x27;);
+    end if;
+  else
+    v_id := null;
+  end if;
+  if v_kind &lt;&gt; &#x27;link&#x27; then
+    v_link := null;
+  end if;
+
+  insert into public.merchant_broadcasts
+    (title, body, audience, zones, destination_kind, destination_id, link_url, sent_by)
+  values
+    (v_title, v_body, v_audience,
+     case when v_audience = &#x27;zones&#x27; then p_zones else &#x27;{}&#x27;::text[] end,
+     v_kind, v_id, v_link, v_me)
+  returning id into v_broadcast;
+
+  -- Who receives it. «All» is every customer account; a zone set is the
+  -- customers whose last order was in one of those zones, because a profile
+  -- carries no zone of its own and the order is where the zone is real.
+  --
+  -- An array, not a temporary table: the pooler this runs behind hands each
+  -- statement its own session, and a temp table would not survive the trip.
+  if v_audience = &#x27;all&#x27; then
+    select array_agg(p.id) into v_targets
+      from public.profiles p where p.role = &#x27;customer&#x27;;
+  else
+    select array_agg(x.user_id) into v_targets
+      from (
+        select distinct on (o.user_id) o.user_id
+          from public.orders o
+         where o.user_id is not null
+           and btrim(coalesce(o.zone_name, &#x27;&#x27;)) = any (p_zones)
+         order by o.user_id, o.created_at desc
+      ) x;
+  end if;
+  v_targets := coalesce(v_targets, &#x27;{}&#x27;::uuid[]);
+  v_reach := coalesce(array_length(v_targets, 1), 0);
+
+  if v_reach &gt; 0 then
+    -- The phone notification, on top of the row: without it the shop&#x27;s message
+    -- only appears when the customer opens the app, which is not what «ابعت
+    -- إشعار» means. A push that fails never fails the send — the row and the
+    -- chat message are already written, and the shop is told the reach.
+    begin
+      select decrypted_secret into v_push_key
+        from vault.decrypted_secrets
+       where name = &#x27;send_push_service_key&#x27;
+       limit 1;
+    exception when others then
+      v_push_key := null;
+    end;
+
+    for v_row in
+      insert into public.notifications
+        (user_id, title, body, kind, destination_kind, destination_id, sent_by, broadcast_id)
+      select t, v_title, v_body, &#x27;system&#x27;, v_kind, v_id, v_me, v_broadcast
+        from unnest(v_targets) t
+      returning id, user_id
+    loop
+      if v_push_key is not null then
+        begin
+          perform net.http_post(
+            url := &#x27;https://jswandwvasileehciyyt.supabase.co/functions/v1/send-push&#x27;,
+            headers := jsonb_build_object(
+              &#x27;Content-Type&#x27;, &#x27;application/json&#x27;,
+              &#x27;Authorization&#x27;, &#x27;Bearer &#x27; || v_push_key
+            ),
+            body := jsonb_build_object(
+              &#x27;app&#x27;, &#x27;customer&#x27;,
+              &#x27;user_ids&#x27;, jsonb_build_array(v_row.user_id),
+              &#x27;title&#x27;, v_title,
+              &#x27;body&#x27;, v_body,
+              &#x27;channel_id&#x27;, &#x27;osman_alerts_v4&#x27;,
+              &#x27;notification_id&#x27;, v_row.id,
+              &#x27;data&#x27;, jsonb_build_object(
+                &#x27;type&#x27;, &#x27;broadcast&#x27;,
+                &#x27;notification_id&#x27;, v_row.id,
+                &#x27;destination_kind&#x27;, v_kind,
+                &#x27;destination_id&#x27;, coalesce(v_id, &#x27;&#x27;),
+                &#x27;link_url&#x27;, coalesce(v_link, &#x27;&#x27;)
+              )
+            ),
+            timeout_milliseconds := 5000
+          );
+        exception when others then
+          raise warning &#x27;broadcast push skipped for %: %&#x27;, v_row.user_id, sqlerrm;
+        end;
+      end if;
+    end loop;
+
+    -- The same words land in the customer&#x27;s conversation with the shop, so a
+    -- customer who opens the app tomorrow still sees what was said.
+    insert into public.customer_threads (customer_id)
+    select t from unnest(v_targets) t
+    on conflict (customer_id) do nothing;
+
+    insert into public.customer_thread_messages
+      (thread_id, customer_id, sender_id, sender_role, kind, body)
+    select th.id, th.customer_id, v_me, &#x27;merchant&#x27;, &#x27;text&#x27;,
+           v_title || E&#x27;\n&#x27; || v_body
+      from public.customer_threads th
+     where th.customer_id = any (v_targets);
+  end if;
+
+  update public.merchant_broadcasts set reach = v_reach where id = v_broadcast;
+
+  return jsonb_build_object(
+    &#x27;ok&#x27;, true,
+    &#x27;reach&#x27;, v_reach,
+    &#x27;broadcast_id&#x27;, v_broadcast,
+    &#x27;destination_kind&#x27;, v_kind,
+    &#x27;link&#x27;, v_link
+  );
+end;
+$$;
+
+comment on function public.merchant_send_notification(text, text, text, text[], text, text, text) is
+  &#x27;The shop sends a notification to all customers or to the zones it picks, with the screen it opens; one row per customer plus the same words in that customer&#x27;&#x27;s thread.&#x27;;
+
+revoke all privileges on function
+  public.merchant_send_notification(text, text, text, text[], text, text, text)
+  from public, anon, authenticated, service_role;
+grant execute on function
+  public.merchant_send_notification(text, text, text, text[], text, text, text)
+  to authenticated;
+
+-- ── 4. how many people it will reach, before he presses send ───────────────
+--
+-- The same rule the send uses, so the number on the confirmation is the number
+-- that actually receives it. It reads only; it writes nothing.
+drop function if exists public.merchant_broadcast_reach(text, text[]);
+
+create or replace function public.merchant_broadcast_reach(
+  p_audience text default &#x27;all&#x27;,
+  p_zones text[] default &#x27;{}&#x27;
+)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_audience text := lower(btrim(coalesce(p_audience, &#x27;all&#x27;)));
+  v_count integer := 0;
+begin
+  -- jsonb, not a bare integer: the app&#x27;s rpc() helper answers with an object,
+  -- and a scalar would reach it as &quot;nothing came back&quot;.
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    return jsonb_build_object(&#x27;reach&#x27;, 0);
+  end if;
+
+  if v_audience = &#x27;all&#x27; then
+    select count(*)::integer into v_count
+      from public.profiles p where p.role = &#x27;customer&#x27;;
+  else
+    select count(distinct o.user_id)::integer into v_count
+      from public.orders o
+     where o.user_id is not null
+       and btrim(coalesce(o.zone_name, &#x27;&#x27;)) = any (coalesce(p_zones, &#x27;{}&#x27;));
+  end if;
+  return jsonb_build_object(&#x27;reach&#x27;, v_count);
+end;
+$$;
+
+revoke all privileges on function public.merchant_broadcast_reach(text, text[])
+  from public, anon, authenticated, service_role;
+grant execute on function public.merchant_broadcast_reach(text, text[]) to authenticated;
+
+-- ============================================================
+-- 20270350_walking_product.sql
+-- ============================================================
+
+-- 20270350_walking_product.sql
+--
+-- «زي فل اعملي بقي في ابلكيشن تاجر اني اعرف اغيره واظبطه»: one product walks
+-- across the home screen when it opens, and the shop controls it from the
+-- merchant app.
+--
+-- The setting is one row: on or off, which product, and the word on the pill.
+-- The customer app reads it with the anon key, so the read is a plain select on
+-- a public-read table; the write goes through one SECURITY DEFINER function
+-- that checks the caller is the shop. Nothing else writes it.
+--
+-- A deleted product cannot break the customer app: the reference clears itself
+-- (on delete set null) and the app falls back to off, which is the same rule the
+-- merchant screen follows when it cannot find the product.
+--
+-- Reversible: drop table public.walking_product; drop function
+-- merchant_set_walking_product.
+
+create table if not exists public.walking_product (
+  id integer primary key default 1 check (id = 1),
+  enabled boolean not null default false,
+  product_id text references public.products (id) on delete set null,
+  pill text not null default &#x27;عرض&#x27;,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references public.profiles (id) on delete set null
+);
+
+insert into public.walking_product (id) values (1) on conflict (id) do nothing;
+
+alter table public.walking_product enable row level security;
+
+revoke all privileges on table public.walking_product
+  from public, anon, authenticated, service_role;
+-- Read for everyone, signed in or not: the home screen is browsable as a guest
+-- and the walking product is part of that screen.
+grant select on table public.walking_product to anon, authenticated;
+
+drop policy if exists &quot;walking_product_read_all&quot; on public.walking_product;
+create policy &quot;walking_product_read_all&quot; on public.walking_product
+  for select using (true);
+
+drop function if exists public.merchant_set_walking_product(boolean, text, text);
+
+create or replace function public.merchant_set_walking_product(
+  p_enabled boolean,
+  p_product_id text default null,
+  p_pill text default &#x27;عرض&#x27;
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_role text;
+  v_id text := nullif(btrim(coalesce(p_product_id, &#x27;&#x27;)), &#x27;&#x27;);
+  v_pill text := btrim(coalesce(p_pill, &#x27;&#x27;));
+begin
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;not_the_shop&#x27;);
+  end if;
+
+  -- On with nothing to walk is off, not a switch that looks on and does nothing.
+  if coalesce(p_enabled, false) then
+    if v_id is null or not exists (select 1 from public.products pr where pr.id = v_id) then
+      return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;no_product&#x27;);
+    end if;
+  end if;
+
+  if v_pill = &#x27;&#x27; then
+    v_pill := &#x27;عرض&#x27;;
+  end if;
+  -- A pill longer than this covers the product and the strip&#x27;s own text.
+  if length(v_pill) &gt; 12 then
+    v_pill := left(v_pill, 12);
+  end if;
+
+  insert into public.walking_product (id, enabled, product_id, pill, updated_at, updated_by)
+  values (1, coalesce(p_enabled, false), v_id, v_pill, now(), auth.uid())
+  on conflict (id) do update
+    set enabled = excluded.enabled,
+        product_id = excluded.product_id,
+        pill = excluded.pill,
+        updated_at = now(),
+        updated_by = auth.uid();
+
+  return jsonb_build_object(
+    &#x27;ok&#x27;, true,
+    &#x27;enabled&#x27;, coalesce(p_enabled, false),
+    &#x27;product_id&#x27;, v_id,
+    &#x27;pill&#x27;, v_pill
+  );
+end;
+$$;
+
+comment on function public.merchant_set_walking_product(boolean, text, text) is
+  &#x27;The shop turns the walking product on or off, picks its product and sets the word on its pill.&#x27;;
+
+revoke all privileges on function public.merchant_set_walking_product(boolean, text, text)
+  from public, anon, authenticated, service_role;
+grant execute on function public.merchant_set_walking_product(boolean, text, text)
+  to authenticated;
+
+-- ============================================================
+-- 20270351_social_sign_in.sql
+-- ============================================================
+
+-- Signing up with Google or Facebook.
+--
+-- A social account arrives from Supabase with an email address and no phone
+-- number. Two things were missing for that: the profile had nowhere to keep the
+-- email, and the sign-up trigger wrote an empty phone into a column that is
+-- unique, so the second social account would have failed to be created.
+--
+-- The mobile number is still the shop&#x27;s way of reaching a customer, so a social
+-- account gets a placeholder phone (a random id, as the column default already
+-- does) and asks the customer for the real number once, through
+-- customer_set_phone below.
+
+alter table public.profiles
+  add column if not exists email text;
+
+-- One account per email address, case-insensitively. Phone accounts keep a
+-- null email and are untouched by this index.
+create unique index if not exists profiles_email_key
+  on public.profiles (lower(email))
+  where email is not null;
+
+-- ── New accounts ────────────────────────────────────────────────────────────
+-- Phone accounts keep the number they were verified with. Social accounts get
+-- a random placeholder, the name the provider gave us, and their email.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_phone text;
+  v_name text;
+begin
+  v_phone := coalesce(
+    nullif(new.phone, &#x27;&#x27;),
+    nullif(new.raw_user_meta_data -&gt;&gt; &#x27;phone&#x27;, &#x27;&#x27;)
+  );
+  v_name := coalesce(
+    nullif(btrim(new.raw_user_meta_data -&gt;&gt; &#x27;name&#x27;), &#x27;&#x27;),
+    nullif(btrim(new.raw_user_meta_data -&gt;&gt; &#x27;full_name&#x27;), &#x27;&#x27;),
+    &#x27;&#x27;
+  );
+
+  insert into public.profiles (id, phone, name, email, whatsapp_verified)
+  values (
+    new.id,
+    coalesce(v_phone, gen_random_uuid()::text),
+    v_name,
+    nullif(lower(btrim(new.email)), &#x27;&#x27;),
+    v_phone is not null
+  )
+  on conflict (id) do nothing;
+
+  return new;
+end;
+$$;
+
+-- ── The mobile number a social account is missing ───────────────────────────
+-- Writes the caller&#x27;s own number, and only while the account still carries the
+-- placeholder: a verified number is never replaced through this door.
+create or replace function public.customer_set_phone(p_phone text)
+returns void
+language plpgsql
+security definer set search_path = public
+as $$
+declare
+  v_digits text;
+  v_uid uuid := auth.uid();
+  v_current text;
+begin
+  if v_uid is null then
+    raise exception &#x27;لازم تكون داخل بحسابك&#x27;;
+  end if;
+
+  v_digits := regexp_replace(coalesce(p_phone, &#x27;&#x27;), &#x27;[^0-9]&#x27;, &#x27;&#x27;, &#x27;g&#x27;);
+  if left(v_digits, 4) = &#x27;0020&#x27; then
+    v_digits := &#x27;0&#x27; || substring(v_digits from 5);
+  elsif left(v_digits, 2) = &#x27;20&#x27; and length(v_digits) = 12 then
+    v_digits := &#x27;0&#x27; || substring(v_digits from 3);
+  end if;
+
+  if v_digits !~ &#x27;^01[0125][0-9]{8}$&#x27; then
+    raise exception &#x27;اكتب رقم موبايل مصري صحيح&#x27;;
+  end if;
+
+  select phone into v_current
+    from public.profiles
+   where id = v_uid and role = &#x27;customer&#x27;;
+
+  if v_current is null then
+    raise exception &#x27;الحساب مش موجود&#x27;;
+  end if;
+
+  if v_current ~ &#x27;^01[0125][0-9]{8}$&#x27; then
+    return;
+  end if;
+
+  if exists (
+    select 1 from public.profiles
+     where phone = v_digits and id &lt;&gt; v_uid
+  ) then
+    raise exception &#x27;الرقم ده متسجل على حساب تاني&#x27;;
+  end if;
+
+  update public.profiles set phone = v_digits where id = v_uid;
+end;
+$$;
+
+revoke all on function public.customer_set_phone(text) from public;
+revoke all on function public.customer_set_phone(text) from anon;
+grant execute on function public.customer_set_phone(text) to authenticated;
+
+-- ============================================================
+-- 20270352_walking_product_image.sql
+-- ============================================================
+
+-- 20270352_walking_product_image.sql
+--
+-- «عايز ارفع صورة من عندي بمية شفافة»: the shop can walk its own transparent
+-- PNG instead of a catalogue product&#x27;s photo.
+--
+-- The picture is uploaded from the merchant app to a public-read bucket and the
+-- object&#x27;s URL is stored on the one walking_product row. The customer app draws
+-- that picture as it is (it is already transparent), and falls back to the
+-- product photo when the row has no image. The product picker stays, so a shop
+-- that never uploads anything keeps working exactly as before.
+--
+-- Reversible: drop the column, drop the function and recreate the three-arg
+-- one, drop the bucket&#x27;s policies and the bucket.
+
+-- ── storage ────────────────────────────────────────────────────────────────
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (&#x27;walking&#x27;, &#x27;walking&#x27;, true, 2097152, array[&#x27;image/png&#x27;])
+on conflict (id) do nothing;
+
+drop policy if exists &quot;walking_read&quot; on storage.objects;
+create policy &quot;walking_read&quot; on storage.objects
+  for select using (bucket_id = &#x27;walking&#x27;);
+
+-- Only the shop writes here, under one folder, and only PNG: the picture has to
+-- keep its transparent background or it walks as a white rectangle.
+drop policy if exists &quot;walking_insert_shop&quot; on storage.objects;
+create policy &quot;walking_insert_shop&quot; on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = &#x27;walking&#x27;
+    and name ~ &#x27;^walking/walk-[0-9]+\.png$&#x27;
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;)
+    )
+  );
+
+drop policy if exists &quot;walking_update_shop&quot; on storage.objects;
+create policy &quot;walking_update_shop&quot; on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = &#x27;walking&#x27;
+    and exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid() and p.role in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;)
+    )
+  );
+
+-- ── the setting ────────────────────────────────────────────────────────────
+alter table public.walking_product
+  add column if not exists image_url text;
+
+comment on column public.walking_product.image_url is
+  &#x27;A transparent PNG the shop uploaded; wins over product_id when set.&#x27;;
+
+-- The write function gains the image. The old signature is dropped first: a
+-- default argument would otherwise leave two functions that PostgREST cannot
+-- tell apart.
+drop function if exists public.merchant_set_walking_product(boolean, text, text);
+
+create or replace function public.merchant_set_walking_product(
+  p_enabled boolean,
+  p_product_id text default null,
+  p_pill text default &#x27;عرض&#x27;,
+  p_image_url text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  -- This project&#x27;s own public object URL for the walking bucket, and nothing
+  -- else. Pinned here so a row can never point the customer&#x27;s home screen at
+  -- another host, another bucket, or a path that only looks like ours.
+  c_prefix constant text :=
+    &#x27;https://jswandwvasileehciyyt.supabase.co/storage/v1/object/public/walking/&#x27;;
+  v_role text;
+  v_id text := nullif(btrim(coalesce(p_product_id, &#x27;&#x27;)), &#x27;&#x27;);
+  v_pill text := btrim(coalesce(p_pill, &#x27;&#x27;));
+  v_image text := nullif(btrim(coalesce(p_image_url, &#x27;&#x27;)), &#x27;&#x27;);
+  v_object text;
+begin
+  select p.role into v_role from public.profiles p where p.id = auth.uid();
+  if v_role is null or v_role not in (&#x27;merchant&#x27;, &#x27;staff&#x27;, &#x27;admin&#x27;) then
+    return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;not_the_shop&#x27;);
+  end if;
+
+  -- An uploaded picture has to be exactly one of ours: our host, our bucket,
+  -- at the start of the value, one object name, ending .png, nothing appended.
+  if v_image is not null then
+    if left(v_image, length(c_prefix)) &lt;&gt; c_prefix then
+      return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;bad_image&#x27;);
+    end if;
+    v_object := substr(v_image, length(c_prefix) + 1);
+    if v_object !~ &#x27;^walking/walk-[0-9]+\.png$&#x27; or length(v_object) &gt; 64 then
+      return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;bad_image&#x27;);
+    end if;
+  end if;
+
+  -- On with nothing to walk is off, not a switch that looks on and does
+  -- nothing. An uploaded picture is something to walk on its own.
+  if coalesce(p_enabled, false) then
+    if v_image is null and (v_id is null
+        or not exists (select 1 from public.products pr where pr.id = v_id)) then
+      return jsonb_build_object(&#x27;ok&#x27;, false, &#x27;error&#x27;, &#x27;no_product&#x27;);
+    end if;
+  end if;
+
+  -- A product that is gone cannot be walked; drop the reference, keep the row.
+  if v_id is not null
+     and not exists (select 1 from public.products pr where pr.id = v_id) then
+    v_id := null;
+  end if;
+
+  if v_pill = &#x27;&#x27; then
+    v_pill := &#x27;عرض&#x27;;
+  end if;
+  -- A pill longer than this covers the product and the strip&#x27;s own text.
+  if length(v_pill) &gt; 12 then
+    v_pill := left(v_pill, 12);
+  end if;
+
+  insert into public.walking_product
+    (id, enabled, product_id, pill, image_url, updated_at, updated_by)
+  values
+    (1, coalesce(p_enabled, false), v_id, v_pill, v_image, now(), auth.uid())
+  on conflict (id) do update set
+    enabled = excluded.enabled,
+    product_id = excluded.product_id,
+    pill = excluded.pill,
+    image_url = excluded.image_url,
+    updated_at = excluded.updated_at,
+    updated_by = excluded.updated_by;
+
+  return jsonb_build_object(
+    &#x27;ok&#x27;, true,
+    &#x27;enabled&#x27;, coalesce(p_enabled, false),
+    &#x27;product_id&#x27;, v_id,
+    &#x27;pill&#x27;, v_pill,
+    &#x27;image_url&#x27;, v_image
+  );
+end;
+$$;
+
+revoke all on function public.merchant_set_walking_product(boolean, text, text, text)
+  from public, anon;
+grant execute on function public.merchant_set_walking_product(boolean, text, text, text)
+  to authenticated;
+
+-- ============================================================
+-- 20270353_device_tokens_provider.sql
+-- ============================================================
+
+-- 20270353_device_tokens_provider.sql
+-- Not applied to the live project yet.
+--
+-- A Huawei phone sold without Google services cannot reach Firebase at all, so
+-- the apps carry a second push channel (Huawei Push Kit) beside the first one.
+-- A Huawei token is meaningless to Google and a Firebase token is meaningless
+-- to Huawei, so every row has to say which service it belongs to before the
+-- sender can choose the right API.
+--
+-- Everything registered before this migration is Firebase by definition, so the
+-- column defaults to &#x27;fcm&#x27; and every app already installed keeps working: the
+-- three-argument registration it calls still resolves, to the same function
+-- with the default applied.
+
+alter table public.device_tokens
+  add column if not exists provider text not null default &#x27;fcm&#x27;;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = &#x27;device_tokens_provider_check&#x27;
+  ) then
+    alter table public.device_tokens
+      add constraint device_tokens_provider_check
+      check (provider in (&#x27;fcm&#x27;, &#x27;hms&#x27;));
+  end if;
+end $$;
+
+-- The four-argument form is the only one left: a three-argument call from an
+-- app built before Huawei support finds it through the default. Keeping the old
+-- three-argument function alongside it would make every call ambiguous.
+drop function if exists public.register_device_token(text, text, text);
+
+create or replace function public.register_device_token(
+  p_token text, p_app text, p_platform text, p_provider text default &#x27;fcm&#x27;
+) returns void language plpgsql security definer set search_path = &#x27;public&#x27; as $$
+declare
+  v_phone text;
+  v_old text;
+  v_provider text := case when lower(coalesce(p_provider, &#x27;fcm&#x27;)) = &#x27;hms&#x27; then &#x27;hms&#x27; else &#x27;fcm&#x27; end;
+begin
+  if auth.uid() is null then
+    raise exception &#x27;unauthorized&#x27;;
+  end if;
+  select phone into v_phone from public.profiles where id = auth.uid();
+  if v_phone is null or length(regexp_replace(v_phone, &#x27;\D&#x27;, &#x27;&#x27;, &#x27;g&#x27;)) &lt; 10 then
+    raise exception &#x27;no phone on this account&#x27;;
+  end if;
+  if p_token is null or length(p_token) &lt; 20 then
+    raise exception &#x27;invalid token&#x27;;
+  end if;
+
+  select phone into v_old from public.device_tokens where token = p_token;
+  if v_old is not null and v_old &lt;&gt; v_phone then
+    insert into public.push_diagnostics(user_id, app, stage, detail, platform)
+    values (auth.uid(), p_app, &#x27;token_moved&#x27;,
+            &#x27;token was held by &#x27; || v_old || &#x27;, now &#x27; || v_phone, p_platform);
+  end if;
+
+  insert into public.device_tokens (token, phone, app, platform, provider, created_at, updated_at)
+  values (p_token, v_phone, p_app, p_platform, v_provider, now(), now())
+  on conflict (token) do update set
+    phone = v_phone,
+    app = excluded.app,
+    platform = excluded.platform,
+    provider = excluded.provider,
+    updated_at = now();
+end $$;
+
+revoke all on function public.register_device_token(text, text, text, text) from public, anon;
+grant execute on function public.register_device_token(text, text, text, text) to authenticated;
+</pre>
+    </details>
+    <p class="meta">ده كل حاجة محتاجة تتطبق: 9 ملفات، بالترتيب، وكلها متأمنة إنها تشتغل أكتر من مرة من غير ما تبوّظ حاجة.</p>
+  </div>
+</div>
+<textarea id="fallback" style="position:fixed;left:-9999px;top:0;opacity:0"></textarea>
+<script>
+const SQL = document.getElementById('sql').textContent;
+const done = document.getElementById('done');
+document.getElementById('copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(SQL);
+    done.textContent = 'اتنسخ ✓ افتح صفحة سوبابيز والزقه';
+  } catch (e) {
+    const t = document.getElementById('fallback');
+    t.value = SQL; t.focus(); t.select();
+    try { document.execCommand('copy'); done.textContent = 'اتنسخ ✓ افتح صفحة سوبابيز والزقه'; }
+    catch (_) { done.textContent = 'مقدرناش ننسخ لوحدنا: علّم على الكود وانسخه بإيدك'; }
+  }
+});
+</script>
+</body>
+</html>
