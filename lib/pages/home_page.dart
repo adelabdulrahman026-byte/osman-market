@@ -306,7 +306,9 @@ class _HomePageState extends State<HomePage> {
       children: [
         BasketRefresh(
       onRefresh: () async {
-        await state.detectZone(silent: true);
+        // A pull is the customer asking again, so it re-reads the fix instead
+        // of reusing the one from the last few minutes.
+        await state.detectZone(silent: true, force: true);
       },
       child: CustomScrollView(
         controller: _scroll,

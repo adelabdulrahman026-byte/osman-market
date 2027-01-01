@@ -3548,11 +3548,12 @@ class AppState extends ChangeNotifier {
   /// back to «بتحدد موقعك...» again seconds after it had already resolved,
   /// which is the stall he filmed. A silent ask now joins the resolve that is
   /// already running, or returns the one that just finished.
-  Future<bool> detectZone({bool silent = false}) {
+  Future<bool> detectZone({bool silent = false, bool force = false}) {
     final running = _zoneResolve;
     if (running != null) return running;
     final resolvedAt = _zoneResolvedAt;
     if (silent &&
+        !force &&
         currentPoint != null &&
         resolvedAt != null &&
         DateTime.now().difference(resolvedAt) < _kZoneFresh) {
