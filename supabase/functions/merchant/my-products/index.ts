@@ -11,24 +11,31 @@ Deno.serve(async (req) => {
   const admin = adminClient();
   const base =
     "id, name, subtitle, barcode, image_url, stock, low_stock_threshold, vat_percent, vat_included, price, unit, unit_label_override, category_id, shop_id, emoji, is_popular";
-  // The discount columns are read when the database has them. A project where
-  // the flag has not been added yet still gets its products: the retry without
-  // the flag answers with every discount switched on, which is what the app
-  // did before the flag existed.
-  const withDiscount = `${base}, online_price, old_price, discount_active`;
-  let { data: products, error } = await admin
+  const prices = `${base}, online_price, old_price`;
+  // The discount columns are read when the database has them, one step at a
+  // time: a project where the flag has not landed yet still gets its online
+  // prices (and so its discount list), and a project with neither still gets
+  // its products. A missing column is a Postgres 42703 in the message.
+  let query = await admin
     .from("products")
-    .select(withDiscount)
+    .select(`${prices}, discount_active`)
     .order("name", { ascending: true });
-
-  if (error && /discount_active|online_price|old_price/i.test(error.message)) {
-    const retry = await admin
+  if (query.error && /discount_active/i.test(query.error.message)) {
+    query = await admin
+      .from("products")
+      .select(prices)
+      .order("name", { ascending: true });
+  }
+  if (
+    query.error &&
+    /online_price|old_price/i.test(query.error.message)
+  ) {
+    query = await admin
       .from("products")
       .select(base)
       .order("name", { ascending: true });
-    products = retry.data;
-    error = retry.error;
   }
+  const { data: products, error } = query;
 
   if (error) return json({ ok: false, error: error.message }, 400);
   return json({ products });
