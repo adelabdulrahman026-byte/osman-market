@@ -7,6 +7,7 @@ import '../core/format.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
+import '../widgets/basket_refresh.dart';
 import '../widgets/ui.dart';
 
 /// One chat message on an order.
@@ -532,7 +533,7 @@ class _OrderChatPageState extends State<OrderChatPage> {
                         title: tr('chat.startTitle'),
                         body: tr('chat.startBody'),
                       )
-                    : RefreshIndicator(
+                    : BasketRefresh(
                         onRefresh: _load,
                         child: ListView.builder(
                           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),

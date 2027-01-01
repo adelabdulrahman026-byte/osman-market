@@ -7,6 +7,7 @@ import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/lottie_art.dart';
 import '../state/app_scope.dart';
+import '../widgets/basket_refresh.dart';
 import '../widgets/ui.dart';
 
 /// عثمان باي — the customer's wallet page, in the tab the bar used to give to
@@ -274,8 +275,7 @@ class _OsmanPayPageState extends State<OsmanPayPage> {
       backgroundColor: kBg,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
-          color: kBlue,
+        child: BasketRefresh(
           onRefresh: _load,
           child: CustomScrollView(
             physics: const BouncingScrollPhysics(),
