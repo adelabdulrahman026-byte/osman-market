@@ -10,6 +10,13 @@ name: Build release APKs
 #   ANDROID_KEY_ALIAS
 # Nothing is signed unless they are present: the job fails instead of falling
 # back to a debug certificate.
+#
+# Optional, one per app, for AppGallery:
+#   HUAWEI_AGC_CUSTOMER, HUAWEI_AGC_MERCHANT, HUAWEI_AGC_DELIVERY
+# Each is that app's agconnect-services.json, base64 encoded. The file is never
+# committed: the repository is public and the file carries the app's
+# credentials. An app with no secret builds exactly as before, on Firebase
+# alone, which is why this is optional rather than required.
 
 on:
   workflow_dispatch:
@@ -110,6 +117,31 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
           chmod 600 "$RUNNER_TEMP/release.jks"
 
+      # Huawei push needs one configuration file per app, and it is per app
+      # because each variant has its own package name and therefore its own app
+      # record in AppGallery Connect. A build with no secret for its app keeps
+      # Firebase alone, so this step never fails a build that has no Huawei
+      # configuration.
+      - name: Add the Huawei app configuration, when this app has one
+        env:
+          APP: ${{ matrix.app }}
+          AGC_CUSTOMER: ${{ secrets.HUAWEI_AGC_CUSTOMER }}
+          AGC_MERCHANT: ${{ secrets.HUAWEI_AGC_MERCHANT }}
+          AGC_DELIVERY: ${{ secrets.HUAWEI_AGC_DELIVERY }}
+        run: |
+          set -e
+          case "$APP" in
+            merchant) B64="$AGC_MERCHANT" ;;
+            delivery) B64="$AGC_DELIVERY" ;;
+            *) B64="$AGC_CUSTOMER" ;;
+          esac
+          if [ -z "$B64" ]; then
+            echo "No Huawei configuration for $APP: this build stays on Firebase alone."
+            exit 0
+          fi
+          printf '%s' "$B64" | base64 --decode > android/app/agconnect-services.json
+          python3 tool/print_huawei_config.py android/app/agconnect-services.json
+
       - name: Build the release APK
         env:
           APP: ${{ matrix.app }}
@@ -156,6 +188,13 @@ jobs:
           grep -F 'android.permission.POST_NOTIFICATIONS' "manifest-$APP.txt"
           grep -F 'FlutterFirebaseMessagingService' "manifest-$APP.txt"
           grep -F 'com.google.firebase.MESSAGING_EVENT' "manifest-$APP.txt"
+          # The same proof for the second channel. A Huawei phone has no
+          # Firebase at all, so a build that carries a Huawei configuration must
+          # carry Huawei's messaging service too, or it reaches nobody there.
+          if [ -f android/app/agconnect-services.json ]; then
+            grep -F 'FlutterHmsMessageService' "manifest-$APP.txt"
+            grep -F 'com.huawei.push.action.MESSAGING_EVENT' "manifest-$APP.txt"
+          fi
           {
             echo "app: $APP"
             grep -m1 '^package:' "badging-$APP.txt" || true

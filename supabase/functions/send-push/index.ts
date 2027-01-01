@@ -1,4 +1,10 @@
-// send-push — the one place that talks to Firebase Cloud Messaging.
+// send-push — the one place that talks to a push service.
+//
+// Two of them, since the apps are on AppGallery: Firebase Cloud Messaging for
+// every phone with Google services, and Huawei Push Kit for a Huawei phone
+// without them. Which one a token belongs to is recorded in device_tokens
+// (provider = 'fcm' | 'hms'), because neither service accepts the other's
+// token and a row that does not say cannot be sent at all.
 //
 // Any server-side caller (another edge function, a trigger through pg_net, a
 // script) posts here instead of rolling its own FCM code:
@@ -173,12 +179,136 @@ async function fcmToken(): Promise<{ token: string; projectId: string } | null> 
   }
 }
 
+/** The AppGallery Connect credentials for one app, or null. */
+function huaweiCreds(app: string): {
+  appId: string;
+  clientId: string;
+  secret: string;
+} | null {
+  // One secret holding every app is the shape this deployment uses:
+  //   HUAWEI_APP_CREDENTIALS = {"customer":{"app_id":"…","app_secret":"…"}, …}
+  // The per-app variables are kept for a deployment that prefers them.
+  const raw = Deno.env.get("HUAWEI_APP_CREDENTIALS");
+  if (raw) {
+    try {
+      const one = JSON.parse(raw)?.[app];
+      const secret = one?.app_secret ?? one?.client_secret;
+      if (one?.app_id && secret) {
+        return {
+          appId: String(one.app_id),
+          // The send URL takes the app id; the token takes the OAuth client id,
+          // which is the same value for an Android app unless AGC says
+          // otherwise.
+          clientId: String(one.client_id ?? one.app_id),
+          secret: String(secret),
+        };
+      }
+    } catch (_) {
+      // Not JSON: fall through to the per-app variables.
+    }
+  }
+  const upper = app.toUpperCase();
+  const appId = Deno.env.get(`HUAWEI_${upper}_APP_ID`);
+  const secret = Deno.env.get(`HUAWEI_${upper}_APP_SECRET`);
+  if (!appId || !secret) return null;
+  return {
+    appId,
+    clientId: Deno.env.get(`HUAWEI_${upper}_CLIENT_ID`) ?? appId,
+    secret,
+  };
+}
+
+/** Huawei's OAuth2 access token, or null. One per send, not one per phone. */
+async function huaweiToken(creds: {
+  appId: string;
+  clientId: string;
+  secret: string;
+}): Promise<string | null> {
+  try {
+    const res = await fetch("https://oauth-login.cloud.huawei.com/oauth2/v3/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "client_credentials",
+        client_id: creds.clientId,
+        client_secret: creds.secret,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    return data.access_token ? String(data.access_token) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 /** 01xxxxxxxxx from anything the app might have stored. */
 function normalizePhone(value: unknown): string {
   const digits = String(value ?? "").replace(/\D/g, "");
   if (digits.startsWith("0020")) return "0" + digits.slice(4);
   if (digits.startsWith("20") && digits.length === 12) return "0" + digits.slice(2);
   return digits;
+}
+
+/** One message through Huawei Push Kit. Never throws. */
+async function huaweiSend(opts: {
+  creds: { appId: string; clientId: string; secret: string };
+  accessToken: string | null;
+  token: string;
+  title: string;
+  body: string;
+  channel_id: string;
+  data: Record<string, string>;
+  data_only?: boolean;
+}): Promise<{ ok: boolean; message_id?: string | null; error?: string }> {
+  const accessToken = opts.accessToken ??
+    await huaweiToken(opts.creds);
+  if (!accessToken) return { ok: false, error: "huawei_token_failed" };
+  try {
+    // Huawei takes the custom payload as a JSON string, not an object, and it
+    // reads the notification channel from the android block. A data-only
+    // message is one with no notification block at all, which is how the
+    // nudge about a substitution still reaches the app to ring.
+    const message: Record<string, unknown> = {
+      data: JSON.stringify(opts.data),
+      token: [opts.token],
+    };
+    // Huawei has no equivalent of the full-screen intent a data message lets
+    // the app draw, so a nudge that would ring through Firebase is sent here as
+    // an ordinary notification on the market's own channel: it still arrives
+    // loud, and a tap opens the ringing screen through the data block. The
+    // difference is that the app is not pulled in front on its own.
+    message.notification = { title: opts.title, body: opts.body };
+    message.android = {
+      urgency: "HIGH",
+      notification: {
+        channel_id: opts.channel_id,
+        // Open the app on a tap; the data block then says which screen.
+        click_action: { type: 1 },
+      },
+    };
+    const res = await fetch(
+      `https://push-api.cloud.huawei.com/v1/${opts.creds.appId}/messages:send`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ validate_only: false, message }),
+      },
+    );
+    const payload = await res.json().catch(() => ({}));
+    // Huawei answers 200 with a code of its own: 80000000 is the only success.
+    if (res.ok && String(payload?.code ?? "") === "80000000") {
+      return { ok: true, message_id: payload?.requestId ?? null };
+    }
+    return {
+      ok: false,
+      error: JSON.stringify(payload?.msg ?? payload).slice(0, 200),
+    };
+  } catch (err) {
+    return { ok: false, error: String(err).slice(0, 200) };
+  }
 }
 
 interface PushRequest {
@@ -316,27 +446,55 @@ Deno.serve(async (req) => {
   const phones = [...new Set(recipients.map((r) => r.phone))];
   const { data: devices, error: tokenError } = await admin
     .from("device_tokens")
-    .select("token, phone, app")
+    .select("token, phone, app, provider")
     .in("phone", phones)
     .eq("app", app);
   if (tokenError) {
     return await finish({ ok: false, error: tokenError.message, minted: false, tokens: 0 }, 400);
   }
 
-  const tokensByPhone = new Map<string, string[]>();
+  interface DeviceToken {
+    token: string;
+    provider: string;
+  }
+  const tokensByPhone = new Map<string, DeviceToken[]>();
   for (const device of devices ?? []) {
     const phone = normalizePhone((device as any).phone);
     const token = (device as any).token;
     if (!token) continue;
     const bucket = tokensByPhone.get(phone) ?? [];
-    bucket.push(String(token));
+    bucket.push({
+      token: String(token),
+      provider: (device as any).provider === "hms" ? "hms" : "fcm",
+    });
     tokensByPhone.set(phone, bucket);
   }
 
+  const allTokens = [...tokensByPhone.values()].flat();
+  const needsFcm = allTokens.length === 0 ||
+    allTokens.some((d) => d.provider === "fcm");
+  const needsHms = allTokens.some((d) => d.provider === "hms");
+
   // Mint even with no tokens, so a caller can tell "no device registered" apart
-  // from "the credential is broken".
-  const auth = await fcmToken();
-  if (!auth) {
+  // from "the credential is broken". A send whose phones are all Huawei needs
+  // no Firebase credential at all, and minting one would report a failure that
+  // has nothing to do with the send.
+  const auth = needsFcm ? await fcmToken() : null;
+  const hmsCreds = needsHms ? huaweiCreds(app) : null;
+  if (needsHms && !hmsCreds) {
+    return await finish({
+      ok: false,
+      error: "Huawei credential missing for this app",
+      minted: false,
+      tokens: allTokens.length,
+      sent: 0,
+      failed: 0,
+      recipients: [],
+      notification_id: parsed.notification_id,
+    });
+  }
+  const hmsAuth = hmsCreds ? await huaweiToken(hmsCreds) : null;
+  if (needsFcm && !auth) {
     return await finish({
       ok: false,
       error: "Firebase credential missing or rejected",
@@ -354,16 +512,50 @@ Deno.serve(async (req) => {
   let failed = 0;
 
   for (const recipient of recipients) {
-    const tokens = tokensByPhone.get(recipient.phone) ?? [];
+    const devices = tokensByPhone.get(recipient.phone) ?? [];
     const perToken: any[] = [];
-    for (const token of tokens) {
+    for (const device of devices) {
+      const token = device.token;
+      // A Huawei phone is sent to through Huawei. Sending its token to Google
+      // is refused, and sending a Firebase token to Huawei is refused too, so
+      // the row's own provider decides and nothing is guessed.
+      if (device.provider === "hms") {
+        const answer = await huaweiSend({
+          creds: hmsCreds!,
+          accessToken: hmsAuth,
+          token,
+          title,
+          body,
+          channel_id,
+          data,
+          data_only,
+        });
+        if (answer.ok) {
+          sent++;
+          perToken.push({
+            token: token.slice(0, 8),
+            provider: "hms",
+            ok: true,
+            message_id: answer.message_id ?? null,
+          });
+        } else {
+          failed++;
+          perToken.push({
+            token: token.slice(0, 8),
+            provider: "hms",
+            ok: false,
+            error: String(answer.error ?? "").slice(0, 200),
+          });
+        }
+        continue;
+      }
       try {
         const res = await fetch(
-          `https://fcm.googleapis.com/v1/projects/${auth.projectId}/messages:send`,
+          `https://fcm.googleapis.com/v1/projects/${auth!.projectId}/messages:send`,
           {
             method: "POST",
             headers: {
-              Authorization: `Bearer ${auth.token}`,
+              Authorization: `Bearer ${auth!.token}`,
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
@@ -407,6 +599,7 @@ Deno.serve(async (req) => {
           sent++;
           perToken.push({
             token: token.slice(0, 8),
+            provider: "fcm",
             ok: true,
             message_id: payload?.name ?? null,
           });
@@ -414,6 +607,7 @@ Deno.serve(async (req) => {
           failed++;
           perToken.push({
             token: token.slice(0, 8),
+            provider: "fcm",
             ok: false,
             error: JSON.stringify(payload?.error ?? payload).slice(0, 200),
           });
@@ -423,6 +617,7 @@ Deno.serve(async (req) => {
         failed++;
         perToken.push({
           token: token.slice(0, 8),
+          provider: "fcm",
           ok: false,
           error: String(err).slice(0, 200),
         });
@@ -431,7 +626,7 @@ Deno.serve(async (req) => {
     results.push({
       user_id: recipient.user_id,
       phone: recipient.phone,
-      tokens: tokens.length,
+      tokens: devices.length,
       sent: perToken.filter((t) => t.ok).length,
       failed: perToken.filter((t) => !t.ok).length,
       results: perToken,

@@ -2,6 +2,10 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Huawei's own repository carries the HMS Push Kit SDK. It is listed
+        // last, so a build that needs no Huawei artifact resolves exactly as
+        // it did before.
+        maven { url = uri("https://developer.huawei.com/repo/") }
     }
 }
 
