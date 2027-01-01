@@ -27,9 +27,13 @@ plugins {
     id "com.android.application" version "9.1.1" apply false
     id "org.jetbrains.kotlin.android" version "2.2.21" apply false
     id "com.google.gms.google-services" version "4.4.4" apply false
-    // 1.9.6.301 is the first version that reads its configuration under
-    // Android Gradle Plugin 9, which this app builds with.
-    id "com.huawei.agconnect" version "1.9.6.301" apply false
+    // The AppGallery plugin is deliberately NOT declared here. Huawei's
+    // repository publishes the plugin itself (com.huawei.agconnect:agcp) but
+    // not the Gradle plugin marker that a `plugins { }` entry resolves, so a
+    // declaration in this block fails every build with "plugin was not found",
+    // whether or not the build carries a Huawei configuration. It comes in on
+    // the buildscript classpath instead, and only when there is a
+    // configuration file: see android/build.gradle.
 }
 
 include ":app"
