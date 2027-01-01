@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../core/theme.dart';
 
 const int _slowmo = int.fromEnvironment('REFRESH_SLOWMO', defaultValue: 1);
+
+/// Test-only: how many times the pull reached the widgets. One per frame is
+/// the point; a drag that sends four moves in a frame must not count four.
+@visibleForTesting
+int basketPullFlushes = 0;
+
+double _devicePixelRatio(BuildContext context) =>
+    MediaQuery.maybeDevicePixelRatioOf(context) ?? 1;
 
 /// Pull to refresh, drawn as a shopping basket instead of a spinner.
 ///
@@ -37,6 +46,14 @@ class _BasketRefreshState extends State<BasketRefresh>
   /// How far down the finger has pulled, in logical pixels.
   final ValueNotifier<double> _pull = ValueNotifier<double>(0);
 
+  /// The pull as the finger last reported it. A drag can deliver several of
+  /// these inside one frame, and each one used to move the page and repaint
+  /// the basket on the spot: that is a frame's work done twice or three times
+  /// over, which a phone shows as stutter. The value below is what the widgets
+  /// see, and it is written once per frame.
+  double _rawPull = 0;
+  bool _flushScheduled = false;
+
   /// The release sequence: the basket tips, the products fly up, it settles.
   ///
   /// `--dart-define=REFRESH_SLOWMO=n` stretches it for capture only: a frame
@@ -58,8 +75,9 @@ class _BasketRefreshState extends State<BasketRefresh>
     vsync: this,
     duration: Duration(milliseconds: 260 * _slowmo),
   )..addListener(() {
-      _pull.value =
-          _springFrom * (1 - Curves.easeOutCubic.transform(_spring.value));
+      _setPullNow(
+        _springFrom * (1 - Curves.easeOutCubic.transform(_spring.value)),
+      );
     });
 
   double _springFrom = 0;
@@ -106,8 +124,31 @@ class _BasketRefreshState extends State<BasketRefresh>
   void _setPull(double value) {
     final next = value.clamp(0.0, _fullPull * 1.35);
     if (next > _peakPull) _peakPull = next;
-    if ((next - _pull.value).abs() < 0.5) return;
-    _pull.value = next;
+    if ((next - _rawPull).abs() < 0.5) return;
+    _rawPull = next;
+    _scheduleFlush();
+  }
+
+  /// One pull update per frame, however many the finger sent.
+  void _scheduleFlush() {
+    if (_flushScheduled) return;
+    _flushScheduled = true;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _flushScheduled = false;
+      if (!mounted) return;
+      final next = _rawPull;
+      if ((next - _pull.value).abs() < 0.01) return;
+      basketPullFlushes++;
+      _pull.value = next;
+    });
+    SchedulerBinding.instance.scheduleFrame();
+  }
+
+  void _setPullNow(double value) {
+    _rawPull = value;
+    if ((value - _pull.value).abs() < 0.01) return;
+    basketPullFlushes++;
+    _pull.value = value;
   }
 
   /// The finger let go. The tip, the products flying onto the page and the
@@ -130,7 +171,7 @@ class _BasketRefreshState extends State<BasketRefresh>
   /// through closes.
   void _springBack() {
     if (_pull.value <= 0.5) {
-      _pull.value = 0;
+      _setPullNow(0);
       return;
     }
     _springFrom = _pull.value;
@@ -166,7 +207,14 @@ class _BasketRefreshState extends State<BasketRefresh>
               child: ValueListenableBuilder<double>(
                 valueListenable: _pull,
                 builder: (context, pull, child) => Transform.translate(
-                  offset: Offset(0, pull),
+                  // Whole device pixels: a fractional offset re-rasterises the
+                  // page's picture every frame instead of moving the one the
+                  // compositor already has.
+                  offset: Offset(
+                    0,
+                    (pull * _devicePixelRatio(context)).roundToDouble() /
+                        _devicePixelRatio(context),
+                  ),
                   // The page is painted once and only moved from then on.
                   // Without this boundary every frame of the drag repaints the
                   // whole page, photos and all, which is what a phone shows as
@@ -218,11 +266,15 @@ class _BasketLayer extends StatelessWidget {
     return SizedBox(
       height: 224,
       width: double.infinity,
-      child: CustomPaint(
-        painter: _BasketPainter(
-          pull: pull,
-          release: release,
-          frozenBand: frozenBand,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          isComplex: false,
+          willChange: true,
+          painter: _BasketPainter(
+            pull: pull,
+            release: release,
+            frozenBand: frozenBand,
+          ),
         ),
       ),
     );
