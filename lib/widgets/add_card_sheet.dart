@@ -436,122 +436,115 @@ class _CardFront extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Bullets for the digits still missing, so the card never jumps in width.
+    // The face is read left to right, like the plastic in the customer's hand,
+    // even when the app around it is Arabic.
     final shown = digits.padRight(16, '•');
-    final groups = [
-      for (var i = 0; i < 16; i += 4) shown.substring(i, i + 4)
-    ];
+    final grouped = formatCardNumber(shown);
     final expiry = (month.isEmpty && year.isEmpty)
         ? '••/••'
         : '${month.isEmpty ? '••' : month.padLeft(2, '0')}/'
             '${year.isEmpty ? '••' : (year.length > 2 ? year.substring(year.length - 2) : year.padLeft(2, '0'))}';
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF14337E), Color(0xFF2E63E0)],
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF14337E), Color(0xFF2E63E0)],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF14337E).withValues(alpha: .28),
+              blurRadius: 22,
+              offset: const Offset(0, 12),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF14337E).withValues(alpha: .28),
-            blurRadius: 22,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              // The chip and the contactless mark, drawn rather than shipped.
-              Container(
-                width: 34,
-                height: 26,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFF6D365), Color(0xFFD9A93B)],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(Icons.wifi_rounded, color: Colors.white70, size: 20),
-              const Spacer(),
-              GestureDetector(
-                onTap: onFlip,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: ClipOval(child: OthmanLogo(size: 22)),
-                ),
-              ),
-            ],
-          ),
-          const Spacer(),
-          Row(
-            children: [
-              for (final group in groups)
-                Padding(
-                  padding: const EdgeInsets.only(left: 10),
-                  child: Text(
-                    group,
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      letterSpacing: 1.5,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 26,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF6D365), Color(0xFFD9A93B)],
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(
-                child: Column(
+                const SizedBox(width: 8),
+                const Icon(Icons.wifi_rounded, color: Colors.white70, size: 20),
+                const Spacer(),
+                GestureDetector(
+                  onTap: onFlip,
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: ClipOval(child: OthmanLogo(size: 22)),
+                  ),
+                ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              grouped,
+              style: const TextStyle(
+                fontSize: 18,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('صالح حتى',
                         style: TextStyle(fontSize: 8.5, color: Colors.white70)),
                     Text(
                       expiry,
-                      textDirection: TextDirection.ltr,
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         color: Colors.white,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      holder.isEmpty ? 'اسم صاحب الكارت' : holder,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: holder.isEmpty ? Colors.white54 : Colors.white,
+                    const SizedBox(height: 3),
+                    SizedBox(
+                      width: 180,
+                      child: Text(
+                        holder.isEmpty ? 'اسم صاحب الكارت' : holder,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: holder.isEmpty ? Colors.white54 : Colors.white,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-              _BrandMark(brand: brand, onDark: true),
-            ],
-          ),
-        ],
+                const Spacer(),
+                _BrandMark(brand: brand, onDark: true),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
