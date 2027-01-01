@@ -15,7 +15,6 @@ import '../state/app_state.dart';
 import '../widgets/current_place_banner.dart';
 import '../widgets/lottie_art.dart';
 import '../widgets/auto_scroll_row.dart';
-import '../widgets/remote_image.dart';
 import '../widgets/motion.dart';
 import '../services/storage_service.dart';
 import '../widgets/restock_section.dart';
@@ -29,7 +28,6 @@ import 'ask_osman_page.dart';
 import 'brands_page.dart';
 import 'notifications_page.dart';
 import 'order_detail_page.dart';
-import 'photo_gallery_page.dart';
 import 'product_page.dart';
 import 'zone_page.dart';
 
@@ -700,13 +698,6 @@ class _HomePageState extends State<HomePage> {
     final offers = state.offerProducts;
     final offerArts = assignGridArts(offers);
 
-    // Products that carry a real picture, for the gallery cards at the bottom.
-    // Pictures that ship inside the app come first, so the strip is never
-    // waiting on the network to fill up.
-    // Only pictures the app already holds: the ones shipped inside it and the
-    // ones the merchant picked, which arrive as data URLs. A remote URL is left
-    // out on purpose so the strip never waits on the network to fill up.
-    final pictured = state.photoProducts.take(10).toList();
 
     // «اللي ناقصك»: read off his own orders, so a brand-new account gets an
     // empty list and the section never appears.
@@ -919,44 +910,9 @@ class _HomePageState extends State<HomePage> {
             },
           ),
         ),
-      ],
-      if (pictured.isNotEmpty) ...[
-        const SliverToBoxAdapter(child: SizedBox(height: 26)),
-        SliverToBoxAdapter(
-          child: SectionHeader(
-            title: tr('home.allInOne'),
-            titleMaxLines: 2,
-            subtitle: tr('home.productsAsIs'),
-            actionLabel: tr('home.showAll'),
-            onAction: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => const PhotoGalleryPage(),
-              ),
-            ),
-          ),
-        ),
-        // The gallery is the last section. On a shop with few pictures the page
-        // ends above the strip and everything under it is empty page, which
-        // reads as a broken screen. The rail takes the room that is left over,
-        // less what the bar and the strip need, so the cards reach the strip.
-        // SliverLayoutBuilder, not LayoutBuilder: a sliver can be asked for its
-        // intrinsic height, and a LayoutBuilder inside one throws.
-        SliverLayoutBuilder(
-          builder: (context, constraints) {
-            final room = shellBottomRoom(context, offerBar: true);
-            final spare = constraints.remainingPaintExtent - room;
-            final height = spare.clamp(190.0, 330.0);
-            return SliverToBoxAdapter(
-              child: AutoScrollRow(
-                height: height,
-                itemWidth: 148,
-                itemCount: pictured.length,
-                itemBuilder: (context, index) =>
-                    _PictureCard(product: pictured[index]),
-              ),
-            );
-          },
-        ),
+        // «اللي ناقصك» is the last section now, so it needs its own air above
+        // the bar instead of the gallery's.
+        const SliverToBoxAdapter(child: SizedBox(height: 12)),
       ],
       // The bar floats over the page, and on this tab it carries the offers
       // strip as well: the last row needs room for both, or it ends up behind
@@ -1306,76 +1262,6 @@ class _MoreBrandsTile extends StatelessWidget {
   }
 }
 
-/// One gallery card: the product's own picture, its name under it.
-class _PictureCard extends StatelessWidget {
-  const _PictureCard({required this.product});
-
-  final Product product;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(18)),
-              child: Container(
-                color: Colors.white,
-                padding: const EdgeInsets.all(10),
-                child: _picture(),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            // Two lines reserved for every tile, so long catalogue names read
-            // in full and every picture keeps the same height in the row.
-            child: SizedBox(
-              height: 30,
-              child: Text(
-                product.displayName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  height: 1.25,
-                  fontWeight: FontWeight.w800,
-                  color: kInk,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The picture itself, read straight from the URL. A plain NetworkImage is
-  /// used on purpose: the gallery is decoration, and it must not leave a cache
-  /// manager timer running behind the screen.
-  Widget _picture() {
-    final url = product.imageUrl.trim();
-    if (url.startsWith('asset:')) {
-      return Image.asset(url.substring(6),
-          fit: BoxFit.contain,
-          errorBuilder: (context, error, stackTrace) => _fallback());
-    }
-    final provider = remoteImage(url);
-    if (provider == null) return _fallback();
-    return Image(
-      image: provider,
-      fit: BoxFit.contain,
-      gaplessPlayback: true,
-      errorBuilder: (context, error, stackTrace) => _fallback(),
-    );
-  }
-
-  Widget _fallback() => GeneratedProductTile(product: product, radius: 12);
-}
 
 class _QuickCard extends StatelessWidget {
   const _QuickCard({
