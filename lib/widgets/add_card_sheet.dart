@@ -483,15 +483,9 @@ class _CardFront extends StatelessWidget {
                 const Spacer(),
                 GestureDetector(
                   onTap: onFlip,
-                  child: Container(
-                    width: 42,
-                    height: 42,
-                    padding: const EdgeInsets.all(4),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                    ),
-                    child: ClipOval(child: OthmanLogo(size: 22)),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: OthmanLogo(size: 62),
                   ),
                 ),
               ],
