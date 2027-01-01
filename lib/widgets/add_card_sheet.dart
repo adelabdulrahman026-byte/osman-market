@@ -485,7 +485,7 @@ class _CardFront extends StatelessWidget {
                   onTap: onFlip,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: OthmanLogo(size: 62),
+                    child: OthmanLogo(size: 74),
                   ),
                 ),
               ],
@@ -725,6 +725,9 @@ class _CardField extends StatelessWidget {
               keyboardType: keyboard,
               obscureText: obscure,
               onChanged: onChanged,
+              // The card is read left to right, so the value is too, even
+              // inside an RTL app: digits must not come out reversed.
+              textDirection: TextDirection.ltr,
               textAlign: TextAlign.right,
               inputFormatters: [
                 if (digitsOnly) FilteringTextInputFormatter.digitsOnly,
