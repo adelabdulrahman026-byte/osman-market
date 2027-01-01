@@ -148,6 +148,9 @@ class AppState extends ChangeNotifier {
   /// One order-history pull at a time.
   bool _ordersPullInFlight = false;
 
+  /// Set while the one cold-start retry of the order pull is pending.
+  bool _ordersRetryScheduled = false;
+
   /// Watches the phone's own connection state, so the offline page appears the
   /// moment the network drops instead of after a request times out.
   StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
@@ -1380,7 +1383,23 @@ class AppState extends ChangeNotifier {
   Future<void> loadOrdersFromServer() async {
     final supabase = SupabaseService.instance;
     final uid = supabase.userId;
-    if (AppConfig.isDemo || !supabase.isReady || uid == null) return;
+    if (AppConfig.isDemo || !supabase.isReady || uid == null) {
+      // A cold start restores the session a moment after the first frame, so
+      // the first pull can arrive before there is a user to pull for. One
+      // retry later covers it; it is not a poll and it cannot loop, because a
+      // second miss only happens when there is still no session.
+      if (!AppConfig.isDemo && supabase.isReady && uid == null &&
+          !_ordersRetryScheduled) {
+        _ordersRetryScheduled = true;
+        Future.delayed(const Duration(seconds: 3), () {
+          _ordersRetryScheduled = false;
+          if (SupabaseService.instance.userId != null) {
+            unawaited(loadOrdersFromServer());
+          }
+        });
+      }
+      return;
+    }
     if (_ordersPullInFlight) return;
     _ordersPullInFlight = true;
     final pullStartedAt = DateTime.now();
