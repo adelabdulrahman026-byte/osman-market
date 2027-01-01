@@ -1,7 +1,29 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = uri("https://developer.huawei.com/repo/") }
+    }
+    dependencies {
+        // The AppGallery Connect plugin, on the classpath only when this build
+        // has a Huawei configuration file. 1.9.6.301 is the first version that
+        // reads its configuration under Android Gradle Plugin 9, which this app
+        // builds with. Without the file the buildscript is empty and the build
+        // is exactly the Firebase-only build it was before.
+        if (file("app/agconnect-services.json").exists()) {
+            classpath "com.huawei.agconnect:agcp:1.9.6.301"
+        }
+    }
+}
+
 allprojects {
     repositories {
         google()
         mavenCentral()
+        // Huawei's own repository carries the HMS Push Kit SDK. It is listed
+        // last, so a build that needs no Huawei artifact resolves exactly as
+        // it did before.
+        maven { url = uri("https://developer.huawei.com/repo/") }
     }
 }
 
