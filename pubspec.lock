@@ -797,13 +797,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.2"
-  huawei_push:
-    dependency: "direct main"
-    description:
-      path: "packages/huawei_push"
-      relative: true
-    source: path
-    version: "6.15.0+301"
   image:
     dependency: transitive
     description:

@@ -8,7 +8,3 @@ key.properties
 .env
 .env.*
 *.log
-
-# The AppGallery configuration file carries the app secret. It is written into
-# the module by the workflow, from a repository secret, and never committed.
-android/app/agconnect-services.json

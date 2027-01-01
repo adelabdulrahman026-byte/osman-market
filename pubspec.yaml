@@ -47,11 +47,6 @@ dependencies:
   google_mlkit_text_recognition: ^0.13.0
   camera: ^0.12.2
   flutter_image_compress: ^2.5.2
-  # Huawei Push Kit, vendored for the same reason maplibre_gl is: the published
-  # plugin pins its own Android Gradle Plugin. Used only on phones that have no
-  # Google services; every other phone stays on Firebase.
-  huawei_push:
-    path: packages/huawei_push
 dev_dependencies:
   flutter_test:
     sdk: flutter

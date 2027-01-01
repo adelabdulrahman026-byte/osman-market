@@ -9,15 +9,6 @@ plugins {
     id "com.google.gms.google-services"
 }
 
-// Huawei push is optional per build. The AppGallery configuration file is
-// written into this module only for a build that has one (the workflow decodes
-// it from a repository secret), and the AppGallery plugin refuses to run
-// without it. Applying it only when the file is there keeps every build that
-// has no Huawei configuration exactly as it was: Firebase alone.
-if (file("agconnect-services.json").exists()) {
-    apply plugin: "com.huawei.agconnect"
-}
-
 android {
     namespace = "com.osmanmarket.osman_market"
     compileSdk = flutter.compileSdkVersion

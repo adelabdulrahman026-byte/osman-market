@@ -9,7 +9,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/format.dart';
 import '../pages/ringing_nudge_page.dart';
-import 'huawei_push_service.dart';
 import 'notification_service.dart';
 
 /// Push notifications via Firebase Cloud Messaging.
@@ -114,18 +113,6 @@ class PushService {
   /// has told us who is signed in is uploaded a moment later instead of being
   /// dropped - a dropped token is a customer who never hears about an order.
   static String? _lastToken;
-
-  /// Which service this phone's token belongs to: 'fcm' for every phone with
-  /// Google services, 'hms' for a Huawei phone without them. The server needs
-  /// it, because a Huawei token is sent through Huawei's API and a Firebase
-  /// token through Google's, and neither accepts the other.
-  static String provider = 'fcm';
-
-  /// Whether Huawei's channel has been tried on this phone, so a phone that
-  /// has neither service is not asked again on every resume.
-  static bool _huaweiTried = false;
-  static bool _huaweiOn = false;
-
   static String _appVariant = 'customer';
 
   /// Last failure seen while registering, for diagnostics. Registration used
@@ -202,14 +189,7 @@ class PushService {
       // while the saved session is still restoring. _upload keeps it until the
       // phone is known, and sync() sends it the moment it is.
       final bootToken = await messaging.getToken();
-      if (bootToken != null) {
-        await _upload(bootToken);
-      } else {
-        // Firebase started but handed out no token at all: this is a phone
-        // with no Google services, which is every new Huawei handset. Huawei's
-        // own push service is the only way an order reaches it.
-        unawaited(startHuawei());
-      }
+      if (bootToken != null) await _upload(bootToken);
       FirebaseMessaging.instance.onTokenRefresh.listen(
         _upload,
         onError: (Object e) => debugPrint('PushService token refresh: $e'),
@@ -268,10 +248,6 @@ class PushService {
       lastError = 'فايربيز مش متظبط على الجهاز ده';
       await _diagnose('firebase_init_failed', e);
       debugPrint('PushService init skipped: $e');
-      // Firebase cannot start on this phone, which on a Huawei without Google
-      // services is the normal case rather than a fault. Huawei push takes
-      // over from here.
-      unawaited(startHuawei());
     }
   }
 
@@ -344,78 +320,8 @@ class PushService {
     }
   }
 
-  /// Bring up Huawei's push service on a phone Firebase could not reach.
-  ///
-  /// This is the whole second channel: Huawei hands over a token, the token is
-  /// written to the same device_tokens table marked as Huawei's, and a tap or a
-  /// data message goes through exactly the same routing as a Firebase one, so
-  /// every screen that reacts to a push keeps working without knowing which
-  /// service woke it.
-  static Future<bool> startHuawei() async {
-    if (kIsWeb || _huaweiTried) return _huaweiOn;
-    _huaweiTried = true;
-    if (!await HuaweiPushService.isConfigured) {
-      // This build carries no Huawei app configuration, so the phone is on
-      // Firebase alone, exactly as every build before AppGallery was.
-      await _diagnose('huawei_not_configured');
-      return false;
-    }
-    final ok = await HuaweiPushService.start(
-      onToken: (token) async {
-        provider = 'hms';
-        _lastToken = token;
-        final phone = _phone ?? await _resolvePhone();
-        if (phone == null || phone.isEmpty) {
-          // Same rule as the Firebase path: the token is kept, not dropped,
-          // and the next registration sends it once the phone is known.
-          lastStage = 'waiting_for_phone';
-          return;
-        }
-        _phone = phone;
-        await _uploadOnce(token);
-      },
-      onMessage: (data) {
-        if (data.isEmpty) return;
-        onData?.call(data);
-        // Huawei draws an ordinary notification itself. Only a data message
-        // reaches the app, and the one the market sends that way is the shop's
-        // nudge about a substitution, which has to ring.
-        if ((data['nudge'] ?? '').toString() == '1') {
-          NotificationService.instance.showRinging(
-            id: DateTime.now().millisecondsSinceEpoch.remainder(1 << 31),
-            title: (data['title'] ?? 'عثمان ماركت بيسألك على طلبك').toString(),
-            body: (data['body'] ?? 'فيه بديل مستني ردك').toString(),
-            payload: jsonEncode(data),
-          );
-          _ringingIfNudge(data);
-        }
-      },
-      onOpen: (data) {
-        if (data.isEmpty) return;
-        onData?.call(data);
-        deliver(data);
-      },
-    );
-    _huaweiOn = ok;
-    if (ok) {
-      lastError = null;
-      permissionDenied = false;
-      await _diagnose('huawei_registered');
-    } else {
-      lastError ??= HuaweiPushService.lastError ??
-          'إشعارات هواوي مش متسجلة على الجهاز ده';
-      await _diagnose('huawei_failed');
-    }
-    return ok;
-  }
-
-  /// The token, asked for again when the service that owns it has not produced
-  /// one yet. Which service that is has already been decided by the time this
-  /// is called: Huawei only takes over after Firebase has failed.
+  /// The token, asked for again when Firebase has not produced one yet.
   static Future<String?> _currentToken() async {
-    if (provider == 'hms') {
-      return await HuaweiPushService.waitForToken() ?? _lastToken;
-    }
     try {
       return await FirebaseMessaging.instance.getToken() ?? _lastToken;
     } catch (e) {
@@ -559,12 +465,8 @@ class PushService {
       if (permissionDenied) await _diagnose('permission_denied');
       final token = await messaging.getToken();
       if (token == null) {
-        // No Firebase token at all: a Huawei phone with no Google services.
-        // Huawei's service is the only one that can answer here.
-        final ok = await startHuawei();
-        lastError =
-            ok ? null : (HuaweiPushService.lastError ?? 'FCM returned no token');
-        return ok;
+        lastError = 'FCM returned no token';
+        return false;
       }
       lastError = null;
       await _upload(token);
@@ -634,10 +536,6 @@ class PushService {
         'p_platform': defaultTargetPlatform == TargetPlatform.android
             ? 'android'
             : 'other',
-        // Which service the token belongs to. The server sends a Huawei token
-        // through Huawei and a Firebase token through Google; a row that does
-        // not say which one it is cannot be sent at all.
-        'p_provider': provider,
       });
       lastError = null;
       lastStage = 'rpc';
