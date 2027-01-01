@@ -1952,9 +1952,14 @@ class MerchantState extends ChangeNotifier {
           .eq('is_active', true)
           .order('name', ascending: true)
           .timeout(const Duration(seconds: 20));
+      // Only the rows where the marked-down price is really lower: a product
+      // whose online price is above its shelf price has no promotion to run.
       discountRows = [
         for (final row in (rows as List))
-          productFromServer(Map<String, dynamic>.from(row as Map))
+          if (productFromServer(Map<String, dynamic>.from(row as Map))
+              case final product
+              when product.hasDiscountValue)
+            product
       ];
     } catch (error) {
       discountsError = 'مش قادرين نحمّل الخصومات: $error';
