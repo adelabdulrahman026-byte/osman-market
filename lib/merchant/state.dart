@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
     show FileOptions, PostgresChangeEvent, RealtimeChannel;
 
 import '../core/config.dart';
+import '../core/image_upload.dart';
 import '../core/format.dart';
 import '../core/save_error.dart';
 import '../core/weight.dart';
@@ -1632,18 +1633,20 @@ class MerchantState extends ChangeNotifier {
     final client = supabase.client;
     if (!supabase.isReady || client == null) return localPath;
     try {
-      final ext = extension.toLowerCase().replaceAll('jpeg', 'jpg');
-      final path = 'products/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      // WebP at 1200px before it leaves the phone, and the original if that
+      // conversion fails: a merchant must never lose an upload to it.
+      final prepared = await prepareImageForUpload(
+        bytes,
+        originalExtension: extension,
+        maxWidth: kProductImageWidth,
+      );
+      final path =
+          'products/${DateTime.now().millisecondsSinceEpoch}.${prepared.extension}';
       await client.storage.from('product-images').uploadBinary(
             path,
-            bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+            prepared.bytes,
             fileOptions: FileOptions(
-                upsert: true,
-                contentType: ext == 'png'
-                    ? 'image/png'
-                    : ext == 'webp'
-                        ? 'image/webp'
-                        : 'image/jpeg'),
+                upsert: true, contentType: prepared.contentType),
           );
       return client.storage.from('product-images').getPublicUrl(path);
     } catch (error) {
@@ -1661,18 +1664,20 @@ class MerchantState extends ChangeNotifier {
     final client = supabase.client;
     if (!supabase.isReady || client == null) return null;
     try {
-      final ext = extension.toLowerCase().replaceAll('jpeg', 'jpg');
-      final path = 'content/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      // A banner or an offer card is wider than a product photo, and it goes
+      // through the same WebP conversion.
+      final prepared = await prepareImageForUpload(
+        bytes,
+        originalExtension: extension,
+        maxWidth: kContentImageWidth,
+      );
+      final path =
+          'content/${DateTime.now().millisecondsSinceEpoch}.${prepared.extension}';
       await client.storage.from('product-images').uploadBinary(
             path,
-            bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
+            prepared.bytes,
             fileOptions: FileOptions(
-                upsert: true,
-                contentType: ext == 'png'
-                    ? 'image/png'
-                    : ext == 'webp'
-                        ? 'image/webp'
-                        : 'image/jpeg'),
+                upsert: true, contentType: prepared.contentType),
           );
       return client.storage.from('product-images').getPublicUrl(path);
     } catch (error) {

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 
+import '../core/image_upload.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../models.dart';
@@ -127,13 +128,21 @@ class _MerchantWalkingProductPageState extends State<MerchantWalkingProductPage>
         }
         return;
       }
-      final path = 'walking/walk-${DateTime.now().millisecondsSinceEpoch}.png';
+      // The walking product is a cut-out, so the alpha has to survive: WebP
+      // keeps it, and a failed conversion uploads the original PNG.
+      final prepared = await prepareImageForUpload(
+        bytes,
+        originalExtension: 'png',
+        maxWidth: kProductImageWidth,
+      );
+      final path =
+          'walking/walk-${DateTime.now().millisecondsSinceEpoch}.${prepared.extension}';
       await client.storage.from('walking').uploadBinary(
             path,
-            Uint8List.fromList(bytes),
-            fileOptions: const FileOptions(
+            prepared.bytes,
+            fileOptions: FileOptions(
               upsert: false,
-              contentType: 'image/png',
+              contentType: prepared.contentType,
             ),
           );
       final url = client.storage.from('walking').getPublicUrl(path);
