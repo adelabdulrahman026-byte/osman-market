@@ -4,6 +4,7 @@ import 'store_hours_page.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../widgets/remote_image.dart';
 import '../widgets/ui.dart';
@@ -14,6 +15,7 @@ import 'points_rate_card.dart';
 import 'merchant_broadcast_page.dart';
 import 'merchant_walking_product_page.dart';
 import 'points_scan_page.dart';
+import 'store_map_page.dart';
 import 'state.dart';
 import 'zone_map_page.dart';
 import 'driver_ratings_page.dart';
@@ -22,12 +24,30 @@ import 'merchant_categories_page.dart';
 import 'merchant_promo_codes_page.dart';
 import 'driver_pay_page.dart';
 import 'split_settings_page.dart';
-import 'store_point_row.dart';
 
 /// Market control center: popup offers, home banners and delivery zones,
 /// all managed from the merchant app and reflected in the customer app.
-class MerchantContentPage extends StatelessWidget {
+class MerchantContentPage extends StatefulWidget {
   const MerchantContentPage({super.key});
+
+  @override
+  State<MerchantContentPage> createState() => _MerchantContentPageState();
+}
+
+/// محتوى التطبيق في شكل «كروت كبيرة»: كل وظيفة كارت بعرض الشاشة، اسمها
+/// يمين وقيمتها الحالية شمال، متجمّعة تحت عناوين (المحل / الفلوس / المتجر /
+/// العملاء). مفيش شريط تابات ثابت فوق المحتوى، وكل شاشة كانت تاب بقيت
+/// صفحة بتتفتح من الكارت بتاعها — نفس الوظائف كلها، مفيش حاجة اتشالت.
+class _MerchantContentPageState extends State<MerchantContentPage> {
+  @override
+  void initState() {
+    super.initState();
+    MerchantState.instance.refreshStore();
+  }
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,254 +55,350 @@ class MerchantContentPage extends StatelessWidget {
       animation: MerchantState.instance,
       builder: (context, _) {
         final state = MerchantState.instance;
-        return DefaultTabController(
-          length: 7,
-          child: Scaffold(
-            backgroundColor: kBg,
-            appBar: AppBar(
-              leading: const Padding(
-                  padding: EdgeInsets.all(8), child: OthmanLogo(size: 40)),
-              backgroundColor: kBlueDeep,
-              foregroundColor: Colors.white,
-              title: const Text(
-                'محتوى التطبيق',
-                style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white),
-              ),
-              actions: [
-                IconButton(
-                    tooltip: 'إنشاء حساب كابتن',
-                    icon: const Icon(Icons.person_add_alt_1),
-                    onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const CreateDriverPage()))),
-                IconButton(
-                    tooltip: 'تقييمات الكباتن',
-                    icon: const Icon(Icons.star_rounded),
-                    onPressed: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const DriverRatingsPage())))
-              ],
-              bottom: const TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white54,
-                indicatorColor: kAmber,
-                tabs: [
-                  Tab(text: 'العروض'),
-                  Tab(text: 'البانرات'),
-                  Tab(text: 'الزونات'),
-                  Tab(text: 'الكتالوج'),
-                  Tab(text: 'الأسماء'),
-                  Tab(text: 'التقسيم'),
-                  Tab(text: 'الأجور'),
-                ],
-              ),
+        final storeSet = state.store?.hasPin ?? false;
+        return Scaffold(
+          backgroundColor: kBg,
+          appBar: AppBar(
+            leading: const Padding(
+                padding: EdgeInsets.all(8), child: OthmanLogo(size: 40)),
+            backgroundColor: kBlueDeep,
+            foregroundColor: Colors.white,
+            title: const Text(
+              'محتوى التطبيق',
+              style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: Colors.white),
             ),
-            body: Column(
-              children: [
-                _blockTitle('المحل'),
-                const StorePointRow(),
-                if (MerchantState.instance.can('content.shop'))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: SoftButton(
-                      label: 'مواعيد المحل والحد الأدنى',
-                      icon: Icons.schedule_rounded,
-                      color: kBlue,
-                      onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const MerchantStoreHoursPage())),
-                    ),
-                  ),
-
-                // رسوم طرق الدفع: مكانها هنا مع باقي إعدادات المحل، مش تاب
-                // جديد في الشريط السفلي.
-                _blockTitle('الفلوس'),
-                if (MerchantState.instance.can('content.money'))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: SoftButton(
-                      label: 'رسوم طرق الدفع',
-                      icon: Icons.percent_rounded,
-                      color: kBlue,
-                      onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const MerchantPaymentFeesPage())),
-                    ),
-                  ),
-                if (MerchantState.instance.can('content.money'))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: SoftButton(
-                      label: 'إكراميات الطيارين',
-                      icon: Icons.volunteer_activism_rounded,
-                      color: kMint,
-                      onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const MerchantDriverTipsPage())),
-                    ),
-                  ),
-                if (MerchantState.instance.can('points'))
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
-                    child: PointsRateCard(),
-                  ),
-                _blockTitle('العروض والإشعارات'),
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      Column(children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: SoftButton(
-                            label: 'امنح نقاط بكود العميل',
-                            icon: Icons.qr_code_scanner_rounded,
-                            color: kMint,
-                            expand: true,
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => const PointsScanPage()),
-                            ),
-                          ),
-                        ),
-                        // «عايز يبقى في أبلكيشن تاجر جزء أبعت منه الإشعارات»:
-                        // the send screen lives here, next to the offers it
-                        // usually talks about, so the app gains no new tab.
-                        if (MerchantState.instance.can('broadcast'))
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                            child: SoftButton(
-                              label: 'ابعت إشعار للعملاء',
-                              icon: Icons.campaign_rounded,
-                              color: kBlue,
-                              expand: true,
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        const MerchantBroadcastPage()),
-                              ),
-                            ),
-                          ),
-                        // «زي فل اعملي بقي في ابلكيشن تاجر اني اعرف اغيره
-                        // واظبطه»: the walking product, next to the notifications.
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: SoftButton(
-                            label: 'المنتج اللي بيمشي',
-                            icon: Icons.directions_walk_rounded,
-                            color: kBlue,
-                            expand: true,
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) =>
-                                      const MerchantWalkingProductPage()),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: _ContentList(
-                            rows: state.offers,
-                            table: 'offers',
-                            imageKey: 'image_url',
-                            titleOf: (r) => r['title']?.toString() ?? '',
-                            subtitleOf: (r) =>
-                                '${r['emoji'] ?? '🎁'} ${r['promo_code'] ?? ''}'
-                                    .trim(),
-                            emptyLabel:
-                                'مفيش عروض — أضف أول عرض بوب-أب للعملاء',
-                            fields: const [
-                              ('title', 'عنوان العرض', true),
-                              ('body', 'نص العرض', false),
-                              ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
-                              ('emoji', 'إيموجي', false),
-                              ('promo_code', 'كود الخصم (اختياري)', false),
-                              ('cta', 'نص الزر', false),
-                              ('gradient_from', 'لون البداية (#RRGGBB)', false),
-                              ('gradient_to', 'لون النهاية (#RRGGBB)', false),
-                            ],
-                          ),
-                        ),
-                      ]),
-                      _ContentList(
-                        rows: state.banners,
-                        table: 'banners',
-                        imageKey: 'image_url',
-                        titleOf: (r) => r['title']?.toString() ?? '',
-                        subtitleOf: (r) => r['subtitle']?.toString() ?? '',
-                        emptyLabel: 'مفيش بانرات — أضف بانر للصفحة الرئيسية',
-                        fields: const [
-                          ('title', 'عنوان البانر', true),
-                          ('subtitle', 'النص الفرعي', false),
-                          ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
-                          ('code', 'كود الخصم اللي يتطبق بالدوس', false),
-                          ('emoji', 'إيموجي', false),
-                          ('cta', 'نص الزر', false),
-                          ('slot', 'المكان (top/middle/bottom)', false),
-                          ('sort', 'الترتيب (رقم)', false),
-                          ('gradient_from', 'لون البداية (#RRGGBB)', false),
-                          ('gradient_to', 'لون النهاية (#RRGGBB)', false),
-                        ],
-                      ),
-                      Column(children: [
-                        Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: SoftButton(
-                                label: 'ارسم زون على الخريطة',
-                                icon: Icons.map_outlined,
-                                color: kBlue,
-                                expand: true,
-                                onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) => const ZoneMapPage())))),
-                        Expanded(
-                            child: _ContentList(
-                          rows: state.managedZones,
-                          table: 'zones',
-                          titleOf: (r) => r['name']?.toString() ?? '',
-                          subtitleOf: (r) =>
-                              'ETA ${r['eta_minutes'] ?? 30} دقيقة • نطاق ${r['radius_km'] ?? 3} كم',
-                          emptyLabel: 'مفيش زونات — أضف منطقة توصيل',
-                          fields: const [
-                            ('name', 'اسم الزون', true),
-                            ('lat', 'خط العرض (رقم)', true),
-                            ('lng', 'خط الطول (رقم)', true),
-                            ('radius_km', 'نطاق التغطية بالكم (رقم)', false),
-                            (
-                              'eta_minutes',
-                              'وقت التوصيل بالدقائق (رقم)',
-                              false
-                            ),
-                            ('delivery_fee', 'سعر التوصيل بالجنيه', false),
-                          ],
-                        ))
-                      ]),
-                      _CatalogTab(),
-                      const NamesTab(),
-                      const SplitSettingsView(),
-                      const DriverPayView(),
-                    ],
-                  ),
+            actions: [
+              IconButton(
+                  tooltip: 'إنشاء حساب كابتن',
+                  icon: const Icon(Icons.person_add_alt_1),
+                  onPressed: () => _open(context, const CreateDriverPage())),
+              IconButton(
+                  tooltip: 'تقييمات الكباتن',
+                  icon: const Icon(Icons.star_rounded),
+                  onPressed: () => _open(context, const DriverRatingsPage()))
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 6, 14, 28),
+            children: [
+              _blockTitle('المحل'),
+              _BigCard(
+                title: 'مكان المحل',
+                value: storeSet ? 'محدد' : 'مش محدد',
+                onTap: () => _open(context, const StoreMapPage()),
+              ),
+              if (state.can('content.shop'))
+                _BigCard(
+                  title: 'مواعيد المحل والحد الأدنى',
+                  onTap: () =>
+                      _open(context, const MerchantStoreHoursPage()),
                 ),
-              ],
-            ),
+              if (state.can('points'))
+                _BigCard(
+                  title: 'سعر النقاط',
+                  value:
+                      '${trNum(state.pointsPerPound)} نقطة = ${trNum(1)} ج.م',
+                  onTap: () => editPointsRate(context, state.pointsPerPound),
+                ),
+              _BigCard(
+                title: 'التقسيم',
+                onTap: () => _open(context, const _SplitPage()),
+              ),
+              _blockTitle('الفلوس'),
+              if (state.can('content.money'))
+                _BigCard(
+                  title: 'رسوم طرق الدفع',
+                  onTap: () =>
+                      _open(context, const MerchantPaymentFeesPage()),
+                ),
+              if (state.can('content.money'))
+                _BigCard(
+                  title: 'إكراميات الطيارين',
+                  onTap: () => _open(context, const MerchantDriverTipsPage()),
+                ),
+              _BigCard(
+                title: 'أجور الكباتن',
+                onTap: () => _open(context, const _DriverPayPage()),
+              ),
+              if (state.can('coupons'))
+                _BigCard(
+                  title: 'كوبونات الخصم',
+                  onTap: () => _open(context, const MerchantPromoCodesPage()),
+                ),
+              _blockTitle('المتجر'),
+              _BigCard(
+                title: 'العروض',
+                value: trNum(state.offers.length),
+                onTap: () => _open(context, const _OffersPage()),
+              ),
+              _BigCard(
+                title: 'البانرات',
+                value: trNum(state.banners.length),
+                onTap: () => _open(context, const _BannersPage()),
+              ),
+              _BigCard(
+                title: 'الزونات',
+                value: trNum(state.managedZones.length),
+                onTap: () => _open(context, const _ZonesPage()),
+              ),
+              if (state.can('products.categories'))
+                _BigCard(
+                  title: 'الأقسام',
+                  value: trNum(state.categories.length),
+                  onTap: () =>
+                      _open(context, const MerchantCategoriesPage()),
+                ),
+              if (state.can('products.categories'))
+                _BigCard(
+                  title: 'الماركات',
+                  value: trNum(state.brands.length),
+                  onTap: () => _open(context, const MerchantBrandsPage()),
+                ),
+              _BigCard(
+                title: 'الأسماء',
+                onTap: () => _open(context, const _NamesPage()),
+              ),
+              _blockTitle('العملاء'),
+              _BigCard(
+                title: 'امنح نقاط بكود العميل',
+                onTap: () => _open(context, const PointsScanPage()),
+              ),
+              if (state.can('broadcast'))
+                _BigCard(
+                  title: 'ابعت إشعار للعملاء',
+                  onTap: () => _open(context, const MerchantBroadcastPage()),
+                ),
+              _BigCard(
+                title: 'المنتج اللي بيمشي',
+                onTap: () =>
+                    _open(context, const MerchantWalkingProductPage()),
+              ),
+            ],
           ),
         );
       },
     );
   }
+}
+
+/// كارت كبير: الاسم يمين، والقيمة الحالية في بادج أزرق شمال. الكروت اللي
+/// قيمتها مش محسوبة في التطبيق بتعرض سهم بدل البادج.
+class _BigCard extends StatelessWidget {
+  const _BigCard({required this.title, required this.onTap, this.value});
+
+  final String title;
+  final String? value;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final badge = value;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AppCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        onTap: onTap,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: kInk,
+                ),
+              ),
+            ),
+            if (badge != null)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: kBlue.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Text(
+                  badge,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: kBlue,
+                  ),
+                ),
+              )
+            else
+              const Icon(Icons.chevron_left_rounded, size: 18, color: kMuted),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// صفحة داخلية للمحتوى: نفس الهيدر بتاع باقي شاشات التاجر.
+class _ContentPage extends StatelessWidget {
+  const _ContentPage({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: kBg,
+      appBar: AppBar(
+        leading: const Padding(
+            padding: EdgeInsets.all(8), child: OthmanLogo(size: 40)),
+        backgroundColor: kBlueDeep,
+        foregroundColor: Colors.white,
+        title: Text(
+          title,
+          style: const TextStyle(
+              fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
+        ),
+      ),
+      body: child,
+    );
+  }
+}
+
+class _OffersPage extends StatelessWidget {
+  const _OffersPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: MerchantState.instance,
+      builder: (context, _) => _ContentPage(
+        title: 'العروض',
+        child: _ContentList(
+          rows: MerchantState.instance.offers,
+          table: 'offers',
+          imageKey: 'image_url',
+          titleOf: (r) => r['title']?.toString() ?? '',
+          subtitleOf: (r) =>
+              '${r['emoji'] ?? '🎁'} ${r['promo_code'] ?? ''}'.trim(),
+          emptyLabel: 'مفيش عروض — أضف أول عرض بوب-أب للعملاء',
+          fields: const [
+            ('title', 'عنوان العرض', true),
+            ('body', 'نص العرض', false),
+            ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
+            ('emoji', 'إيموجي', false),
+            ('promo_code', 'كود الخصم (اختياري)', false),
+            ('cta', 'نص الزر', false),
+            ('gradient_from', 'لون البداية (#RRGGBB)', false),
+            ('gradient_to', 'لون النهاية (#RRGGBB)', false),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BannersPage extends StatelessWidget {
+  const _BannersPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: MerchantState.instance,
+      builder: (context, _) => _ContentPage(
+        title: 'البانرات',
+        child: _ContentList(
+          rows: MerchantState.instance.banners,
+          table: 'banners',
+          imageKey: 'image_url',
+          titleOf: (r) => r['title']?.toString() ?? '',
+          subtitleOf: (r) => r['subtitle']?.toString() ?? '',
+          emptyLabel: 'مفيش بانرات — أضف بانر للصفحة الرئيسية',
+          fields: const [
+            ('title', 'عنوان البانر', true),
+            ('subtitle', 'النص الفرعي', false),
+            ('eyebrow', 'الكلمة الصغيرة فوق العنوان', false),
+            ('code', 'كود الخصم اللي يتطبق بالدوس', false),
+            ('emoji', 'إيموجي', false),
+            ('cta', 'نص الزر', false),
+            ('slot', 'المكان (top/middle/bottom)', false),
+            ('sort', 'الترتيب (رقم)', false),
+            ('gradient_from', 'لون البداية (#RRGGBB)', false),
+            ('gradient_to', 'لون النهاية (#RRGGBB)', false),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ZonesPage extends StatelessWidget {
+  const _ZonesPage();
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: MerchantState.instance,
+      builder: (context, _) => _ContentPage(
+        title: 'الزونات',
+        child: Column(children: [
+          Padding(
+              padding: const EdgeInsets.all(12),
+              child: SoftButton(
+                  label: 'ارسم زون على الخريطة',
+                  icon: Icons.map_outlined,
+                  color: kBlue,
+                  expand: true,
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const ZoneMapPage())))),
+          Expanded(
+              child: _ContentList(
+            rows: MerchantState.instance.managedZones,
+            table: 'zones',
+            titleOf: (r) => r['name']?.toString() ?? '',
+            subtitleOf: (r) =>
+                'ETA ${r['eta_minutes'] ?? 30} دقيقة • نطاق ${r['radius_km'] ?? 3} كم',
+            emptyLabel: 'مفيش زونات — أضف منطقة توصيل',
+            fields: const [
+              ('name', 'اسم الزون', true),
+              ('lat', 'خط العرض (رقم)', true),
+              ('lng', 'خط الطول (رقم)', true),
+              ('radius_km', 'نطاق التغطية بالكم (رقم)', false),
+              ('eta_minutes', 'وقت التوصيل بالدقائق (رقم)', false),
+              ('delivery_fee', 'سعر التوصيل بالجنيه', false),
+            ],
+          ))
+        ]),
+      ),
+    );
+  }
+}
+
+class _NamesPage extends StatelessWidget {
+  const _NamesPage();
+
+  @override
+  Widget build(BuildContext context) =>
+      const _ContentPage(title: 'الأسماء', child: NamesTab());
+}
+
+class _SplitPage extends StatelessWidget {
+  const _SplitPage();
+
+  @override
+  Widget build(BuildContext context) =>
+      const _ContentPage(title: 'التقسيم', child: SplitSettingsView());
+}
+
+class _DriverPayPage extends StatelessWidget {
+  const _DriverPayPage();
+
+  @override
+  Widget build(BuildContext context) =>
+      const _ContentPage(title: 'الأجور', child: DriverPayView());
 }
 
 class _ContentList extends StatelessWidget {
@@ -726,7 +842,7 @@ class _ImageFieldState extends State<_ImageField> {
 /// One line that says what the rows under it are about. The shop's own
 /// settings used to be one long stack of buttons with no shape.
 Widget _blockTitle(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 8),
       child: Align(
         alignment: Alignment.centerRight,
         child: Text(
@@ -736,59 +852,6 @@ Widget _blockTitle(String text) => Padding(
         ),
       ),
     );
-
-class _CatalogTab extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final state = MerchantState.instance;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (state.can('products.categories'))
-          SoftButton(
-            label: 'الأقسام (${state.categories.length})',
-            icon: Icons.category_rounded,
-            color: kBlue,
-            expand: true,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const MerchantCategoriesPage()),
-            ),
-          ),
-        const SizedBox(height: 10),
-        if (state.can('products.categories'))
-          SoftButton(
-            label: 'الماركات (${state.brands.length})',
-            icon: Icons.sell_rounded,
-            color: kMint,
-            expand: true,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const MerchantBrandsPage()),
-            ),
-          ),
-        const SizedBox(height: 10),
-        if (state.can('coupons'))
-          SoftButton(
-            label: 'كوبونات الخصم',
-            icon: Icons.local_offer_rounded,
-            color: kBlue,
-            expand: true,
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const MerchantPromoCodesPage()),
-            ),
-          ),
-        const SizedBox(height: 14),
-        const Text(
-          'الأقسام والماركات اللي تعدّلها هنا هي اللي العميل يشوفها في المتجر. '
-          'الصورة اللي ترفعها للأماركة بتظهر جنب منتجاتها.',
-          style: TextStyle(fontSize: 11.5, color: kMuted, height: 1.6),
-        ),
-      ],
-    );
-  }
-}
 
 /// Brands: name, logo and the order they appear in, written straight to the
 /// `brands` table (merchant write policy).

@@ -25,7 +25,7 @@ class PointsRateCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
           child: AppCard(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            onTap: () => _edit(context, rate),
+            onTap: () => editPointsRate(context, rate),
             child: Row(
               children: [
                 const Icon(Icons.stars_rounded, size: 20, color: kAmber),
@@ -66,64 +66,65 @@ class PointsRateCard extends StatelessWidget {
       },
     );
   }
+}
 
-  Future<void> _edit(BuildContext context, int current) async {
-    final controller = TextEditingController(text: '$current');
-    final rate = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('كل كام نقطة = جنيه؟'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'عدد النقاط في الجنيه',
-                helperText: 'مثال: ١٠ يعني ١٠٠ نقطة = ١٠ جنيه',
-              ),
+/// يعدّل سعر النقاط (كام نقطة = جنيه) — نفس الحوار اللي الكارت بيفتحه.
+Future<void> editPointsRate(BuildContext context, int current) async {
+  final controller = TextEditingController(text: '$current');
+  final rate = await showDialog<int>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('كل كام نقطة = جنيه؟'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'عدد النقاط في الجنيه',
+              helperText: 'مثال: ١٠ يعني ١٠٠ نقطة = ١٠ جنيه',
             ),
-            const SizedBox(height: 10),
-            const Text(
-              'الرقم ده بيتقرأ وقت التحويل نفسه، فالتغيير بيسري على كل عميل '
-              'من أول تحويل بعده، ومش بيرجع يشيل نقاط حد اتخصمت قبل كده.',
-              style: TextStyle(fontSize: 11, color: kMuted),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('رجوع'),
           ),
-          TextButton(
-            onPressed: () {
-              final parsed = int.tryParse(
-                controller.text.replaceAll(RegExp(r'[^0-9]'), ''),
-              );
-              Navigator.of(dialogContext).pop(parsed);
-            },
-            child: const Text('احفظ'),
+          const SizedBox(height: 10),
+          const Text(
+            'الرقم ده بيتقرأ وقت التحويل نفسه، فالتغيير بيسري على كل عميل '
+            'من أول تحويل بعده، ومش بيرجع يشيل نقاط حد اتخصمت قبل كده.',
+            style: TextStyle(fontSize: 11, color: kMuted),
           ),
         ],
       ),
-    );
-    if (rate == null || rate == current) return;
-    if (rate <= 0) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('الرقم لازم يكون أكبر من صفر')),
-        );
-      }
-      return;
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(),
+          child: const Text('رجوع'),
+        ),
+        TextButton(
+          onPressed: () {
+            final parsed = int.tryParse(
+              controller.text.replaceAll(RegExp(r'[^0-9]'), ''),
+            );
+            Navigator.of(dialogContext).pop(parsed);
+          },
+          child: const Text('احفظ'),
+        ),
+      ],
+    ),
+  );
+  if (rate == null || rate == current) return;
+  if (rate <= 0) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الرقم لازم يكون أكبر من صفر')),
+      );
     }
-    final error = await MerchantState.instance.setPointsPerPound(rate);
-    if (error != null && context.mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error)));
-    }
+    return;
+  }
+  final error = await MerchantState.instance.setPointsPerPound(rate);
+  if (error != null && context.mounted) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(error)));
   }
 }

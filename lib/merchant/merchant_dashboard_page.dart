@@ -175,25 +175,21 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
       _navBarBody(tabs, index, unread, tabs.length > 6);
 
   Widget _navBarBody(List<(IconData, IconData, String, String, Widget)> tabs,
-          int index, int unread, bool tight) =>
-      SafeArea(
+      int index, int unread, bool tight) {
+    // شكل الشريط اللي المستخدم اختاره: شريط أبيض، خط أزرق رفيع فوقه على عرض
+    // الشاشة، والتاب المفتوح عليه خط أزرق قصير تحت الكلمة بس — من غير مربع
+    // ملوّن ولا خلفية دايرية. مفيش تاب اتشال ومفيش حاجة اتغيّرت غير ده.
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: kBlue.withValues(alpha: .85), width: 1.5),
+        ),
+      ),
+      child: SafeArea(
         top: false,
-        minimum: const EdgeInsets.only(bottom: 6),
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: kLine),
-            boxShadow: [
-              BoxShadow(
-                color: kInk.withValues(alpha: .08),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
+        child: SizedBox(
+          height: 56,
           child: Row(
             children: List.generate(tabs.length, (i) {
               final item = tabs[i];
@@ -209,47 +205,61 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
                     }
                   },
                   scale: .94,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(vertical: 5),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? kBlue.withValues(alpha: .08)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _tabIcon(
-                          active ? item.$1 : item.$2,
-                          active ? kBlue : kMuted,
-                          tight ? 19 : 21,
-                          // The same rule as the bell: a number up to nine, a
-                          // plain dot beyond that, so the badge stays a signal.
-                          showBadge: item.$4 == 'inbox' && unread > 0,
-                          count: unread,
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 7, top: 6),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _tabIcon(
+                              active ? item.$1 : item.$2,
+                              active ? kBlue : kMuted,
+                              tight ? 19 : 21,
+                              // The same rule as the bell: a number up to
+                              // nine, a plain dot beyond that, so the badge
+                              // stays a signal.
+                              showBadge: item.$4 == 'inbox' && unread > 0,
+                              count: unread,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              item.$3,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: tight ? 8.5 : 10,
+                                fontWeight:
+                                    active ? FontWeight.w800 : FontWeight.w600,
+                                color: active ? kBlue : kMuted,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.$3,
-                          style: TextStyle(
-                            fontSize: tight ? 9 : 10,
-                            fontWeight:
-                                active ? FontWeight.w800 : FontWeight.w600,
-                            color: active ? kBlue : kMuted,
+                      ),
+                      if (active)
+                        Positioned(
+                          bottom: 3,
+                          child: Container(
+                            width: 22,
+                            height: 2.5,
+                            decoration: BoxDecoration(
+                              color: kBlue,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
                           ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
               );
             }),
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// The tab's icon, with the unread badge the owner asked for: a red count that
