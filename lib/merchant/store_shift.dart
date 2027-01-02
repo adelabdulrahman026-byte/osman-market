@@ -680,8 +680,10 @@ class ShiftCloseSheet extends StatelessWidget {
             ],
             const SizedBox(height: 14),
             Center(
+              // باركود صالح مبني من وقت فتح الشيفت (سنة/شهر/يوم/ساعة/دقيقة
+              // وثانية = ١٢ رقم) + رقم التحقق، عشان يتقرأ بأي ماسح.
               child: BarcodeBlock(
-                  code: shift.id.replaceAll('-', '').substring(0, 12),
+                  code: ean13FromBase(_stampCode(shift.openedAt)),
                   module: 3,
                   height: 90),
             ),
@@ -697,6 +699,13 @@ class ShiftCloseSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _stampCode(DateTime at) {
+    final t = at.toLocal();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(t.year % 100)}${two(t.month)}${two(t.day)}'
+        '${two(t.hour)}${two(t.minute)}${two(t.second)}';
   }
 
   Widget _line(String label, String value) => Padding(

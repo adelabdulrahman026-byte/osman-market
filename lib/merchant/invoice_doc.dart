@@ -81,6 +81,20 @@ bool isValidEan13(String raw) {
 }
 
 /// ٩٥ وحدة: البداية، ٦ أرقام، النص، ٦ أرقام، النهاية.
+/// يبني كود EAN-13 صالح من ١٢ رقم: بيحسب رقم التحقق الأخير.
+/// مستخدم لأوراق مش ليها باركود منتج — ورقة تقفيل الشيفت مثلًا.
+String ean13FromBase(String base12) {
+  final digits = base12.replaceAll(RegExp(r'[^0-9]'), '');
+  final base = digits.padLeft(12, '0').substring(digits.length >= 12 ? digits.length - 12 : 0);
+  var sum = 0;
+  for (var i = 0; i < 12; i++) {
+    final d = int.parse(base[i]);
+    sum += i.isEven ? d : d * 3;
+  }
+  final check = (10 - (sum % 10)) % 10;
+  return '$base$check';
+}
+
 String _modules(String code) {
   final digits = [for (final c in code.split('')) int.parse(c)];
   final parity = _parity[digits[0]];
