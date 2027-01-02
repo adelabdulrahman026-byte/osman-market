@@ -19,6 +19,7 @@ import 'safety_feed.dart';
 import 'scan_page.dart';
 import 'inbox_door.dart';
 import 'merchant_inbox_page.dart';
+import 'closing_soon_card.dart';
 import 'state.dart';
 import '../core/l10n.dart';
 
@@ -336,6 +337,7 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
           ),
           body: Column(
             children: [
+              const ClosingSoonCard(),
               if (state.loadError != null) _errorBar(state),
               if (!state.storeOpen) _closedBar(),
               if (state.alertRinging) _soundBar(state),

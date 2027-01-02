@@ -101,13 +101,26 @@ class _MerchantStoreHoursPageState extends State<MerchantStoreHoursPage> {
     return TimeOfDay(hour: hour, minute: minute);
   }
 
+  /// The database keeps 24-hour times; the shop reads them the way people
+  /// say them: ٩:٠٠ ص / ١١:٠٠ م.
   String _fmt(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:00';
 
+  String _label(TimeOfDay t) {
+    final hour = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final minute = t.minute.toString().padLeft(2, '0');
+    return '${trNum('$hour:$minute')} ${t.hour < 12 ? 'ص' : 'م'}';
+  }
+
   Future<void> _pick(_DayRow row, bool isOpen) async {
+    // The picker itself must read ٩:٠٠ ص, not ٠٩:٠٠.
     final picked = await showTimePicker(
       context: context,
       initialTime: isOpen ? row.open : row.close,
+      builder: (ctx, child) => MediaQuery(
+        data: MediaQuery.of(ctx).copyWith(alwaysUse24HourFormat: false),
+        child: child!,
+      ),
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -216,9 +229,8 @@ class _MerchantStoreHoursPageState extends State<MerchantStoreHoursPage> {
                         ],
                       ),
                       const Text(
-                        'لو المفتاح ده مقفول، المحل فاتح على طول. لما يتشغّل، '
-                        'الوقت هو اللي يفتح ويقفل — والمفتاح اليدوي فوق بيفضل '
-                        'يقدر يقفل المحل في أي وقت.',
+                        'مقفول = المحل فاتح على طول. شغّله = الأيام والساعات '
+                        'اللي تحت هي اللي تحكم.',
                         style: TextStyle(
                             fontSize: 10.5, height: 1.6, color: kMuted),
                       ),
@@ -255,10 +267,10 @@ class _MerchantStoreHoursPageState extends State<MerchantStoreHoursPage> {
                   style: TextStyle(fontSize: 11.5, color: kRose)),
             )
           else ...[
-            _timeChip(_fmt(day.open).substring(0, 5), () => _pick(day, true)),
+            _timeChip(_label(day.open), () => _pick(day, true)),
             const Text('  →  ',
                 style: TextStyle(fontSize: 11, color: kMuted)),
-            _timeChip(_fmt(day.close).substring(0, 5), () => _pick(day, false)),
+            _timeChip(_label(day.close), () => _pick(day, false)),
             const Spacer(),
           ],
           Checkbox(

@@ -35,18 +35,57 @@ String _shopClock(DateTime at) {
   return '${trNum('$hour:$minute')} ${local.hour < 12 ? 'ص' : 'م'}';
 }
 
-/// The captain's tip: optional, five pounds to a hundred, and nothing at
-/// all is a real answer. It goes on the order's total and is collected by
-/// whatever way the customer pays.
-Widget _tipCard(AppState state) {
-  const presets = [0.0, 5.0, 10.0, 20.0, 50.0];
+/// The captain's tip, drawn the way the approved mock has it: the captain's
+/// face, the amounts, a stepper for anything in between, and the line that
+/// says what it adds to the total. Optional, five pounds to a hundred, and
+/// nothing at all is a real answer.
+Widget _tipCard(BuildContext context, AppState state) {
+  const presets = [5.0, 10.0, 20.0, 50.0];
   final chosen = state.tipEgp;
+  final custom = chosen > 0 && !presets.any((v) => (v - chosen).abs() < 0.01);
+  Widget pill(String label, bool on, VoidCallback onTap,
+          {bool dashed = false, bool strong = false}) =>
+      GestureDetector(
+        onTap: onTap,
+        child: Container(
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 13),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: on ? kMint.withValues(alpha: 0.12) : Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: on ? kMint : (dashed ? kBlue : kLine),
+              width: on ? 1.4 : 1,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: on
+                  ? kMint
+                  : (dashed ? kBlue : (strong ? kInk : kInk)),
+            ),
+          ),
+        ),
+      );
+  Widget step(IconData icon, VoidCallback onTap) => GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          width: 34,
+          height: 30,
+          child: Icon(icon, size: 17, color: kBlue),
+        ),
+      );
+  final stepBy = chosen <= 0 ? 5.0 : (chosen >= 100 ? 100.0 : chosen + 5);
   return Container(
     width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       border: Border.all(color: kLine),
     ),
     child: Column(
@@ -54,58 +93,145 @@ Widget _tipCard(AppState state) {
       children: [
         Row(
           children: [
-            const Icon(Icons.volunteer_activism_rounded,
-                size: 17, color: kMint),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                tr('tip.title'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+            ClipOval(
+              child: Container(
+                width: 30,
+                height: 30,
+                color: const Color(0xFFE8F0FE),
+                child: Image.asset('assets/othman_mascot.png',
+                    fit: BoxFit.cover, alignment: Alignment.topCenter),
+              ),
+            ),
+            const SizedBox(width: 7),
+            Text(tr('tip.title'),
                 style: const TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w900, color: kInk),
-              ),
-            ),
+                    fontSize: 14.5, fontWeight: FontWeight.w900, color: kInk)),
+            const SizedBox(width: 4),
+            Text(tr('tip.optional'),
+                style: const TextStyle(
+                    fontSize: 11.5, fontWeight: FontWeight.w700, color: kMuted)),
             const Spacer(),
-            Text(
-              chosen > 0 ? money(chosen) : tr('tip.none'),
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                color: chosen > 0 ? kMint : kMuted,
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  chosen > 0 ? money(chosen) : tr('tip.noTip'),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: chosen > 0 ? kMint : kMuted,
+                  ),
+                ),
+                Text('${tr('tip.totalIs')} ${money(state.total)}',
+                    style: const TextStyle(fontSize: 10.5, color: kMuted)),
+              ],
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final value in presets)
-              ChoiceChip(
-                label: Text(
-                  value == 0 ? tr('tip.noTip') : money(value),
-                  style: const TextStyle(fontSize: 11),
-                ),
-                selected: (chosen - value).abs() < 0.01,
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                onSelected: (_) => state.setTip(value),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: pill(tr('tip.noTip'), chosen <= 0, () => state.setTip(0),
+                    strong: true),
               ),
+              for (final value in presets)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: pill(trNum(value.round()),
+                      (chosen - value).abs() < 0.01, () => state.setTip(value)),
+                ),
+              pill('+ ${tr('tip.custom')}', custom,
+                  () => _askTip(context, state),
+                  dashed: true),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Container(
+              height: 30,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F4F9),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  step(Icons.remove_rounded, () {
+                    if (chosen <= 0) return;
+                    final next = chosen - 5;
+                    state.setTip(next < 5 ? 0 : next);
+                  }),
+                  Text(trNum(chosen.round()),
+                      style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900,
+                          color: kInk)),
+                  step(Icons.add_rounded, () => state.setTip(stepBy)),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(tr('tip.unit'),
+                style: const TextStyle(fontSize: 10.5, color: kMuted)),
           ],
         ),
-        Slider(
-          value: chosen.clamp(0, 100),
-          max: 100,
-          divisions: 20,
-          label: money(chosen),
-          activeColor: kMint,
-          onChanged: (v) => state.setTip((v / 5).roundToDouble() * 5),
+        if (chosen > 0) ...[
+          const SizedBox(height: 8),
+          Text('+${money(chosen)} ${tr('tip.onTotal')}',
+              style: const TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w900, color: kMint)),
+        ],
+      ],
+    ),
+  );
+}
+
+/// «مبلغ تاني»: a small sheet with a number, kept between five and a
+/// hundred pounds.
+Future<void> _askTip(BuildContext context, AppState state) async {
+  final field = TextEditingController(
+      text: state.tipEgp >= 5 ? state.tipEgp.round().toString() : '');
+  final answer = await showDialog<double>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(tr('tip.customTitle'),
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: field,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              suffixText: 'ج.م',
+              helperText: tr('tip.range'),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(tr('common.cancel'))),
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, double.tryParse(field.text.trim())),
+          child: Text(tr('common.ok')),
         ),
       ],
     ),
   );
+  if (answer == null) return;
+  // Nothing between one and four pounds: it is either no tip or the floor.
+  final pounds = answer.roundToDouble();
+  state.setTip(pounds < 5 ? 5 : pounds);
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
@@ -416,7 +542,13 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     );
                   }),
                   SizedBox(height: 10),
-                  _tipCard(state),
+                  // The total on this card has to move with the one in the
+                  // bar below, including the payment fee, so it listens to
+                  // the state itself instead of riding the page's rebuild.
+                  AnimatedBuilder(
+                    animation: state,
+                    builder: (_, __) => _tipCard(context, state),
+                  ),
                   SizedBox(height: 6),
                   _protectionCard(state),
                   SizedBox(height: 18),

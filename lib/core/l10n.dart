@@ -2233,6 +2233,25 @@ const Map<String, List<String>> kStrings = {
   'tip.title': ['إكرامية للطيار', 'Tip the captain', 'Pourboire au livreur'],
   'tip.none': ['من غير إكرامية', 'No tip', 'Sans pourboire'],
   'tip.noTip': ['بدون', 'None', 'Aucun'],
+  'tip.custom': ['مبلغ تاني', 'Other amount', 'Autre montant'],
+  'tip.optional': ['(اختياري)', '(optional)', '(facultatif)'],
+  'tip.unit': [
+    'جنيه • من ٥ لـ١٠٠',
+    'EGP • 5 to 100',
+    'EGP • de 5 à 100'
+  ],
+  'tip.onTotal': ['على الإجمالي', 'on the total', 'sur le total'],
+  'tip.totalIs': ['الإجمالي', 'Total', 'Total'],
+  'tip.customTitle': [
+    'الإكرامية كام؟',
+    'How much is the tip?',
+    'Combien de pourboire ?'
+  ],
+  'tip.range': [
+    'من ٥ لـ١٠٠ جنيه',
+    '5 to 100 EGP',
+    'De 5 à 100 EGP'
+  ],
   'order.savedTotal': [
     'إجمالي اللي وفّرته',
     'Total saved',
