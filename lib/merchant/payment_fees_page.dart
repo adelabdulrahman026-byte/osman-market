@@ -48,6 +48,7 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
     ])
       m: _FeeRow(m),
   };
+
   /// Saving a card is not a way of paying: it is the shop's own charge for
   /// keeping a card on file, so it sits in the same table under its own key.
   final _FeeRow _cardSave = _FeeRow(
@@ -55,7 +56,7 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
     saveKey: 'cardSave',
     label: 'حفظ الكارت',
     icon: Icons.credit_card_rounded,
-  );
+  )..kind = 'fixed';
 
   bool _loading = true;
   bool _saving = false;
@@ -135,6 +136,10 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
 
   String _example(_FeeRow row) {
     final value = double.tryParse(row.value.text.trim()) ?? 0;
+    if (row.saveKey != null) {
+      if (!row.active || value <= 0) return 'مفيش رسوم على حفظ الكارت';
+      return 'العميل بيدفع ${egp(value)} على الكارت وقت حفظه';
+    }
     if (!row.active || value <= 0) return 'مفيش رسوم على الطريقة دي';
     final fee = row.kind == 'percent' ? 100 * value / 100 : value;
     final total = 100 + fee;
@@ -180,7 +185,7 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
                 const SizedBox(height: 6),
                 const Text(
                   'رسوم حفظ الكارت بتتحدد هنا، وبتظهر للعميل في شاشة حفظ '
-                  'الكارت. طريقة تحصيلها لسه محتاجة قرارك.',
+                  'الكارت، وبتتحصل على الكارت نفسه وقت الحفظ — مش على الطلب.',
                   style: TextStyle(fontSize: 11, height: 1.6, color: kMuted),
                 ),
                 const SizedBox(height: 12),
@@ -228,19 +233,28 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
           const SizedBox(height: 6),
           Row(
             children: [
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'percent', label: Text('٪')),
-                  ButtonSegment(value: 'fixed', label: Text('ج.م')),
-                ],
-                selected: {row.kind},
-                style: const ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 11)),
+              if (row.saveKey != null)
+                // A card save has no amount for a percentage to take a share
+                // of, so this row is an amount and nothing else.
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 6),
+                  child: Text('ج.م',
+                      style:
+                          TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+                )
+              else
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'percent', label: Text('٪')),
+                    ButtonSegment(value: 'fixed', label: Text('ج.م')),
+                  ],
+                  selected: {row.kind},
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 11)),
+                  ),
+                  onSelectionChanged: (s) => setState(() => row.kind = s.first),
                 ),
-                onSelectionChanged: (s) =>
-                    setState(() => row.kind = s.first),
-              ),
               const SizedBox(width: 10),
               SizedBox(
                 width: 90,
@@ -250,8 +264,8 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
                   onChanged: (_) => setState(() {}),
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w800),
-                  decoration: const InputDecoration(
-                      isDense: true, labelText: 'القيمة'),
+                  decoration:
+                      const InputDecoration(isDense: true, labelText: 'القيمة'),
                 ),
               ),
             ],

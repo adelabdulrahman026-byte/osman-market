@@ -32,13 +32,28 @@ enum CardSaveStatus {
   failed,
 }
 
+/// What the shop charges for keeping a card. A save is not a purchase, so the
+/// charge is a fixed amount the shop sets; a percentage would have no amount
+/// to take its share of.
+class CardSaveFee {
+  const CardSaveFee(this.amount);
+
+  final double amount;
+
+  bool get applies => amount > 0;
+}
+
 class CardSaveResult {
-  const CardSaveResult(this.status, this.message);
+  const CardSaveResult(this.status, this.message, {this.feeCharged = 0});
 
   final CardSaveStatus status;
 
   /// A sentence the customer reads, already in their language.
   final String message;
+
+  /// What the gateway actually took for keeping the card. Zero unless the card
+  /// was saved: a refused save leaves no card and no charge behind.
+  final double feeCharged;
 
   bool get saved => status == CardSaveStatus.saved;
 }
@@ -79,9 +94,15 @@ Future<CardSaveResult> saveCardForLater(
   CardDetails details, {
   required String notConnectedMessage,
   required String failedMessage,
+  CardSaveFee? fee,
 }) async {
   // Nothing to do with the digits. They are dropped when the caller's
   // controllers are disposed, which happens when the sheet closes.
+  //
+  // The fee, when the shop sets one, is authorised on the same card inside the
+  // same call the moment a gateway is connected: one card, one call, and a
+  // refusal leaves neither a card nor a charge. Until then nothing is sent, so
+  // nothing is charged — the message says so instead of pretending.
   return CardSaveResult(CardSaveStatus.notConnected, notConnectedMessage);
 }
 

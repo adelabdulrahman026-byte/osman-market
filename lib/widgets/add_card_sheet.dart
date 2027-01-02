@@ -127,6 +127,7 @@ class _AddCardSheetState extends State<AddCardSheet>
       _busy = true;
       _error = null;
     });
+    final fee = feeAmount;
     final result = await saveCardForLater(
       CardDetails(
         number: digits,
@@ -135,9 +136,14 @@ class _AddCardSheetState extends State<AddCardSheet>
         year: year,
         cvv: cvv,
       ),
-      notConnectedMessage:
-          'الحفظ هيتفعّل أول ما نربط بوابة الدفع. الكارت اللي كتبته مش بيتحفظ ومش بيتبعت لحد دلوقتي.',
-      failedMessage: 'البوابة رفضت الكارت. راجع البيانات وجرّب تاني.',
+      notConnectedMessage: fee == null
+          ? 'الحفظ هيتفعّل أول ما نربط بوابة الدفع. الكارت اللي كتبته مش بيتحفظ ومش بيتبعت لحد دلوقتي.'
+          : 'الحفظ هيتفعّل أول ما نربط بوابة الدفع. الكارت اللي كتبته مش بيتحفظ '
+              'ومش بيتبعت لحد دلوقتي، ورسوم حفظ الكارت (${egpAr(fee)}) مش هتتحصل.',
+      failedMessage: fee == null
+          ? 'البوابة رفضت الكارت. راجع البيانات وجرّب تاني.'
+          : 'البوابة رفضت الكارت، فمفيش كارت اتحفظ ورسوم الحفظ (${egpAr(fee)}) مش هتتحصل. راجع البيانات وجرّب تاني.',
+      fee: fee == null ? null : CardSaveFee(fee),
     );
     if (!mounted) return;
     // Whatever the answer, the digits are cleared at once: there is no reason
@@ -159,13 +165,18 @@ class _AddCardSheetState extends State<AddCardSheet>
   /// What the shop charges to keep a card, in its own words: an amount or a
   /// percentage, whichever the shop chose. Null when there is no such charge
   /// or when the sheet is shown outside the app's state.
-  String? get feeLine {
+  double? get feeAmount {
     final fee =
         context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.cardSaveFee;
     if (fee == null) return null;
-    final rounded = fee.value == fee.value.roundToDouble();
-    final number = fee.value.toStringAsFixed(rounded ? 0 : 2);
-    return fee.kind == 'percent' ? '${trNum(number)}٪' : egpAr(fee.value);
+    // A save has no amount for a percentage to take a share of, so the shop
+    // sets this one as an amount; anything else is read as an amount too.
+    return fee.value;
+  }
+
+  String? get feeLine {
+    final amount = feeAmount;
+    return amount == null ? null : egpAr(amount);
   }
 
   @override
