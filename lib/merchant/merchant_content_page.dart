@@ -89,7 +89,7 @@ class MerchantContentPage extends StatelessWidget {
                 const StorePointRow(),
                 // رسوم طرق الدفع: مكانها هنا مع باقي إعدادات المحل، مش تاب
                 // جديد في الشريط السفلي.
-                if (MerchantState.instance.can('settings'))
+                if (MerchantState.instance.can('content.money'))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: SoftButton(
@@ -102,7 +102,7 @@ class MerchantContentPage extends StatelessWidget {
                               builder: (_) => const MerchantPaymentFeesPage())),
                     ),
                   ),
-                if (MerchantState.instance.can('settings'))
+                if (MerchantState.instance.can('content.shop'))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: SoftButton(
@@ -115,7 +115,7 @@ class MerchantContentPage extends StatelessWidget {
                               builder: (_) => const MerchantStoreHoursPage())),
                     ),
                   ),
-                if (MerchantState.instance.can('settings'))
+                if (MerchantState.instance.can('content.money'))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: SoftButton(
@@ -723,27 +723,29 @@ class _CatalogTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        SoftButton(
-          label: 'الأقسام (${state.categories.length})',
-          icon: Icons.category_rounded,
-          color: kBlue,
-          expand: true,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MerchantCategoriesPage()),
+        if (state.can('products.categories'))
+          SoftButton(
+            label: 'الأقسام (${state.categories.length})',
+            icon: Icons.category_rounded,
+            color: kBlue,
+            expand: true,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MerchantCategoriesPage()),
+            ),
           ),
-        ),
         const SizedBox(height: 10),
-        SoftButton(
-          label: 'الماركات (${state.brands.length})',
-          icon: Icons.sell_rounded,
-          color: kMint,
-          expand: true,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MerchantBrandsPage()),
+        if (state.can('products.categories'))
+          SoftButton(
+            label: 'الماركات (${state.brands.length})',
+            icon: Icons.sell_rounded,
+            color: kMint,
+            expand: true,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MerchantBrandsPage()),
+            ),
           ),
-        ),
         const SizedBox(height: 10),
         if (state.can('coupons'))
           SoftButton(

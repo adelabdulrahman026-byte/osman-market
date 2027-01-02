@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../state.dart';
 import 'driver_bonus_tab.dart';
 import 'driver_earnings_tab.dart';
 import 'driver_scores_tab.dart';
@@ -14,8 +15,32 @@ class DriversHubPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Each part of the hub is its own permission, so a staff account can be
+    // given the shifts without the money.
+    final state = MerchantState.instance;
+    final parts = <(String, String, Widget)>[
+      if (state.can('drivers.scores'))
+        ('drivers.scores', 'الدرجات', const DriverScoresTab()),
+      if (state.can('drivers.bonus'))
+        ('drivers.bonus', 'البونص', const DriverBonusTab()),
+      if (state.can('drivers.shifts'))
+        ('drivers.shifts', 'الشيفتات', const DriverShiftsTab()),
+      if (state.can('drivers.money'))
+        ('drivers.money', 'الحسابات', const DriverEarningsTab()),
+      if (state.can('drivers.money'))
+        ('drivers.reviews', 'اعتماد الحسابات', const DriverReviewsTab()),
+    ];
+    if (parts.isEmpty) {
+      return const Scaffold(
+        backgroundColor: kBg,
+        body: Center(
+          child: Text('مفيش حاجة متاحة للحساب ده في قسم الكباتن.',
+              style: TextStyle(fontSize: 13, color: kMuted)),
+        ),
+      );
+    }
     return DefaultTabController(
-      length: 5,
+      length: parts.length,
       child: Scaffold(
         backgroundColor: kBg,
         appBar: AppBar(
@@ -25,28 +50,16 @@ class DriversHubPage extends StatelessWidget {
             'الكباتن',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
           ),
-          bottom: const TabBar(
+          bottom: TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white54,
             indicatorColor: kMint,
             isScrollable: true,
-            tabs: [
-              Tab(text: 'الدرجات'),
-              Tab(text: 'البونص'),
-              Tab(text: 'الشيفتات'),
-              Tab(text: 'الحسابات'),
-              Tab(text: 'اعتماد الحسابات'),
-            ],
+            tabs: [for (final part in parts) Tab(text: part.$2)],
           ),
         ),
-        body: const TabBarView(
-          children: [
-            DriverScoresTab(),
-            DriverBonusTab(),
-            DriverShiftsTab(),
-            DriverEarningsTab(),
-            DriverReviewsTab(),
-          ],
+        body: TabBarView(
+          children: [for (final part in parts) part.$3],
         ),
       ),
     );

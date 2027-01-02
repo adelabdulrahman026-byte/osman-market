@@ -198,10 +198,18 @@ class MerchantState extends ChangeNotifier {
   String staffRole = '';
 
   /// True when the account may open the area behind this permission key.
+  ///
+  /// Keys can be nested with a dot: `stats.zones` is the zones part of the
+  /// statistics tab. Granting the parent (`stats`) covers everything under it,
+  /// so an owner can hand over a whole tab or one piece of it, and the answer
+  /// stays the same either way.
   bool can(String permission) {
     final perms = staffPermissions;
     if (perms == null) return true;
-    return perms[permission] ?? false;
+    if (perms[permission] == true) return true;
+    final dot = permission.indexOf('.');
+    if (dot > 0) return perms[permission.substring(0, dot)] == true;
+    return false;
   }
 
   /// Reads the account's own staff row. No row means the owner.

@@ -3303,6 +3303,15 @@ class AppState extends ChangeNotifier {
   double tipEgp = 0;
 
   /// The fee this method adds, in pounds. Zero when the merchant set none.
+  /// What the shop charges for keeping a card on file. Not a way of paying,
+  /// so it has its own row in payment_fee_settings; null when the shop never
+  /// turned one on.
+  ({String kind, double value})? get cardSaveFee {
+    final fee = paymentFees['cardSave'];
+    if (fee == null || fee.value <= 0) return null;
+    return fee;
+  }
+
   double feeFor(PaymentMethod method) {
     final fee = paymentFees[method.name];
     if (fee == null) return 0;

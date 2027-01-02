@@ -691,35 +691,37 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                         OrdersListFilter.onlyScheduled = false;
                       }),
                     ),
-                    ChoiceChip(
-                      label: Text('الشغال ($live)'),
-                      labelStyle: TextStyle(fontSize: split ? 10 : 14),
-                      visualDensity: split
-                          ? VisualDensity.compact
-                          : VisualDensity.standard,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      selected: _onlyActive && !_onlyScheduled,
-                      onSelected: (_) => setState(() {
-                        OrdersListFilter.onlyActive = true;
-                        OrdersListFilter.onlyScheduled = false;
-                      }),
-                    ),
+                    if (state.can('orders.live'))
+                      ChoiceChip(
+                        label: Text('الشغال ($live)'),
+                        labelStyle: TextStyle(fontSize: split ? 10 : 14),
+                        visualDensity: split
+                            ? VisualDensity.compact
+                            : VisualDensity.standard,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        selected: _onlyActive && !_onlyScheduled,
+                        onSelected: (_) => setState(() {
+                          OrdersListFilter.onlyActive = true;
+                          OrdersListFilter.onlyScheduled = false;
+                        }),
+                      ),
                     // Scheduled orders sit beside the live ones, in the open,
                     // because a paid order nobody can see is a paid order
                     // nobody prepares.
-                    ChoiceChip(
-                      label: Text('مجدول ($scheduled)'),
-                      labelStyle: TextStyle(fontSize: split ? 10 : 14),
-                      visualDensity: split
-                          ? VisualDensity.compact
-                          : VisualDensity.standard,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      selected: _onlyScheduled,
-                      onSelected: (_) => setState(() {
-                        OrdersListFilter.onlyScheduled = true;
-                        OrdersListFilter.onlyActive = false;
-                      }),
-                    ),
+                    if (state.can('orders.scheduled'))
+                      ChoiceChip(
+                        label: Text('مجدول ($scheduled)'),
+                        labelStyle: TextStyle(fontSize: split ? 10 : 14),
+                        visualDensity: split
+                            ? VisualDensity.compact
+                            : VisualDensity.standard,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        selected: _onlyScheduled,
+                        onSelected: (_) => setState(() {
+                          OrdersListFilter.onlyScheduled = true;
+                          OrdersListFilter.onlyActive = false;
+                        }),
+                      ),
                     // The inbox door rides with the chips, not the toolbar:
                     // nothing in the top bar moves and the count has room.
                     AnimatedBuilder(
@@ -932,8 +934,8 @@ class _SplitTile extends StatelessWidget {
                     constraints: const BoxConstraints(),
                     icon:
                         const Icon(Icons.call_rounded, size: 17, color: kRose),
-                    onPressed: () => dialPhone(order.customerDisplayPhone,
-                        context: context),
+                    onPressed: () =>
+                        dialPhone(order.customerDisplayPhone, context: context),
                   ),
                 ),
               ),
@@ -1272,7 +1274,8 @@ class _OrderCard extends StatelessWidget {
                 icon: Icons.call_rounded,
                 color: kRose,
                 height: 38,
-                onTap: () => dialPhone(order.customerDisplayPhone, context: context),
+                onTap: () =>
+                    dialPhone(order.customerDisplayPhone, context: context),
               ),
             ],
           ],

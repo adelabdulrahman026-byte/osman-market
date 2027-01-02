@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/card_gateway.dart';
+import '../state/app_scope.dart';
 import '../core/format.dart';
+import '../core/l10n.dart';
 import 'othman_logo.dart';
 import '../core/theme.dart';
 import 'ui.dart';
@@ -152,6 +154,18 @@ class _AddCardSheetState extends State<AddCardSheet>
     final amount = widget.payAmount;
     if (amount == null) return 'حفظ الكارت';
     return 'ادفع ${egpAr(amount)}';
+  }
+
+  /// What the shop charges to keep a card, in its own words: an amount or a
+  /// percentage, whichever the shop chose. Null when there is no such charge
+  /// or when the sheet is shown outside the app's state.
+  String? get feeLine {
+    final fee =
+        context.getInheritedWidgetOfExactType<AppScope>()?.notifier?.cardSaveFee;
+    if (fee == null) return null;
+    final rounded = fee.value == fee.value.roundToDouble();
+    final number = fee.value.toStringAsFixed(rounded ? 0 : 2);
+    return fee.kind == 'percent' ? '${trNum(number)}٪' : egpAr(fee.value);
   }
 
   @override
@@ -329,6 +343,38 @@ class _AddCardSheetState extends State<AddCardSheet>
                                   TextStyle(fontSize: 10.5, color: kMuted),
                             ),
                         ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (feeLine != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: kBg,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          feeLine!,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w900,
+                            color: kInk,
+                          ),
+                        ),
+                      ),
+                      const Text(
+                        'رسوم حفظ الكارت',
+                        style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: kMuted),
                       ),
                     ],
                   ),

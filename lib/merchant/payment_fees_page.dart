@@ -20,8 +20,19 @@ class MerchantPaymentFeesPage extends StatefulWidget {
 }
 
 class _FeeRow {
-  _FeeRow(this.method);
+  _FeeRow(this.method, {this.saveKey, this.label, this.icon});
   final PaymentMethod method;
+
+  /// The row in `payment_fee_settings` this card writes. Defaults to the
+  /// payment method's own name; «حفظ الكارت» is not a way of paying, it is
+  /// something the shop does, so it carries its own key.
+  final String? saveKey;
+  final String? label;
+  final IconData? icon;
+
+  String get rowKey => saveKey ?? method.name;
+  String get rowLabel => label ?? method.label;
+  IconData get rowIcon => icon ?? method.icon;
   bool active = false;
   String kind = 'percent';
   final TextEditingController value = TextEditingController(text: '0');
@@ -37,6 +48,15 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
     ])
       m: _FeeRow(m),
   };
+  /// Saving a card is not a way of paying: it is the shop's own charge for
+  /// keeping a card on file, so it sits in the same table under its own key.
+  final _FeeRow _cardSave = _FeeRow(
+    PaymentMethod.card,
+    saveKey: 'cardSave',
+    label: 'حفظ الكارت',
+    icon: Icons.credit_card_rounded,
+  );
+
   bool _loading = true;
   bool _saving = false;
   String? _error;
@@ -52,6 +72,7 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
     for (final row in _rows.values) {
       row.value.dispose();
     }
+    _cardSave.value.dispose();
     super.dispose();
   }
 
@@ -62,11 +83,13 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
     setState(() {
       _loading = false;
       for (final raw in rows ?? const []) {
-        final method = PaymentMethod.values.firstWhere(
-          (m) => m.name == raw['method']?.toString(),
-          orElse: () => PaymentMethod.cash,
-        );
-        final row = _rows[method];
+        final key = raw['method']?.toString() ?? '';
+        final row = key == 'cardSave'
+            ? _cardSave
+            : _rows[PaymentMethod.values.firstWhere(
+                (m) => m.name == key,
+                orElse: () => PaymentMethod.cash,
+              )];
         if (row == null) continue;
         row.active = raw['active'] == true;
         row.kind = raw['kind']?.toString() == 'fixed' ? 'fixed' : 'percent';
@@ -85,12 +108,12 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
     });
     final supabase = SupabaseService.instance;
     var ok = true;
-    for (final row in _rows.values) {
+    for (final row in [..._rows.values, _cardSave]) {
       final value = double.tryParse(row.value.text.trim()) ?? 0;
       ok = await supabase.upsert(
             'payment_fee_settings',
             {
-              'method': row.method.name,
+              'method': row.rowKey,
               'kind': row.kind,
               'value': value < 0 ? 0 : value,
               'active': row.active,
@@ -143,6 +166,24 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
                   _feeCard(row),
                   const SizedBox(height: 10),
                 ],
+                const Padding(
+                  padding: EdgeInsets.only(top: 4, bottom: 6),
+                  child: Text(
+                    'رسوم إضافية',
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                        color: kInk),
+                  ),
+                ),
+                _feeCard(_cardSave),
+                const SizedBox(height: 6),
+                const Text(
+                  'رسوم حفظ الكارت بتتحدد هنا، وبتظهر للعميل في شاشة حفظ '
+                  'الكارت. طريقة تحصيلها لسه محتاجة قرارك.',
+                  style: TextStyle(fontSize: 11, height: 1.6, color: kMuted),
+                ),
+                const SizedBox(height: 12),
                 if (_error != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
@@ -168,11 +209,11 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
         children: [
           Row(
             children: [
-              Icon(row.method.icon, size: 18, color: kBlue),
+              Icon(row.rowIcon, size: 18, color: kBlue),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  row.method.label,
+                  row.rowLabel,
                   style: const TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w900, color: kInk),
                 ),
