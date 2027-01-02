@@ -3,6 +3,7 @@ import 'dart:math' show Point;
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
+import '../core/maps_link.dart';
 import '../core/theme.dart';
 import '../widgets/map_canvas.dart';
 import '../widgets/ui.dart';
@@ -38,6 +39,7 @@ class _StoreMapPageState extends State<StoreMapPage> {
   Circle? _pinCircle;
   LatLng? _pin;
   final _address = TextEditingController();
+  final _mapsLink = TextEditingController();
 
   @override
   void initState() {
@@ -76,6 +78,7 @@ class _StoreMapPageState extends State<StoreMapPage> {
     _map?.onFeatureDrag.remove(_onFeatureDrag);
     _address.dispose();
     super.dispose();
+    _mapsLink.dispose();
   }
 
   /// Where the map opens when the shop has no point: the middle of his own
@@ -140,6 +143,27 @@ class _StoreMapPageState extends State<StoreMapPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// النقطة من لينك جوجل مابس: نفس اللي بتطلع من دوسة على الخريطة بالظبط،
+  /// فالتوصيل ونطاق الزون بيحسبوا عليها زيها زي أي نقطة اتحطت بالإيد.
+  void _placeFromLink() {
+    final text = _mapsLink.text.trim();
+    if (text.isEmpty) {
+      _toast('الصق لينك المكان من جوجل مابس الأول');
+      return;
+    }
+    final parsed = storePointFromMapsLink(text);
+    if (parsed == null) {
+      _toast('مقدرتش أقرأ النقطة من اللينك ده — افتح اللينك في جوجل مابس '
+          'وخد «مشاركة» ← «نسخ اللينك» الطويل');
+      return;
+    }
+    final point = LatLng(parsed.lat, parsed.lng);
+    _place(point);
+    _map?.animateCamera(CameraUpdate.newLatLngZoom(point, 17));
+    FocusScope.of(context).unfocus();
+    _toast('النقطة اتحددت من اللينك — راجعها على الخريطة واحفظ');
   }
 
   Future<void> _save() async {
@@ -304,6 +328,34 @@ class _StoreMapPageState extends State<StoreMapPage> {
                             fontSize: 11, color: kRose, height: 1.4),
                       ),
                     ],
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _mapsLink,
+                            style: const TextStyle(fontSize: 12.5),
+                            textDirection: TextDirection.ltr,
+                            decoration: const InputDecoration(
+                              labelText: 'أو الصق لينك المحل من جوجل مابس',
+                              hintText: 'https://maps.google.com/...',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          onPressed: _placeFromLink,
+                          style: OutlinedButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 10),
+                          ),
+                          child: const Text('خد النقطة',
+                              style: TextStyle(fontSize: 11.5)),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _address,
