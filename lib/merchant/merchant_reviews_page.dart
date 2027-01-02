@@ -6,6 +6,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
+import 'merchant_customers_page.dart';
 import 'state.dart';
 import '../core/l10n.dart';
 
@@ -81,6 +82,17 @@ class _MerchantReviewsPageState extends State<MerchantReviewsPage> {
           ),
           centerTitle: true,
           actions: [
+            // العملاء: قايمة العملاء ومعاملاتهم في فترة — جنب التقييمات لأن
+            // الاتنين بيتكلموا عن العميل نفسه.
+            IconButton(
+              tooltip: 'العملاء ومعاملاتهم',
+              icon: const Icon(Icons.groups_2_rounded),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const MerchantCustomersPage()),
+              ),
+            ),
             IconButton(
               tooltip: 'تحديث',
               icon: const Icon(Icons.refresh_rounded),
