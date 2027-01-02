@@ -23,7 +23,6 @@ import '../widgets/walking_product.dart';
 import '../widgets/home_header.dart';
 import '../core/restock.dart';
 import '../widgets/basket_refresh.dart';
-import '../widgets/points_award_card.dart';
 import '../widgets/home_reviews.dart';
 import '../widgets/othman_logo.dart';
 import 'ask_osman_page.dart';
@@ -317,9 +316,6 @@ class _HomePageState extends State<HomePage> {
           parent: ClampingScrollPhysics(),
         ),
         slivers: [
-          // The counter's points land here first: the customer sees the card
-          // while he is in the app, not a notification on top of it.
-          const SliverToBoxAdapter(child: PointsAwardCard()),
           SliverToBoxAdapter(child: _header(state)),
           if (state.activeOrders.isNotEmpty)
             SliverToBoxAdapter(

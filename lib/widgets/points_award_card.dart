@@ -1,54 +1,70 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:lottie/lottie.dart';
 
 import '../core/l10n.dart';
-import '../core/theme.dart';
 import '../state/app_scope.dart';
 
-/// How loud the points card is when it lands.
+/// How loud the points box is when it lands.
 ///
 /// [calm] states the number and stops. [festive] scales the number in and
-/// throws a light shower of stars behind it, once, when the card appears.
-enum PointsAwardStyle { calm, festive }
+/// throws a light shower of stars behind it, once, when the box appears.
+enum PointsAwardStyle { lightGlass, darkGlass }
 
-/// «تم إضافة نقاط»: the card the customer sees the moment the counter credits
-/// him, drawn inside the app rather than as a system notification, because he
-/// is already looking at it.
+/// «تم إضافة نقاط»: the box the customer gets the moment the counter credits
+/// him, over whatever screen he is on.
 ///
-/// It is the same shape as the merchant's closing card: one line, one number,
-/// one «تمام» that puts it away. The card stays until he taps, and a card he
-/// tapped never comes back: the row is marked read here and on the server.
-class PointsAwardCard extends StatefulWidget {
-  const PointsAwardCard({super.key, this.style = PointsAwardStyle.calm});
+/// It is a box in the middle of the screen with a light dim behind it, not a
+/// strip at the top: points can land while he is in the cart, in Osman Pay or
+/// in a product page, and the box has to read the same everywhere. «تمام»
+/// puts it away, and a box he put away never comes back: the row is marked
+/// read here and on the server.
+///
+/// Two glass finishes, the app's own blue either way: [PointsAwardStyle.lightGlass]
+/// is a thin, see-through pane with dark blue ink, [PointsAwardStyle.darkGlass]
+/// is a deeper gradient with white ink and the number in the shop's green.
+class PointsAwardOverlay extends StatefulWidget {
+  const PointsAwardOverlay({
+    super.key,
+    required this.child,
+    this.style = PointsAwardStyle.lightGlass,
+  });
 
+  final Widget child;
   final PointsAwardStyle style;
 
   @override
-  State<PointsAwardCard> createState() => _PointsAwardCardState();
+  State<PointsAwardOverlay> createState() => _PointsAwardOverlayState();
 }
 
-class _PointsAwardCardState extends State<PointsAwardCard>
+class _PointsAwardOverlayState extends State<PointsAwardOverlay>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _enter = AnimationController(
+  /// The bag animation: it plays twice and then holds its last frame, so a box
+  /// left on the screen is still instead of looping at the customer.
+  late final AnimationController _lottie = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(seconds: 6),
   );
+  int _plays = 0;
+  String? _started;
 
-  String? _shown;
+  @override
+  void initState() {
+    super.initState();
+    _lottie.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _plays < 1) {
+        _plays++;
+        _lottie.forward(from: 0);
+      }
+    });
+  }
 
   @override
   void dispose() {
-    _enter.dispose();
+    _lottie.dispose();
     super.dispose();
-  }
-
-  void _playOnce(String id) {
-    if (_shown == id) return;
-    _shown = id;
-    if (widget.style == PointsAwardStyle.festive) {
-      _enter.forward(from: 0);
-    }
   }
 
   @override
@@ -58,166 +74,149 @@ class _PointsAwardCardState extends State<PointsAwardCard>
       animation: state,
       builder: (context, _) {
         final award = state.pointsAwardToShow;
-        if (award == null) return const SizedBox.shrink();
-        _playOnce(award.id);
+        if (award == null) return widget.child;
+        final style = widget.style;
+        if (_started != award.id) {
+          _started = award.id;
+          _plays = 0;
+          _lottie.forward(from: 0);
+        }
+        final dark = style == PointsAwardStyle.darkGlass;
         final added = award.pointsAwarded ?? 0;
         final total = award.pointsTotal ?? 0;
-        final festive = widget.style == PointsAwardStyle.festive;
-        final body = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        return Stack(
           children: [
-            Row(
-              children: [
-                const Icon(Icons.stars_rounded, size: 20, color: _green),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'تم إضافة نقاط',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: _greenDark,
-                    ),
-                  ),
+            widget.child,
+            // The dim is part of the box: it takes the taps so nothing behind
+            // moves while the customer reads how many points he got.
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {},
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: dark ? 0.42 : 0.30),
                 ),
-                TextButton(
-                  onPressed: () => state.dismissPointsAward(award),
-                  child: const Text(
-                    'تمام',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w900,
-                      color: kBlue,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: 2),
-            if (festive)
-              ScaleTransition(
-                scale: CurvedAnimation(
-                  parent: _enter,
-                  curve: const Interval(0, 0.7, curve: Curves.easeOutBack),
-                ),
-                alignment: Alignment.centerLeft,
-                child: _numbers(added, total, festive: true),
-              )
-            else
-              _numbers(added, total, festive: false),
+            Positioned.fill(
+              child: Center(
+                child: _box(state, award, added: added, total: total, dark: dark),
+              ),
+            ),
           ],
-        );
-        return Container(
-          margin: const EdgeInsets.fromLTRB(12, 10, 12, 2),
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-          decoration: BoxDecoration(
-            color: _greenBg,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _greenLine),
-          ),
-          child: festive
-              ? Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: CustomPaint(
-                          painter: _StarsPainter(progress: _enter),
-                        ),
-                      ),
-                    ),
-                    body,
-                  ],
-                )
-              : body,
         );
       },
     );
   }
 
-  Widget _numbers(int added, int total, {required bool festive}) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '+${trNum(added)} نقطة',
-            style: TextStyle(
-              fontSize: festive ? 34 : 20,
-              fontWeight: FontWeight.w900,
-              color: _greenDark,
-              height: 1.1,
+  Widget _box(
+    dynamic state,
+    dynamic award, {
+    required int added,
+    required int total,
+    required bool dark,
+  }) {
+    final width = math.min(320.0, MediaQuery.sizeOf(context).width * 0.84);
+    final ink = dark ? Colors.white : const Color(0xFF0B2B6B);
+    final sub = dark ? const Color(0xE6FFFFFF) : const Color(0xFF2B4C8C);
+    final radius = BorderRadius.circular(24);
+    return ClipRRect(
+      borderRadius: radius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        child: Container(
+          width: width,
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: dark
+                  ? const [Color(0xE61E5BFF), Color(0xF20B2F86)]
+                  : const [Color(0x99FFFFFF), Color(0x664B8BFF)],
+            ),
+            border: Border.all(
+              color: dark
+                  ? Colors.white.withValues(alpha: 0.28)
+                  : Colors.white.withValues(alpha: 0.85),
+              width: 1.2,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            'رصيدك ${trNum(total)} نقطة',
-            style: TextStyle(
-              fontSize: festive ? 14 : 12.5,
-              fontWeight: FontWeight.w800,
-              color: _greenSoft,
-            ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: 148,
+                height: 148,
+                child: Lottie.asset(
+                  'assets/lottie/points_award.json',
+                  controller: _lottie,
+                  fit: BoxFit.contain,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'تم إضافة نقاط',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                  color: ink,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                // An isolate keeps "+٥٠" one run: the plus stays on the right
+                // side of the number instead of jumping to the other end.
+                '\u2066+${trNum(added)}\u2067 نقطة',
+                style: TextStyle(
+                  fontSize: 40,
+                  fontWeight: FontWeight.w900,
+                  height: 1.15,
+                  color: dark ? const Color(0xFF7DF3B8) : const Color(0xFF0B6B45),
+                  decoration: TextDecoration.none,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'رصيدك ${trNum(total)} نقطة',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: sub,
+                  decoration: TextDecoration.none,
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => state.dismissPointsAward(award),
+                  style: FilledButton.styleFrom(
+                    backgroundColor:
+                        dark ? Colors.white : const Color(0xFF2F6BFF),
+                    foregroundColor:
+                        dark ? const Color(0xFF0B2F86) : Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'تمام',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      decoration: TextDecoration.none,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      );
-}
-
-const Color _green = Color(0xFF0B6B45);
-const Color _greenDark = Color(0xFF0B6B45);
-const Color _greenSoft = Color(0xFF2F6B52);
-const Color _greenBg = Color(0xFFE9FBF1);
-const Color _greenLine = Color(0xFFB6ECD0);
-
-/// A light shower of stars behind the number: they leave the middle, spread,
-/// and fade, once, as the card arrives. Nothing loops, so a card left on
-/// screen is quiet after the first second.
-class _StarsPainter extends CustomPainter {
-  _StarsPainter({required this.progress}) : super(repaint: progress);
-
-  final Animation<double> progress;
-
-  static const int _count = 12;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final t = progress.value;
-    if (t <= 0 || t >= 1) return;
-    final out = Curves.easeOutCubic.transform(t);
-    final fade = 1 - Curves.easeIn.transform(((t - 0.35) / 0.65).clamp(0.0, 1.0));
-    final centre = Offset(size.width * 0.18, size.height * 0.62);
-    final paint = Paint()..color = const Color(0xFFFFC94D).withValues(alpha: fade);
-    for (var i = 0; i < _count; i++) {
-      // Not a ring: the spread and the reach differ per star, so the burst
-      // reads as thrown sparks rather than a drawn circle.
-      final spread = 0.55 + (i * 37 % 11) / 11 * 0.9;
-      final angle = (math.pi * 2 / _count) * i - math.pi / 2 + (i % 5) * 0.18;
-      final distance = 14 + (24 + (i * 53 % 47)) * out;
-      final at = centre +
-          Offset(math.cos(angle) * distance * spread,
-              math.sin(angle) * distance * 0.62);
-      final r = (i % 4 == 0 ? 3.6 : 1.9) * (0.55 + 0.45 * (1 - out));
-      if (i % 4 == 0) {
-        _star(canvas, at, r * 2.4, paint);
-      } else {
-        canvas.drawCircle(at, r, paint);
-      }
-    }
+        ),
+      ),
+    );
   }
-
-  /// A four-point sparkle, drawn as two thin diamonds.
-  void _star(Canvas canvas, Offset at, double r, Paint paint) {
-    final path = Path()
-      ..moveTo(at.dx, at.dy - r)
-      ..lineTo(at.dx + r * 0.28, at.dy)
-      ..lineTo(at.dx, at.dy + r)
-      ..lineTo(at.dx - r * 0.28, at.dy)
-      ..close()
-      ..moveTo(at.dx - r, at.dy)
-      ..lineTo(at.dx, at.dy - r * 0.28)
-      ..lineTo(at.dx + r, at.dy)
-      ..lineTo(at.dx, at.dy + r * 0.28)
-      ..close();
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _StarsPainter old) => old.progress != progress;
 }

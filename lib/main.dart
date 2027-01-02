@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -124,7 +123,9 @@ class _OsmanMarketAppState extends State<OsmanMarketApp> {
               child: Directionality(
                 textDirection:
                     lang.isRtl ? TextDirection.rtl : TextDirection.ltr,
-                child: child ?? const SizedBox.shrink(),
+                child: PointsAwardOverlay(
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
             ),
             home: const _AppRoot(),
