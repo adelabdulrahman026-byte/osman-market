@@ -46,6 +46,9 @@ class _MerchantContentPageState extends State<MerchantContentPage> {
   void initState() {
     super.initState();
     MerchantState.instance.refreshStore();
+    // نظام التوزيع وبيانات الشيفت بتتقرأ مع فتح الشاشة عشان الكارت يوري
+    // الوضع الحالي مش الافتراضي.
+    MerchantState.instance.refreshSplitSettings();
   }
 
   void _open(BuildContext context, Widget page) {
@@ -128,6 +131,13 @@ class _MerchantContentPageState extends State<MerchantContentPage> {
                   onTap: () => _open(context,
                       const MerchantInvoiceSettingsPage()),
                 ),
+              _BigCard(
+                title: 'نظام التوزيع',
+                value: state.dispatchMode == 2
+                    ? 'الطلب يظهر لكل الكباتن — أول واحد يقبله ياخده'
+                    : 'المحل يبعت الطلب للكابتن',
+                onTap: () => _open(context, const _DispatchModePage()),
+              ),
               _BigCard(
                 title: 'التقسيم',
                 onTap: () => _open(context, const _SplitPage()),
@@ -416,6 +426,116 @@ class _SplitPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) =>
       const _ContentPage(title: 'التقسيم', child: SplitSettingsView());
+}
+
+/// نظام التوزيع: اختيار واحد من اتنين، والتغيير بيتحفظ في السيرفر فوراً
+/// فالكباتن بيشوفوا الفرق من غير تحديث.
+class _DispatchModePage extends StatefulWidget {
+  const _DispatchModePage();
+
+  @override
+  State<_DispatchModePage> createState() => _DispatchModePageState();
+}
+
+class _DispatchModePageState extends State<_DispatchModePage> {
+  bool _busy = false;
+
+  Future<void> _pick(int mode) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final error = await MerchantState.instance.saveDispatchMode(mode);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error ??
+            (mode == 2
+                ? 'تم — الطلب هيظهر لكل الكباتن وأول واحد يقبله ياخده'
+                : 'تم — المحل هو اللي هيبعت الطلب للكابتن'))));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = MerchantState.instance;
+    return _ContentPage(
+      title: 'نظام التوزيع',
+      child: AnimatedBuilder(
+        animation: state,
+        builder: (context, _) {
+          final mode = state.dispatchMode;
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _modeCard(
+                selected: mode == 1,
+                title: '١) المحل يبعت للكابتن',
+                body: 'الطلب بيفضل عند المحل لحد ما يخلص تجهيز، وبعدها المحل '
+                    'هو اللي بيبعته للتوصيل، وساعتها بيظهر لكل الكباتن.',
+                onTap: () => _pick(1),
+              ),
+              const SizedBox(height: 12),
+              _modeCard(
+                selected: mode == 2,
+                title: '٢) الطلب يظهر لكل الكباتن على طول',
+                body: 'أول ما الطلب يتعمل، بيظهر لكل الكباتن. أول واحد يقبله '
+                    'بياخده، والمحل والعميل بيشوفوا الكابتن لحظة ما يقبل.',
+                onTap: () => _pick(2),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'التغيير بيتحفظ على السيرفر وبيمشي على كل الأجهزة. '
+                'ترتيب تأكيد وتجهيز الطلب في المحل زي ما هو في الحالتين.',
+                style: TextStyle(
+                    fontSize: 12,
+                    height: 1.6,
+                    color: kMuted),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _modeCard({
+    required bool selected,
+    required String title,
+    required String body,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: _busy ? null : onTap,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+              color: selected ? kBlue : const Color(0xFFE3E6EE),
+              width: selected ? 2 : 1),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: selected ? kBlue : kMuted, size: 22),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(title,
+                    style: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w900)),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(body,
+                style: const TextStyle(
+                    fontSize: 12.5, height: 1.7, color: Color(0xFF4B5563))),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _DriverPayPage extends StatelessWidget {

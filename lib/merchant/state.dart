@@ -1913,6 +1913,11 @@ class MerchantState extends ChangeNotifier {
   // order_lines.driver_id / split_slot. Nothing here changes the tables or
   // the functions the delivery side owns.
 
+  /// نظام التوزيع: ١ = المحل يبعت الطلب للكابتن، ٢ = الطلب يظهر لكل الكباتن
+  /// وأول واحد يقبله بياخده. مخزّن في delivery_settings تحت المفتاح
+  /// `dispatch_mode` كرقم، فالتغيير بيوصل لكل التليفونات من غير تحديث.
+  int dispatchMode = 1;
+
   /// Merchant-editable split settings, mirrored from delivery_settings 'split'.
   SplitSettings splitSettings = SplitSettings.defaults;
 
@@ -1954,6 +1959,20 @@ class MerchantState extends ChangeNotifier {
       final value = rows.first['value'];
       splitSettings = SplitSettings.fromJson(
           value is Map ? Map<String, dynamic>.from(value) : null);
+    }
+    final modeRows = await supabase.select(
+      'delivery_settings',
+      columns: 'key,value',
+      eqColumn: 'key',
+      eqValue: 'dispatch_mode',
+      limit: 1,
+    );
+    if (modeRows.isNotEmpty) {
+      final raw = modeRows.first['value'];
+      final int? mode = raw is num
+          ? raw.toInt()
+          : int.tryParse(raw?.toString().replaceAll('"', '') ?? '');
+      if (mode == 1 || mode == 2) dispatchMode = mode!;
     }
     final payRows = await supabase.select(
       'delivery_settings',
@@ -2037,6 +2056,30 @@ class MerchantState extends ChangeNotifier {
           },
     ];
     notifyListeners();
+  }
+
+  /// يحفظ نظام التوزيع في نفس صف الإعدادات اللي السيرفر بيقرأ منه.
+  Future<String?> saveDispatchMode(int mode) async {
+    final supabase = SupabaseService.instance;
+    final previous = dispatchMode;
+    dispatchMode = mode;
+    notifyListeners();
+    if (!supabase.isReady) return null;
+    final ok = await supabase.upsert(
+      'delivery_settings',
+      {
+        'key': 'dispatch_mode',
+        'value': mode,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'key',
+    );
+    if (!ok) {
+      dispatchMode = previous;
+      notifyListeners();
+      return 'مقدرناش نحفظ نظام التوزيع — جرّب تاني';
+    }
+    return null;
   }
 
   /// Writes the whole settings object back to the one jsonb row the server
