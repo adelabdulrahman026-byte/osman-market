@@ -473,9 +473,9 @@ class _CardFront extends StatelessWidget {
                 // Uncle Osman stands on the right, cut by the card's edge the
                 // way the character is printed on the reference.
                 Positioned(
-                  right: -w * 0.02,
-                  bottom: -h * 0.03,
-                  height: h * 1.07,
+                  right: -w * 0.05,
+                  bottom: -h * 0.15,
+                  height: h * 1.05,
                   child: GestureDetector(
                     onTap: onFlip,
                     child: Image.asset(
@@ -566,8 +566,8 @@ class _CardFront extends StatelessWidget {
                   ),
                 ),
                 Positioned(
-                  right: 16,
-                  bottom: 12,
+                  right: 14,
+                  bottom: 11,
                   child: _BrandMark(brand: brand, onDark: true),
                 ),
               ],
