@@ -1011,6 +1011,7 @@ class Order {
     this.promoCode,
     this.note = '',
     this.merchantConfirmed = false,
+    this.scheduledFor,
     this.capturedAt,
     this.paymentPageUrl,
     this.driverName = '',
@@ -1066,6 +1067,15 @@ class Order {
   final PaymentState paymentState;
   final OrderStatus status;
   final DateTime createdAt;
+
+  /// When this order runs, for an order placed while the shop was closed.
+  /// Null is a normal order. While it is in the future the merchant sees it as
+  /// scheduled and cannot start preparing it.
+  final DateTime? scheduledFor;
+
+  /// True while this order is still waiting for the shop to open.
+  bool get isScheduled =>
+      scheduledFor != null && scheduledFor!.isAfter(DateTime.now());
   final Address address;
   final String zoneName;
   final int etaMinutes;
@@ -1153,6 +1163,7 @@ class Order {
     PaymentState? paymentState,
     OrderStatus? status,
     bool? merchantConfirmed,
+    DateTime? scheduledFor,
     DateTime? capturedAt,
     String? paymentReference,
     int? etaMinutes,
@@ -1202,6 +1213,7 @@ class Order {
         promoCode: promoCode ?? this.promoCode,
         note: note,
         merchantConfirmed: merchantConfirmed ?? this.merchantConfirmed,
+        scheduledFor: scheduledFor ?? this.scheduledFor,
         capturedAt: capturedAt ?? this.capturedAt,
         paymentPageUrl: paymentPageUrl ?? this.paymentPageUrl,
         driverName: driverName ?? this.driverName,
@@ -1384,6 +1396,8 @@ class Order {
       ),
       createdAt: DateTime.tryParse(json['created_at'] as String? ?? '') ??
           DateTime.now(),
+      scheduledFor:
+          DateTime.tryParse(json['scheduled_for'] as String? ?? ''),
       address: Address.fromJson(
         Map<String, dynamic>.from(json['address'] as Map? ?? const {}),
       ),

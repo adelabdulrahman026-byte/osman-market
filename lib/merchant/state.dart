@@ -735,6 +735,9 @@ class MerchantState extends ChangeNotifier {
           ];
           unawaited(_notifyLowStock());
         }
+        // Orders scheduled for opening come due even when the cron is not
+        // installed: the merchant opening the app is enough. Safe to repeat.
+        await supabase.rpc('release_scheduled_orders', {'p_all': false});
         final data =
             await supabase.invoke('merchant/my-orders', {}, timeoutSeconds: 60);
         if (data == null || data['error'] != null) {

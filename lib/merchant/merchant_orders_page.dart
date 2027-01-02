@@ -96,6 +96,9 @@ String? _whatsappNumber(String digits) {
 /// survives leaving the screen. Live orders only until they say otherwise.
 class OrdersListFilter {
   static bool onlyActive = true;
+
+  /// Only the orders waiting for the shop to open.
+  static bool onlyScheduled = false;
 }
 
 /// Orders screen.
@@ -118,6 +121,7 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
   /// the counter. The merchant's choice is remembered for the session, so
   /// leaving the screen and coming back keeps it.
   bool get _onlyActive => OrdersListFilter.onlyActive;
+  bool get _onlyScheduled => OrdersListFilter.onlyScheduled;
 
   /// True while the Excel export is running, so a double tap cannot start two.
   bool _exporting = false;
@@ -203,8 +207,11 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
   List<Order> _visibleOrders(MerchantState state) {
     final list = state.orders.toList()
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    // A scheduled order is its own list: it is live money, but nothing to do
+    // yet, so it never mixes with the orders waiting for the shop now.
+    if (_onlyScheduled) return list.where((o) => o.isScheduled).toList();
     if (!_onlyActive) return list;
-    return list.where(isLive).toList();
+    return list.where((o) => isLive(o) && !o.isScheduled).toList();
   }
 
   void _select(Order order, bool twoPane) {
@@ -638,7 +645,8 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
         .where((o) => o.status == OrderStatus.awaitingMerchant)
         .length;
     // الشغال always says how many live orders there are, whichever chip is on.
-    final live = state.orders.where(isLive).length;
+    final live = state.orders.where((o) => isLive(o) && !o.isScheduled).length;
+    final scheduled = state.orders.where((o) => o.isScheduled).length;
     return Column(
       children: [
         // The chips stay on every layout, including the phone split, where
@@ -660,9 +668,11 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                           ? VisualDensity.compact
                           : VisualDensity.standard,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      selected: !_onlyActive,
-                      onSelected: (_) =>
-                          setState(() => OrdersListFilter.onlyActive = false),
+                      selected: !_onlyActive && !_onlyScheduled,
+                      onSelected: (_) => setState(() {
+                        OrdersListFilter.onlyActive = false;
+                        OrdersListFilter.onlyScheduled = false;
+                      }),
                     ),
                     ChoiceChip(
                       label: Text('الشغال ($live)'),
@@ -671,9 +681,27 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                           ? VisualDensity.compact
                           : VisualDensity.standard,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      selected: _onlyActive,
-                      onSelected: (_) =>
-                          setState(() => OrdersListFilter.onlyActive = true),
+                      selected: _onlyActive && !_onlyScheduled,
+                      onSelected: (_) => setState(() {
+                        OrdersListFilter.onlyActive = true;
+                        OrdersListFilter.onlyScheduled = false;
+                      }),
+                    ),
+                    // Scheduled orders sit beside the live ones, in the open,
+                    // because a paid order nobody can see is a paid order
+                    // nobody prepares.
+                    ChoiceChip(
+                      label: Text('مجدول ($scheduled)'),
+                      labelStyle: TextStyle(fontSize: split ? 10 : 14),
+                      visualDensity: split
+                          ? VisualDensity.compact
+                          : VisualDensity.standard,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      selected: _onlyScheduled,
+                      onSelected: (_) => setState(() {
+                        OrdersListFilter.onlyScheduled = true;
+                        OrdersListFilter.onlyActive = false;
+                      }),
                     ),
                     // The inbox door rides with the chips, not the toolbar:
                     // nothing in the top bar moves and the count has room.
@@ -1133,6 +1161,10 @@ class _OrderCard extends StatelessWidget {
                         color: kInk),
                   ),
                 ),
+                if (order.isScheduled) ...[
+                  StatusChip(label: 'مجدول', color: kViolet),
+                  const SizedBox(width: 6),
+                ],
                 StatusChip(
                     label: order.status.label, color: isNew ? kRose : kBlue),
               ],

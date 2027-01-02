@@ -353,6 +353,15 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
       ));
   }
 
+  /// The order's scheduled time, in the shop's own clock.
+  String _clock(DateTime at) {
+    final local = at.toLocal();
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final suffix = local.hour < 12 ? 'ص' : 'م';
+    return '${toArabicDigits('$hour:$minute')} $suffix';
+  }
+
   Future<void> _startPreparing() async {
     setState(() => _busyStep = true);
     final error =
@@ -923,7 +932,28 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                 // The two steps after confirmation. Without them the order sat
                 // on «confirmed» for ever: the captain only sees an order once
                 // it is ready, so the shop had no way to hand it over.
-                if (order.status == OrderStatus.confirmed)
+                if (order.isScheduled)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.schedule_rounded,
+                            size: 16, color: kViolet),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'مجدول للتنفيذ ${_clock(order.scheduledFor!)} — '
+                            'هيبدأ لوحده مع فتح المحل',
+                            style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: kViolet),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (order.status == OrderStatus.confirmed && !order.isScheduled)
                   Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: SoftButton(
