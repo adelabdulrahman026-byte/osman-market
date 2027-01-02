@@ -501,18 +501,19 @@ class _ProductsPageState extends State<MerchantProductsPage> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  SoftButton(
-                    label:
-                        'الخصومات (${toArabicDigits('${state.discountedProducts.length}')})',
-                    icon: Icons.percent_rounded,
-                    color: kDiscountRed,
-                    expand: true,
-                    height: 46,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                          builder: (_) => const MerchantDiscountsPage()),
+                  if (state.can('coupons'))
+                    SoftButton(
+                      label:
+                          'الخصومات (${toArabicDigits('${state.discountedProducts.length}')})',
+                      icon: Icons.percent_rounded,
+                      color: kDiscountRed,
+                      expand: true,
+                      height: 46,
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) => const MerchantDiscountsPage()),
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 12),
                   if (state.products.isEmpty)
                     const EmptyState(

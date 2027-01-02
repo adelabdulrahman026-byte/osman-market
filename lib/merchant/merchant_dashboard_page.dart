@@ -104,8 +104,9 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         'drivers',
         const DriversHubPage()
       ),
-      // Staff accounts are the owner's alone.
-      if (state.isOwner)
+      // Staff accounts: the owner always has them, and a staff account only
+      // when that permission was given on purpose.
+      if (state.can('staff'))
         (
           Icons.badge_rounded,
           Icons.badge_outlined,
@@ -117,11 +118,7 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
     // A staff member only sees what their permissions allow.
     final tabs = [
       for (final tab in all)
-        if (tab.$4 == 'staff'
-            ? true
-            : tab.$4 == 'inbox'
-                ? state.can('orders')
-                : state.can(tab.$4))
+        if (state.can(tab.$4))
           tab,
     ];
     final index = tabs.isEmpty ? 0 : _tab.clamp(0, tabs.length - 1);

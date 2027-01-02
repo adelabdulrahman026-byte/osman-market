@@ -89,42 +89,45 @@ class MerchantContentPage extends StatelessWidget {
                 const StorePointRow(),
                 // رسوم طرق الدفع: مكانها هنا مع باقي إعدادات المحل، مش تاب
                 // جديد في الشريط السفلي.
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: SoftButton(
-                    label: 'رسوم طرق الدفع',
-                    icon: Icons.percent_rounded,
-                    color: kBlue,
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const MerchantPaymentFeesPage())),
+                if (MerchantState.instance.can('settings'))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: SoftButton(
+                      label: 'رسوم طرق الدفع',
+                      icon: Icons.percent_rounded,
+                      color: kBlue,
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const MerchantPaymentFeesPage())),
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: SoftButton(
-                    label: 'مواعيد المحل والحد الأدنى',
-                    icon: Icons.schedule_rounded,
-                    color: kViolet,
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const MerchantStoreHoursPage())),
+                if (MerchantState.instance.can('settings'))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: SoftButton(
+                      label: 'مواعيد المحل والحد الأدنى',
+                      icon: Icons.schedule_rounded,
+                      color: kViolet,
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const MerchantStoreHoursPage())),
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: SoftButton(
-                    label: 'إكراميات الطيارين',
-                    icon: Icons.volunteer_activism_rounded,
-                    color: kMint,
-                    onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                            builder: (_) => const MerchantDriverTipsPage())),
+                if (MerchantState.instance.can('settings'))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: SoftButton(
+                      label: 'إكراميات الطيارين',
+                      icon: Icons.volunteer_activism_rounded,
+                      color: kMint,
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const MerchantDriverTipsPage())),
+                    ),
                   ),
-                ),
                 const SizedBox(height: 8),
                 Expanded(
                   child: TabBarView(
@@ -148,21 +151,22 @@ class MerchantContentPage extends StatelessWidget {
                         // «عايز يبقى في أبلكيشن تاجر جزء أبعت منه الإشعارات»:
                         // the send screen lives here, next to the offers it
                         // usually talks about, so the app gains no new tab.
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: SoftButton(
-                            label: 'ابعت إشعار للعملاء',
-                            icon: Icons.campaign_rounded,
-                            color: kBlue,
-                            expand: true,
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) =>
-                                      const MerchantBroadcastPage()),
+                        if (MerchantState.instance.can('broadcast'))
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                            child: SoftButton(
+                              label: 'ابعت إشعار للعملاء',
+                              icon: Icons.campaign_rounded,
+                              color: kBlue,
+                              expand: true,
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) =>
+                                        const MerchantBroadcastPage()),
+                              ),
                             ),
                           ),
-                        ),
                         // «زي فل اعملي بقي في ابلكيشن تاجر اني اعرف اغيره
                         // واظبطه»: the walking product, next to the notifications.
                         Padding(
@@ -741,16 +745,17 @@ class _CatalogTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        SoftButton(
-          label: 'كوبونات الخصم',
-          icon: Icons.local_offer_rounded,
-          color: kViolet,
-          expand: true,
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MerchantPromoCodesPage()),
+        if (state.can('coupons'))
+          SoftButton(
+            label: 'كوبونات الخصم',
+            icon: Icons.local_offer_rounded,
+            color: kViolet,
+            expand: true,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const MerchantPromoCodesPage()),
+            ),
           ),
-        ),
         const SizedBox(height: 14),
         const Text(
           'الأقسام والماركات اللي تعدّلها هنا هي اللي العميل يشوفها في المتجر. '

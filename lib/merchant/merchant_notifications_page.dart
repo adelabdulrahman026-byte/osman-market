@@ -131,6 +131,7 @@ class _MerchantNotificationsPageState extends State<MerchantNotificationsPage> {
   /// the merchant asked for one place that carries every low product, and it
   /// makes no sound: the count is the whole alert.
   Widget _shortageCard() {
+    if (!MerchantState.instance.can('stock')) return const SizedBox.shrink();
     return AnimatedBuilder(
       animation: MerchantLowStockFeed.instance,
       builder: (_, __) {

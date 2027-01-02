@@ -47,14 +47,24 @@ const staffRoles = <(String, String)>[
   ('catalog_manager', 'مسؤول منتجات'),
 ];
 
+/// Every area of the merchant app a staff account can be given. The key is
+/// what `MerchantState.can()` reads; the owner has no row in merchant_staff and
+/// so passes every one of them.
 const staffPermissions = <(String, String)>[
   ('orders', 'الطلبات'),
+  ('inbox', 'الرسائل'),
   ('products', 'المنتجات'),
+  ('coupons', 'الكوبونات والخصومات'),
+  ('stock', 'المخزون'),
   ('content', 'المحتوى'),
-  ('couriers', 'الطيارين'),
+  ('settings', 'إعدادات المحل'),
+  ('broadcast', 'الإشعارات والبث'),
+  ('drivers', 'الطيارين'),
   ('customers', 'العملاء والتقييمات'),
   ('reports', 'الإحصائيات'),
   ('points', 'النقاط'),
+  ('ask', 'اسأل عثمان'),
+  ('staff', 'الموظفين'),
   ('view_phone', 'يشوف أرقام العملاء'),
 ];
 
