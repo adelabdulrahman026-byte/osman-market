@@ -96,7 +96,7 @@ void main() {
       sentAt: DateTime(2026, 12, 13, 10, 42),
       recorded: true,
     );
-    expect(line.text, 'تم تسجيل التنبيه وإبلاغ المتجر الساعة 10:42');
+    expect(line.text, 'تم تسجيل التنبيه وإبلاغ المتجر الساعة 10:42 ص');
     expect(line.tone, SafetyStatusTone.ok);
   });
 

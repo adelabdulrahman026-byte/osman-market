@@ -280,7 +280,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                         ? 'غير متاح'
                         : 'مشغول',
                 style: const TextStyle(
-                    fontFamily: 'Cairo',
+                    fontFamily: 'Tajawal',
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                     color: kInk)),
@@ -304,13 +304,13 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           children: [
             const Text('أرباح اليوم',
                 style: TextStyle(
-                    fontFamily: 'Cairo',
+                    fontFamily: 'Tajawal',
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
                     color: kMuted)),
             Text('${s.todayEarnings.toStringAsFixed(0)} ج.م',
                 style: const TextStyle(
-                    fontFamily: 'Cairo',
+                    fontFamily: 'Tajawal',
                     fontSize: 17,
                     fontWeight: FontWeight.w900,
                     color: kInk)),
@@ -357,7 +357,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                         borderRadius: BorderRadius.circular(20)),
                     child: const Text('جاري التوصيل',
                         style: TextStyle(
-                            fontFamily: 'Cairo',
+                            fontFamily: 'Tajawal',
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             color: Color(0xFF08795A))),
@@ -365,7 +365,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   const Spacer(),
                   const Text('التوصيلة الحالية',
                       style: TextStyle(
-                          fontFamily: 'Cairo',
+                          fontFamily: 'Tajawal',
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                           color: kMuted)),
@@ -377,7 +377,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   overflow: TextOverflow.ellipsis,
                   textDirection: TextDirection.rtl,
                   style: const TextStyle(
-                      fontFamily: 'Cairo',
+                      fontFamily: 'Tajawal',
                       fontSize: 18,
                       fontWeight: FontWeight.w800,
                       color: kInk)),
@@ -419,7 +419,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   child: Text(
                       current.dispatched ? 'افتح التوصيلة' : 'استلم من الفرع',
                       style: TextStyle(
-                          fontFamily: 'Cairo',
+                          fontFamily: 'Tajawal',
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                           color: Colors.white)),
@@ -433,7 +433,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   children: [
                     const Text('بعدها',
                         style: TextStyle(
-                            fontFamily: 'Cairo',
+                            fontFamily: 'Tajawal',
                             fontSize: 11,
                             fontWeight: FontWeight.w500,
                             color: kMuted)),
@@ -443,14 +443,14 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontFamily: 'Cairo',
+                              fontFamily: 'Tajawal',
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: kInkSoft)),
                     ),
                     Text('${next.total.toStringAsFixed(0)} ج.م',
                         style: const TextStyle(
-                            fontFamily: 'Cairo',
+                            fontFamily: 'Tajawal',
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: kInkSoft)),
@@ -477,7 +477,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
         child: current == null
             ? const Text('مفيش توصيلة شغالة',
                 style: TextStyle(
-                    fontFamily: 'Cairo',
+                    fontFamily: 'Tajawal',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                     color: kMuted))
@@ -485,7 +485,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                 children: [
                   Text(current.code,
                       style: const TextStyle(
-                          fontFamily: 'Cairo',
+                          fontFamily: 'Tajawal',
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                           color: kInk)),
@@ -494,7 +494,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                   const SizedBox(width: 4),
                   Text('تحصيل ${current.cashToCollect.toStringAsFixed(0)} ج.م',
                       style: const TextStyle(
-                          fontFamily: 'Cairo',
+                          fontFamily: 'Tajawal',
                           fontSize: 12.5,
                           fontWeight: FontWeight.w600,
                           color: kInkSoft)),
@@ -516,7 +516,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                         tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     child: const Text('افتح التوصيلة',
                         style: TextStyle(
-                            fontFamily: 'Cairo',
+                            fontFamily: 'Tajawal',
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             color: kBlue)),
@@ -532,7 +532,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
           const SizedBox(width: 4),
           Text(label,
               style: const TextStyle(
-                  fontFamily: 'Cairo',
+                  fontFamily: 'Tajawal',
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                   color: kInkSoft)),
@@ -560,7 +560,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
         const SizedBox(height: 14),
         const Text('مفيش طلبات دلوقتي',
             style: TextStyle(
-                fontFamily: 'Cairo',
+                fontFamily: 'Tajawal',
                 fontSize: 18,
                 fontWeight: FontWeight.w800,
                 color: kInk)),
@@ -571,7 +571,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
                 : 'إنت مش متصل - شغّل الزرار فوق عشان يوصلك طلب',
             textAlign: TextAlign.center,
             style: const TextStyle(
-                fontFamily: 'Cairo',
+                fontFamily: 'Tajawal',
                 fontSize: 13,
                 height: 1.5,
                 fontWeight: FontWeight.w500,
@@ -584,7 +584,7 @@ class _DeliveryHomePageState extends State<DeliveryHomePage> {
               'آخر طلب خلص ${_clock(last.deliveredAt ?? last.createdAt)} • ${last.total == last.total.roundToDouble() ? last.total.toStringAsFixed(0) : last.total.toStringAsFixed(2)} ج.م',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                  fontFamily: 'Cairo',
+                  fontFamily: 'Tajawal',
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: kMuted)),

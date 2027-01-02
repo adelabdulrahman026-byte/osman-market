@@ -279,7 +279,7 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
                           widget.caption,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
-                              fontFamily: 'Cairo',
+                              fontFamily: 'Tajawal',
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: Colors.white),
@@ -326,7 +326,7 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontFamily: 'Cairo',
+                                fontFamily: 'Tajawal',
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white),
@@ -344,7 +344,7 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
                         Text(_error,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                                fontFamily: 'Cairo',
+                                fontFamily: 'Tajawal',
                                 fontSize: 13,
                                 color: Colors.white)),
                         const SizedBox(height: 8),
@@ -352,7 +352,7 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
                           onPressed: _systemCamera,
                           child: const Text('افتح كاميرا الموبايل',
                               style: TextStyle(
-                                  fontFamily: 'Cairo',
+                                  fontFamily: 'Tajawal',
                                   fontWeight: FontWeight.w800,
                                   color: Color(0xFF8FB4FF))),
                         ),
@@ -373,7 +373,7 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
                         _problem!,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                            fontFamily: 'Cairo',
+                            fontFamily: 'Tajawal',
                             fontSize: 14,
                             height: 1.5,
                             fontWeight: FontWeight.w800,
@@ -398,7 +398,7 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
                           ),
                           child: const Text('صوّر تاني',
                               style: TextStyle(
-                                  fontFamily: 'Cairo',
+                                  fontFamily: 'Tajawal',
                                   fontWeight: FontWeight.w800,
                                   fontSize: 15)),
                         ),
@@ -416,7 +416,7 @@ class _CameraGuidePageState extends State<CameraGuidePage> {
                             ),
                             child: const Text('استخدم الصورة',
                                 style: TextStyle(
-                                    fontFamily: 'Cairo',
+                                    fontFamily: 'Tajawal',
                                     fontWeight: FontWeight.w800,
                                     fontSize: 15)),
                           ),
