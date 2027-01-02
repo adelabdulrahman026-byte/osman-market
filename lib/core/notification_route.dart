@@ -48,6 +48,14 @@ Future<void> openNotificationDestination(
       );
       return;
 
+    case 'wallet':
+    case 'pay':
+      // Points, wallet money and anything else about the balance lands on
+      // Osman Pay: the customer sees the number the notification just named.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      state.selectTab(4);
+      return;
+
     case 'chat':
       await Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const AskOsmanPage()),

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build tool/sql-update-once.html: one page, one copy button, every migration
-the app needs from 20270356 to 20270360, in order.
+the app needs from 20270356 to 20270361, in order.
 
 The SQL is taken verbatim from supabase/migrations so the page can never drift
 from what the repo holds. Run it after changing any of those files.
@@ -15,6 +15,7 @@ MIGRATIONS = [
     ("20270358", "تسليم الكاش بين الطيار والفرع"),
     ("20270359", "مواعيد المحل والحد الأدنى للطلب والطلبات المجدولة"),
     ("20270360", "رسوم طرق الدفع والإكرامية + جدول إكراميات الطيارين"),
+    ("20270361", "إشعار العميل لما التاجر يضيفله نقاط"),
 ]
 
 def read_sql(stamp: str) -> str:
