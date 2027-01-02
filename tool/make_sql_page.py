@@ -10,7 +10,7 @@ import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MIGRATIONS = [
-    ("20261231", "سياسة إصدار التطبيق — أقل نسخة مطلوبة ورابط التحديث"),
+    ("20261231_app_release_policy", "سياسة إصدار التطبيق — أقل نسخة مطلوبة ورابط التحديث"),
     ("20270356", "السعر قبل الخصم على سطر الطلب — عشان الفاتورة تعرض «وفّرت»"),
     ("20270357", "الدفع من محفظة عثمان باي + الإرجاع للمحفظة عند الإلغاء"),
     ("20270358", "تسليم الكاش بين الطيار والفرع"),
@@ -21,7 +21,11 @@ MIGRATIONS = [
 ]
 
 def read_sql(stamp: str) -> str:
-    found = sorted((ROOT / "supabase" / "migrations").glob(f"{stamp}_*.sql"))
+    # A full stem names one file; a bare date must match exactly one migration
+    # that day, or the page would silently carry the wrong SQL.
+    exact = ROOT / "supabase" / "migrations" / f"{stamp}.sql"
+    found = [exact] if exact.exists() else sorted(
+        (ROOT / "supabase" / "migrations").glob(f"{stamp}_*.sql"))
     if len(found) != 1:
         raise SystemExit(f"expected one file for {stamp}, found {found}")
     return found[0].read_text(encoding="utf-8").strip("\n")
