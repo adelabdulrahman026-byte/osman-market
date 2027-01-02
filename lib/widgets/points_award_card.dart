@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
 
 import '../core/l10n.dart';
+import '../core/theme.dart';
 import '../state/app_scope.dart';
 
 /// How loud the points box is when it lands.
@@ -54,10 +55,15 @@ class _PointsAwardOverlayState extends State<PointsAwardOverlay>
   void initState() {
     super.initState();
     _lottie.addStatusListener((status) {
-      if (status == AnimationStatus.completed && _plays < 1) {
+      if (status != AnimationStatus.completed) return;
+      if (_plays < 1) {
         _plays++;
         _lottie.forward(from: 0);
+        return;
       }
+      // The clip empties the bag on its way out; hold the frame where the
+      // shopping is still in it, so the box stays a picture instead of a gap.
+      _lottie.value = 0.52;
     });
   }
 
@@ -126,7 +132,7 @@ class _PointsAwardOverlayState extends State<PointsAwardOverlay>
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
           width: width,
-          padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
           decoration: BoxDecoration(
             borderRadius: radius,
             gradient: LinearGradient(
@@ -147,15 +153,15 @@ class _PointsAwardOverlayState extends State<PointsAwardOverlay>
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 148,
-                height: 148,
+                width: 232,
+                height: 232,
                 child: Lottie.asset(
                   'assets/lottie/points_award.json',
                   controller: _lottie,
                   fit: BoxFit.contain,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 2),
               Text(
                 'تم إضافة نقاط',
                 style: TextStyle(
@@ -174,7 +180,7 @@ class _PointsAwardOverlayState extends State<PointsAwardOverlay>
                   fontSize: 40,
                   fontWeight: FontWeight.w900,
                   height: 1.15,
-                  color: dark ? const Color(0xFF7DF3B8) : const Color(0xFF0B6B45),
+                  color: dark ? kRose : kDiscountRed,
                   decoration: TextDecoration.none,
                 ),
               ),
