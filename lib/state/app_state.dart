@@ -4577,6 +4577,7 @@ class AppState extends ChangeNotifier {
   void _subscribeServerNotifications() {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady || supabase.userId == null) return;
+    unawaited(_loadPointsAwards());
     _serverNotificationsChannel ??= supabase.listenToNotifications((row) {
       final kindName = row['kind'] as String? ?? 'order';
       final kind = NotificationKind.values.firstWhere(
@@ -4584,20 +4585,69 @@ class AppState extends ChangeNotifier {
         orElse: () => NotificationKind.order,
       );
       final orderId = row['order_id'] as String?;
+      final awarded = (row['points_awarded'] as num?)?.toInt();
       pushNotification(
         title: row['title'] as String? ?? 'عثمان ماركت',
         body: row['body'] as String? ?? '',
         kind: kind,
         orderId: orderId,
+        pointsAwarded: awarded,
+        pointsTotal: (row['points_total'] as num?)?.toInt(),
         // A notification the shop wrote itself says where it opens. The row
         // carries it, so the tap can go there instead of the home screen.
         destinationKind: row['destination_kind'] as String?,
         destinationId: row['destination_id'] as String?,
-        showSystem: true,
+        // Points land as a card inside the app while it is open; the system
+        // notification is the server's push, for a phone that is closed.
+        showSystem: awarded == null,
         persistServer: false,
       );
       if (orderId != null) unawaited(refreshOrderFromServer(orderId));
     });
+  }
+
+  /// Points given while the phone was closed. The realtime channel only hears
+  /// what arrives after it opens, so the card waiting on the next open is read
+  /// from the rows the counter wrote, and one the customer already dismissed
+  /// stays dismissed.
+  Future<void> _loadPointsAwards() async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || supabase.userId == null) return;
+    final rows = await supabase.selectOrNull(
+      'notifications',
+      eqColumn: 'user_id',
+      eqValue: supabase.userId,
+      notNullColumn: 'points_awarded',
+      orderBy: 'created_at',
+      ascending: false,
+      limit: 10,
+    );
+    if (rows == null || rows.isEmpty) return;
+    var changed = false;
+    for (final row in rows.reversed) {
+      final id = row['id']?.toString() ?? '';
+      if (id.isEmpty || row['read'] == true) continue;
+      if (notifications.any((n) => n.id == id)) continue;
+      notifications.insert(
+        0,
+        AppNotification(
+          id: id,
+          title: row['title']?.toString() ?? '',
+          body: row['body']?.toString() ?? '',
+          createdAt:
+              DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal() ??
+                  DateTime.now(),
+          kind: NotificationKind.account,
+          destinationKind: row['destination_kind']?.toString(),
+          pointsAwarded: (row['points_awarded'] as num?)?.toInt(),
+          pointsTotal: (row['points_total'] as num?)?.toInt(),
+        ),
+      );
+      changed = true;
+    }
+    if (!changed) return;
+    _persistNotifications();
+    notifyListeners();
   }
 
   /// Pulls one order (with its lines, including substitution state) from the
@@ -5137,6 +5187,8 @@ class AppState extends ChangeNotifier {
     String? destinationKind,
     String? destinationId,
     String? linkUrl,
+    int? pointsAwarded,
+    int? pointsTotal,
     bool showSystem = true,
     bool persistServer = true,
   }) {
@@ -5150,6 +5202,8 @@ class AppState extends ChangeNotifier {
       destinationKind: destinationKind,
       destinationId: destinationId,
       linkUrl: linkUrl,
+      pointsAwarded: pointsAwarded,
+      pointsTotal: pointsTotal,
     );
     notifications.insert(0, notification);
     if (notifications.length > 60) {
@@ -5191,6 +5245,32 @@ class AppState extends ChangeNotifier {
         }),
       );
     }
+  }
+
+  /// The points card the customer still has to dismiss: the newest unread
+  /// notification that carries an award. «تمام» marks it read, and a read one
+  /// never comes back.
+  AppNotification? get pointsAwardToShow {
+    for (final notification in notifications) {
+      if (notification.read) continue;
+      if (notification.pointsAwarded != null) return notification;
+    }
+    return null;
+  }
+
+  /// «تمام» on the points card. The row is marked read here and, when it came
+  /// from the server, there too, so opening the app tomorrow does not bring
+  /// back a card the customer already dismissed.
+  Future<void> dismissPointsAward(AppNotification notification) async {
+    markNotificationRead(notification.id);
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady || supabase.userId == null) return;
+    await supabase.update(
+      'notifications',
+      {'read': true},
+      eqColumn: 'id',
+      eqValue: notification.id,
+    );
   }
 
   void markNotificationRead(String id) {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -21,6 +22,7 @@ import 'state/app_scope.dart';
 import 'services/storage_service.dart';
 import 'state/app_state.dart';
 import 'widgets/force_update_gate.dart';
+import 'widgets/points_award_card.dart';
 import 'widgets/splash_intro.dart';
 
 /// A nudge about a pending substitute offer, arriving while the app is not in

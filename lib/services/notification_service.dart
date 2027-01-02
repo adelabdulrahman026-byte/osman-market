@@ -44,6 +44,12 @@ const String kNudgeChannelId = 'osman_nudge_v2';
 /// would either never play or permanently replace the order marimba. A new
 /// sound means a new channel id, the same rule the nudge follows.
 const String kMerchantMessageSound = 'merchant_message_5_double_ding';
+
+/// «اتضافتلك نقاط»: the customer's points sound, and the channel that carries
+/// it. Android keeps the sound a channel id was first created with, so the id
+/// names the sound and a new sound needs a new id.
+const String kPointsSoundChannelId = 'osman_customer_points_v1';
+const String kPointsSound = 'points_award';
 const String kMerchantMessageChannelId = 'osman_merchant_messages_v1';
 
 /// System notifications (shown outside the app UI) + the hook for remote push.
@@ -218,6 +224,15 @@ class NotificationService {
             description: 'تأكيد الطلب وتحديثات الدفع والتبديل',
             importance: Importance.high,
             sound: RawResourceAndroidNotificationSound('order_confirmed'),
+          ),
+          // Points at the counter: its own channel so the shop's sound for it
+          // can change without touching the order chime or the updates.
+          AndroidNotificationChannel(
+            kPointsSoundChannelId,
+            'نقاط عثمان ماركت',
+            description: 'لما المحل يضيفلك نقاط على كارتك',
+            importance: Importance.high,
+            sound: RawResourceAndroidNotificationSound(kPointsSound),
           ),
           // The shop nudging the customer about a pending substitution offer.
           // Its own channel so its ringing sound can change without touching

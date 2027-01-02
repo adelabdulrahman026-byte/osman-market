@@ -14,11 +14,10 @@
 -- the customer app's openNotificationDestination knows, so the notification
 -- lands on Osman Pay and not on the home screen.
 --
--- SOUND: the owner has not picked the sound yet, so the payload carries no
--- channel_id on purpose and the phone plays its default. When the sound is
--- picked, add the channel to the customer app first and then one line here:
---     'channel_id', 'osman_customer_points_v1',
--- Nothing else in this file changes.
+-- SOUND: the payload names osman_customer_points_v1, the customer app's
+-- channel for this notification, which plays res/raw/points_award (the sound
+-- the owner picked: a soft rising sparkle). Android keeps the sound a channel
+-- id was created with, so a new sound means a new id, never an edit.
 --
 -- kind is 'account' because the live check constraint on public.notifications
 -- allows order, offer, account, zone, payment, promo, system and
@@ -94,6 +93,7 @@ begin
           'title', v_title,
           'body', v_body,
           'notification_id', v_row.id,
+          'channel_id', 'osman_customer_points_v1',
           'data', jsonb_build_object(
             'type', 'points_award',
             'destination_kind', 'wallet',

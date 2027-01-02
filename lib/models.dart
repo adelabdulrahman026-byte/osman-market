@@ -1483,6 +1483,8 @@ class AppNotification {
     this.destinationKind,
     this.destinationId,
     this.linkUrl,
+    this.pointsAwarded,
+    this.pointsTotal,
   });
 
   final String id;
@@ -1499,6 +1501,11 @@ class AppNotification {
   final String? destinationId;
   final String? linkUrl;
 
+  /// How many points the shop just gave, and the balance the customer has
+  /// now. Both null on every notification that is not a counter award.
+  final int? pointsAwarded;
+  final int? pointsTotal;
+
   AppNotification copyWith({bool? read}) => AppNotification(
         id: id,
         title: title,
@@ -1510,6 +1517,8 @@ class AppNotification {
         destinationKind: destinationKind,
         destinationId: destinationId,
         linkUrl: linkUrl,
+        pointsAwarded: pointsAwarded,
+        pointsTotal: pointsTotal,
       );
 
   Map<String, dynamic> toJson() => {
@@ -1523,6 +1532,8 @@ class AppNotification {
         if (destinationKind != null) 'destination_kind': destinationKind,
         if (destinationId != null) 'destination_id': destinationId,
         if (linkUrl != null) 'link_url': linkUrl,
+        if (pointsAwarded != null) 'points_awarded': pointsAwarded,
+        if (pointsTotal != null) 'points_total': pointsTotal,
       };
 
   factory AppNotification.fromJson(Map<String, dynamic> json) =>
@@ -1541,6 +1552,8 @@ class AppNotification {
         destinationKind: json['destination_kind'] as String?,
         destinationId: json['destination_id'] as String?,
         linkUrl: json['link_url'] as String?,
+        pointsAwarded: (json['points_awarded'] as num?)?.toInt(),
+        pointsTotal: (json['points_total'] as num?)?.toInt(),
       );
 }
 
