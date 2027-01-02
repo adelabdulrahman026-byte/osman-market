@@ -131,12 +131,16 @@ class MerchantContentPage extends StatelessWidget {
                               builder: (_) => const MerchantDriverTipsPage())),
                     ),
                   ),
+                if (MerchantState.instance.can('points'))
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+                    child: PointsRateCard(),
+                  ),
                 _blockTitle('العروض والإشعارات'),
                 Expanded(
                   child: TabBarView(
                     children: [
                       Column(children: [
-                        const PointsRateCard(),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                           child: SoftButton(
