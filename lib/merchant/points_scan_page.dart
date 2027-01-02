@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import '../core/member_code.dart';
 import '../core/l10n.dart';
 import '../core/theme.dart';
 import '../services/supabase_service.dart';
@@ -139,32 +140,29 @@ class _PointsScanPageState extends State<PointsScanPage> {
     super.dispose();
   }
 
-  /// The customer app writes `OTHMAN-MEMBER:<phone>`. Anything else that looks
-  /// like a phone is accepted too, because a customer may show a code the shop
-  /// printed earlier.
-  String _phoneFromCode(String code) {
-    var text = code.trim();
-    const prefix = 'OTHMAN-MEMBER:';
-    if (text.toUpperCase().startsWith(prefix)) {
-      text = text.substring(prefix.length);
-    }
-    return text.replaceAll(RegExp(r'[^0-9+]'), '');
-  }
-
   Future<void> _scan() async {
     final code = await Navigator.push<String>(
       context,
       MaterialPageRoute(builder: (_) => const ScanPage()),
     );
     if (!mounted || code == null) return;
-    final phone = _phoneFromCode(code);
-    if (phone.length < 8) {
+    final phone = memberPhone(code);
+    if (phone.isEmpty) {
       setState(() {
         _phone = '';
         _customer = null;
-        _error = 'الكود اللي اتقرا مش فيه رقم عميل. لو العميل لسه مضافش رقمه '
-            'في حسابه، يضيفه من صفحة حسابه في تطبيق العميل، وبعدها كوده '
-            'هيبقى شغال.';
+        _error = 'الكود اللي اتقرا مش كارت عميل: مفيش فيه رقم موبايل. امسح '
+            'الكارت اللي في صفحة حساب العميل في تطبيق العميل.';
+      });
+      return;
+    }
+    if (!isValidEgyptianPhone(phone)) {
+      setState(() {
+        _phone = phone;
+        _customer = null;
+        _error = 'الكود فيه ${trNum(phone.length)} رقم، ورقم الموبايل المصري '
+            '${trNum(11)} رقم بيبدأ بـ${trNum('01')}. الكود ناقص أو مش مقروء — '
+            'امسحه تاني، ولو فضل ناقص اطلب من العميل يفتح الكارت من حسابه.';
       });
       return;
     }
@@ -187,8 +185,8 @@ class _PointsScanPageState extends State<PointsScanPage> {
       if (customer == null) {
         _error = 'مش عارفين نوصل للسيرفر. جرّب تاني.';
       } else if (!customer.found) {
-        _error = 'مفيش عميل على السيستم بالرقم ده. اتأكد إن العميل مضاف رقمه '
-            'في حسابه، وإن الكود بتاع كارت شغال.';
+        _error = 'مفيش عميل مسجل بالرقم ${trNum(_phone)}. اتأكد إن العميل '
+            'مضاف رقمه في حسابه في تطبيق العميل — الكود نفسه اتقرا صح.';
       } else {
         _error = '';
       }

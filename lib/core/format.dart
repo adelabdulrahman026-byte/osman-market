@@ -102,13 +102,18 @@ String normalizeDigits(String input) {
   return buffer.toString();
 }
 
+/// One number, however it was written: `01XXXXXXXXX`, `+201XXXXXXXXX`,
+/// `201XXXXXXXXX`, `1XXXXXXXXX` and `0020…` all come back as the local
+/// eleven-digit form. Anything that is not a number comes back with whatever
+/// digits it had, which the callers treat as unusable.
 String normalizePhone(String input) {
-  var value = normalizeDigits(input).replaceAll(RegExp(r'[^0-9+]'), '');
-  if (value.startsWith('+20')) value = '0${value.substring(3)}';
-  if (value.startsWith('0020')) value = '0${value.substring(4)}';
+  var value = normalizeDigits(input).replaceAll(RegExp(r'[^0-9]'), '');
+  if (value.startsWith('00')) value = value.substring(2);
   if (value.startsWith('20') && value.length == 12) {
     value = '0${value.substring(2)}';
   }
+  // The number without its leading zero: 1XXXXXXXXX.
+  if (value.length == 10 && value.startsWith('1')) value = '0$value';
   return value;
 }
 

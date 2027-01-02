@@ -11,6 +11,7 @@ import '../core/config.dart';
 import '../core/payment_copy.dart';
 import '../core/format.dart';
 import '../core/l10n.dart';
+import '../core/member_code.dart';
 import '../core/legal_text.dart';
 import '../core/theme.dart';
 import '../models.dart';
@@ -427,6 +428,22 @@ class AccountPage extends StatelessWidget {
   /// built at level H (it can lose a third of itself and still read), so the
   /// covered middle does not cost the scan.
   Widget _memberQr(String data, double size) {
+    if (data.isEmpty) {
+      // No usable number on the profile: a code that cannot be read is worse
+      // than a tile that says the card is not ready yet.
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(size * 0.18),
+          ),
+          child: Icon(Icons.qr_code_2_rounded,
+              size: size * 0.42, color: _cMuted),
+        ),
+      );
+    }
     // A code with nothing white around it does not read: the quiet zone is
     // part of the code. 12% of the side on every edge is the four modules a
     // scanner needs, so the white border is drawn inside the widget itself and
@@ -467,8 +484,9 @@ class AccountPage extends StatelessWidget {
   }
 
   Widget _memberCard(BuildContext context, AppState state) {
-    final phone = state.profile?.phone ?? '';
-    final data = 'OTHMAN-MEMBER:$phone';
+    // The card carries the number in the one shape every shop phone can read,
+    // and carries nothing when the profile has no usable number.
+    final data = memberQrPayload(state.profile?.phone);
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       child: GestureDetector(
@@ -492,7 +510,11 @@ class AccountPage extends StatelessWidget {
                     style: const TextStyle(
                         fontWeight: FontWeight.w800, color: _cInk)),
                 const SizedBox(height: 4),
-                Text(tr('account.membershipHint'),
+                Text(
+                    data.isEmpty
+                        ? 'ضيف رقم موبايلك في حسابك، وبعدها الكارت ده يشتغل في '
+                            'المحل.'
+                        : tr('account.membershipHint'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 12, color: _cMuted)),
               ]),
