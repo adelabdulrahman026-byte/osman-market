@@ -64,7 +64,13 @@ jobs:
       # own record in public.applied_migrations: every file older than the
       # baseline is marked as already applied (they were run by hand before
       # this step existed), and only newer files are executed, once each.
+      # The personal access token in secrets can deploy functions but does not
+      # carry database_read/database_write, so the management API answers 403
+      # to this step. It is marked continue-on-error so a missing permission
+      # never blocks the function deploy; give the token those two permissions
+      # and the migrations start applying on their own.
       - name: Apply database migrations
+        continue-on-error: true
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_PAT || secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_REF: ${{ inputs.project_ref || 'jswandwvasileehciyyt' }}
