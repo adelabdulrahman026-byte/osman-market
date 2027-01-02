@@ -306,7 +306,11 @@ class _ContentList extends StatelessWidget {
     return Scaffold(
       backgroundColor: kBg,
       body: rows.isEmpty
-          ? EmptyState(emoji: '🧩', title: emptyLabel, body: '')
+          // الشاشة دي بتقعد تحت أزرار المحتوى في Column ثابت، فلو المحتوى
+          // طويل (موبايل صغير) الـEmptyState بيتضغط ويعمل overflow. اللف
+          // في سكرول بيخليه يتمدد بدل ما يتقص.
+          ? SingleChildScrollView(
+              child: EmptyState(emoji: '🧩', title: emptyLabel, body: ''))
           : ListView.builder(
               padding: const EdgeInsets.all(16),
               itemCount: rows.length,
