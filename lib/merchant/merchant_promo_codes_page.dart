@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
+import 'state.dart';
 
 /// Promo codes: the merchant writes a code, picks what it does (a percentage,
 /// a fixed amount, or free delivery), and limits it by minimum order, end date
@@ -263,6 +264,13 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
             .eq('id', existing.id);
       }
       if (!mounted) return;
+      await MerchantState.instance.logActivity(
+        action: 'coupon.save',
+        entity: 'coupon',
+        entityId: existing?.id ?? (payload['code']?.toString() ?? ''),
+        entityLabel: payload['code']?.toString() ?? '',
+        details: existing == null ? 'أنشأ كوبون' : 'عدّل كوبون',
+      );
       _toast(existing == null ? 'الكوبون اتعمل' : 'التعديل اتحفظ');
       await _load();
     } catch (e) {
@@ -281,6 +289,13 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
       await SupabaseService.instance.client!
           .from('promo_codes')
           .update({'active': !promo.active}).eq('id', promo.id);
+      await MerchantState.instance.logActivity(
+        action: 'coupon.save',
+        entity: 'coupon',
+        entityId: promo.id,
+        entityLabel: promo.code,
+        details: promo.active ? 'وقّف الكوبون' : 'شغّل الكوبون',
+      );
       await _load();
     } catch (e) {
       if (mounted) _toast(saveFailedText(error: e, action: 'نغيّر الحالة'));
@@ -309,6 +324,13 @@ class _MerchantPromoCodesPageState extends State<MerchantPromoCodesPage> {
           .from('promo_codes')
           .delete()
           .eq('id', promo.id);
+      await MerchantState.instance.logActivity(
+        action: 'coupon.save',
+        entity: 'coupon',
+        entityId: promo.id,
+        entityLabel: promo.code,
+        details: 'مسح الكوبون',
+      );
       await _load();
     } catch (e) {
       if (mounted) _toast(saveFailedText(error: e, action: 'نمسح'));
