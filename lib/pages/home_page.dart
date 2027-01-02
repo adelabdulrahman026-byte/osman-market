@@ -22,7 +22,7 @@ import '../widgets/ui.dart';
 import '../widgets/walking_product.dart';
 import '../widgets/home_header.dart';
 import '../core/restock.dart';
-import '../widgets/basket_refresh.dart';
+import '../widgets/pull_refresh.dart';
 import '../widgets/home_reviews.dart';
 import '../widgets/othman_logo.dart';
 import 'ask_osman_page.dart';
@@ -304,7 +304,7 @@ class _HomePageState extends State<HomePage> {
     final walkingProduct = state.walkingProduct;
     return Stack(
       children: [
-        BasketRefresh(
+        PullRefresh(
       onRefresh: () async {
         // A pull is the customer asking again, so it re-reads the fix instead
         // of reusing the one from the last few minutes.
