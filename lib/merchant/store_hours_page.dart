@@ -146,12 +146,16 @@ class _MerchantStoreHoursPageState extends State<MerchantStoreHoursPage> {
       eqValue: 1,
     );
     for (final day in _days) {
-      ok = await supabase.upsert('store_hours', {
-            'day': day.day,
-            'closed': day.closed,
-            'open_time': _fmt(day.open),
-            'close_time': _fmt(day.close),
-          }) &&
+      ok = await supabase.upsert(
+            'store_hours',
+            {
+              'day': day.day,
+              'closed': day.closed,
+              'open_time': _fmt(day.open),
+              'close_time': _fmt(day.close),
+            },
+            onConflict: 'day',
+          ) &&
           ok;
     }
     if (!mounted) return;

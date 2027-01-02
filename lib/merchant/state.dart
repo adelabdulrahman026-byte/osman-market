@@ -938,15 +938,19 @@ class MerchantState extends ChangeNotifier {
       found: true,
       name: first['customer_name']?.toString() ?? '',
       points: (first['points_total'] as num?)?.toInt() ?? 0,
+      // The server answers with one row that has no entry when the customer
+      // exists but has never earned or spent: it carries the name and the
+      // balance, and nothing to list.
       entries: [
         for (final row in rows)
-          (
-            id: row['entry_id']?.toString() ?? '',
-            kind: row['kind']?.toString() ?? '',
-            points: (row['entry_points'] as num?)?.toInt() ?? 0,
-            at: DateTime.tryParse(row['entry_at']?.toString() ?? '')?.toLocal(),
-            reversible: row['reversible'] == true,
-          ),
+          if ((row['entry_id']?.toString() ?? '').isNotEmpty)
+            (
+              id: row['entry_id'].toString(),
+              kind: row['kind']?.toString() ?? '',
+              points: (row['entry_points'] as num?)?.toInt() ?? 0,
+              at: DateTime.tryParse(row['entry_at']?.toString() ?? '')?.toLocal(),
+              reversible: row['reversible'] == true,
+            ),
       ],
     );
   }

@@ -87,13 +87,17 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
     var ok = true;
     for (final row in _rows.values) {
       final value = double.tryParse(row.value.text.trim()) ?? 0;
-      ok = await supabase.upsert('payment_fee_settings', {
-            'method': row.method.name,
-            'kind': row.kind,
-            'value': value < 0 ? 0 : value,
-            'active': row.active,
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          }) &&
+      ok = await supabase.upsert(
+            'payment_fee_settings',
+            {
+              'method': row.method.name,
+              'kind': row.kind,
+              'value': value < 0 ? 0 : value,
+              'active': row.active,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            },
+            onConflict: 'method',
+          ) &&
           ok;
     }
     if (!mounted) return;
