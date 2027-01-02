@@ -992,6 +992,14 @@ class MerchantState extends ChangeNotifier {
       notifyListeners();
       return 'مقدرناش نحفظ سعر النقاط: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
     }
+    await logActivity(
+      action: 'settings.points',
+      entity: 'settings',
+      entityLabel: 'سعر النقاط',
+      details: 'من ${previous} نقطة لكل جنيه لـ ${next}',
+      amountBefore: previous,
+      amountAfter: next,
+    );
     return null;
   }
 
@@ -1410,6 +1418,13 @@ class MerchantState extends ChangeNotifier {
     }
     await NotificationService.instance.cancelAlert(id.hashCode & 0x7fffffff);
     await refresh();
+    await logActivity(
+      action: 'order.confirm',
+      entity: 'order',
+      entityId: id,
+      entityLabel: orderOrNull(id)?.code ?? id,
+      details: 'أكد الطلب واستلمه',
+    );
     return null;
   }
 
@@ -2113,6 +2128,13 @@ class MerchantState extends ChangeNotifier {
       return reply?['error']?.toString() ??
           'مقدرناش نحفظ حالة الخصم: ${supabase.lastServerMessage ?? supabase.lastError ?? 'السيرفر مش بيرد'}';
     }
+    await logActivity(
+      action: 'discount.save',
+      entity: 'discount',
+      entityId: productId,
+      entityLabel: previous.name,
+      details: active ? 'شغّل الخصم' : 'وقّف الخصم',
+    );
     return null;
   }
 

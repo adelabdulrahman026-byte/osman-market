@@ -131,7 +131,32 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
         content: Text(
             ok ? done : (data?['error'] ?? 'مقدرناش ننفّذ الطلب').toString()),
       ));
-    if (ok) await _load();
+    if (ok) {
+      // كل تغيير في الموظفين بيتكتب في سجل الحركة باسم اللي عمله: إضافة،
+      // تعديل صلاحيات، أو إيقاف حساب.
+      final action = body['action']?.toString() ?? '';
+      final phone = body['phone']?.toString() ?? '';
+      final perms = body['permissions'];
+      final granted = perms is Map
+          ? [
+              for (final e in perms.entries)
+                if (e.value == true) e.key.toString()
+            ].join('، ')
+          : '';
+      await MerchantState.instance.logActivity(
+        action: 'staff.permission',
+        entity: 'staff',
+        entityLabel: phone,
+        details: switch (action) {
+          'add' => 'أضاف موظف بصلاحيات: $granted',
+          'edit' => 'غيّر صلاحيات الموظف لـ: $granted',
+          'disable' => 'وقّف حساب الموظف',
+          'enable' => 'شغّل حساب الموظف',
+          _ => 'تعديل على الموظف',
+        },
+      );
+      await _load();
+    }
   }
 
   Future<void> _addStaff() async {
