@@ -2010,6 +2010,12 @@ class AppState extends ChangeNotifier {
 
   double get subtotal => cart.fold(0, (sum, line) => sum + line.total);
 
+  /// What the shop's discounts take off this cart, in pounds: the sum of what
+  /// every discounted line saves. The same number the invoice shows once the
+  /// order is placed.
+  double get cartSaved =>
+      roundMoney(cart.fold<double>(0, (sum, line) => sum + line.savedAmount));
+
   /// The discount on the order. In the real app it is the server's own number:
   /// the preview the customer is looking at, or the row the order came back
   /// with. The app never works a discount out for itself.
@@ -4789,6 +4795,9 @@ class AppState extends ChangeNotifier {
               'unit': line.product.unit,
               'unit_qty': line.quantity,
               'price': line.price,
+              // What it cost before the shop's discount, so the invoice keeps
+              // showing the saving even after the catalogue price moves.
+              'list_price': line.product.compareAtPrice,
               'quantity': line.product.piecesPerUnit > 1
                   ? line.quantity * line.product.piecesPerUnit
                   : line.quantity,

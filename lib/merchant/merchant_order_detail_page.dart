@@ -743,6 +743,17 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                                 color: kInkSoft,
                                 letterSpacing: 1)),
                         const Spacer(),
+                        if (line.listPrice case final was?)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 6),
+                            child: Text(
+                              egp(was * line.quantity),
+                              style: const TextStyle(
+                                  fontSize: 11,
+                                  color: kMuted,
+                                  decoration: TextDecoration.lineThrough),
+                            ),
+                          ),
                         Text(egp(line.product.price),
                             style: const TextStyle(
                                 fontSize: 13,

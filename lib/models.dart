@@ -636,6 +636,22 @@ class CartLine {
   /// The price one unit of this line costs.
   double get price => priceOverride ?? product.sellingPrice;
 
+  /// The price before the shop's discount, when this line had one. The order
+  /// keeps it at the moment it was placed, so the invoice reads the same
+  /// months later.
+  double? get listPrice {
+    final was = product.compareAtPrice;
+    if (was == null || was <= price) return null;
+    return was;
+  }
+
+  /// What the discount took off this whole line, in pounds.
+  double get savedAmount {
+    final was = listPrice;
+    if (was == null) return 0;
+    return roundMoney((was - price) * quantity);
+  }
+
   /// Server-side order_lines.id — empty for cart lines and demo orders.
   String lineId;
 
@@ -1097,6 +1113,11 @@ class Order {
   int get itemCount => lines.fold(
       0, (sum, line) => sum + (line.isWeighed ? 1 : line.quantity.round()));
 
+  /// What the shop's discounts took off this order, in pounds: the sum of
+  /// what every discounted line saved.
+  double get savedTotal => roundMoney(
+      lines.fold<double>(0, (sum, line) => sum + line.savedAmount));
+
   /// When the oldest substitute offer still waiting on the customer went out.
   /// Lines offered before the timestamp column existed fall back to the order
   /// time, which can only make the wait look longer, never shorter.
@@ -1292,6 +1313,10 @@ class Order {
             'منتج',
         subtitle: '',
         price: (raw['price'] as num?)?.toDouble() ?? current?.price ?? 0,
+        // The shelf price at the moment of the order, so the invoice can show
+        // what the discount took off. Absent on older orders and on lines
+        // that had no discount.
+        oldPrice: (raw['list_price'] as num?)?.toDouble(),
         unit: raw['unit'] as String? ?? current?.unit ?? '',
         categoryId: current?.categoryId ?? '',
         emoji: raw['emoji'] as String? ?? current?.emoji ?? '',

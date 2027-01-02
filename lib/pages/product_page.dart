@@ -41,7 +41,20 @@ class _ProductPageState extends State<ProductPage> {
 
   /// The price on this page is the price of the unit being sold: the shelf
   /// price, or the till's price for the carton when that unit is picked.
-  double get _price => _priced.price;
+  ///
+  /// It is what the customer actually pays, so a discount the shop switched on
+  /// shows here exactly as it does on the card: the till's online price wins
+  /// while it is lower, and `discount_active` off means the shelf price.
+  double get _price => _priced.sellingPrice;
+
+  /// The price to strike through, when there is a real discount behind it.
+  double? get _compareAt => _priced.compareAtPrice;
+
+  /// How much one saves, in pounds.
+  double get _savings => _priced.savingsAmount;
+
+  /// The shop's discount on this row, as a percentage.
+  int get _percent => _priced.discountPercent;
 
   /// False only when the catalogue row itself says there is none left.
   bool get _available => _priced.stock > 0;
@@ -125,28 +138,44 @@ class _ProductPageState extends State<ProductPage> {
                             color: kInk,
                           ),
                         ),
-                        if (product.oldPrice != null &&
-                            product.oldPrice! > _price) ...[
+                        // The same line the card carries: the price it was,
+                        // struck through, beside what one saves on it.
+                        if (_compareAt case final was?) ...[
                           const SizedBox(height: 8),
                           Row(
                             children: [
                               Text(
-                                money(product.oldPrice!),
+                                money(was),
                                 style: const TextStyle(
                                   fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
                                   color: kMuted,
                                   decoration: TextDecoration.lineThrough,
                                 ),
                               ),
-                              SizedBox(width: 8),
-                              TagChip(
-                                label: tr('product.save', vars: {
-                                  'amount': money(product.oldPrice! - _price)
-                                }),
-                                bg: const Color(0xFFE7FBF3),
-                                fg: kMint,
-                                fontSize: 9.5,
-                              ),
+                              const SizedBox(width: 8),
+                              if (_savings > 0)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: kSavingsGreen,
+                                    borderRadius: BorderRadius.circular(7),
+                                  ),
+                                  child: Text(
+                                    tr('ui.savedAmount', vars: {
+                                      'amount':
+                                          trNum(_savings.roundToDouble()),
+                                    }),
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      fontSize: 10.5,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ],
@@ -318,20 +347,62 @@ class _ProductPageState extends State<ProductPage> {
           Positioned(
             top: 14,
             left: 14,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-              decoration: BoxDecoration(
-                color: kBlueDeep,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Text(
-                money(_price),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w900,
-                  color: Colors.white,
+            child: Row(
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: kBlueDeep,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    money(_price),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                    ),
+                  ),
                 ),
-              ),
+                // The card's red corner badge, on the page too, so a discount
+                // reads the same wherever the customer meets it.
+                if (_percent > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(11, 5, 11, 7),
+                    decoration: BoxDecoration(
+                      color: kDiscountRed,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          tr('ui.discountWord'),
+                          style: const TextStyle(
+                            fontSize: 10,
+                            height: 1,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          tr('ui.percentOnly',
+                              vars: {'percent': trNum(_percent)}),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            height: 1.05,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
           Positioned(

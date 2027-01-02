@@ -564,6 +564,48 @@ class _CartTile extends StatelessWidget {
                     ),
                   ),
                 const SizedBox(height: 7),
+                // A discounted line says what it was, struck through, beside
+                // what the customer saves on it — the same line the card
+                // carries, so the price never changes its story on the way to
+                // the till.
+                if (line.listPrice case final was?)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Row(
+                      children: [
+                        Text(
+                          money(was * line.quantity),
+                          style: const TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w600,
+                            color: kMuted,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1.5),
+                          decoration: BoxDecoration(
+                            color: kSavingsGreen,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
+                          child: Text(
+                            tr('ui.savedAmount', vars: {
+                              'amount': trNum(line.savedAmount.roundToDouble()),
+                            }),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 8.5,
+                              height: 1.15,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 Row(
                   children: [
                     Expanded(

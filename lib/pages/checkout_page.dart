@@ -908,6 +908,35 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   ),
                 ),
               ),
+          if (state.cartSaved > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.savings_rounded,
+                      size: 14, color: kSavingsGreen),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      tr('order.savedTotal'),
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: kSavingsGreen,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    money(state.cartSaved),
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w900,
+                      color: kSavingsGreen,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (state.cart.length > 4)
             Text(
               tr('checkout.moreItems',

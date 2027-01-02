@@ -2206,6 +2206,11 @@ const Map<String, List<String>> kStrings = {
   ],
   'order.weightMore': [' زيادة', ' more', ' de plus'],
   'order.weightLess': [' أقل', ' less', ' de moins'],
+  'order.savedTotal': [
+    'إجمالي اللي وفّرته',
+    'Total saved',
+    'Total économisé',
+  ],
   'order.shopSuggestsCount': [
     'المتجر بيقترح {count} بدائل',
     'The shop suggests {count} alternatives',

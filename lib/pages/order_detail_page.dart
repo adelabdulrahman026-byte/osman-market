@@ -185,6 +185,46 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                       bold: true,
                       zeroLine: isZeroAmount(order.total),
                     ),
+                    // The whole invoice's saving, in one line, so the customer
+                    // sees what the shop's discounts were worth to him.
+                    if (order.savedTotal > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE7FBF3),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(Icons.savings_rounded,
+                                  size: 16, color: kSavingsGreen),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  tr('order.savedTotal'),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: kSavingsGreen,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                money(order.savedTotal),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: kSavingsGreen,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -583,6 +623,45 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                         '${displayUnitWord(line.product.unit)} • ${money(line.product.price)}',
                         style: const TextStyle(fontSize: 9.5, color: kMuted),
                       ),
+                      // What the shop's discount took off this line, kept on the
+                      // order itself so the invoice still shows it later.
+                      if (line.listPrice case final was?) ...[
+                        const SizedBox(height: 3),
+                        Row(
+                          children: [
+                            Text(
+                              money(was * line.quantity),
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                color: kMuted,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 1.5),
+                              decoration: BoxDecoration(
+                                color: kSavingsGreen,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                tr('ui.savedAmount', vars: {
+                                  'amount':
+                                      trNum(line.savedAmount.roundToDouble()),
+                                }),
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontSize: 8.5,
+                                  height: 1.15,
+                                  fontWeight: FontWeight.w900,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (line.lineStatus == 'substituted')
                         Padding(
                           padding: EdgeInsets.only(top: 3),
