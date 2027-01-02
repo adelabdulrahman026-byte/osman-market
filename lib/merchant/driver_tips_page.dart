@@ -63,7 +63,11 @@ class _MerchantDriverTipsPageState extends State<MerchantDriverTipsPage> {
         backgroundColor: kBlueDeep,
         foregroundColor: Colors.white,
         title: const Text('إكراميات الطيارين',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            style: TextStyle(
+                fontSize: 16,
+                height: 1.3,
+                fontWeight: FontWeight.w900,
+                color: Colors.white)),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())

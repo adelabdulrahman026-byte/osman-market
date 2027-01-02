@@ -173,10 +173,13 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
       centerTitle: false,
       foregroundColor: kInk,
       systemOverlayStyle: SystemUiOverlayStyle.dark,
+      // No colour here: the bar's own foregroundColor wins, so a dark bar
+      // gets a white title. Cairo is taller than the old face, so the line
+      // height is set explicitly or the title clips at the top.
       titleTextStyle: TextStyle(
         fontFamily: 'Cairo',
-        color: kInk,
         fontSize: 18,
+        height: 1.35,
         fontWeight: FontWeight.w900,
       ),
     ),
