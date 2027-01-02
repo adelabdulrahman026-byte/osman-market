@@ -627,6 +627,8 @@ class ShiftCloseSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            const Center(child: InvoiceLogo(size: 230)),
+            const SizedBox(height: 6),
             const Center(
               child: Text('عثمان ماركت',
                   style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900)),

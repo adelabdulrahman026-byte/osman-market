@@ -157,6 +157,8 @@ class DeliveryInvoiceSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
+            const Center(child: InvoiceLogo(size: 230)),
+            const SizedBox(height: 6),
             Center(
               child: Text('عثمان ماركت',
                   style: const TextStyle(

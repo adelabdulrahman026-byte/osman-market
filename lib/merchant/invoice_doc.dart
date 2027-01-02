@@ -174,6 +174,27 @@ class BarcodeBlock extends StatelessWidget {
 
 // ─────────────────────────────  الورقة  ─────────────────────────────
 
+/// لوجو المحل على الورق: أبيض وأسود بتباين عالي (تحويل لتدرّج رمادي، مش
+/// صبغة سودة — الصبغة بتعمل ظل أسود وتضيّع الرسم). كل الأوراق بتستخدمه بنفس
+/// الشكل وبمقاسات مختلفة.
+class InvoiceLogo extends StatelessWidget {
+  const InvoiceLogo({super.key, this.size = 340});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ColorFiltered(
+        colorFilter: const ColorFilter.matrix(<double>[
+          0.372, 1.250, 0.126, 0, -106,
+          0.372, 1.250, 0.126, 0, -106,
+          0.372, 1.250, 0.126, 0, -106,
+          0, 0, 0, 1, 0,
+        ]),
+        child: Image.asset('assets/othman_logo.png',
+            width: size, height: size, fit: BoxFit.contain),
+      );
+}
+
 class InvoiceSheet extends StatelessWidget {
   const InvoiceSheet(
       {super.key, required this.order, required this.market, this.customer = false});
@@ -239,19 +260,10 @@ class InvoiceSheet extends StatelessWidget {
       children: [
         // اللوجو بيتطبع أبيض وأسود: تحويل لتدرّج رمادي وكونتراست عالي،
         // مش صبغة سودة (الصبغة بتعمل ظل أسود وتضيّع الرسم).
-        ColorFiltered(
-          colorFilter: const ColorFilter.matrix(<double>[
-            0.372, 1.250, 0.126, 0, -106,
-            0.372, 1.250, 0.126, 0, -106,
-            0.372, 1.250, 0.126, 0, -106,
-            0, 0, 0, 1, 0,
-          ]),
-          child: Image.asset('assets/othman_logo.png',
-              width: 200, height: 200, fit: BoxFit.contain),
-        ),
+        const InvoiceLogo(size: 340),
         const SizedBox(width: 16),
         Padding(
-          padding: const EdgeInsets.only(top: 56),
+          padding: const EdgeInsets.only(top: 104),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: const [
@@ -923,18 +935,7 @@ class ThermalInvoiceSheet extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: ColorFiltered(
-                colorFilter: const ColorFilter.matrix(<double>[
-                  0.372, 1.250, 0.126, 0, -106,
-                  0.372, 1.250, 0.126, 0, -106,
-                  0.372, 1.250, 0.126, 0, -106,
-                  0, 0, 0, 1, 0,
-                ]),
-                child: Image.asset('assets/othman_logo.png',
-                    width: 124, height: 124, fit: BoxFit.contain),
-              ),
-            ),
+            const Center(child: InvoiceLogo(size: 230)),
             const SizedBox(height: 6),
             const Center(
                 child: Text('عثمان ماركت',
