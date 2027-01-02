@@ -88,6 +88,20 @@ class MerchantContentPage extends StatelessWidget {
               children: [
                 _blockTitle('المحل'),
                 const StorePointRow(),
+                if (MerchantState.instance.can('content.shop'))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: SoftButton(
+                      label: 'مواعيد المحل والحد الأدنى',
+                      icon: Icons.schedule_rounded,
+                      color: kBlue,
+                      onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) => const MerchantStoreHoursPage())),
+                    ),
+                  ),
+
                 // رسوم طرق الدفع: مكانها هنا مع باقي إعدادات المحل، مش تاب
                 // جديد في الشريط السفلي.
                 _blockTitle('الفلوس'),
@@ -102,19 +116,6 @@ class MerchantContentPage extends StatelessWidget {
                           context,
                           MaterialPageRoute(
                               builder: (_) => const MerchantPaymentFeesPage())),
-                    ),
-                  ),
-                if (MerchantState.instance.can('content.shop'))
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: SoftButton(
-                      label: 'مواعيد المحل والحد الأدنى',
-                      icon: Icons.schedule_rounded,
-                      color: kBlue,
-                      onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (_) => const MerchantStoreHoursPage())),
                     ),
                   ),
                 if (MerchantState.instance.can('content.money'))
