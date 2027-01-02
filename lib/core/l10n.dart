@@ -1092,9 +1092,9 @@ const Map<String, List<String>> kStrings = {
     'Portefeuille Osman Pay',
   ],
   'method.walletBalance': [
-    'رصيدك {balance} في عثمان باي',
-    'Your Osman Pay balance: {balance}',
-    'Votre solde Osman Pay : {balance}',
+    'رصيدك {balance}',
+    'Your balance: {balance}',
+    'Votre solde : {balance}',
   ],
   'method.walletShort': [
     'رصيدك {balance} ومش كافي لطلب {total}',
@@ -1122,9 +1122,9 @@ const Map<String, List<String>> kStrings = {
     'Vodafone Cash · Orange Cash · WE Pay · Etisalat Cash',
   ],
   'method.osmanPaySub': [
-    'رصيدك في عثمان باي، بيتخصم من طلبك',
-    'Your Osman Pay balance, taken off this order',
-    'Votre solde Osman Pay, déduit de cette commande',
+    'سهل وسريع',
+    'Quick and easy',
+    'Simple et rapide',
   ],
   // ── orders ───────────────────────────────────────────────────────────────
   'orders.title': ['طلباتي', 'My orders', 'Mes commandes'],

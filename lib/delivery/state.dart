@@ -560,6 +560,21 @@ class DeliveryState extends ChangeNotifier {
   /// dropped, because the answer it would fetch is the one already on its way.
   bool _refreshing = false;
 
+  /// Says he handed the cash he collected to the branch.
+  ///
+  /// One server function moves every delivery earning still in his hand to
+  /// waiting_branch, so the branch's confirmation screen has something to
+  /// confirm. Returns null on success, or the message to show him.
+  Future<String?> handCashToBranch() async {
+    final reply = await SupabaseService.instance.rpc('driver_hand_cash');
+    if (reply == null || reply['ok'] != true) {
+      return SupabaseService.instance.lastServerMessage ??
+          'مقدرناش نسجل تسليم الكاش. جرّب تاني.';
+    }
+    await refresh();
+    return null;
+  }
+
   Future<void> refresh() async {
     if (_refreshing) return;
     _refreshing = true;

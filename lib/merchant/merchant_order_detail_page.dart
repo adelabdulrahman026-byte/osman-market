@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../delivery/safety/order_safety_card.dart';
 import '../core/weight.dart';
 import '../models.dart';
+import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
 import 'merchant_orders_page.dart';
@@ -327,6 +328,29 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
           content: Text(error ?? 'اتبعت عرض التبديل للعميل 🔄'),
         ),
       );
+  }
+
+  /// The branch says the captain handed over the cash for this order. The
+  /// delivery app's «سلّمت الكاش للفرع» only moves the money to waiting; this
+  /// is what closes it.
+  Future<void> _confirmCash() async {
+    setState(() => _busyStep = true);
+    final reply = await SupabaseService.instance
+        .rpc('merchant_confirm_cash', {'p_order': widget.order.id});
+    if (!mounted) return;
+    setState(() => _busyStep = false);
+    final ok = reply != null && reply['ok'] == true;
+    final said = reply?['error']?.toString();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(ok
+            ? 'اتسجل استلام الكاش ✅'
+            : (said != null && said.trim().isNotEmpty
+                ? said
+                : 'مقدرناش نسجل استلام الكاش. جرّب تاني.')),
+        backgroundColor: ok ? kMint : kRose,
+      ));
   }
 
   Future<void> _startPreparing() async {
@@ -917,6 +941,19 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                       icon: Icons.local_shipping_rounded,
                       color: kMint,
                       onTap: _busyStep ? null : _markReady,
+                    ),
+                  ),
+                // The other end of the captain's «سلّمت الكاش للفرع»: without
+                // this the cash sat on him for ever and the books never closed.
+                if (order.paymentMethod == PaymentMethod.cash &&
+                    order.status == OrderStatus.delivered)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: SoftButton(
+                      label: 'استلمت الكاش من الطيار',
+                      icon: Icons.price_check_rounded,
+                      color: kSavingsGreen,
+                      onTap: _busyStep ? null : _confirmCash,
                     ),
                   ),
               ],

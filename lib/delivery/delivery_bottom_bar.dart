@@ -45,13 +45,13 @@ class DeliveryNav {
           ),
         ));
       case DeliveryTab.earnings:
-        nav.push(MaterialPageRoute(builder: (_) => earningsPage(s)));
+        nav.push(MaterialPageRoute(builder: (ctx) => earningsPage(s, ctx)));
     }
   }
 
   /// The earnings screen built from live state, so the bar and every caller
   /// agree on the numbers.
-  static Widget earningsPage(DeliveryState s) {
+  static Widget earningsPage(DeliveryState s, BuildContext context) {
     final waiting = s.earningsWaitingBranch > 0;
     final inHand = s.earningsInHand > 0;
     final state = waiting
@@ -75,6 +75,18 @@ class DeliveryNav {
       cashDeliveries: s.mine
           .where((j) => j.paymentMethod == 'cash' && j.deliveredAt != null)
           .length,
+      // The button that says he handed the cash to the branch. It used to have
+      // no handler at all, so pressing it did nothing and the branch had
+      // nothing to confirm.
+      onHandCash: () async {
+        final error = await s.handCashToBranch();
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text(error ?? 'اتسجل إنك سلمت الكاش للفرع ✅'),
+          ));
+      },
     );
   }
 }
