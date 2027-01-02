@@ -247,6 +247,67 @@ class MerchantState extends ChangeNotifier {
     }
   }
 
+  // ── سجل الحركة ─────────────────────────────────────────────────────────
+  /// آخر حركات التطبيق، الأحدث الأول. كل صف فيه مين عمل إيه وامتى.
+  List<Map<String, dynamic>> activity = [];
+
+  Future<void> loadActivity({int limit = 200}) async {
+    final supabase = SupabaseService.instance;
+    final client = supabase.client;
+    if (!supabase.isReady || client == null) return;
+    try {
+      final rows = await client
+          .from('merchant_activity')
+          .select('id,actor_id,actor_name,actor_role,action,entity,entity_id,'
+              'entity_label,details,amount_before,amount_after,created_at')
+          .order('created_at', ascending: false)
+          .limit(limit);
+      activity = [for (final row in rows) Map<String, dynamic>.from(row)];
+      notifyListeners();
+    } catch (error) {
+      debugPrint('activity load failed: $error');
+    }
+  }
+
+  /// بيسجّل حركة باسم الحساب اللي داخل دلوقتي. لو الجدول لسه مش موجود على
+  /// السيرفر الحركة بتفشل بهدوء ومش بتوقف العملية الأصلية — السجل ملاحظة
+  /// على الحركة، مش شرط لحصولها.
+  Future<void> logActivity({
+    required String action,
+    required String entity,
+    String? entityId,
+    String entityLabel = '',
+    String details = '',
+    num? amountBefore,
+    num? amountAfter,
+  }) async {
+    final supabase = SupabaseService.instance;
+    final client = supabase.client;
+    if (!supabase.isReady || client == null) return;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+    final meta = user.userMetadata ?? const <String, dynamic>{};
+    final name = (meta['name'] ?? meta['full_name'] ?? user.email ?? '')
+        .toString()
+        .trim();
+    try {
+      await client.from('merchant_activity').insert({
+        'actor_id': user.id,
+        'actor_name': name,
+        'actor_role': isOwner ? 'owner' : (staffRole.isEmpty ? 'staff' : staffRole),
+        'action': action,
+        'entity': entity,
+        'entity_id': entityId,
+        'entity_label': entityLabel,
+        'details': details,
+        'amount_before': amountBefore,
+        'amount_after': amountAfter,
+      });
+    } catch (error) {
+      debugPrint('activity write failed: $error');
+    }
+  }
+
   Timer? _ordersTimer;
   RealtimeChannel? _ordersChannel;
 
