@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import 'delivery_bottom_bar.dart';
 import 'state.dart';
 import 'delivery_documents_page.dart';
+import 'delivery_invoice.dart';
 import 'driver_papers_banner.dart';
 import 'driver_score_card.dart';
 
@@ -129,6 +130,7 @@ class DeliveryAccountPage extends StatelessWidget {
                     _papersCard(),
                     const SizedBox(height: 12),
                     _documentsCard(context),
+                    _invoicesCard(context),
                     const SizedBox(height: 12),
                     _branchCard(),
                     const SizedBox(height: 12),
@@ -433,6 +435,37 @@ class DeliveryAccountPage extends StatelessWidget {
                             fontWeight: FontWeight.w800)),
                     SizedBox(height: 2),
                     Text('صورتك ورخصك والتأمين',
+                        style: TextStyle(
+                            color: kMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500)),
+                  ]),
+            ]),
+          ),
+        ]),
+      );
+
+  /// فواتير التوصيلات اللي خلّصها — نسخة احتياطية في إيده دايماً.
+  Widget _invoicesCard(BuildContext context) => InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const DeliveryInvoicesPage())),
+        child: _card([
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            child: Row(children: [
+              const Icon(Icons.receipt_long_rounded, color: kBlue, size: 20),
+              const Spacer(),
+              const Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text('سجل فواتير',
+                        style: TextStyle(
+                            color: kInk,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800)),
+                    SizedBox(height: 2),
+                    Text('فاتورة كل توصيلة خلّصتها',
                         style: TextStyle(
                             color: kMuted,
                             fontSize: 12,

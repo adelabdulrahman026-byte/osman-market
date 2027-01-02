@@ -486,6 +486,21 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
         ),
       );
 
+  /// إرسال فاتورة الطلب للعميل: إشعار واحد لصاحب الطلب، والضغط عليه بيفتح
+  /// الفاتورة في تطبيق العميل. الإرسال نفسه في السيرفر (merchant_send_invoice)
+  /// عشان المحل أو الموظف الشغّال بس هو اللي يقدر يبعته.
+  Future<void> _sendInvoiceToCustomer(Order order) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final answer = await SupabaseService.instance
+        .rpc('merchant_send_invoice', {'p_order_id': order.id});
+    if (!mounted) return;
+    final ok = answer?['ok'] == true;
+    messenger.showSnackBar(SnackBar(
+        content: Text(ok
+            ? 'فاتورة ${order.code} اتبعتت للعميل — هتفتح عنده في التطبيق'
+            : 'مقدرناش نبعت الفاتورة: ${answer?['error'] ?? 'حاول تاني'}')));
+  }
+
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: MerchantState.instance,
@@ -507,11 +522,17 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                     PopupMenuButton<String>(
                       tooltip: 'الفاتورة',
                       icon: const Icon(Icons.print_rounded),
-                      onSelected: (only) => Navigator.of(context).push(
-                        MaterialPageRoute(
-                            builder: (_) =>
-                                InvoiceDocPage(order: order, only: only)),
-                      ),
+                      onSelected: (choice) {
+                        if (choice == 'send') {
+                          _sendInvoiceToCustomer(order);
+                          return;
+                        }
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  InvoiceDocPage(order: order, only: choice)),
+                        );
+                      },
                       itemBuilder: (_) => const [
                         PopupMenuItem(
                             value: 'delivery',
@@ -520,6 +541,9 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                             value: 'market', child: Text('طباعة فاتورة المحل')),
                         PopupMenuItem(
                             value: 'both', child: Text('النسختين')),
+                        PopupMenuItem(
+                            value: 'send',
+                            child: Text('إرسال الفاتورة للعميل')),
                       ],
                     ),
                   ]),

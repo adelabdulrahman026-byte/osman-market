@@ -117,3 +117,60 @@ select 'dispatch_mode', '1'::jsonb
 where not exists (
   select 1 from public.delivery_settings where key = 'dispatch_mode'
 );
+
+-- ٥) اسم الكاشير على الطلب — بيتكتب وقت التأكيد، عشان سجل الفواتير وحركات
+-- الموظفين يورّوا الاسم من غير ما يعملوا join على profiles كل مرة.
+alter table public.orders
+  add column if not exists confirmed_by_name text;
+
+comment on column public.orders.confirmed_by_name is
+  'اسم الكاشير اللي أكد الطلب وقت التأكيد';
+
+-- ٦) إرسال فاتورة الطلب للعميل: إشعار واحد لصاحب الطلب بس، بيفتح الفاتورة
+-- نفسها في تطبيق العميل. المحل أو موظف شغّال بس اللي يقدر يبعته.
+create or replace function public.merchant_send_invoice(p_order_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+begin
+  if not (
+    exists (select 1 from public.profiles p
+             where p.id = auth.uid() and p.role in ('merchant', 'admin'))
+    or exists (select 1 from public.merchant_staff s
+                where s.user_id = auth.uid() and coalesce(s.active, true))
+  ) then
+    return jsonb_build_object('ok', false, 'error', 'not_allowed');
+  end if;
+
+  select * into v_order from public.orders where id = p_order_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'order_not_found');
+  end if;
+  if v_order.user_id is null then
+    return jsonb_build_object('ok', false, 'error', 'no_customer');
+  end if;
+
+  insert into public.notifications (
+    user_id, title, body, kind, order_id,
+    destination_kind, destination_id
+  ) values (
+    v_order.user_id,
+    'فاتورتك جاهزة 🧾',
+    'فاتورة طلب ' || v_order.code || ' جاهزة — اضغط تشوفها وتنزّلها PDF.',
+    -- النوع 'order' مسموح في notifications_kind_check، والوجهة 'invoice' هي
+    -- اللي بتخلي التطبيق يفتح الفاتورة (destination_kind).
+    'order',
+    v_order.id,
+    'invoice',
+    v_order.id
+  );
+
+  return jsonb_build_object('ok', true, 'order', v_order.code);
+end;
+$$;
+
+grant execute on function public.merchant_send_invoice(uuid) to authenticated;

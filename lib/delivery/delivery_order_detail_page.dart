@@ -13,6 +13,7 @@ import '../merchant/scan_page.dart';
 import '../widgets/ui.dart';
 import 'power_settings_page.dart';
 import '../services/order_tracking_service.dart';
+import 'delivery_invoice.dart';
 import 'state.dart';
 import 'delivery_trip_page.dart';
 import 'safety/order_safety_card.dart';
@@ -298,6 +299,38 @@ class _DeliveryOrderDetailState extends State<DeliveryOrderDetailPage>
             padding: const EdgeInsets.all(16),
             children: [
               _customerCard(job),
+              const SizedBox(height: 12),
+              // نسخة الفاتورة معاه في إيده: لو ورقة المحل ضاعت، الفاتورة
+              // موجودة في التطبيق.
+              InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => DeliveryInvoicePage(job: job),
+                  ),
+                ),
+                child: AppCard(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(children: [
+                    const Icon(Icons.receipt_long_rounded, color: kBlue),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text('فاتورة الطلب',
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: kInk)),
+                    ),
+                    Text(egp(job.total),
+                        style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            color: kBlue)),
+                    const Icon(Icons.chevron_left_rounded,
+                        size: 18, color: kMuted),
+                  ]),
+                ),
+              ),
               OrderSafetyCard(orderId: widget.jobId),
               if (job.split != null) ...[
                 const SizedBox(height: 12),
