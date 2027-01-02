@@ -438,15 +438,16 @@ class _CardFront extends StatelessWidget {
   Widget build(BuildContext context) {
     // The face is read left to right, like the plastic in the customer's hand,
     // even when the app around it is Arabic.
-    final shown = digits.padRight(16, '•');
+    final shown = digits.padRight(16, '\u2022');
     final grouped = formatCardNumber(shown);
     final expiry = (month.isEmpty && year.isEmpty)
-        ? '••/••'
-        : '${month.isEmpty ? '••' : month.padLeft(2, '0')}/'
-            '${year.isEmpty ? '••' : (year.length > 2 ? year.substring(year.length - 2) : year.padLeft(2, '0'))}';
+        ? '\u2022\u2022/\u2022\u2022'
+        : '${month.isEmpty ? '\u2022\u2022' : month.padLeft(2, '0')}/'
+            '${year.isEmpty ? '\u2022\u2022' : (year.length > 2 ? year.substring(year.length - 2) : year.padLeft(2, '0'))}';
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Container(
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           gradient: const LinearGradient(
@@ -462,105 +463,156 @@ class _CardFront extends StatelessWidget {
             ),
           ],
         ),
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final w = box.maxWidth;
+            final h = box.maxHeight;
+            return Stack(
               children: [
-                Container(
-                  width: 34,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(6),
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFF6D365), Color(0xFFD9A93B)],
+                Positioned.fill(child: CustomPaint(painter: _CardWaves())),
+                // Uncle Osman stands on the right, cut by the card's edge the
+                // way the character is printed on the reference.
+                Positioned(
+                  right: -w * 0.02,
+                  bottom: -h * 0.03,
+                  height: h * 1.07,
+                  child: GestureDetector(
+                    onTap: onFlip,
+                    child: Image.asset(
+                      'assets/demo/osman_character.png',
+                      fit: BoxFit.contain,
+                      alignment: Alignment.bottomRight,
+                      filterQuality: FilterQuality.high,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                const Icon(Icons.wifi_rounded, color: Colors.white70, size: 20),
-                const Spacer(),
-                // The mark is laid over the face rather than stacked in it:
-                // a big logo must not push the number down the card.
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    const SizedBox(width: 0, height: 0),
-                    Positioned(
-                      top: -10,
-                      right: 0,
-                      child: GestureDetector(
-                        onTap: onFlip,
-                        child: Semantics(
-                          label: 'عثمان ماركت',
-                          image: true,
-                          child: SizedBox(
-                            width: 132,
-                            height: 132,
-                            child: Image.asset('assets/demo/logo.png',
-                                fit: BoxFit.contain,
-                                filterQuality: FilterQuality.high),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(6),
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFFF6D365), Color(0xFFD9A93B)],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Icon(Icons.wifi_rounded,
+                              color: Colors.white70, size: 20),
+                        ],
+                      ),
+                      const Spacer(),
+                      SizedBox(
+                        width: w * 0.62,
+                        child: Text(
+                          grouped,
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            letterSpacing: 1.3,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const Spacer(),
-            Text(
-              grouped,
-              style: const TextStyle(
-                fontSize: 18,
-                letterSpacing: 2,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('صالح حتى',
-                        style: TextStyle(fontSize: 8.5, color: Colors.white70)),
-                    Text(
-                      expiry,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    SizedBox(
-                      width: 180,
-                      child: Text(
-                        holder.isEmpty ? 'اسم صاحب الكارت' : holder,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: holder.isEmpty ? Colors.white54 : Colors.white,
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: w * 0.62,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('\u0635\u0627\u0644\u062d \u062d\u062a\u0649',
+                                    style: TextStyle(
+                                        fontSize: 8.5, color: Colors.white70)),
+                                Text(expiry,
+                                    style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white)),
+                                const SizedBox(height: 3),
+                                SizedBox(
+                                  width: 170,
+                                  child: Text(
+                                    holder.isEmpty
+                                        ? '\u0627\u0633\u0645 \u0635\u0627\u062d\u0628 \u0627\u0644\u0643\u0627\u0631\u062a'
+                                        : holder,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: holder.isEmpty
+                                          ? Colors.white54
+                                          : Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const Spacer(),
-                _BrandMark(brand: brand, onDark: true),
+                Positioned(
+                  right: 16,
+                  bottom: 12,
+                  child: _BrandMark(brand: brand, onDark: true),
+                ),
               ],
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
   }
+}
+
+/// The faint light band that sweeps across the card's blue.
+class _CardWaves extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.height * 0.5
+      ..color = Colors.white.withValues(alpha: .055);
+    canvas.drawArc(
+      Rect.fromCircle(
+          center: Offset(size.width * 0.15, size.height * 0.95),
+          radius: size.height * 0.95),
+      -1.5,
+      1.15,
+      false,
+      paint,
+    );
+    final thin = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = size.height * 0.16
+      ..color = Colors.white.withValues(alpha: .045);
+    canvas.drawArc(
+      Rect.fromCircle(
+          center: Offset(size.width * 0.05, size.height * 1.1),
+          radius: size.height * 0.9),
+      -1.45,
+      1.0,
+      false,
+      thin,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _CardBack extends StatelessWidget {
