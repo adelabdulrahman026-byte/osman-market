@@ -13,6 +13,14 @@
 --
 -- آمن لو اتشغل أكتر من مرة.
 
+-- الطلبات نفسها: القيد على payment_method كان بيسمح بـcash/card/fawry/wallet
+-- بس، فطلب المحفظة كان بيترفض قبل ما يتكتب أصلاً (23514). بنعيد بناء القيد
+-- بنفس القيم القديمة + osmanPay، فمفيش صف قديم بيتأثر.
+alter table public.orders drop constraint if exists orders_payment_method_check;
+alter table public.orders
+  add constraint orders_payment_method_check
+  check (payment_method in ('cash', 'card', 'fawry', 'wallet', 'osmanPay'));
+
 alter table public.wallet_ledger drop constraint if exists wallet_ledger_kind_check;
 alter table public.wallet_ledger
   add constraint wallet_ledger_kind_check
