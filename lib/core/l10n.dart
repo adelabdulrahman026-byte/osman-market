@@ -1081,7 +1081,26 @@ const Map<String, List<String>> kStrings = {
   ],
   'method.card': ['بطاقة بنكية', 'Bank card', 'Carte bancaire'],
   'method.fawry': ['فوري', 'Fawry', 'Fawry'],
-  'method.wallet': ['محفظة إلكترونية', 'Mobile wallet', 'Portefeuille mobile'],
+  'method.wallet': [
+    'محفظة إلكترونية',
+    'Mobile wallet',
+    'Portefeuille mobile',
+  ],
+  'method.osmanPay': [
+    'محفظة عثمان باي',
+    'Osman Pay wallet',
+    'Portefeuille Osman Pay',
+  ],
+  'method.walletBalance': [
+    'رصيدك {balance} في عثمان باي',
+    'Your Osman Pay balance: {balance}',
+    'Votre solde Osman Pay : {balance}',
+  ],
+  'method.walletShort': [
+    'رصيدك {balance} ومش كافي لطلب {total}',
+    'Your balance {balance} does not cover the {total} order',
+    'Votre solde {balance} ne couvre pas la commande de {total}',
+  ],
   'method.cashSub': [
     'ادفع كاش للمندوب بعد تأكيد الطلب',
     'Pay the captain in cash after the order is confirmed',
@@ -1098,9 +1117,14 @@ const Map<String, List<String>> kStrings = {
     'Un code de paiement dans n importe quel point Fawry',
   ],
   'method.walletSub': [
-    'من محفظتك الإلكترونية',
-    'From your mobile wallet',
-    'Depuis votre portefeuille mobile',
+    'فودافون كاش · أورنج كاش · وي كاش · اتصالات كاش',
+    'Vodafone Cash · Orange Cash · WE Pay · Etisalat Cash',
+    'Vodafone Cash · Orange Cash · WE Pay · Etisalat Cash',
+  ],
+  'method.osmanPaySub': [
+    'رصيدك في عثمان باي، بيتخصم من طلبك',
+    'Your Osman Pay balance, taken off this order',
+    'Votre solde Osman Pay, déduit de cette commande',
   ],
   // ── orders ───────────────────────────────────────────────────────────────
   'orders.title': ['طلباتي', 'My orders', 'Mes commandes'],

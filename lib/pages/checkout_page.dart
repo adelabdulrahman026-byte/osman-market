@@ -40,6 +40,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     PaymentMethod.cash,
     PaymentMethod.card,
     PaymentMethod.wallet,
+    PaymentMethod.osmanPay,
   ];
   final Set<PaymentMethod> _enabledMethods = {...PaymentMethod.values};
 
@@ -234,16 +235,33 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  ..._visibleMethods.map(
-                    (method) => Padding(
+                  ..._visibleMethods.map((method) {
+                    // The shop's wallet is real money the customer already
+                    // has, so it is offered only when it covers the order: a
+                    // choice that cannot go through is not a choice.
+                    final isWallet = method == PaymentMethod.osmanPay;
+                    final short = isWallet &&
+                        state.walletBalance < state.total;
+                    return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _PaymentTile(
                         method: method,
                         selected: _method == method,
+                        enabled: !short,
+                        note: isWallet
+                            ? (short
+                                ? tr('method.walletShort', vars: {
+                                    'balance': money(state.walletBalance),
+                                    'total': money(state.total),
+                                  })
+                                : tr('method.walletBalance', vars: {
+                                    'balance': money(state.walletBalance),
+                                  }))
+                            : null,
                         onTap: () => setState(() => _method = method),
                       ),
-                    ),
-                  ),
+                    );
+                  }),
                   SizedBox(height: 6),
                   _protectionCard(state),
                   SizedBox(height: 18),
@@ -1666,17 +1684,29 @@ class _PaymentTile extends StatelessWidget {
     required this.method,
     required this.selected,
     required this.onTap,
+    this.enabled = true,
+    this.note,
   });
 
   final PaymentMethod method;
   final bool selected;
   final VoidCallback onTap;
 
+  /// False when this way of paying cannot go through right now: the tile says
+  /// why and stops taking taps instead of letting the customer pick it and
+  /// fail at the end.
+  final bool enabled;
+
+  /// One line under the subtitle, used for the wallet's balance.
+  final String? note;
+
   @override
   Widget build(BuildContext context) {
-    return PressableScale(
-      onTap: onTap,
-      child: AnimatedContainer(
+    return Opacity(
+      opacity: enabled ? 1 : .55,
+      child: PressableScale(
+        onTap: enabled ? onTap : null,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -1750,6 +1780,18 @@ class _PaymentTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 9.5, color: kMuted),
                   ),
+                  if (note != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      note!,
+                      maxLines: 2,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                        color: enabled ? kMint : kDiscountRed,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1775,6 +1817,7 @@ class _PaymentTile extends StatelessWidget {
                   : null,
             ),
           ],
+        ),
         ),
       ),
     );

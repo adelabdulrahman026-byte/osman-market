@@ -2013,6 +2013,10 @@ class AppState extends ChangeNotifier {
   /// What the shop's discounts take off this cart, in pounds: the sum of what
   /// every discounted line saves. The same number the invoice shows once the
   /// order is placed.
+  /// The customer's Osman Pay balance, as the server last reported it. The
+  /// app never works this out for itself: it shows what the account row says.
+  double get walletBalance => profile?.walletBalance ?? 0;
+
   double get cartSaved =>
       roundMoney(cart.fold<double>(0, (sum, line) => sum + line.savedAmount));
 
@@ -3945,6 +3949,70 @@ class AppState extends ChangeNotifier {
 
   // ─────────────────────────────  Orders & payment  ─────────────────────────────
 
+  /// Pays an order from the customer's Osman Pay balance.
+  ///
+  /// The money is already with us, so there is no gateway to ask: one server
+  /// function locks the balance, takes the total and marks the order paid, all
+  /// in one transaction. A refusal (a balance that moved under the customer,
+  /// an order that is already paid) comes back as the payment's error, and the
+  /// caller cancels the row exactly as it does for a card that was declined.
+  Future<PaymentAuthorization> _payFromOsmanWallet(Order order) async {
+    final supabase = SupabaseService.instance;
+    if (AppConfig.isDemo) {
+      return const PaymentAuthorization(
+        ok: true,
+        state: PaymentState.captured,
+        simulated: true,
+      );
+    }
+    if (!supabase.isReady || supabase.userId == null) {
+      return const PaymentAuthorization(
+        ok: false,
+        state: PaymentState.failed,
+        error: 'المحفظة محتاجة نت عشان تتخصم. جرّب تاني بعد ما النت يرجع.',
+      );
+    }
+    final reply = await supabase.rpc('pay_order_with_wallet', {
+      'p_order': order.id,
+      // The same id on a retry means the function answers with what the first
+      // call did instead of taking the money twice.
+      'p_request_id': 'pay:${order.id}',
+    });
+    final ok = reply != null && reply['ok'] == true;
+    if (!ok) {
+      final said = reply?['error']?.toString();
+      final balance = (reply?['balance_egp'] as num?)?.toDouble();
+      final total = (reply?['total'] as num?)?.toDouble();
+      final String message;
+      if (said == 'الرصيد مش كافي' && balance != null && total != null) {
+        message = 'رصيد المحفظة ${balance.toStringAsFixed(0)} جنيه ومش كافي '
+            'لطلب ${total.toStringAsFixed(0)} جنيه.';
+      } else {
+        message = (said != null && said.trim().isNotEmpty)
+            ? said
+            : 'مش قادرين نخصم من المحفظة دلوقتي. جرّب تاني.';
+      }
+      return PaymentAuthorization(
+        ok: false,
+        state: PaymentState.failed,
+        error: message,
+      );
+    }
+    // The function answers with the balance it left, so the app never works
+    // the new number out for itself.
+    final left = (reply['balance_egp'] as num?)?.toDouble();
+    final me = profile;
+    if (left != null && me != null) {
+      profile = me.copyWith(walletBalance: left);
+      notifyListeners();
+    }
+    return PaymentAuthorization(
+      ok: true,
+      state: PaymentState.captured,
+      reference: 'osmanpay:${order.id}',
+    );
+  }
+
   Future<Order?> placeOrder({
     required PaymentMethod method,
     required String note,
@@ -4119,12 +4187,14 @@ class AppState extends ChangeNotifier {
     // Cash on delivery is untouched: a captain still collects it at the door.
     // Demo builds keep their own simulated gateway.
     final PaymentAuthorization authorization =
-        await PaymentService.instance.authorize(
-      orderId: orderId,
-      amount: order.total,
-      method: method,
-      customerPhone: profile?.phone,
-    );
+        method == PaymentMethod.osmanPay
+            ? await _payFromOsmanWallet(order)
+            : await PaymentService.instance.authorize(
+                orderId: orderId,
+                amount: order.total,
+                method: method,
+                customerPhone: profile?.phone,
+              );
     if (!authorization.ok) {
       if (rowLanded) {
         // The row exists and the customer is not paying for it: cancel it so

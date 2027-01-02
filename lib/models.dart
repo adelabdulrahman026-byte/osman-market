@@ -850,7 +850,7 @@ class Address {
 
 // ─────────────────────────────  Payments  ─────────────────────────────
 
-enum PaymentMethod { cash, card, fawry, wallet }
+enum PaymentMethod { cash, card, fawry, wallet, osmanPay }
 
 extension PaymentMethodX on PaymentMethod {
   String get label => switch (this) {
@@ -858,6 +858,7 @@ extension PaymentMethodX on PaymentMethod {
         PaymentMethod.card => tr('method.card'),
         PaymentMethod.fawry => tr('method.fawry'),
         PaymentMethod.wallet => tr('method.wallet'),
+        PaymentMethod.osmanPay => tr('method.osmanPay'),
       };
 
   String get subtitle => switch (this) {
@@ -865,29 +866,35 @@ extension PaymentMethodX on PaymentMethod {
         PaymentMethod.card => tr('method.cardSub'),
         PaymentMethod.fawry => tr('method.fawrySub'),
         PaymentMethod.wallet => tr('method.walletSub'),
+        PaymentMethod.osmanPay => tr('method.osmanPaySub'),
       };
 
   String get emoji => switch (this) {
         PaymentMethod.cash => '💵',
         PaymentMethod.card => '💳',
         PaymentMethod.fawry => '🏪',
-        PaymentMethod.wallet => '👛',
+        PaymentMethod.wallet => '📱',
+        PaymentMethod.osmanPay => '👛',
       };
 
   IconData get icon => switch (this) {
         PaymentMethod.cash => Icons.payments_rounded,
         PaymentMethod.card => Icons.credit_card_rounded,
         PaymentMethod.fawry => Icons.storefront_rounded,
-        PaymentMethod.wallet => Icons.account_balance_wallet_rounded,
+        PaymentMethod.wallet => Icons.smartphone_rounded,
+        PaymentMethod.osmanPay => Icons.account_balance_wallet_rounded,
       };
 
   bool get isOnline => this != PaymentMethod.cash;
 
   String get badge => switch (this) {
-        PaymentMethod.cash => 'الأكثر استخدامًا',
-        PaymentMethod.card => '',
+        // The shop's own wallet is the newest way to pay, so the card — the
+        // one most customers reach for — is what the chip points at.
+        PaymentMethod.cash => '',
+        PaymentMethod.card => 'الأكثر استخدامًا',
         PaymentMethod.fawry => 'كود فوري',
         PaymentMethod.wallet => '',
+        PaymentMethod.osmanPay => '',
       };
 }
 
