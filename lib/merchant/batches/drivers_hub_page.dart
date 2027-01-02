@@ -1,3 +1,4 @@
+import '../merchant_riders_page.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
@@ -50,6 +51,19 @@ class DriversHubPage extends StatelessWidget {
             'الكباتن',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
           ),
+          actions: [
+            // تتبع الكباتن: خريطة صغيرة فوق وقايمة كاملة بالأوردر والحالة
+            // والتقييم — شكل ٦ اللي المستخدم اختاره.
+            IconButton(
+              tooltip: 'تتبع الكباتن',
+              icon: const Icon(Icons.my_location_rounded),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => const MerchantRidersPage()),
+              ),
+            ),
+          ],
           bottom: TabBar(
             labelColor: Colors.white,
             unselectedLabelColor: Colors.white54,
