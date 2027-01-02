@@ -54,9 +54,9 @@ class OrderSafetyEvent {
   bool get needsAttention => outcome == 'no_answer';
 
   String get timeLabel {
-    final h = occurredAt.hour.toString().padLeft(2, '0');
+    final h = occurredAt.hour % 12 == 0 ? 12 : occurredAt.hour % 12;
     final m = occurredAt.minute.toString().padLeft(2, '0');
-    return '$h:$m';
+    return '$h:$m ${occurredAt.hour < 12 ? 'ص' : 'م'}';
   }
 }
 

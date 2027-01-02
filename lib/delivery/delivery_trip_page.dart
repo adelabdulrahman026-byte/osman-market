@@ -766,8 +766,12 @@ class _TripClockState extends State<_TripClock> {
     super.dispose();
   }
 
-  static String _hhmm(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  /// 12-hour clock with ص/م: the driver reads the same shape everywhere.
+  static String _hhmm(DateTime t) {
+    final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final m = t.minute.toString().padLeft(2, '0');
+    return '$h:$m ${t.hour < 12 ? 'ص' : 'م'}';
+  }
 
   static String _elapsed(Duration d) {
     final h = d.inHours.toString().padLeft(2, '0');

@@ -109,10 +109,10 @@ class _MerchantDriverTipsPageState extends State<MerchantDriverTipsPage> {
                         fontWeight: FontWeight.w900,
                         color: kInk)),
               ),
-              Text('${egp(total)} · ${trNum(tips.length)} إكرامية',
+              Text('إجمالي ${egp(total)} · العدد: ${trNum(tips.length)}',
                   style: const TextStyle(
                       fontSize: 11.5,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       color: kMint)),
             ],
           ),
@@ -141,10 +141,20 @@ class _MerchantDriverTipsPageState extends State<MerchantDriverTipsPage> {
     );
   }
 
+  static const _months = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+
+  /// «٢ يناير · ٦:٠٠ ص»: the day written as a word, and a 12-hour clock, so
+  /// the line reads the same way he says it instead of "٢/١ · ٦:٠٠".
   String _when(Object? raw) {
     final at = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
     if (at == null) return '';
     final minute = at.minute.toString().padLeft(2, '0');
-    return '${trNum('${at.day}/${at.month}')} · ${trNum('${at.hour}:$minute')}';
+    final hour12 = at.hour % 12 == 0 ? 12 : at.hour % 12;
+    final suffix = at.hour < 12 ? 'ص' : 'م';
+    return '${trNum(at.day)} ${_months[at.month - 1]} · '
+        '${trNum('$hour12:$minute')} $suffix';
   }
 }

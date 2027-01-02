@@ -747,10 +747,22 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
           child: state.isLoading && state.orders.isEmpty
               ? const Center(child: CircularProgressIndicator())
               : orders.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: EmptyState(
-                        emoji: '📭',
-                        title: 'لا يوجد طلبات جديدة',
+                        // An icon, not an emoji: the emoji drew as a tiny box
+                        // on the web build, which left the screen looking empty.
+                        emoji: '',
+                        art: Container(
+                          width: 92,
+                          height: 92,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFFDCE8FF),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.inbox_rounded,
+                              size: 46, color: kBlue),
+                        ),
+                        title: 'مفيش طلبات لسه',
                         body: 'أول ما يجي طلب هيظهر هنا لوحده على طول.',
                       ),
                     )

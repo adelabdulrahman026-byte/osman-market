@@ -22,9 +22,9 @@ class SafetyStatusLine {
 }
 
 String _clock(DateTime time) {
-  final h = time.hour.toString().padLeft(2, '0');
+  final h = time.hour % 12 == 0 ? 12 : time.hour % 12;
   final m = time.minute.toString().padLeft(2, '0');
-  return '$h:$m';
+  return '$h:$m ${time.hour < 12 ? 'ص' : 'م'}';
 }
 
 /// The line under the headline of the check-in.
