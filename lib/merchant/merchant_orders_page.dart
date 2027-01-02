@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../widgets/ui.dart';
 import '../widgets/othman_logo.dart';
 import 'merchant_notifications_page.dart';
+import 'store_hours_page.dart';
 import 'merchant_order_detail_page.dart';
 import 'orders_export.dart';
 import 'merchant_stock_shortage_page.dart';
@@ -308,7 +309,7 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
                 icon: const Icon(Icons.timer_outlined),
                 onPressed: () => _editPrepMinutes(state),
               ),
-              _StorePill(open: state.storeOpen, onTap: _toggleStore),
+              _StorePill(open: state.storeOpenNow, onTap: _toggleStore),
               if (!wide)
                 IconButton(
                   tooltip: _splitPhone ? 'شاشة كاملة' : 'شاشة مقسومة',
@@ -339,7 +340,7 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
             children: [
               const ClosingSoonCard(),
               if (state.loadError != null) _errorBar(state),
-              if (!state.storeOpen) _closedBar(),
+              if (!state.storeOpenNow) _closedBar(state),
               if (state.alertRinging) _soundBar(state),
               Expanded(
                 child: wide
@@ -562,28 +563,42 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
           SnackBar(content: Text(error ?? 'وقت التجهيز بقى $result دقيقة')));
   }
 
-  Widget _closedBar() => Container(
-        width: double.infinity,
-        color: kRose.withValues(alpha: .12),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-        child: Row(
-          children: [
-            const Icon(Icons.storefront_rounded, size: 16, color: kRose),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'المتجر مقفول — العملا مش هيقدروا يطلبوا دلوقتي.',
-                style: TextStyle(fontSize: 11.5, color: kInk),
-              ),
+  /// The shop is shut. Two ways it gets there, and they need different
+  /// buttons: the merchant turned the switch off, or the working hours have
+  /// the shop closed while the switch is still on.
+  Widget _closedBar(MerchantState state) {
+    final byHours = state.storeOpen;
+    return Container(
+      width: double.infinity,
+      color: kRose.withValues(alpha: .12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      child: Row(
+        children: [
+          const Icon(Icons.storefront_rounded, size: 16, color: kRose),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              byHours
+                  ? 'المتجر مقفول دلوقتي — بره مواعيد العمل.'
+                  : 'المتجر مقفول — العملا مش هيقدروا يطلبوا دلوقتي.',
+              style: const TextStyle(fontSize: 11.5, color: kInk),
             ),
-            TextButton(
-              onPressed: _toggleStore,
-              child:
-                  const Text('افتح المتجر', style: TextStyle(fontSize: 11.5)),
-            ),
-          ],
-        ),
-      );
+          ),
+          TextButton(
+            onPressed: byHours
+                ? () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const MerchantStoreHoursPage()),
+                    )
+                : _toggleStore,
+            child: Text(byHours ? 'المواعيد' : 'افتح المتجر',
+                style: const TextStyle(fontSize: 11.5)),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// The looping new-order sound is still going: say so, and give one tap to
   /// stop it. The order card keeps its own highlight; this is only the sound.

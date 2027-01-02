@@ -135,10 +135,35 @@ class MerchantState extends ChangeNotifier {
   List<Map<String, dynamic>> managedZones = [];
   List<Map<String, dynamic>> brands = [];
 
-  /// Whether the shop is accepting new orders right now.
-  /// Backed by `store_settings.is_open` on the server.
+  /// The manual switch alone: `store_settings.is_open`. Flipping it is the
+  /// merchant's own decision and it still closes the shop whatever the hours
+  /// say.
   bool storeOpen = true;
   bool storeOpenLoaded = false;
+
+  /// What a customer sees right now: the switch, the working hours and the
+  /// Cairo clock, answered by the server's `store_open_now()`. The pill in the
+  /// header reads this one, so a shop that is shut for the night says «مقفول»
+  /// even though the switch is still on.
+  bool storeOpenNow = true;
+
+  /// Ask the server whether the shop takes orders at this minute. Cheap, and
+  /// silent when the database has no such function yet: the switch's answer
+  /// stands.
+  Future<void> refreshOpenNow() async {
+    final client = SupabaseService.instance.client;
+    if (client == null) return;
+    try {
+      final open = await client.rpc('store_open_now');
+      final value = open is bool ? open : true;
+      if (value != storeOpenNow) {
+        storeOpenNow = value;
+        notifyListeners();
+      }
+    } catch (error) {
+      debugPrint('store_open_now failed: $error');
+    }
+  }
 
   /// How long the shop needs to prepare one order, in minutes. Drives the
   /// prep clock on every order card: the countdown starts at the moment the
@@ -254,7 +279,11 @@ class MerchantState extends ChangeNotifier {
     // socket is down, so a slow cadence keeps egress and invocations low.
     _ordersTimer = Timer.periodic(
       const Duration(seconds: 60),
-      (_) => unawaited(refreshOrders()),
+      (_) {
+        unawaited(refreshOrders());
+        // The hours can close the shop while the app sits open.
+        unawaited(refreshOpenNow());
+      },
     );
     notifyListeners();
   }
@@ -830,6 +859,8 @@ class MerchantState extends ChangeNotifier {
     if (settings.isNotEmpty) {
       storeOpen = settings.first['is_open'] as bool? ?? true;
       storeOpenLoaded = true;
+      storeOpenNow = storeOpen;
+      unawaited(refreshOpenNow());
       prepMinutes = (settings.first['prep_minutes'] as num?)?.toInt() ?? 20;
       final rate = (settings.first['points_per_pound'] as num?)?.toInt();
       if (rate != null && rate > 0) pointsPerPound = rate;
@@ -861,6 +892,7 @@ class MerchantState extends ChangeNotifier {
       notifyListeners();
       return 'مقدرناش نغيّر حالة المتجر: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
     }
+    await refreshOpenNow();
     return null;
   }
 
