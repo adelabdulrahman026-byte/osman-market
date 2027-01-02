@@ -20,6 +20,7 @@ import 'points_scan_page.dart';
 import 'store_map_page.dart';
 import 'merchant_art.dart';
 import 'state.dart';
+import 'store_shift.dart';
 import 'zone_map_page.dart';
 import 'driver_ratings_page.dart';
 import 'create_driver_page.dart';
@@ -131,6 +132,11 @@ class _MerchantContentPageState extends State<MerchantContentPage> {
                   onTap: () => _open(context,
                       const MerchantInvoiceSettingsPage()),
                 ),
+              _BigCard(
+                title: 'الشيفت',
+                value: 'فتح وتقفيل الشيفت وورقة التقفيل',
+                onTap: () => _open(context, const StoreShiftPage()),
+              ),
               _BigCard(
                 title: 'نظام التوزيع',
                 value: state.dispatchMode == 2

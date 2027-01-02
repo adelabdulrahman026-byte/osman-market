@@ -25,6 +25,7 @@ import '../services/payment_service.dart';
 import '../services/supabase_service.dart';
 import 'driver_pay.dart';
 import 'split_plan.dart';
+import 'store_shift.dart';
 import 'store_point.dart';
 
 /// The shop's own word for a single unit («ظرف», «بيضة», «علبة»). It lives in
@@ -1439,6 +1440,9 @@ class MerchantState extends ChangeNotifier {
         }
       }
     }
+    // الشيفت: الطلب بيتسجل على الشيفت المفتوح. لو مفيش شيفت مفتوح، التطبيق
+    // بيفتح واحد بنقدية صفرية وبيقول للكاشير إنه عمل كده.
+    await _stampShiftOnOrder(id);
     await NotificationService.instance.cancelAlert(id.hashCode & 0x7fffffff);
     await refresh();
     await logActivity(
@@ -1449,6 +1453,40 @@ class MerchantState extends ChangeNotifier {
       details: 'أكد الطلب واستلمه',
     );
     return null;
+  }
+
+  /// يسجّل الطلب على الشيفت والكاشير اللي أكده. بيفتح شيفت لو مفيش واحد
+  /// مفتوح — بنقدية افتتاحية صفرية — عشان مفيش طلب يفضل من غير شيفت.
+  Future<void> _stampShiftOnOrder(String orderId) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return;
+    final shifts = ShiftStore.instance;
+    var shift = shifts.openShift;
+    if (shift == null) {
+      final error = await shifts.open(0);
+      if (error == null) {
+        shift = shifts.openShift;
+        shiftAutoOpened = true;
+        notifyListeners();
+      }
+    }
+    if (shift == null) return;
+    final client = supabase.client;
+    final user = client?.auth.currentUser;
+    final meta = user?.userMetadata ?? const <String, dynamic>{};
+    final name = (meta['name'] ?? meta['full_name'] ?? user?.email ?? '')
+        .toString()
+        .trim();
+    await supabase.update(
+      'orders',
+      {
+        'shift_id': shift.id,
+        if (user != null) 'confirmed_by': user.id,
+        if (name.isNotEmpty) 'confirmed_by_name': name,
+      },
+      eqColumn: 'id',
+      eqValue: orderId,
+    );
   }
 
   List<String> _pendingOfferLines(String orderId) {
@@ -1917,6 +1955,10 @@ class MerchantState extends ChangeNotifier {
   /// وأول واحد يقبله بياخده. مخزّن في delivery_settings تحت المفتاح
   /// `dispatch_mode` كرقم، فالتغيير بيوصل لكل التليفونات من غير تحديث.
   int dispatchMode = 1;
+
+  /// بيتحدد لما التطبيق يفتح شيفت لوحده وقت تأكيد طلب (مفيش شيفت مفتوح)،
+  /// عشان الشاشة تقول للكاشير إنه حصل.
+  bool shiftAutoOpened = false;
 
   /// Merchant-editable split settings, mirrored from delivery_settings 'split'.
   SplitSettings splitSettings = SplitSettings.defaults;

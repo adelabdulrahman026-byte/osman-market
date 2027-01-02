@@ -450,6 +450,18 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    // الطلب اتسجل على شيفت. لو مكنش في شيفت مفتوح، التطبيق فتح واحد بنقدية
+    // صفرية — والكاشير لازم يعرف عشان يقفله في الآخر.
+    if (MerchantState.instance.shiftAutoOpened) {
+      MerchantState.instance.shiftAutoOpened = false;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+            duration: Duration(seconds: 6),
+            content: Text(
+                'مفيش شيفت كان مفتوح، ففتحناه تلقائياً بنقدية ٠ — تقفله من المحتوى > الشيفت')));
     }
   }
 
