@@ -165,6 +165,20 @@ class _OrderDetailPageState extends State<OrderDetailPage> {
                         valueColor: kMint,
                         zeroLine: isZeroAmount(order.discount),
                       ),
+                    // What the way of paying cost, and what the customer gave
+                    // the captain. Each on its own line, named.
+                    if (order.paymentFeeEgp > 0)
+                      InfoRow(
+                        label: 'رسوم الدفع (${order.paymentMethod.label})',
+                        value: money(order.paymentFeeEgp),
+                        zeroLine: false,
+                      ),
+                    if (order.tipEgp > 0)
+                      InfoRow(
+                        label: tr('tip.title'),
+                        value: money(order.tipEgp),
+                        zeroLine: false,
+                      ),
                     InfoRow(
                       label: tr('cart.delivery'),
                       value: order.deliveryFee == 0

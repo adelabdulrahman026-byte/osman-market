@@ -133,6 +133,7 @@ select
   o.id as order_id,
   o.code as order_code,
   o.tip_egp as amount_egp,
+  o.driver_name,
   o.payment_method,
   o.created_at,
   o.delivered_at

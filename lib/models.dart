@@ -1012,6 +1012,8 @@ class Order {
     this.note = '',
     this.merchantConfirmed = false,
     this.scheduledFor,
+    this.tipEgp = 0,
+    this.paymentFeeEgp = 0,
     this.capturedAt,
     this.paymentPageUrl,
     this.driverName = '',
@@ -1072,6 +1074,12 @@ class Order {
   /// Null is a normal order. While it is in the future the merchant sees it as
   /// scheduled and cannot start preparing it.
   final DateTime? scheduledFor;
+
+  /// The tip the customer added for the captain, in pounds. Part of the total.
+  final double tipEgp;
+
+  /// The merchant's fee for the way this order was paid, in pounds.
+  final double paymentFeeEgp;
 
   /// True while this order is still waiting for the shop to open.
   bool get isScheduled =>
@@ -1164,6 +1172,8 @@ class Order {
     OrderStatus? status,
     bool? merchantConfirmed,
     DateTime? scheduledFor,
+    double? tipEgp,
+    double? paymentFeeEgp,
     DateTime? capturedAt,
     String? paymentReference,
     int? etaMinutes,
@@ -1214,6 +1224,8 @@ class Order {
         note: note,
         merchantConfirmed: merchantConfirmed ?? this.merchantConfirmed,
         scheduledFor: scheduledFor ?? this.scheduledFor,
+        tipEgp: tipEgp ?? this.tipEgp,
+        paymentFeeEgp: paymentFeeEgp ?? this.paymentFeeEgp,
         capturedAt: capturedAt ?? this.capturedAt,
         paymentPageUrl: paymentPageUrl ?? this.paymentPageUrl,
         driverName: driverName ?? this.driverName,
@@ -1398,6 +1410,8 @@ class Order {
           DateTime.now(),
       scheduledFor:
           DateTime.tryParse(json['scheduled_for'] as String? ?? ''),
+      tipEgp: (json['tip_egp'] as num?)?.toDouble() ?? 0,
+      paymentFeeEgp: (json['payment_fee_egp'] as num?)?.toDouble() ?? 0,
       address: Address.fromJson(
         Map<String, dynamic>.from(json['address'] as Map? ?? const {}),
       ),

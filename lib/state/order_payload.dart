@@ -45,6 +45,7 @@ Map<String, dynamic> customerOrderInsertFields(Order order, String userId) {
     'delivery_fee': order.deliveryFee,
     'discount': order.discount,
     'total': order.total,
+    'tip_egp': order.tipEgp,
     'merchant_confirmed': order.merchantConfirmed,
     'captured_at':
         order.capturedAt == null ? null : serverIso(order.capturedAt!),

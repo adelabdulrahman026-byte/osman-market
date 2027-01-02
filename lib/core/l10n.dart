@@ -2230,6 +2230,9 @@ const Map<String, List<String>> kStrings = {
   ],
   'order.weightMore': [' زيادة', ' more', ' de plus'],
   'order.weightLess': [' أقل', ' less', ' de moins'],
+  'tip.title': ['إكرامية للطيار', 'Tip the captain', 'Pourboire au livreur'],
+  'tip.none': ['من غير إكرامية', 'No tip', 'Sans pourboire'],
+  'tip.noTip': ['بدون', 'None', 'Aucun'],
   'order.savedTotal': [
     'إجمالي اللي وفّرته',
     'Total saved',

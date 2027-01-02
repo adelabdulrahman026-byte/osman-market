@@ -1,3 +1,5 @@
+import 'payment_fees_page.dart';
+import 'driver_tips_page.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -84,6 +86,32 @@ class MerchantContentPage extends StatelessWidget {
             body: Column(
               children: [
                 const StorePointRow(),
+                // رسوم طرق الدفع: مكانها هنا مع باقي إعدادات المحل، مش تاب
+                // جديد في الشريط السفلي.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: SoftButton(
+                    label: 'رسوم طرق الدفع',
+                    icon: Icons.percent_rounded,
+                    color: kBlue,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const MerchantPaymentFeesPage())),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: SoftButton(
+                    label: 'إكراميات الطيارين',
+                    icon: Icons.volunteer_activism_rounded,
+                    color: kMint,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const MerchantDriverTipsPage())),
+                  ),
+                ),
                 const SizedBox(height: 8),
                 Expanded(
                   child: TabBarView(

@@ -35,6 +35,79 @@ String _shopClock(DateTime at) {
   return '${trNum('$hour:$minute')} ${local.hour < 12 ? 'ص' : 'م'}';
 }
 
+/// The captain's tip: optional, five pounds to a hundred, and nothing at
+/// all is a real answer. It goes on the order's total and is collected by
+/// whatever way the customer pays.
+Widget _tipCard(AppState state) {
+  const presets = [0.0, 5.0, 10.0, 20.0, 50.0];
+  final chosen = state.tipEgp;
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: kLine),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.volunteer_activism_rounded,
+                size: 17, color: kMint),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                tr('tip.title'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w900, color: kInk),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              chosen > 0 ? money(chosen) : tr('tip.none'),
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w900,
+                color: chosen > 0 ? kMint : kMuted,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final value in presets)
+              ChoiceChip(
+                label: Text(
+                  value == 0 ? tr('tip.noTip') : money(value),
+                  style: const TextStyle(fontSize: 11),
+                ),
+                selected: (chosen - value).abs() < 0.01,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                onSelected: (_) => state.setTip(value),
+              ),
+          ],
+        ),
+        Slider(
+          value: chosen.clamp(0, 100),
+          max: 100,
+          divisions: 20,
+          label: money(chosen),
+          activeColor: kMint,
+          onChanged: (v) => state.setTip((v / 5).roundToDouble() * 5),
+        ),
+      ],
+    ),
+  );
+}
+
 class _CheckoutPageState extends State<CheckoutPage> {
   PaymentMethod _method = PaymentMethod.cash;
   int _eta = 25;
@@ -64,6 +137,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
     // The split settings decide the fee for a big order, so they are read
     // before the customer sees a total.
     unawaited(state.loadSplit());
+    // The total has to carry the chosen method's fee from the first frame,
+    // not only after the customer taps a tile.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) state.setPaymentMethodInView(_method);
+    });
     if (state.promoCode != null) {
       // After the frame: the preview notifies listeners, and a state change
       // during the first build would trip the framework.
@@ -317,6 +395,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                         method: method,
                         selected: _method == method,
                         enabled: !short && !cashWhenClosed,
+                        fee: state.feeFor(method),
                         note: cashWhenClosed
                             ? 'المحل مقفول — الكاش مش متاح دلوقتي'
                             : isWallet
@@ -329,10 +408,15 @@ class _CheckoutPageState extends State<CheckoutPage> {
                                     'balance': money(state.walletBalance),
                                   }))
                             : null,
-                        onTap: () => setState(() => _method = method),
+                        onTap: () {
+                          setState(() => _method = method);
+                          state.setPaymentMethodInView(method);
+                        },
                       ),
                     );
                   }),
+                  SizedBox(height: 10),
+                  _tipCard(state),
                   SizedBox(height: 6),
                   _protectionCard(state),
                   SizedBox(height: 18),
@@ -1757,6 +1841,7 @@ class _PaymentTile extends StatelessWidget {
     required this.onTap,
     this.enabled = true,
     this.note,
+    this.fee = 0,
   });
 
   final PaymentMethod method;
@@ -1770,6 +1855,9 @@ class _PaymentTile extends StatelessWidget {
 
   /// One line under the subtitle, used for the wallet's balance.
   final String? note;
+
+  /// The merchant's fee for this way of paying, in pounds. Zero draws nothing.
+  final double fee;
 
   @override
   Widget build(BuildContext context) {
@@ -1845,8 +1933,20 @@ class _PaymentTile extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    method.subtitle,
+                  // The merchant's fee rides the subtitle line: a tile is
+                  // narrow, and a chip beside the name overflowed it.
+                  Text.rich(
+                    TextSpan(children: [
+                      TextSpan(text: method.subtitle),
+                      if (fee > 0)
+                        TextSpan(
+                          text: '  + ${money(fee)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF9A5B00),
+                          ),
+                        ),
+                    ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 9.5, color: kMuted),

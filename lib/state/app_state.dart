@@ -1085,6 +1085,22 @@ class AppState extends ChangeNotifier {
           if (rate != null && rate > 0) pointsPerPound = rate;
           minOrderEgp = (row['min_order_egp'] as num?)?.toDouble() ?? 0;
           notifyListeners();
+          unawaited(supabase
+              .selectOrNull('payment_fee_settings',
+                  eqColumn: 'active', eqValue: true)
+              .then((feeRows) {
+            if (feeRows == null) return;
+            paymentFees
+              ..clear()
+              ..addEntries(feeRows.map((f) => MapEntry(
+                    f['method'].toString(),
+                    (
+                      kind: f['kind'].toString(),
+                      value: (f['value'] as num?)?.toDouble() ?? 0,
+                    ),
+                  )));
+            notifyListeners();
+          }));
           // The open/closed question is answered by the server, which owns the
           // hours, the manual switch and the Cairo clock. A database without
           // the functions yet simply answers nothing, and the shop stays open.
@@ -2189,7 +2205,8 @@ class AppState extends ChangeNotifier {
                   (subtotal <= 0 ? 0 : (subtotal - discount) / subtotal)));
 
   double get total {
-    final value = subtotal - discount + deliveryFee + vatAdded;
+    final value =
+        subtotal - discount + deliveryFee + vatAdded + paymentFee + tipEgp;
     return value < 0 ? 0 : value;
   }
 
@@ -3272,6 +3289,48 @@ class AppState extends ChangeNotifier {
   /// When the shop opens next, for a closed shop that keeps hours.
   DateTime? storeOpensAt;
 
+  /// The merchant's fee on each way of paying, as the server has it. Only the
+  /// methods the merchant switched on are here, so an empty map means every
+  /// payment is free and nothing is written on the screen.
+  final Map<String, ({String kind, double value})> paymentFees = {};
+
+  /// The way of paying the customer has chosen, so the total can carry that
+  /// method's fee. Set by the checkout sheet.
+  PaymentMethod? paymentMethodInView;
+
+  /// What the customer chose to tip the captain, in pounds. Part of the
+  /// order's total and collected by whatever way he pays.
+  double tipEgp = 0;
+
+  /// The fee this method adds, in pounds. Zero when the merchant set none.
+  double feeFor(PaymentMethod method) {
+    final fee = paymentFees[method.name];
+    if (fee == null) return 0;
+    final base = subtotal - discount;
+    if (base <= 0) return 0;
+    final raw = fee.kind == 'percent' ? base * fee.value / 100.0 : fee.value;
+    return (raw * 100).roundToDouble() / 100;
+  }
+
+  /// The fee on the method being looked at right now.
+  double get paymentFee {
+    final method = paymentMethodInView;
+    return method == null ? 0 : feeFor(method);
+  }
+
+  /// Which way of paying the customer is looking at, so the total carries
+  /// that method's fee while he is choosing.
+  void setPaymentMethodInView(PaymentMethod? method) {
+    if (paymentMethodInView == method) return;
+    paymentMethodInView = method;
+    notifyListeners();
+  }
+
+  void setTip(double value) {
+    tipEgp = value.clamp(0, 100).toDouble();
+    notifyListeners();
+  }
+
   /// Points → wallet money. The server does the move in one transaction and
   /// answers with the amount credited and the balance after it; the app stores
   /// exactly what came back and computes nothing.
@@ -4118,6 +4177,7 @@ class AppState extends ChangeNotifier {
     final orderDelivery = deliveryFee;
     final orderVat = vatAmount;
     final orderVatAdded = vatAdded;
+    paymentMethodInView = method;
     final orderTotal = total;
     final lines = cart
         .map((line) => CartLine(product: line.product, quantity: line.quantity))
@@ -4168,6 +4228,8 @@ class AppState extends ChangeNotifier {
       deliveryFee: orderDelivery,
       discount: orderDiscount,
       total: orderTotal,
+      tipEgp: tipEgp,
+      paymentFeeEgp: feeFor(method),
       paymentMethod: method,
       paymentState: PaymentState.none,
       // A card order is not a live order yet: the market must not see it until
