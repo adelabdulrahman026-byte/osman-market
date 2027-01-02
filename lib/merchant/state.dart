@@ -1904,14 +1904,16 @@ class MerchantState extends ChangeNotifier {
   Future<String?> saveProductWeight(String productId, int? grams) async {
     final supabase = SupabaseService.instance;
     if (!supabase.isReady) return 'السيرفر مش متصل';
-    final ok = await supabase.update(
-      'products',
-      {'weight_grams': grams},
-      eqColumn: 'id',
-      eqValue: productId,
-    );
-    if (!ok) {
-      return 'مقدرناش نحفظ وزن المنتج: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+    final reply = await supabase.rpc('merchant_set_product_weight', {
+      'p_product': productId,
+      'p_grams': grams,
+    });
+    final saved = reply != null &&
+        reply['ok'] == true &&
+        (reply['weight_grams'] as num?)?.toInt() == grams;
+    if (!saved) {
+      return reply?['error']?.toString() ??
+          'مقدرناش نحفظ وزن المنتج: ${supabase.lastServerMessage ?? supabase.lastError ?? 'السيرفر مش بيرد'}';
     }
     return null;
   }
@@ -1986,17 +1988,22 @@ class MerchantState extends ChangeNotifier {
     }
     notifyListeners();
     if (!supabase.isReady) return null;
-    final ok = await supabase.update(
-      'products',
-      {'discount_active': active},
-      eqColumn: 'id',
-      eqValue: productId,
-    );
-    if (!ok) {
+    // The write goes through the merchant function: products is closed to
+    // direct updates for a merchant session, and an update that matches no row
+    // comes back as a success. The function hands back what it actually stored.
+    final reply = await supabase.rpc('merchant_set_discount_active', {
+      'p_product': productId,
+      'p_active': active,
+    });
+    final saved = reply != null &&
+        reply['ok'] == true &&
+        reply['discount_active'] == active;
+    if (!saved) {
       if (at >= 0) products[at] = previous;
       if (inDiscounts >= 0) discountRows[inDiscounts] = previous;
       notifyListeners();
-      return 'مقدرناش نحفظ حالة الخصم: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
+      return reply?['error']?.toString() ??
+          'مقدرناش نحفظ حالة الخصم: ${supabase.lastServerMessage ?? supabase.lastError ?? 'السيرفر مش بيرد'}';
     }
     return null;
   }
@@ -2022,16 +2029,16 @@ class MerchantState extends ChangeNotifier {
     }
     notifyListeners();
     if (!supabase.isReady) return null;
-    var failed = 0;
-    for (final id in before.keys) {
-      final ok = await supabase.update(
-        'products',
-        {'discount_active': active},
-        eqColumn: 'id',
-        eqValue: id,
-      );
-      if (!ok) {
-        failed++;
+    final reply = await supabase.rpc('merchant_set_discount_active_all', {
+      'p_products': before.keys.toList(),
+      'p_active': active,
+    });
+    final saved = reply != null && reply['ok'] == true
+        ? (reply['updated'] as num?)?.toInt() ?? 0
+        : 0;
+    final failed = before.length - saved;
+    if (failed > 0) {
+      for (final id in before.keys) {
         final at = products.indexWhere((p) => p.id == id);
         if (at >= 0) products[at] = before[id]!;
         final inDiscounts = discountRows.indexWhere((p) => p.id == id);
@@ -2040,7 +2047,7 @@ class MerchantState extends ChangeNotifier {
     }
     notifyListeners();
     if (failed == 0) return null;
-    return 'مقدرناش نحفظ $failed صنف — جرّب تاني';
+    return reply?['error']?.toString() ?? 'مقدرناش نحفظ $failed صنف — جرّب تاني';
   }
 
   /// The shop's row in `stores`, carrying the point every delivery starts

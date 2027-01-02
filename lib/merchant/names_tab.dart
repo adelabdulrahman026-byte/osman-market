@@ -87,15 +87,19 @@ class _NamesTabState extends State<NamesTab> {
   Future<void> _save(Product product) async {
     setState(() => _saving.add(product.id));
     final supabase = SupabaseService.instance;
-    final ok = await supabase.update(
-      'products',
-      {
-        'name_en': _controller(_en, product, product.nameEn).text.trim(),
-        'name_fr': _controller(_fr, product, product.nameFr).text.trim(),
-      },
-      eqColumn: 'id',
-      eqValue: product.id,
-    );
+    final wantedEn = _controller(_en, product, product.nameEn).text.trim();
+    final wantedFr = _controller(_fr, product, product.nameFr).text.trim();
+    // Through the merchant function, so the row is really written and the
+    // answer carries what the database stored.
+    final reply = await supabase.rpc('merchant_set_product_names', {
+      'p_product': product.id,
+      'p_en': wantedEn,
+      'p_fr': wantedFr,
+    });
+    final ok = reply != null &&
+        reply['ok'] == true &&
+        (reply['name_en'] ?? '') == wantedEn &&
+        (reply['name_fr'] ?? '') == wantedFr;
     if (!mounted) return;
     setState(() => _saving.remove(product.id));
     final message = ok
