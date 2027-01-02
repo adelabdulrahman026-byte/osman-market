@@ -1,5 +1,6 @@
 import 'payment_fees_page.dart';
 import 'driver_tips_page.dart';
+import 'store_hours_page.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -98,6 +99,18 @@ class MerchantContentPage extends StatelessWidget {
                         context,
                         MaterialPageRoute(
                             builder: (_) => const MerchantPaymentFeesPage())),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: SoftButton(
+                    label: 'مواعيد المحل والحد الأدنى',
+                    icon: Icons.schedule_rounded,
+                    color: kViolet,
+                    onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const MerchantStoreHoursPage())),
                   ),
                 ),
                 Padding(
