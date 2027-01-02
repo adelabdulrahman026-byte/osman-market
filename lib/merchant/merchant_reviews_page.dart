@@ -6,6 +6,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
+import 'merchant_art.dart';
 import 'merchant_customers_page.dart';
 import 'state.dart';
 import '../core/l10n.dart';
@@ -103,19 +104,25 @@ class _MerchantReviewsPageState extends State<MerchantReviewsPage> {
         body: state.reviewsLoading && state.reviews.isEmpty
             ? const Center(child: CircularProgressIndicator())
             : state.reviews.isEmpty
-                ? const Center(
-                    child: EmptyState(
-                      emoji: '⭐',
-                      title: 'مفيش تقييمات لسه',
-                      body: 'أول ما عميل يكتب تقييم هيظهر هنا، وتقدر تمسحه.',
-                    ),
+                ? const MerchantArtEmpty(
+                    art: MerchantArt.reviews,
+                    title: 'مفيش تقييمات لسه',
+                    body: 'أول ما عميل يكتب تقييم هيظهر هنا، وتقدر تمسحه.',
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
-                    itemCount: state.reviews.length,
+                    itemCount: state.reviews.length + 1,
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (_, i) {
-                      final row = state.reviews[i];
+                      if (i == 0) {
+                        return const MerchantArtHeader(
+                          art: MerchantArt.reviews,
+                          title: 'تقييمات العملاء',
+                          body: 'كل تقييم ونجومه، وتقدر تمسح اللي مش مناسب',
+                          height: 84,
+                        );
+                      }
+                      final row = state.reviews[i - 1];
                       final stars =
                           ((row['stars'] as num?)?.toInt() ?? 5).clamp(1, 5);
                       final at = DateTime.tryParse(

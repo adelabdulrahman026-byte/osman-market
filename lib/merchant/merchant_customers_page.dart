@@ -6,6 +6,8 @@ import '../models.dart';
 import '../services/supabase_service.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
+import 'data_export.dart';
+import 'merchant_art.dart';
 import 'state.dart';
 
 /// عميل واحد في الفترة المختارة.
@@ -26,10 +28,24 @@ class _CustomerTotals {
   final double total;
   final DateTime? lastOrderAt;
 
-  String get label => name.trim().isNotEmpty
-      ? name.trim()
-      : (phone.trim().isNotEmpty ? phone.trim() : 'عميل');
+  /// الاسم اللي يتعرض: اسم العميل، وإلا رقمه، وإلا كلمة مفهومة.
+  ///
+  /// قاعدة البيانات بترجّع أحيانًا معرّف الحساب في خانة الاسم لما العميل
+  /// مسجّلش اسم، وده مش اسم يتعرض لحد — بنعتبره فاضي وننزل على الموبايل.
+  String get label {
+    final shown = name.trim();
+    if (shown.isNotEmpty && !_looksLikeId(shown)) return shown;
+    final phoneShown = phone.trim();
+    if (phoneShown.isNotEmpty && !_looksLikeId(phoneShown)) return phoneShown;
+    return 'عميل';
+  }
 }
+
+/// هل النص ده معرّف حساب (UUID) مش اسم؟ المستخدم ميشوفش حاجة زي كده.
+bool _looksLikeId(String value) => RegExp(
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+        r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+    .hasMatch(value.trim());
 
 /// شاشة العملاء: منتقي فترة فوق، وتحته كارت لكل عميل فيه اسمه ورقمه وعدد
 /// طلباته وإجمالي اللي صرفه في الفترة. الدوسة على العميل تفتح معاملاته هو بس
@@ -160,6 +176,43 @@ class _MerchantCustomersPageState extends State<MerchantCustomersPage> {
   double get _grandTotal =>
       _rows.fold<double>(0, (sum, row) => sum + row.total);
 
+  bool _exporting = false;
+
+  /// تصدير العملاء ومعاملاتهم في نفس الفترة المختارة على الشاشة.
+  Future<void> _export() async {
+    if (_exporting || _rows.isEmpty) return;
+    setState(() => _exporting = true);
+    try {
+      final path = await exportCustomersToFile(
+        from: _range.start,
+        to: _range.end.subtract(const Duration(seconds: 1)),
+        customers: [
+          for (final row in _rows)
+            CustomerExportRow(
+              name: row.label,
+              phone: row.phone,
+              orders: row.orders,
+              total: row.total,
+              lastOrderAt: row.lastOrderAt,
+            ),
+        ],
+      );
+    if (!mounted) return;
+    if (path == null) return; // cancelled
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(path.isEmpty ? 'مفيش عملاء في الفترة دي' : 'تم التصدير لإكسيل — $path')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('مقدرناش نصدّر: $error')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -176,6 +229,11 @@ class _MerchantCustomersPageState extends State<MerchantCustomersPage> {
         ),
         actions: [
           IconButton(
+            tooltip: 'تصدير لإكسيل',
+            icon: const Icon(Icons.table_view_rounded),
+            onPressed: _exporting || _rows.isEmpty ? null : _export,
+          ),
+          IconButton(
               tooltip: 'تحديث',
               icon: const Icon(Icons.refresh_rounded),
               onPressed: _load),
@@ -186,6 +244,18 @@ class _MerchantCustomersPageState extends State<MerchantCustomersPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
           children: [
+            MerchantArtHeader(
+              art: MerchantArt.customers,
+              title: 'العملاء',
+              body: 'مين بيشتري منك، بكام، وآخر مرة امتى',
+              stats: [
+                MerchantArtStat('${trNum(_rows.length)} عميل', kBlue),
+                MerchantArtStat(
+                    '${trNum(_rows.fold<int>(0, (a, r) => a + r.orders))} طلب',
+                    kMint),
+              ],
+            ),
+            const SizedBox(height: 10),
             _rangeCard(),
             if (_loading)
               const Padding(

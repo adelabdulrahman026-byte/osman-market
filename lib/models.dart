@@ -1031,10 +1031,19 @@ class Order {
     this.needsReview = false,
     this.reviewReason = '',
     this.refundedAmount = 0,
+    this.shiftId = '',
+    this.confirmedBy = '',
+    this.confirmedByName = '',
   });
 
   final String id;
   final String code;
+
+  /// الشيفت اللي الطلب اتسجل عليه، والكاشير اللي أكده. فاضيين على الطلبات
+  /// القديمة وعلى الطلبات اللي اتأكدت قبل ما الشيفتات تتسجل.
+  final String shiftId;
+  final String confirmedBy;
+  final String confirmedByName;
 
   /// Who placed the order, from their account (profiles.name / profiles.phone).
   /// The address snapshot carries a receiver and a phone too, but those are
@@ -1044,8 +1053,24 @@ class Order {
   final String customerName;
   final String customerPhone;
 
-  String get customerDisplayName =>
-      customerName.trim().isNotEmpty ? customerName.trim() : address.receiver;
+  /// الاسم اللي بيتعرض للعميل: اسمه، وإلا اللي كتبه في العنوان، وإلا رقمه.
+  ///
+  /// بعض الحسابات بترجّع معرّفها (UUID) في خانة الاسم، والمعرّف ده مش اسم
+  /// يتعرض لحد — بنشيله وننزل على الرقم.
+  String get customerDisplayName {
+    for (final candidate in [customerName, address.receiver]) {
+      final shown = candidate.trim();
+      if (shown.isNotEmpty && !_looksLikeAccountId(shown)) return shown;
+    }
+    final phone = customerDisplayPhone;
+    if (phone.isNotEmpty) return phone;
+    return 'عميل';
+  }
+
+  bool _looksLikeAccountId(String value) => RegExp(
+          r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
+          r'[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
+      .hasMatch(value);
 
   String get customerDisplayPhone =>
       customerPhone.trim().isNotEmpty ? customerPhone.trim() : address.phone;
@@ -1426,6 +1451,9 @@ class Order {
       needsReview: json['needs_review'] as bool? ?? false,
       reviewReason: json['review_reason'] as String? ?? '',
       refundedAmount: (json['refunded_amount'] as num?)?.toDouble() ?? 0,
+      shiftId: '${json['shift_id'] ?? ''}'.trim(),
+      confirmedBy: '${json['confirmed_by'] ?? ''}'.trim(),
+      confirmedByName: '${json['confirmed_by_name'] ?? ''}'.trim(),
       fawryCode: json['fawry_code'] as String?,
       promoCode: json['promo_code'] as String?,
       note: json['note'] as String? ?? '',

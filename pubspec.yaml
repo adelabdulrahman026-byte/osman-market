@@ -66,6 +66,7 @@ flutter:
     - assets/safety_checkin.png
     - assets/othman_mascot.png
     - assets/avatars/
+    - assets/illustrations/
     - assets/customer_login_reference.jpg
     - assets/customer_login_hero.jpg
     - assets/home_hero.jpg

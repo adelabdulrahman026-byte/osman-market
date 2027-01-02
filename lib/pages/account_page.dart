@@ -22,6 +22,7 @@ import '../state/app_state.dart';
 import '../widgets/ui.dart';
 import 'notifications_page.dart';
 import 'ask_osman_page.dart';
+import 'invoices_page.dart';
 import 'legal_page.dart';
 import 'zone_page.dart';
 
@@ -93,6 +94,21 @@ class AccountPage extends StatelessWidget {
                 ),
               ),
             ],
+            SliverToBoxAdapter(
+              child: _card(
+                margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+                child: _row(
+                  icon: Icons.receipt_long_rounded,
+                  title: tr('account.invoices'),
+                  subtitle: tr('account.invoicesSub'),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const InvoicesPage(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
             SliverToBoxAdapter(child: _sectionTitle(tr('account.help'))),
             SliverToBoxAdapter(
               child: _card(

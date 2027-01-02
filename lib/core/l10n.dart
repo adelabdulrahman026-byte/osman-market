@@ -3328,6 +3328,34 @@ const Map<String, List<String>> kStrings = {
     'Two-step payment protection',
     'Protection en deux étapes',
   ],
+  'invoices.title': ['سجل فواتير', 'Invoice history', 'Historique des factures'],
+  'invoices.sub': [
+    'كل طلب بفاتورته. اضغط على أي طلب تشوف الفاتورة وتنزّلها PDF.',
+    'Every order with its invoice. Tap an order to see it and download the PDF.',
+    'Chaque commande avec sa facture. Touchez une commande pour la voir et télécharger le PDF.',
+  ],
+  'invoices.empty': [
+    'مفيش فواتير لسه',
+    'No invoices yet',
+    'Aucune facture pour le moment',
+  ],
+  'invoices.emptySub': [
+    'أول ما تعمل طلب، فاتورته هتظهر هنا وتقدر تنزّلها في أي وقت.',
+    'Once you place an order, its invoice appears here and you can download it any time.',
+    'Dès votre première commande, sa facture apparaîtra ici et vous pourrez la télécharger à tout moment.',
+  ],
+  'invoices.open': ['اعرض', 'Open', 'Ouvrir'],
+  'account.invoices': ['سجل فواتير', 'Invoice history', 'Historique des factures'],
+  'account.invoicesSub': [
+    'كل فاتورة لطلب قديم أو جديد — وتنزّلها PDF',
+    'Every invoice, old or new — downloadable as PDF',
+    'Toutes vos factures, anciennes ou récentes — téléchargeables en PDF',
+  ],
+  'invoice.eco': [
+    'حفاظاً على البيئة، فاتورتك الإلكترونية',
+    'To protect the environment, this is your electronic invoice',
+    'Pour protéger l\'environnement, ceci est votre facture électronique',
+  ],
   'account.askOthman': ['اسأل عثمان', 'Ask Othman', 'Demandez à Othman'],
   'account.askOthmanSub': [
     'مساعدك في الماركت، بيجاوب من طلبك وسلتك',

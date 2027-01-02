@@ -7,6 +7,8 @@ import '../services/supabase_service.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
 import 'merchant_account_page.dart';
+import 'data_export.dart';
+import 'merchant_art.dart';
 import 'state.dart';
 
 /// Staff accounts: the owner adds a team member by the phone number they signed
@@ -98,6 +100,32 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
   void initState() {
     super.initState();
     unawaited(_load());
+  }
+
+  Future<void> _export() async {
+    try {
+      final path = await exportStaffToFile([
+        for (final member in staff)
+          {
+            'name': member.name,
+            'phone': member.phone,
+            'staff_role': member.role,
+            'active': member.active,
+            'permissions': member.permissions,
+          }
+      ]);
+    if (!mounted) return;
+    if (path == null) return; // cancelled
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(path.isEmpty ? 'مفيش موظفين' : 'تم التصدير لإكسيل — $path')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('مقدرناش نصدّر: $error')));
+    }
   }
 
   Future<void> _load() async {
@@ -373,6 +401,11 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
                 fontWeight: FontWeight.w900,
                 color: Colors.white)),
         actions: [
+          IconButton(
+            tooltip: 'تصدير لإكسيل',
+            icon: const Icon(Icons.table_view_rounded),
+            onPressed: staff.isEmpty ? null : _export,
+          ),
           if (owner)
             IconButton(
               tooltip: 'إضافة موظف',
@@ -404,6 +437,13 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                     children: [
+                      const MerchantArtHeader(
+                        art: MerchantArt.staff,
+                        title: 'الموظفين',
+                        body: 'مين معاك في المحل، وداخل بأي صلاحية',
+                        height: 84,
+                      ),
+                      const SizedBox(height: 10),
                       if (error != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),

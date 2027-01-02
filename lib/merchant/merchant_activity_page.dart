@@ -5,6 +5,8 @@ import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
+import 'data_export.dart';
+import 'merchant_art.dart';
 import 'state.dart';
 
 /// سجل الحركة: كل اللي اتعمل في التطبيق، مقسّم بالأيام، وكل صف بيقول مين
@@ -26,6 +28,31 @@ class _MerchantActivityPageState extends State<MerchantActivityPage> {
     MerchantState.instance.loadActivity();
   }
 
+  bool _exporting = false;
+
+  /// تصدير اللي على الشاشة بالفلتر الحالي، بما فيه حركات الموظفين.
+  Future<void> _export() async {
+    final rows = MerchantState.instance.activity;
+    if (_exporting || rows.isEmpty) return;
+    setState(() => _exporting = true);
+    try {
+      final path = await exportActivityToFile(rows);
+    if (!mounted) return;
+    if (path == null) return; // cancelled
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(path.isEmpty ? 'مفيش حركة في الفترة دي' : 'تم التصدير لإكسيل — $path')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('مقدرناش نصدّر: $error')));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -41,6 +68,16 @@ class _MerchantActivityPageState extends State<MerchantActivityPage> {
               fontSize: 15, fontWeight: FontWeight.w900, color: Colors.white),
         ),
         actions: [
+          AnimatedBuilder(
+            animation: MerchantState.instance,
+            builder: (context, _) => IconButton(
+              tooltip: 'تصدير لإكسيل',
+              icon: const Icon(Icons.table_view_rounded),
+              onPressed: _exporting || MerchantState.instance.activity.isEmpty
+                  ? null
+                  : _export,
+            ),
+          ),
           IconButton(
             tooltip: 'تحديث',
             icon: const Icon(Icons.refresh_rounded),
@@ -53,10 +90,11 @@ class _MerchantActivityPageState extends State<MerchantActivityPage> {
         builder: (context, _) {
           final rows = MerchantState.instance.activity;
           if (rows.isEmpty) {
-            return const EmptyState(
-              emoji: '🧾',
+            return const MerchantArtEmpty(
+              art: MerchantArt.activity,
               title: 'مفيش حركة مسجّلة لسه',
-              body: 'أول ما حد يعمل حركة في التطبيق هتظهر هنا باسمه',
+              body: 'أول ما حد يعمل حركة في التطبيق هتظهر هنا باسمه، '
+                  'بالوقت والتفصيل.',
             );
           }
           final groups = _groupByDay(rows);
@@ -65,6 +103,15 @@ class _MerchantActivityPageState extends State<MerchantActivityPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
               children: [
+                MerchantArtHeader(
+                  art: MerchantArt.activity,
+                  title: 'كل حركة باسم صاحبها',
+                  body: 'تأكيد طلب، تعديل سعر، صلاحية، كوبون — مين عملها وامتى',
+                  stats: [
+                    MerchantArtStat('${trNum(rows.length)} حركة', kBlue),
+                  ],
+                ),
+                const SizedBox(height: 4),
                 for (final group in groups) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 10, 4, 7),

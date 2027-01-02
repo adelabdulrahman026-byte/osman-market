@@ -11,6 +11,7 @@ import '../widgets/map_canvas.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
 import 'merchant_order_detail_page.dart';
+import 'merchant_art.dart';
 import 'state.dart';
 
 /// تتبع الكباتن: خريطة صغيرة فوق فيها كل كابتن شغال، وتحتها القايمة الكاملة —
@@ -247,6 +248,16 @@ class _MerchantRidersPageState extends State<MerchantRidersPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
           children: [
+            MerchantArtHeader(
+              art: MerchantArt.riders,
+              title: 'الكباتن',
+              body: 'كل كابتن شغال دلوقتي، أوردره، وحركته على الخريطة',
+              stats: [
+                MerchantArtStat('${trNum(_busyCount)} شغال', kMint),
+                MerchantArtStat('${trNum(_riders.length)} كابتن', kBlue),
+              ],
+            ),
+            const SizedBox(height: 10),
             _mapCard(),
             const SizedBox(height: 8),
             AppCard(

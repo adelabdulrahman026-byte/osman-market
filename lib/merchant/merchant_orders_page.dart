@@ -23,6 +23,7 @@ import 'merchant_inbox_page.dart';
 import 'closing_soon_card.dart';
 import 'merchant_account_page.dart';
 import 'merchant_activity_page.dart';
+import 'merchant_art.dart';
 import 'state.dart';
 import '../core/l10n.dart';
 
@@ -368,6 +369,25 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
           body: Column(
             children: [
               const ClosingSoonCard(),
+              // الرسمة فوق كل التخطيطات، سواء الشاشة مقسومة أو كاملة، وفوق
+              // البيانات كمان مش في الحالة الفاضية بس.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                child: MerchantArtHeader(
+                  art: MerchantArt.orders,
+                  title: 'الطلبات',
+                  body: 'كل طلب داخل وخارج، ومين مسكه ووصل لفين',
+                  height: wide ? 84 : 62,
+                  stats: [
+                    MerchantArtStat(
+                        'مستني تأكيد ${trNum(state.orders.where((o) => o.status == OrderStatus.awaitingMerchant).length)}',
+                        kAmber),
+                    MerchantArtStat(
+                        'شغال ${trNum(state.orders.where((o) => isLive(o) && !o.isScheduled).length)}',
+                        kBlue),
+                  ],
+                ),
+              ),
               if (state.loadError != null) _errorBar(state),
               if (!state.storeOpenNow) _closedBar(state),
               if (state.alertRinging) _soundBar(state),

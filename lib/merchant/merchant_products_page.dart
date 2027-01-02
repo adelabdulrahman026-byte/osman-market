@@ -10,6 +10,7 @@ import '../core/save_error.dart';
 import '../core/theme.dart';
 import '../models.dart';
 import '../widgets/ui.dart';
+import 'merchant_art.dart';
 import '../widgets/othman_logo.dart';
 import 'scan_page.dart';
 import 'merchant_categories_page.dart';
@@ -343,6 +344,13 @@ class _ProductsPageState extends State<MerchantProductsPage> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 children: [
+                  const MerchantArtHeader(
+                    art: MerchantArt.products,
+                    title: 'المنتجات',
+                    body: 'الأسعار والمخزون والصور، من مكان واحد',
+                    height: 84,
+                  ),
+                  const SizedBox(height: 8),
                   AppCard(
                     padding: const EdgeInsets.all(12),
                     child: TextField(

@@ -1,3 +1,5 @@
+import 'invoice_settings.dart';
+import 'merchant_invoice_log_page.dart';
 import 'payment_fees_page.dart';
 import 'driver_tips_page.dart';
 import 'store_hours_page.dart';
@@ -16,6 +18,7 @@ import 'merchant_broadcast_page.dart';
 import 'merchant_walking_product_page.dart';
 import 'points_scan_page.dart';
 import 'store_map_page.dart';
+import 'merchant_art.dart';
 import 'state.dart';
 import 'zone_map_page.dart';
 import 'driver_ratings_page.dart';
@@ -84,6 +87,16 @@ class _MerchantContentPageState extends State<MerchantContentPage> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(14, 6, 14, 28),
             children: [
+              MerchantArtHeader(
+                art: MerchantArt.content,
+                title: 'المحتوى',
+                body: 'كل حاجة بتظهر للعميل في التطبيق، في مكان واحد',
+                stats: [
+                  MerchantArtStat('المحل ${storeSet ? 'محدد' : 'مش محدد'}',
+                      storeSet ? kMint : kAmber),
+                ],
+              ),
+              const SizedBox(height: 10),
               _blockTitle('المحل'),
               _BigCard(
                 title: 'مكان المحل',
@@ -102,6 +115,18 @@ class _MerchantContentPageState extends State<MerchantContentPage> {
                   value:
                       '${trNum(state.pointsPerPound)} نقطة = ${trNum(1)} ج.م',
                   onTap: () => editPointsRate(context, state.pointsPerPound),
+                ),
+              _BigCard(
+                title: 'سجل فواتير',
+                value: 'كل فاتورة وشيفتها وكاشيرها',
+                onTap: () => _open(context, const MerchantInvoiceLogPage()),
+              ),
+              if (state.can('content.shop'))
+                _BigCard(
+                  title: 'بيانات الفاتورة',
+                  value: 'الرقم والعنوان والرسالة',
+                  onTap: () => _open(context,
+                      const MerchantInvoiceSettingsPage()),
                 ),
               _BigCard(
                 title: 'التقسيم',

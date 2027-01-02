@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../delivery/safety/order_safety_card.dart';
 import '../core/weight.dart';
 import '../models.dart';
+import 'invoice_doc.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
 import '../widgets/order_tracking_map.dart';
@@ -30,6 +31,12 @@ class MerchantOrderDetailPage extends StatefulWidget {
 class _OrderDetailState extends State<MerchantOrderDetailPage> {
   final Set<String> _verified = {};
 
+  /// خانة واحدة بتستقبل الباركود من مسدس USB/بلوتوث على ويندوز، أو من
+  /// الكيبورد. المسدس بيكتب الأرقام وبيبعتها بـ Enter، فالخانة دي بتستقبلها
+  /// وتعلّم الصنف المطابق على طول.
+  final TextEditingController _gunController = TextEditingController();
+  final FocusNode _gunFocus = FocusNode();
+
   /// One store step is in flight: both buttons go dead so a double tap cannot
   /// send preparing and ready at once.
   bool _busyStep = false;
@@ -45,6 +52,8 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
 
   @override
   void dispose() {
+    _gunController.dispose();
+    _gunFocus.dispose();
     super.dispose();
   }
 
@@ -57,15 +66,39 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
       .where((line) => line.lineStatus != 'removed')
       .every((line) => _verified.contains(_codeOf(line)));
 
-  void _applyScanned(CartLine line) {
-    final code = _codeOf(line);
-    setState(() {
-      if (_verified.contains(code)) {
-        _verified.remove(code);
-      } else {
-        _verified.add(code);
-      }
-    });
+  /// مسح واحد بيغطي أي صنف في الطلب: المسدس أو الكاميرا أو الكيبورد، والكود
+  /// اللي مش تابع للطلب بيترفض برسالة.
+  void _applyGun(String raw) {
+    final code = raw.trim();
+    _gunController.clear();
+    _gunFocus.requestFocus();
+    if (code.isEmpty) return;
+    final lines = widget.order.lines
+        .where((line) => line.lineStatus != 'removed')
+        .toList();
+    final hits =
+        lines.where((line) => _expectedCode(line) == code).toList();
+    if (hits.isEmpty) {
+      final already = lines.any((line) => _verified.contains(_codeOf(line)));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(already
+              ? 'الباركود $code مش تابع لطلب ${widget.order.code}'
+              : 'الباركود $code مش في الطلب — اتأكد إنك مسحت المنتج الصح'),
+          backgroundColor: kRose,
+        ));
+      return;
+    }
+    setState(() => _verified.addAll(hits.map(_codeOf)));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(allVerified
+            ? 'كل المنتجات اتأكدت ✅'
+            : 'اتأكد: ${hits.first.product.name}'),
+        backgroundColor: kMint,
+      ));
   }
 
   /// Manual entry: marks the line verified only when the typed code matches.
@@ -364,6 +397,16 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
   }
 
   Future<void> _startPreparing() async {
+    if (!allVerified) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('امسح باركود كل المنتجات الأول قبل ما تبدأ التجهيز'),
+          ),
+        );
+      return;
+    }
     setState(() => _busyStep = true);
     final error =
         await MerchantState.instance.startPreparing(widget.order.id);
@@ -459,7 +502,27 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                   foregroundColor: Colors.white,
                   title: Text('طلب ${order.code}',
                       style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w800))),
+                          color: Colors.white, fontWeight: FontWeight.w800)),
+                  actions: [
+                    PopupMenuButton<String>(
+                      tooltip: 'الفاتورة',
+                      icon: const Icon(Icons.print_rounded),
+                      onSelected: (only) => Navigator.of(context).push(
+                        MaterialPageRoute(
+                            builder: (_) =>
+                                InvoiceDocPage(order: order, only: only)),
+                      ),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                            value: 'delivery',
+                            child: Text('طباعة فاتورة الكابتن')),
+                        PopupMenuItem(
+                            value: 'market', child: Text('طباعة فاتورة المحل')),
+                        PopupMenuItem(
+                            value: 'both', child: Text('النسختين')),
+                      ],
+                    ),
+                  ]),
               if (order.needsReview)
                 SliverToBoxAdapter(child: _reviewBanner(order)),
               SliverToBoxAdapter(child: _metaCard(order)),
@@ -620,7 +683,41 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
             const Text('تحقق المنتجات (الباركود على المنتجات)',
                 style: TextStyle(
                     fontWeight: FontWeight.w900, fontSize: 13, color: kInk)),
-            const SizedBox(height: 12),
+            const SizedBox(height: 6),
+            const Text(
+                'مش هينفع تأكد الطلب أو تبدأ التجهيز قبل ما كل صنف يتأكد بباركوده.',
+                style: TextStyle(fontSize: 11, color: kMuted, height: 1.4)),
+            const SizedBox(height: 10),
+            // خانة واحدة للمسدس (USB/بلوتوث) أو الكيبورد على ويندوز،
+            // وللكاميرا الزرار اللي جنب كل صنف.
+            TextField(
+              controller: _gunController,
+              focusNode: _gunFocus,
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+              decoration: const InputDecoration(
+                hintText: 'امسح بالمسدس أو اكتب الباركود ثم Enter',
+                prefixIcon: Icon(Icons.qr_code_scanner_rounded, size: 18),
+              ),
+              onSubmitted: _applyGun,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Icon(allVerified ? Icons.verified_rounded : Icons.pending_rounded,
+                    size: 16, color: allVerified ? kMint : kAmber),
+                const SizedBox(width: 6),
+                Text(
+                    allVerified
+                        ? 'كل الأصناف اتأكدت ✅'
+                        : 'متأكد من ${order.lines.where((l) => l.lineStatus != 'removed' && _verified.contains(_codeOf(l))).length} من ${order.lines.where((l) => l.lineStatus != 'removed').length}',
+                    style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: allVerified ? kMint : kAmber)),
+              ],
+            ),
+            const SizedBox(height: 6),
             for (final line in order.lines)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6),
@@ -825,16 +922,40 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                             onPressed: () => _scanLine(line),
                           ),
                           const SizedBox(width: 4),
-                          IconButton(
-                            icon: Icon(
+                          // الحالة للعرض بس: المنتج بيتأكد بالمسح أو بالكود،
+                          // مش بضغطة علامة من غير ما تتأكد البضاعة.
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(start: 6),
+                            child: Icon(
                                 _verified.contains(_codeOf(line))
                                     ? Icons.check_circle_rounded
                                     : Icons.circle_outlined,
-                                color: kMint),
-                            onPressed: () => _applyScanned(line),
+                                color: _verified.contains(_codeOf(line))
+                                    ? kMint
+                                    : kMuted),
                           ),
                         ],
                       ),
+                      // صنف مش متسجل له باركود في الكتالوج: مفيش حاجة تتمسح،
+                      // فالتأكيد بيبقى ضغطة واضحة باسمها بدل ما الطلب يتقفل.
+                      if (line.product.barcode.trim().isEmpty)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TextButton.icon(
+                            onPressed: _verified.contains(_codeOf(line))
+                                ? null
+                                : () => setState(
+                                    () => _verified.add(_codeOf(line))),
+                            icon: const Icon(Icons.done_all_rounded, size: 15),
+                            label: const Text('تأكيد بدون باركود (الصنف ملوش باركود)',
+                                style: TextStyle(fontSize: 11)),
+                            style: TextButton.styleFrom(
+                              foregroundColor: kAmber,
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 28),
+                            ),
+                          ),
+                        ),
                     ],
                   ],
                 ),
