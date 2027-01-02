@@ -174,3 +174,85 @@ end;
 $$;
 
 grant execute on function public.merchant_send_invoice(uuid) to authenticated;
+
+-- ٧) نظام التوزيع ٢ — الطلب بيظهر لكل الكباتن مرة واحدة.
+--
+-- في نظام ١ (الافتراضي) المحل بيبعت العرض لكابتن واحد ورا التاني
+-- (offer_next_driver). في نظام ٢ بنعمل عرض مفتوح لكل الكباتن المؤهلين في
+-- نفس اللحظة، وأول واحد يقبل بيكسب — القبول نفسه هو اللي بيسند الطلب
+-- (claim-order بيعمل update واحد شرطي، فمستحيل اتنين ياخدوا نفس الطلب).
+--
+-- مفيش أي تغيير في نظام ١: كل ده مشتغل بس لما dispatch_mode = ٢.
+create or replace function public.broadcast_order_offer(p_order_id uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_order public.orders%rowtype;
+  v_count integer := 0;
+begin
+  select * into v_order from public.orders where id = p_order_id;
+  if not found then return 0; end if;
+  if v_order.driver_id is not null then return 0; end if;
+  if v_order.status not in ('confirmed', 'preparing', 'onTheWay') then return 0; end if;
+
+  insert into public.order_offers (order_id, driver_id, kind, expires_at)
+  select p_order_id, p.id, 'assign', now() + interval '120 seconds'
+    from public.profiles p
+   where p.role = 'driver'
+     and not exists (select 1 from public.order_offers o
+                      where o.order_id = p_order_id
+                        and o.driver_id = p.id
+                        and o.kind = 'assign')
+     and not exists (select 1 from public.orders a
+                      where a.driver_id = p.id
+                        and a.status = 'onTheWay'
+                        and coalesce(a.dispatched_at, a.updated_at, a.created_at)
+                            > now() - interval '3 hours')
+  on conflict (order_id, driver_id, kind) do nothing;
+
+  get diagnostics v_count = row_count;
+
+  if v_count > 0 then
+    insert into public.notifications (user_id, title, body, kind, order_id)
+    select o.driver_id,
+           'طلب جديد للتوصيل 🛵',
+           'طلب ' || coalesce(v_order.code, '') || ' ظهر لكل الكباتن — أول واحد يقبله بياخده.',
+           'order',
+           p_order_id
+      from public.order_offers o
+     where o.order_id = p_order_id
+       and o.kind = 'assign'
+       and o.answered_at is null
+       and o.offered_at > now() - interval '30 seconds';
+  end if;
+
+  return v_count;
+end;
+$$;
+
+grant execute on function public.broadcast_order_offer(uuid) to authenticated;
+
+-- التريجر: أول ما الطلب يبقى مؤكد (أو بيتجهز) في نظام ٢، بيتفتح لكل الكباتن.
+create or replace function public.orders_broadcast_offer()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if public.setting_int('dispatch_mode', 1) = 2
+     and new.driver_id is null
+     and new.status in ('confirmed', 'preparing', 'onTheWay') then
+    perform public.broadcast_order_offer(new.id);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists orders_broadcast_offer on public.orders;
+create trigger orders_broadcast_offer
+after insert or update of status on public.orders
+for each row execute function public.orders_broadcast_offer();
