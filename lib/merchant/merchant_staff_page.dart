@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../services/supabase_service.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
+import 'merchant_account_page.dart';
 import 'state.dart';
 
 /// Staff accounts: the owner adds a team member by the phone number they signed
@@ -496,10 +497,26 @@ class _MerchantStaffPageState extends State<MerchantStaffPage> {
                                   child: const Text('تعديل الصلاحيات'),
                                 ),
                                 const Spacer(),
+                                // «شيله» بيشيله من الفريق والحساب بيفضل،
+                                // و«امسح حسابه» بيقفل حسابه خالص — ده اللي
+                                // متاجر جوجل وآبل بتطلبه.
                                 TextButton(
                                   onPressed: () => _remove(member),
                                   child: const Text('شيله',
                                       style: TextStyle(color: kRose)),
+                                ),
+                                TextButton(
+                                  onPressed: () => confirmDeleteAccount(
+                                    context,
+                                    staffUserId: member.userId,
+                                    staffName: member.name.trim().isEmpty
+                                        ? member.phone
+                                        : member.name.trim(),
+                                  ),
+                                  child: const Text('امسح حسابه',
+                                      style: TextStyle(
+                                          color: kRose,
+                                          fontWeight: FontWeight.w800)),
                                 ),
                               ]),
                             ],

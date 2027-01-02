@@ -752,6 +752,29 @@ class MerchantState extends ChangeNotifier {
     }
   }
 
+  /// مسح حساب: التاجر بيمسح حسابه هو، أو المالك بيمسح حساب موظف.
+  ///
+  /// المسح بيحصل على السيرفر (دالة `merchant-delete-account`): الحساب بيتقفل
+  /// وميقدرش يدخل تاني، وبياناته الشخصية بتتشال. الطلبات والفلوس بتفضل،
+  /// وسجل الحركة بيفضل فيه اسمه على اللي عمله.
+  /// بيرجع رسالة خطأ أو null لو نجح.
+  Future<String?> deleteMerchantAccount({String? staffUserId}) async {
+    final supabase = SupabaseService.instance;
+    if (!supabase.isReady) return 'محتاج نت عشان نمسح الحساب';
+    final result = await supabase.invoke('merchant/delete-account', {
+      if (staffUserId != null && staffUserId.isNotEmpty)
+        'staff_user_id': staffUserId,
+    });
+    if (result?['ok'] != true) {
+      return result?['error']?.toString() ??
+          supabase.lastError ??
+          'مقدرناش نمسح الحساب — جرّب تاني';
+    }
+    final self = result?['self'] == true;
+    if (self) await logout();
+    return null;
+  }
+
   Future<void> logout() async {
     stopLiveOrders();
     await SupabaseService.instance.client?.auth.signOut();

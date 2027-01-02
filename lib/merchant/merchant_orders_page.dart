@@ -21,6 +21,7 @@ import 'scan_page.dart';
 import 'inbox_door.dart';
 import 'merchant_inbox_page.dart';
 import 'closing_soon_card.dart';
+import 'merchant_account_page.dart';
 import 'merchant_activity_page.dart';
 import 'state.dart';
 import '../core/l10n.dart';
@@ -269,6 +270,16 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
             title: const Text('الطلبات', overflow: TextOverflow.ellipsis),
             centerTitle: true,
             actions: [
+              // حسابي: الخروج ومسح الحساب (مطلوب لمتاجر جوجل وآبل).
+              IconButton(
+                tooltip: 'حسابي',
+                icon: const Icon(Icons.person_rounded),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const MerchantAccountPage()),
+                ),
+              ),
               // سجل الحركة: مين عمل إيه في التطبيق وامتى. للمالك بس — الموظف
               // بيشوف شغله، مش حركات باقي الفريق.
               if (MerchantState.instance.isOwner)
