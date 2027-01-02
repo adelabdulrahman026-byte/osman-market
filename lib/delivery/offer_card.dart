@@ -205,21 +205,21 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
         children: [
           const Text('عرض توصيل جديد',
               style: TextStyle(
-                  fontFamily: 'Tajawal',
+                  fontFamily: 'Cairo',
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: Color(0xFF8895AF))),
           const SizedBox(height: 2),
           Text('$left',
               style: const TextStyle(
-                  fontFamily: 'Tajawal',
+                  fontFamily: 'Cairo',
                   fontSize: 45,
                   height: 1.1,
                   fontWeight: FontWeight.w800,
                   color: kInk)),
           const Text('ثانية',
               style: TextStyle(
-                  fontFamily: 'Tajawal',
+                  fontFamily: 'Cairo',
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: kMuted)),
@@ -251,7 +251,7 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
           Text(_zoneText(job),
               textAlign: TextAlign.center,
               style: TextStyle(
-                  fontFamily: 'Tajawal',
+                  fontFamily: 'Cairo',
                   fontSize: job == null ? 19 : 32,
                   fontWeight: FontWeight.w800,
                   color: job == null ? kMuted : kInk)),
@@ -260,7 +260,7 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
             Text(_loadLine!,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF9A6200))),
@@ -272,7 +272,7 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
                     ? '${_routeKm!.toStringAsFixed(1)} كم · ${_routeMinutes ?? 0} دقيقة منك'
                     : '${km.toStringAsFixed(1)} كم منك',
                 style: const TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: kMuted)),
@@ -285,14 +285,14 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
             children: [
               Text(job == null ? '—' : job.total.toStringAsFixed(0),
                   style: const TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 28,
                       fontWeight: FontWeight.w800,
                       color: kInk)),
               const SizedBox(width: 4),
               const Text('ج.م',
                   style: TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: kInkSoft)),
@@ -309,7 +309,7 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
                     ? 'تحصيل كاش ${_money(job.cashToCollect)} ج.م عند التسليم'
                     : 'مدفوع بالفعل — مفيش كاش',
                 style: const TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: Color(0xFFA8B1C4))),
@@ -326,7 +326,7 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
             ),
             child: const Text('رفض',
                 style: TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: kMuted)),
@@ -382,7 +382,7 @@ class _DriverOfferCardState extends State<DriverOfferCard> {
             child: Center(
               child: Text(passed ? 'كمل' : 'اسحب للقبول',
                   style: const TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: kInkSoft)),

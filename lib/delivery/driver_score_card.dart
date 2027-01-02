@@ -183,7 +183,7 @@ class DriverScoreCard extends StatelessWidget {
         children: [
           const Text('تقييمك',
               style: TextStyle(
-                  fontFamily: 'Tajawal',
+                  fontFamily: 'Cairo',
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
                   color: kInk)),
@@ -193,7 +193,7 @@ class DriverScoreCard extends StatelessWidget {
                   ? 'مفيش تقييم لسه، التقييم بيظهر بعد أول توصيلة'
                   : 'مش عارفين نقرأ تقييمك دلوقتي، جرّب تفتح الصفحة تاني',
               style: const TextStyle(
-                  fontFamily: 'Tajawal',
+                  fontFamily: 'Cairo',
                   fontSize: 13.5,
                   height: 1.5,
                   fontWeight: FontWeight.w600,
@@ -214,7 +214,7 @@ class DriverScoreCard extends StatelessWidget {
           Row(children: [
             const Text('تقييمك',
                 style: TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: kInk)),
@@ -228,7 +228,7 @@ class DriverScoreCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20)),
                 child: Text(s.tierLabel!,
                     style: const TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 11.5,
                         fontWeight: FontWeight.w700,
                         color: kBlue)),
@@ -239,7 +239,7 @@ class DriverScoreCard extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(s.score!.toStringAsFixed(0),
                   style: const TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 34,
                       height: 1,
                       fontWeight: FontWeight.w900,
@@ -249,7 +249,7 @@ class DriverScoreCard extends StatelessWidget {
                 padding: EdgeInsets.only(bottom: 3),
                 child: Text('من 100',
                     style: TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: kMuted)),
@@ -258,7 +258,7 @@ class DriverScoreCard extends StatelessWidget {
           else ...[
             const Text('مش متاح',
                 style: TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 26,
                     height: 1.1,
                     fontWeight: FontWeight.w900,
@@ -269,7 +269,7 @@ class DriverScoreCard extends StatelessWidget {
                     ? 'محتاج ${deliveriesCount(s.remaining)} كمان عشان يطلع تقييمك'
                     : 'تقييمك هيظهر أول ما يخلص عندك طلبات كفاية',
                 style: const TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 13.5,
                     height: 1.5,
                     fontWeight: FontWeight.w600,
@@ -285,7 +285,7 @@ class DriverScoreCard extends StatelessWidget {
                 child: Row(children: [
                   Text(part.label,
                       style: const TextStyle(
-                          fontFamily: 'Tajawal',
+                          fontFamily: 'Cairo',
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                           color: kInkSoft)),
@@ -297,14 +297,14 @@ class DriverScoreCard extends StatelessWidget {
                   if (part.weight <= 0)
                     const Text('مش داخل في الدرجة',
                         style: TextStyle(
-                            fontFamily: 'Tajawal',
+                            fontFamily: 'Cairo',
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: kMuted))
                   else if (!part.counts)
                     const Text('لسه مفيش بيانات',
                         style: TextStyle(
-                            fontFamily: 'Tajawal',
+                            fontFamily: 'Cairo',
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                             color: kMuted))
@@ -317,7 +317,7 @@ class DriverScoreCard extends StatelessWidget {
                             ? 'مفيش شكاوى'
                             : '-${part.value!.toStringAsFixed(0)}',
                         style: TextStyle(
-                            fontFamily: 'Tajawal',
+                            fontFamily: 'Cairo',
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                             color: (part.value ?? 0) <= 0 ? kMint : kRose)),
@@ -330,7 +330,7 @@ class DriverScoreCard extends StatelessWidget {
                             ? 'مفيش بيانات'
                             : '${part.value!.toStringAsFixed(0)}%',
                         style: TextStyle(
-                            fontFamily: 'Tajawal',
+                            fontFamily: 'Cairo',
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                             color: part.value == null ? kMuted : kInk)),
@@ -341,7 +341,7 @@ class DriverScoreCard extends StatelessWidget {
           ],
           Text('بيتحسب على آخر ${s.windowDays} يوم',
               style: const TextStyle(
-                  fontFamily: 'Tajawal',
+                  fontFamily: 'Cairo',
                   fontSize: 11,
                   fontWeight: FontWeight.w500,
                   color: kMuted)),
@@ -401,7 +401,7 @@ class BatchBonusCard extends StatelessWidget {
           Row(children: [
             const Text('الباتش والبونص',
                 style: TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: kInk)),
@@ -412,7 +412,7 @@ class BatchBonusCard extends StatelessWidget {
               Flexible(
                 child: Text(row.$2,
                     style: const TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
                         color: kInk)),
@@ -420,7 +420,7 @@ class BatchBonusCard extends StatelessWidget {
               const SizedBox(width: 12),
               Text(row.$1,
                   style: const TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: kInkSoft)),

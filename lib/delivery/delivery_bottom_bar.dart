@@ -129,7 +129,7 @@ class DeliveryBottomBar extends StatelessWidget {
             const SizedBox(height: 3),
             Text(label,
                 style: TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     color: active ? kBlue : kMuted,
                     fontSize: 11,
                     fontWeight: FontWeight.w700)),

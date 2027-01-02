@@ -165,21 +165,23 @@ class _PointsAwardOverlayState extends State<PointsAwardOverlay>
               Text(
                 'تم إضافة نقاط',
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w900,
-                  color: ink,
+                  fontFamily: 'Cairo',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: dark ? Colors.white : kInk,
                   decoration: TextDecoration.none,
                 ),
               ),
               const SizedBox(height: 8),
               Text(
-                // An isolate keeps "+٥٠" one run: the plus stays on the right
-                // side of the number instead of jumping to the other end.
-                '\u2066+${trNum(added)}\u2067 نقطة',
+                // An RLM keeps the plus on the number's right side without a
+                // glyph of its own (the isolate marks drew as two dots).
+                '\u200F+${trNum(added)} نقطة',
                 style: TextStyle(
-                  fontSize: 40,
+                  fontFamily: 'Cairo',
+                  fontSize: 46,
                   fontWeight: FontWeight.w900,
-                  height: 1.15,
+                  height: 1.1,
                   color: dark ? kRose : kDiscountRed,
                   decoration: TextDecoration.none,
                 ),
@@ -188,9 +190,10 @@ class _PointsAwardOverlayState extends State<PointsAwardOverlay>
               Text(
                 'رصيدك ${trNum(total)} نقطة',
                 style: TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: sub,
+                  fontFamily: 'Cairo',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: dark ? const Color(0xCCFFFFFF) : const Color(0xFF33518C),
                   decoration: TextDecoration.none,
                 ),
               ),
@@ -212,8 +215,9 @@ class _PointsAwardOverlayState extends State<PointsAwardOverlay>
                   child: const Text(
                     'تمام',
                     style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
+                      fontFamily: 'Cairo',
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
                       decoration: TextDecoration.none,
                     ),
                   ),

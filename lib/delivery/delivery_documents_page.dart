@@ -191,7 +191,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
         centerTitle: true,
         title: const Text('مستنداتي',
             style: TextStyle(
-                fontFamily: 'Tajawal',
+                fontFamily: 'Cairo',
                 fontSize: 15,
                 fontWeight: FontWeight.w800,
                 color: kInk)),
@@ -211,7 +211,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
                     child: Text(_error,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                            fontFamily: 'Tajawal',
+                            fontFamily: 'Cairo',
                             fontSize: 12.5,
                             height: 1.4,
                             fontWeight: FontWeight.w700,
@@ -241,7 +241,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
             Expanded(
               child: Text(title,
                   style: const TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 14.5,
                       fontWeight: FontWeight.w800,
                       color: kInk)),
@@ -252,7 +252,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
                   color: bg, borderRadius: BorderRadius.circular(99)),
               child: Text(label,
                   style: TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                       color: fg)),
@@ -276,7 +276,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
                                 ? 'مفيش صورة مرفوعة'
                                 : 'الصورة مش متاحة دلوقتي',
                             style: const TextStyle(
-                                fontFamily: 'Tajawal',
+                                fontFamily: 'Cairo',
                                 fontSize: 12,
                                 color: Color(0xFF9AA8C0))),
                       ],
@@ -298,7 +298,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
                               SizedBox(height: 6),
                               Text('الصورة مش ظاهرة دلوقتي',
                                   style: TextStyle(
-                                      fontFamily: 'Tajawal',
+                                      fontFamily: 'Cairo',
                                       fontSize: 12,
                                       color: Color(0xFF9AA8C0))),
                             ],
@@ -314,7 +314,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
                       ? 'مفيش تاريخ مسجّل'
                       : 'ينتهي في ${_dateText(date)}',
                   style: const TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 12.5,
                       color: kMuted)),
             ]),
@@ -323,7 +323,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
             const SizedBox(height: 8),
             Text('ملاحظة الإدارة: ${doc.note}',
                 style: const TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 12,
                     height: 1.5,
                     color: Color(0xFFB3352B))),
@@ -346,7 +346,7 @@ class _DeliveryDocumentsPageState extends State<DeliveryDocumentsPage> {
             child: Text(
               'المستندات دي بتتغير من إدارة المتجر. لو محتاج تعدّل حاجة كلّم الإدارة.',
               style: TextStyle(
-                  fontFamily: 'Tajawal',
+                  fontFamily: 'Cairo',
                   fontSize: 12,
                   height: 1.6,
                   color: Color(0xFF16233F)),

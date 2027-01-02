@@ -98,7 +98,7 @@ const kShadowBlue = <BoxShadow>[
 
 ThemeData buildAppTheme({bool isMerchant = false}) {
   final base = ThemeData(
-    fontFamily: 'Tajawal',
+    fontFamily: 'Cairo',
     useMaterial3: true,
     brightness: Brightness.light,
     colorScheme: const ColorScheme.light(
@@ -158,7 +158,7 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
           fontWeight: FontWeight.w800,
         ),
       )
-      .apply(fontFamily: 'Tajawal')
+      .apply(fontFamily: 'Cairo')
       // copyWith above installs plain TextStyles with no colour, which threw
       // away the colours the first apply set. Without this second pass the
       // text falls back to a light default and renders white on white in
@@ -174,7 +174,7 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
       foregroundColor: kInk,
       systemOverlayStyle: SystemUiOverlayStyle.dark,
       titleTextStyle: TextStyle(
-        fontFamily: 'Tajawal',
+        fontFamily: 'Cairo',
         color: kInk,
         fontSize: 18,
         fontWeight: FontWeight.w900,
@@ -184,7 +184,7 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
       filled: true,
       fillColor: Colors.white,
       hintStyle: const TextStyle(
-        fontFamily: 'Tajawal',
+        fontFamily: 'Cairo',
         color: kMuted,
         fontSize: 13,
         fontWeight: FontWeight.w500,
@@ -218,7 +218,7 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
           borderRadius: BorderRadius.circular(18),
         ),
         textStyle: const TextStyle(
-          fontFamily: 'Tajawal',
+          fontFamily: 'Cairo',
           fontSize: 15,
           fontWeight: FontWeight.w900,
         ),
@@ -229,14 +229,14 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
       style: TextButton.styleFrom(
         foregroundColor: kBlue,
         textStyle:
-            const TextStyle(fontFamily: 'Tajawal', fontWeight: FontWeight.w800),
+            const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w800),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: kInk,
       contentTextStyle: const TextStyle(
-        fontFamily: 'Tajawal',
+        fontFamily: 'Cairo',
         color: Colors.white,
         fontSize: 13,
         fontWeight: FontWeight.w600,
@@ -270,7 +270,7 @@ ThemeData buildAppTheme({bool isMerchant = false}) {
         borderRadius: BorderRadius.circular(12),
       ),
       labelStyle: const TextStyle(
-        fontFamily: 'Tajawal',
+        fontFamily: 'Cairo',
         fontSize: 12,
         fontWeight: FontWeight.w700,
         color: kInk,

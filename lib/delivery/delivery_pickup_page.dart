@@ -158,7 +158,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
               elevation: 0,
               title: const Text('استلام الطلب',
                   style: TextStyle(
-                      fontFamily: 'Tajawal',
+                      fontFamily: 'Cairo',
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       color: kInk)),
@@ -166,7 +166,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
             body: const Center(
                 child: Text('التوصيلة دي مش موجودة في قائمتك',
                     style: TextStyle(
-                        fontFamily: 'Tajawal', fontSize: 13, color: kMuted))),
+                        fontFamily: 'Cairo', fontSize: 13, color: kMuted))),
           );
         }
         final lines = job.lines;
@@ -181,7 +181,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
             centerTitle: true,
             title: const Text('استلام الطلب',
                 style: TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: kInk)),
@@ -205,7 +205,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                 Text(_error,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 12.5,
                         height: 1.4,
                         fontWeight: FontWeight.w700,
@@ -232,7 +232,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                                 ? 'افتح التوصيلة'
                                 : 'أكّد الاستلام — ${itemsCount(lines.length)}',
                     style: TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
                         color: allChecked
@@ -247,7 +247,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                     'بعد كده صور الطلب، وساعتها يبدأ عداد التوصيلة للعميل.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 11.5,
                         fontWeight: FontWeight.w500,
                         color: kMuted)),
@@ -275,7 +275,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                   child: Text(
                       job.storeName.isEmpty ? 'الفرع' : 'فرع ${job.storeName}',
                       style: const TextStyle(
-                          fontFamily: 'Tajawal',
+                          fontFamily: 'Cairo',
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
                           color: kInk)),
@@ -288,7 +288,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                       borderRadius: BorderRadius.circular(20)),
                   child: const Text('جاهز للاستلام',
                       style: TextStyle(
-                          fontFamily: 'Tajawal',
+                          fontFamily: 'Cairo',
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                           color: Color(0xFF08795A))),
@@ -302,14 +302,14 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
               children: [
                 Text(job.code,
                     style: const TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: kMuted)),
                 const Spacer(),
                 Text('التوصيلة لـ ${job.zone}',
                     style: const TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: kMuted)),
@@ -333,14 +333,14 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
               children: [
                 const Text('اللي هتشيله من الفرع',
                     style: TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
                         color: kInk)),
                 const Spacer(),
                 Text(itemsCount(lines.length),
                     style: const TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: kMuted)),
@@ -389,13 +389,13 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                          fontFamily: 'Tajawal',
+                          fontFamily: 'Cairo',
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                           color: kInk)),
                   Text('${line.quantity} × ${line.unit}',
                       style: const TextStyle(
-                          fontFamily: 'Tajawal',
+                          fontFamily: 'Cairo',
                           fontSize: 11.5,
                           fontWeight: FontWeight.w500,
                           color: kMuted)),
@@ -431,13 +431,13 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
               children: const [
                 Text('تحصيل من العميل',
                     style: TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                         color: kMuted)),
                 Text('كاش عند التسليم',
                     style: TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: kInk)),
@@ -446,7 +446,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
             const Spacer(),
             Text('${job.cashToCollect.toStringAsFixed(0)} ج.م',
                 style: const TextStyle(
-                    fontFamily: 'Tajawal',
+                    fontFamily: 'Cairo',
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
                     color: kInk)),
@@ -477,7 +477,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
               const Expanded(
                 child: Text('فيه حاجة ناقصة؟ بلّغ الفرع قبل ما تمشي',
                     style: TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                         color: kInkSoft)),
@@ -487,7 +487,7 @@ class _DeliveryPickupPageState extends State<DeliveryPickupPage> {
                 textDirection: TextDirection.ltr,
                 child: Text(phone,
                     style: const TextStyle(
-                        fontFamily: 'Tajawal',
+                        fontFamily: 'Cairo',
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         color: kBlue)),
