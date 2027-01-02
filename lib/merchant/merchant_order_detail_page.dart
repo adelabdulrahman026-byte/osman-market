@@ -760,7 +760,7 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
                             style: TextStyle(fontSize: 11),
                           ),
                           style: TextButton.styleFrom(
-                            foregroundColor: kViolet,
+                            foregroundColor: kBlue,
                             padding: EdgeInsets.zero,
                             minimumSize: const Size(0, 28),
                           ),

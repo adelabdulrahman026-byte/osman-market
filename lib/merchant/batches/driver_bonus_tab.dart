@@ -143,7 +143,7 @@ class _DriverBonusTabState extends State<DriverBonusTab> {
               child: Text(_error!, style: const TextStyle(color: kRose)),
             ),
           AppCard(
-            gradient: kVioletGradient,
+            color: kBlue,
             padding: const EdgeInsets.all(18),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

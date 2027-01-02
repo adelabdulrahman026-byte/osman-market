@@ -815,11 +815,7 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
   Widget _hero(MerchantStatsData data) => Container(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0B2A8C), kBlue, Color(0xFF7A5CFF)],
-            begin: Alignment.bottomRight,
-            end: Alignment.topLeft,
-          ),
+          color: kBlue,
           borderRadius: BorderRadius.circular(22),
           boxShadow: [
             BoxShadow(
@@ -1434,11 +1430,7 @@ class _MerchantStatsPageState extends State<MerchantStatsPage> {
         Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [kBlue, Color(0xFF5B7BFF)],
-              begin: Alignment.centerRight,
-              end: Alignment.centerLeft,
-            ),
+            color: kBlue,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Row(

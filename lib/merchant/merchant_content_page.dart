@@ -86,9 +86,11 @@ class MerchantContentPage extends StatelessWidget {
             ),
             body: Column(
               children: [
+                _blockTitle('المحل'),
                 const StorePointRow(),
                 // رسوم طرق الدفع: مكانها هنا مع باقي إعدادات المحل، مش تاب
                 // جديد في الشريط السفلي.
+                _blockTitle('الفلوس'),
                 if (MerchantState.instance.can('content.money'))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -108,7 +110,7 @@ class MerchantContentPage extends StatelessWidget {
                     child: SoftButton(
                       label: 'مواعيد المحل والحد الأدنى',
                       icon: Icons.schedule_rounded,
-                      color: kViolet,
+                      color: kBlue,
                       onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -128,7 +130,7 @@ class MerchantContentPage extends StatelessWidget {
                               builder: (_) => const MerchantDriverTipsPage())),
                     ),
                   ),
-                const SizedBox(height: 8),
+                _blockTitle('العروض والإشعارات'),
                 Expanded(
                   child: TabBarView(
                     children: [
@@ -174,7 +176,7 @@ class MerchantContentPage extends StatelessWidget {
                           child: SoftButton(
                             label: 'المنتج اللي بيمشي',
                             icon: Icons.directions_walk_rounded,
-                            color: kViolet,
+                            color: kBlue,
                             expand: true,
                             onTap: () => Navigator.push(
                               context,
@@ -716,6 +718,20 @@ class _ImageFieldState extends State<_ImageField> {
 
 /// The catalog side of the content screen: categories and brands, the two
 /// lists that shape how the customer app groups everything it sells.
+/// One line that says what the rows under it are about. The shop's own
+/// settings used to be one long stack of buttons with no shape.
+Widget _blockTitle(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Text(
+          text,
+          style: const TextStyle(
+              fontSize: 12.5, fontWeight: FontWeight.w900, color: kMuted),
+        ),
+      ),
+    );
+
 class _CatalogTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -751,7 +767,7 @@ class _CatalogTab extends StatelessWidget {
           SoftButton(
             label: 'كوبونات الخصم',
             icon: Icons.local_offer_rounded,
-            color: kViolet,
+            color: kBlue,
             expand: true,
             onTap: () => Navigator.push(
               context,

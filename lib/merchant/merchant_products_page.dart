@@ -466,7 +466,7 @@ class _ProductsPageState extends State<MerchantProductsPage> {
                   SoftButton(
                     label: 'رفع منتجات بملف إكسيل (xlsx)',
                     icon: Icons.upload_file_rounded,
-                    color: kViolet,
+                    color: kBlue,
                     expand: true,
                     height: 50,
                     onTap: _import,
@@ -484,7 +484,7 @@ class _ProductsPageState extends State<MerchantProductsPage> {
                   SoftButton(
                     label: 'ترتيب الماركات',
                     icon: Icons.swap_vert_rounded,
-                    color: kViolet,
+                    color: kBlue,
                     expand: true,
                     height: 46,
                     onTap: () => Navigator.of(context).push(

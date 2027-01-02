@@ -76,18 +76,18 @@ class _MerchantDashboardState extends State<MerchantDashboard> {
         const MerchantProductsPage()
       ),
       (
-        Icons.bar_chart_rounded,
-        Icons.analytics_rounded,
-        'إحصائيات',
-        'reports',
-        const MerchantStats()
-      ),
-      (
         Icons.dashboard_customize_rounded,
         Icons.dashboard_customize_outlined,
         'المحتوى',
         'content',
         const MerchantContentPage()
+      ),
+      (
+        Icons.bar_chart_rounded,
+        Icons.analytics_rounded,
+        'إحصائيات',
+        'reports',
+        const MerchantStats()
       ),
       (
         Icons.star_rounded,

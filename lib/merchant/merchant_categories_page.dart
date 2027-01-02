@@ -190,7 +190,7 @@ class _CategoriesPageState extends State<MerchantCategoriesPage> {
                   SoftButton(
                     label: 'ترتيب الأقسام',
                     icon: Icons.swap_vert_rounded,
-                    color: kViolet,
+                    color: kBlue,
                     expand: true,
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute(
