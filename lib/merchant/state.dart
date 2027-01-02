@@ -1442,7 +1442,7 @@ class MerchantState extends ChangeNotifier {
     }
     // الشيفت: الطلب بيتسجل على الشيفت المفتوح. لو مفيش شيفت مفتوح، التطبيق
     // بيفتح واحد بنقدية صفرية وبيقول للكاشير إنه عمل كده.
-    await _stampShiftOnOrder(id);
+    final shift = await _stampShiftOnOrder(id);
     await NotificationService.instance.cancelAlert(id.hashCode & 0x7fffffff);
     await refresh();
     await logActivity(
@@ -1450,16 +1450,27 @@ class MerchantState extends ChangeNotifier {
       entity: 'order',
       entityId: id,
       entityLabel: orderOrNull(id)?.code ?? id,
-      details: 'أكد الطلب واستلمه',
+      // حركات الموظفين بتوري الشيفت كمان، مش الكاشير بس.
+      details: shift == null
+          ? 'أكد الطلب واستلمه'
+          : 'أكد الطلب واستلمه — شيفت ${_shiftLabel(shift)}',
     );
     return null;
   }
 
+  String _shiftLabel(StoreShift shift) {
+    final at = shift.openedAt.toLocal();
+    final day = '${at.day}/${at.month}';
+    final hh = at.hour.toString().padLeft(2, '0');
+    final mm = at.minute.toString().padLeft(2, '0');
+    return '$day $hh:$mm';
+  }
+
   /// يسجّل الطلب على الشيفت والكاشير اللي أكده. بيفتح شيفت لو مفيش واحد
   /// مفتوح — بنقدية افتتاحية صفرية — عشان مفيش طلب يفضل من غير شيفت.
-  Future<void> _stampShiftOnOrder(String orderId) async {
+  Future<StoreShift?> _stampShiftOnOrder(String orderId) async {
     final supabase = SupabaseService.instance;
-    if (!supabase.isReady) return;
+    if (!supabase.isReady) return null;
     final shifts = ShiftStore.instance;
     var shift = shifts.openShift;
     if (shift == null) {
@@ -1470,7 +1481,7 @@ class MerchantState extends ChangeNotifier {
         notifyListeners();
       }
     }
-    if (shift == null) return;
+    if (shift == null) return null;
     final client = supabase.client;
     final user = client?.auth.currentUser;
     final meta = user?.userMetadata ?? const <String, dynamic>{};
@@ -1487,6 +1498,7 @@ class MerchantState extends ChangeNotifier {
       eqColumn: 'id',
       eqValue: orderId,
     );
+    return shift;
   }
 
   List<String> _pendingOfferLines(String orderId) {
