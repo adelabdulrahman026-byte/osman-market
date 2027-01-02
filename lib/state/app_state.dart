@@ -1080,10 +1080,30 @@ class AppState extends ChangeNotifier {
                 eqColumn: 'id', eqValue: 1, limit: 1)
             .then((rows) {
           if (rows == null || rows.isEmpty) return;
-          final rate = (rows.first['points_per_pound'] as num?)?.toInt();
-          if (rate == null || rate <= 0 || rate == pointsPerPound) return;
-          pointsPerPound = rate;
+          final row = rows.first;
+          final rate = (row['points_per_pound'] as num?)?.toInt();
+          if (rate != null && rate > 0) pointsPerPound = rate;
+          minOrderEgp = (row['min_order_egp'] as num?)?.toDouble() ?? 0;
           notifyListeners();
+          // The open/closed question is answered by the server, which owns the
+          // hours, the manual switch and the Cairo clock. A database without
+          // the functions yet simply answers nothing, and the shop stays open.
+          final rawClient = supabase.client;
+          if (rawClient != null) {
+            // These two answer with a single value, not a row, so they are
+            // called directly: the wrapper only unwraps maps and lists.
+            unawaited(rawClient.rpc('store_open_now').then((open) {
+              storeOpen = open is bool ? open : true;
+              notifyListeners();
+            }).catchError((_) {}));
+            unawaited(rawClient.rpc('store_next_open').then((next) {
+              final at = DateTime.tryParse(next?.toString() ?? '');
+              if (at != null) {
+                storeOpensAt = at;
+                notifyListeners();
+              }
+            }).catchError((_) {}));
+          }
         }));
         unawaited(offerRailF.then((rows) {
           if (rows == null) return;
@@ -3242,6 +3262,16 @@ class AppState extends ChangeNotifier {
   /// the store settings; 10 until the merchant changes it.
   int pointsPerPound = 10;
 
+  /// The shop's minimum order, in pounds. Zero means there is none. Read from
+  /// the server, never hard-coded, so the merchant can change it alone.
+  double minOrderEgp = 0;
+
+  /// False while the shop is closed by its hours or by the merchant's switch.
+  bool storeOpen = true;
+
+  /// When the shop opens next, for a closed shop that keeps hours.
+  DateTime? storeOpensAt;
+
   /// Points → wallet money. The server does the move in one transaction and
   /// answers with the amount credited and the balance after it; the app stores
   /// exactly what came back and computes nothing.
@@ -4039,6 +4069,23 @@ class AppState extends ChangeNotifier {
       paymentError =
           'الدفع بالمحفظة مش متاح حالياً. اختار طريقة تانية — الدفع عند '
           'الاستلام أو بطاقة بنكية.';
+      notifyListeners();
+      return null;
+    }
+    // The shop's minimum order, read from the server: the customer is told how
+    // much is missing instead of being left to guess.
+    if (minOrderEgp > 0 && subtotal < minOrderEgp) {
+      final short = (minOrderEgp - subtotal).toStringAsFixed(0);
+      paymentError =
+          'الحد الأدنى للطلب ${minOrderEgp.toStringAsFixed(0)} ج.م — ناقصك $short ج.م';
+      notifyListeners();
+      return null;
+    }
+    // Cash on delivery is not offered while the shop is closed: the server
+    // refuses it too, so a direct API call cannot slip through.
+    if (!storeOpen && method == PaymentMethod.cash) {
+      paymentError =
+          'المحل مقفول دلوقتي — الدفع عند الاستلام مش متاح. اختار بطاقة أو محفظة.';
       notifyListeners();
       return null;
     }

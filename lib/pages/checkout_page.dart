@@ -27,6 +27,14 @@ class CheckoutPage extends StatefulWidget {
   State<CheckoutPage> createState() => _CheckoutPageState();
 }
 
+/// A time the way the shop says it: ٩:٠٠ ص.
+String _shopClock(DateTime at) {
+  final local = at.toLocal();
+  final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+  final minute = local.minute.toString().padLeft(2, '0');
+  return '${trNum('$hour:$minute')} ${local.hour < 12 ? 'ص' : 'م'}';
+}
+
 class _CheckoutPageState extends State<CheckoutPage> {
   PaymentMethod _method = PaymentMethod.cash;
   int _eta = 25;
@@ -235,6 +243,65 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     ),
                   ),
                   const SizedBox(height: 10),
+                  // The shop is closed: the order still goes through, but it
+                  // runs at opening, and cash cannot be collected then.
+                  if (!state.storeOpen) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF4E5),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFFFD9A8)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.schedule_rounded,
+                              size: 18, color: Color(0xFFB26A00)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              state.storeOpensAt == null
+                                  ? 'المحل مقفول دلوقتي — طلبك هيتنفذ مع فتح المحل.'
+                                  : 'المحل مقفول دلوقتي — طلبك هيتنفذ مع فتح المحل، '
+                                      'وهيوصل بعد ما نفتح الساعة '
+                                      '${_shopClock(state.storeOpensAt!)}.',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                height: 1.5,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFF8A5300),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                  if (state.minOrderEgp > state.subtotal) ...[
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFDECEC),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFF3C4C4)),
+                      ),
+                      child: Text(
+                        'الحد الأدنى للطلب ${money(state.minOrderEgp)} — '
+                        'ناقصك ${money(state.minOrderEgp - state.subtotal)}',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: kDiscountRed,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   ..._visibleMethods.map((method) {
                     // The shop's wallet is real money the customer already
                     // has, so it is offered only when it covers the order: a
@@ -242,13 +309,17 @@ class _CheckoutPageState extends State<CheckoutPage> {
                     final isWallet = method == PaymentMethod.osmanPay;
                     final short = isWallet &&
                         state.walletBalance < state.total;
+                    final cashWhenClosed =
+                        method == PaymentMethod.cash && !state.storeOpen;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _PaymentTile(
                         method: method,
                         selected: _method == method,
-                        enabled: !short,
-                        note: isWallet
+                        enabled: !short && !cashWhenClosed,
+                        note: cashWhenClosed
+                            ? 'المحل مقفول — الكاش مش متاح دلوقتي'
+                            : isWallet
                             ? (short
                                 ? tr('method.walletShort', vars: {
                                     'balance': money(state.walletBalance),
@@ -1953,6 +2024,14 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       return;
     }
     await _place();
+  }
+
+  /// A time the way the shop says it: ٩:٠٠ ص.
+  String _clock(DateTime at) {
+    final local = at.toLocal();
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '${trNum('$hour:$minute')} ${local.hour < 12 ? 'ص' : 'م'}';
   }
 
   Future<void> _place() async {
