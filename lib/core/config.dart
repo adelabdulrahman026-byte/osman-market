@@ -58,6 +58,17 @@ class AppConfig {
     'PAYMENT_AUTHORIZE_FUNCTION',
     defaultValue: 'payment-authorize',
   );
+  /// Whether the mobile wallets (Vodafone / Orange / WE / Etisalat Cash) can
+  /// actually take a payment.
+  ///
+  /// They cannot yet: PayMob's account has a card integration only, and a
+  /// wallet needs its own integration id before the hosted page will offer
+  /// one. Until that id is in the payment function, choosing the wallet must
+  /// stop the order with a plain message instead of letting it through
+  /// unpaid — the same hole the Osman Pay wallet had. Flip this to true in the
+  /// same change that adds PAYMOB_WALLET_INTEGRATION_ID on the server.
+  static const bool mobileWalletLive = false;
+
   static const String paymentCaptureFunction = String.fromEnvironment(
     'PAYMENT_CAPTURE_FUNCTION',
     defaultValue: 'payment-capture',

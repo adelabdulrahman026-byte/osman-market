@@ -4032,6 +4032,16 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+    // A mobile wallet cannot take money yet, so an order on it would sit
+    // there unpaid and still reach the market. Stop it before the row is
+    // written, and say plainly what to do instead.
+    if (method == PaymentMethod.wallet && !AppConfig.mobileWalletLive) {
+      paymentError =
+          'الدفع بالمحفظة مش متاح حالياً. اختار طريقة تانية — الدفع عند '
+          'الاستلام أو بطاقة بنكية.';
+      notifyListeners();
+      return null;
+    }
     paymentError = null;
     // Never charge a price the site no longer has: re-read every line at the
     // moment the order is placed, whatever the caller checked before.
