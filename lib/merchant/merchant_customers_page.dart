@@ -404,7 +404,8 @@ class _MerchantCustomerOrdersPageState
             'code': order.code,
             'status': order.status.name,
             'total': order.total,
-            'created_at': order.createdAt.toIso8601String(),
+            // مفتاح محلي للعرض بس — مش بيتكتب على السيرفر.
+            'at': order.createdAt.toIso8601String(),
           }
     ];
     if (!mounted) return;
@@ -477,7 +478,9 @@ class _MerchantCustomerOrdersPageState
                             Padding(
                               padding: const EdgeInsets.only(top: 2),
                               child: Text(
-                                _dateLabel(row['created_at']?.toString() ?? ''),
+                                _dateLabel((row['at'] ?? row['created_at'])
+                                        ?.toString() ??
+                                    ''),
                                 style: const TextStyle(
                                     fontSize: 10, color: kMuted),
                               ),

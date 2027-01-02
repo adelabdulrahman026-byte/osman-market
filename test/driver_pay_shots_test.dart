@@ -158,7 +158,9 @@ void main() {
     state.driverPay = _ladder;
     await tester.pump();
     await _snap(tester, 'merchant_content_tabs');
-    await tester.tap(find.text('الأجور'));
+    // شكل المحتوى الجديد (كروت كبيرة): الأجور بقت كارت بيتفتح منه صفحة،
+    // مش تاب في شريط ثابت.
+    await tester.tap(find.text('أجور الكباتن'));
     await tester.settleFor(900);
     state.driverPay = _ladder;
     await tester.pump();

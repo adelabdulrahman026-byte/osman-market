@@ -270,28 +270,33 @@ class _MerchantOrdersPageState extends State<MerchantOrdersPage>
             title: const Text('الطلبات', overflow: TextOverflow.ellipsis),
             centerTitle: true,
             actions: [
-              // حسابي: الخروج ومسح الحساب (مطلوب لمتاجر جوجل وآبل).
-              IconButton(
-                tooltip: 'حسابي',
-                icon: const Icon(Icons.person_rounded),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => const MerchantAccountPage()),
-                ),
+              // قايمة واحدة فيها حسابي وسجل الحركة: الهيدر كان بيزنق
+              // الأيقونات على الشاشات الضيقة، والقايمة بتخلي الأيقونات
+              // الأساسية (الإشعارات) واضحة.
+              PopupMenuButton<String>(
+                tooltip: 'المزيد',
+                icon: const Icon(Icons.more_vert_rounded),
+                onSelected: (value) {
+                  if (value == 'account') {
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const MerchantAccountPage()));
+                  } else if (value == 'activity') {
+                    Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => const MerchantActivityPage()));
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                      value: 'account', child: Text('حسابي')),
+                  if (MerchantState.instance.isOwner)
+                    const PopupMenuItem(
+                        value: 'activity', child: Text('سجل الحركة')),
+                ],
               ),
-              // سجل الحركة: مين عمل إيه في التطبيق وامتى. للمالك بس — الموظف
-              // بيشوف شغله، مش حركات باقي الفريق.
-              if (MerchantState.instance.isOwner)
-                IconButton(
-                  tooltip: 'سجل الحركة',
-                  icon: const Icon(Icons.history_rounded),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                        builder: (_) => const MerchantActivityPage()),
-                  ),
-                ),
               // Driver safety reports for the market, with the count of
               // ones this phone has not opened yet.
               AnimatedBuilder(
