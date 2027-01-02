@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build tool/sql-update-once.html: one page, one copy button, every migration
-the app needs from 20270356 to 20270362, in order.
+the app needs from 20261231 and 20270356 to 20270362, in order.
 
 The SQL is taken verbatim from supabase/migrations so the page can never drift
 from what the repo holds. Run it after changing any of those files.
@@ -10,6 +10,7 @@ import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MIGRATIONS = [
+    ("20261231", "سياسة إصدار التطبيق — أقل نسخة مطلوبة ورابط التحديث"),
     ("20270356", "السعر قبل الخصم على سطر الطلب — عشان الفاتورة تعرض «وفّرت»"),
     ("20270357", "الدفع من محفظة عثمان باي + الإرجاع للمحفظة عند الإلغاء"),
     ("20270358", "تسليم الكاش بين الطيار والفرع"),
