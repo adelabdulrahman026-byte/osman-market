@@ -14,6 +14,7 @@ import '../widgets/order_tracking_map.dart';
 import 'merchant_orders_page.dart';
 import 'scan_page.dart';
 import 'order_split_page.dart';
+import 'merchant_activity_page.dart';
 import 'state.dart';
 import '../core/l10n.dart';
 
@@ -462,6 +463,9 @@ class _OrderDetailState extends State<MerchantOrderDetailPage> {
               if (order.needsReview)
                 SliverToBoxAdapter(child: _reviewBanner(order)),
               SliverToBoxAdapter(child: _metaCard(order)),
+              // مين شايل الطلب: آخر حركة عليه من سجل الحركة.
+              SliverToBoxAdapter(
+                  child: OrderHandledByCard(orderId: order.id)),
               // The split across drivers: shown on every order so the merchant
               // sees the loads as they stand, and can edit them before
               // dispatch.

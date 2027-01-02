@@ -1560,6 +1560,13 @@ class MerchantState extends ChangeNotifier {
     }
     await NotificationService.instance.cancelAlert(id.hashCode & 0x7fffffff);
     await refresh();
+    await logActivity(
+      action: 'order.cancel',
+      entity: 'order',
+      entityId: id,
+      entityLabel: orderOrNull(id)?.code ?? id,
+      details: 'ألغى الطلب',
+    );
     return null;
   }
 
@@ -1580,6 +1587,13 @@ class MerchantState extends ChangeNotifier {
         orders[index] = orders[index].copyWith(status: OrderStatus.preparing);
     }
     await refresh();
+    await logActivity(
+      action: 'order.status',
+      entity: 'order',
+      entityId: id,
+      entityLabel: orderOrNull(id)?.code ?? id,
+      details: 'بدأ تجهيز الطلب',
+    );
     return null;
   }
 
@@ -1604,6 +1618,13 @@ class MerchantState extends ChangeNotifier {
       }
     }
     await refresh();
+    await logActivity(
+      action: 'order.status',
+      entity: 'order',
+      entityId: id,
+      entityLabel: orderOrNull(id)?.code ?? id,
+      details: 'الطلب بقى جاهز للكابتن',
+    );
     return null;
   }
 
@@ -1694,6 +1715,53 @@ class MerchantState extends ChangeNotifier {
         byId[p.id] = _productJson(p);
       }
       await prefs.setString('m.products', jsonEncode(byId.values.toList()));
+    }
+    // السجل: كل منتج اتغيّر سعره أو اسمه بيتكتب بحركة باسم اللي عدّله، قبل
+    // ما القايمة تتحدّث في الذاكرة (بعدها مفيش حاجة تتقارن).
+    final logged = <String>{};
+    for (final p in newProducts) {
+      final i = products.indexWhere((x) => x.id == p.id);
+      if (i < 0) {
+        if (logged.add(p.id)) {
+          await logActivity(
+            action: 'product.edit',
+            entity: 'product',
+            entityId: p.id,
+            entityLabel: p.name,
+            details: 'أضاف منتج جديد بسعر ${p.price} ج.م',
+          );
+        }
+        continue;
+      }
+      final before = products[i];
+      if ((before.price - p.price).abs() > 0.009) {
+        await logActivity(
+          action: 'product.price',
+          entity: 'product',
+          entityId: p.id,
+          entityLabel: p.name,
+          details: 'من ${before.price} لـ ${p.price} ج.م',
+          amountBefore: before.price,
+          amountAfter: p.price,
+        );
+      } else if (before.name != p.name ||
+          before.stock != p.stock ||
+          before.categoryId != p.categoryId ||
+          before.unit != p.unit) {
+        final parts = <String>[
+          if (before.name != p.name) 'الاسم من «${before.name}» لـ «${p.name}»',
+          if (before.stock != p.stock) 'المخزون من ${before.stock} لـ ${p.stock}',
+          if (before.unit != p.unit) 'الوحدة من ${before.unit} لـ ${p.unit}',
+          if (before.categoryId != p.categoryId) 'غيّر القسم',
+        ];
+        await logActivity(
+          action: 'product.edit',
+          entity: 'product',
+          entityId: p.id,
+          entityLabel: p.name,
+          details: parts.join(' · '),
+        );
+      }
     }
     for (final p in newProducts) {
       final i = products.indexWhere((x) => x.id == p.id);
@@ -2265,6 +2333,12 @@ class MerchantState extends ChangeNotifier {
       notifyListeners();
       return 'مقدرناش نحفظ أجر الكابتن: ${supabase.lastError ?? 'السيرفر مش بيرد'}';
     }
+    await logActivity(
+      action: 'settings.pay',
+      entity: 'settings',
+      entityLabel: 'أجور الكباتن',
+      details: 'عدّل جدول الأجور (${next.tiers.length} شرائح)',
+    );
     return null;
   }
 

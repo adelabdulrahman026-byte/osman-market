@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/format.dart';
 import '../core/theme.dart';
+import 'state.dart';
 import '../models.dart';
 import '../services/supabase_service.dart';
 import '../widgets/ui.dart';
@@ -126,6 +127,22 @@ class _MerchantPaymentFeesPageState extends State<MerchantPaymentFeesPage> {
     }
     if (!mounted) return;
     setState(() => _saving = false);
+    if (ok) {
+      // سطر واحد في سجل الحركة: رسوم طرق الدفع اتغيّرت، وباسم مين.
+      final changed = <String>[
+        for (final row in [..._rows.values, _cardSave])
+          if (row.active && (double.tryParse(row.value.text.trim()) ?? 0) > 0)
+            '${row.rowLabel}: ${row.value.text.trim()}${row.kind == 'percent' ? '٪' : ' ج.م'}',
+      ];
+      await MerchantState.instance.logActivity(
+        action: 'settings.fee',
+        entity: 'settings',
+        entityLabel: 'رسوم طرق الدفع',
+        details: changed.isEmpty
+            ? 'كل الرسوم اتوقفت'
+            : 'الشغّال دلوقتي — ${changed.join(' · ')}',
+      );
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/l10n.dart';
 import '../core/theme.dart';
+import '../services/supabase_service.dart';
 import '../widgets/othman_logo.dart';
 import '../widgets/ui.dart';
 import 'state.dart';
@@ -231,5 +232,84 @@ class _ActivityRow extends StatelessWidget {
     if (label.isNotEmpty) buffer.write(' «$label»');
     if (details.isNotEmpty) buffer.write(' — $details');
     return buffer.toString();
+  }
+}
+
+/// «مين كان شايل الطلب» — آخر حركة على الطلب من سجل الحركة، بتظهر جوه تفاصيل
+/// الطلب عشان لو حصل غلط في الأوردر يتعرف مين اللي عمله.
+class OrderHandledByCard extends StatefulWidget {
+  const OrderHandledByCard({super.key, required this.orderId});
+
+  final String orderId;
+
+  @override
+  State<OrderHandledByCard> createState() => _OrderHandledByCardState();
+}
+
+class _OrderHandledByCardState extends State<OrderHandledByCard> {
+  Map<String, dynamic>? _row;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final supabase = SupabaseService.instance;
+    final client = supabase.client;
+    if (!supabase.isReady || client == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    try {
+      final rows = await client
+          .from('merchant_activity')
+          .select('actor_name,actor_role,action,details,created_at')
+          .eq('entity', 'order')
+          .eq('entity_id', widget.orderId)
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (!mounted) return;
+      setState(() {
+        _row = rows.isEmpty ? null : Map<String, dynamic>.from(rows.first);
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const SizedBox.shrink();
+    final row = _row;
+    if (row == null) return const SizedBox.shrink();
+    final name = row['actor_name']?.toString().trim() ?? '';
+    final role = _ActivityRow._roleLabel(row['actor_role']?.toString() ?? '');
+    final when = _ActivityRow._timeLabel(row['created_at']?.toString() ?? '');
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: kBlue.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: kBlue.withValues(alpha: .18)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.history_rounded, size: 18, color: kBlue),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'آخر حركة على الطلب: ${name.isEmpty ? role : '$name${role.isEmpty ? '' : ' · $role'}'}'
+              ' — ${_ActivityRow._describe(row)} · $when',
+              style: const TextStyle(fontSize: 11.5, color: kInk, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
