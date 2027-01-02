@@ -103,13 +103,23 @@ Widget _tipCard(BuildContext context, AppState state) {
               ),
             ),
             const SizedBox(width: 7),
-            Text(tr('tip.title'),
-                style: const TextStyle(
-                    fontSize: 14.5, fontWeight: FontWeight.w900, color: kInk)),
+            // The title gives up its width first: the amount on the right
+            // must stay whole, and the row used to run 205px off the card.
+            Flexible(
+              child: Text(tr('tip.title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 14.5, fontWeight: FontWeight.w900, color: kInk)),
+            ),
             const SizedBox(width: 4),
-            Text(tr('tip.optional'),
-                style: const TextStyle(
-                    fontSize: 11.5, fontWeight: FontWeight.w700, color: kMuted)),
+            Flexible(
+              child: Text(tr('tip.optional'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 11.5, fontWeight: FontWeight.w700, color: kMuted)),
+            ),
             const Spacer(),
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -966,22 +976,31 @@ class _CheckoutPageState extends State<CheckoutPage> {
           SizedBox(height: 10),
           Row(
             children: [
-              _MiniStep(
-                icon: Icons.lock_outline_rounded,
-                label: tr('checkout.confirm'),
-                color: kBlue,
+              // The three steps stay on one line; each one gives up its own
+              // width first, so a long label shortens instead of pushing the
+              // last step off the card.
+              Flexible(
+                child: _MiniStep(
+                  icon: Icons.lock_outline_rounded,
+                  label: tr('checkout.confirm'),
+                  color: kBlue,
+                ),
               ),
               _StepArrow(),
-              _MiniStep(
-                icon: Icons.storefront_rounded,
-                label: online ? tr('checkout.hold') : tr('checkout.collect'),
-                color: kAmber,
+              Flexible(
+                child: _MiniStep(
+                  icon: Icons.storefront_rounded,
+                  label: online ? tr('checkout.hold') : tr('checkout.collect'),
+                  color: kAmber,
+                ),
               ),
               _StepArrow(),
-              _MiniStep(
-                icon: Icons.check_circle_outline_rounded,
-                label: online ? tr('checkout.discount') : tr('checkout.pay'),
-                color: kMint,
+              Flexible(
+                child: _MiniStep(
+                  icon: Icons.check_circle_outline_rounded,
+                  label: online ? tr('checkout.discount') : tr('checkout.pay'),
+                  color: kMint,
+                ),
               ),
             ],
           ),
@@ -2145,12 +2164,16 @@ class _MiniStep extends StatelessWidget {
       children: [
         Icon(icon, color: color, size: 15),
         const SizedBox(width: 3),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 8.5,
-            fontWeight: FontWeight.w700,
-            color: kMuted,
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w700,
+              color: kMuted,
+            ),
           ),
         ),
       ],
