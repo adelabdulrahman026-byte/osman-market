@@ -481,12 +481,31 @@ class _CardFront extends StatelessWidget {
                 const SizedBox(width: 8),
                 const Icon(Icons.wifi_rounded, color: Colors.white70, size: 20),
                 const Spacer(),
-                GestureDetector(
-                  onTap: onFlip,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: OthmanLogo(size: 74),
-                  ),
+                // The mark is laid over the face rather than stacked in it:
+                // a big logo must not push the number down the card.
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    const SizedBox(width: 0, height: 0),
+                    Positioned(
+                      top: -10,
+                      right: 0,
+                      child: GestureDetector(
+                        onTap: onFlip,
+                        child: Semantics(
+                          label: 'عثمان ماركت',
+                          image: true,
+                          child: SizedBox(
+                            width: 132,
+                            height: 132,
+                            child: Image.asset('assets/demo/logo.png',
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.high),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
