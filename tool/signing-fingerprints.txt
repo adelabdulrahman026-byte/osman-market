@@ -3,4 +3,4 @@ package: com.osmanmarket.osman_market
 SHA-1: f57fb5986cdd19788595c82ff92ec8ee05323f80
 SHA-256: 2fec995eadb47d40368d2be2a147bdfc3e382b3e62d2f96da7a0acc11159b2cd
 Facebook key hash: 9X+1mGzdGXiFlcgv+S7I7gUyP4A=
-run: 258, commit: c9d7cff30e6e79d75dba7feb97d96fd23d7e2190
+run: 259, commit: d1362d1ff90fe85e82988a11b3773fbd1bd70ec2
