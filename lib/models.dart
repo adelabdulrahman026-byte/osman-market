@@ -1413,7 +1413,11 @@ class Order {
       tipEgp: (json['tip_egp'] as num?)?.toDouble() ?? 0,
       paymentFeeEgp: (json['payment_fee_egp'] as num?)?.toDouble() ?? 0,
       address: Address.fromJson(
-        Map<String, dynamic>.from(json['address'] as Map? ?? const {}),
+        // An order written by an older build (or by hand) can carry the
+        // address as plain text. Reading it as a map threw and took the whole
+        // merchant order list down with it, so anything that is not a map is
+        // kept as the address line instead.
+        _addressMap(json['address']),
       ),
       zoneName: json['zone'] as String? ?? '',
       etaMinutes: (json['eta_minutes'] as num?)?.toInt() ?? 25,
@@ -1688,4 +1692,14 @@ String _cleanDriverName(Object? raw) {
   final words = lower.split(RegExp(r'\s+'));
   if (words.length > 1 && words.toSet().length == 1) return '';
   return text;
+}
+
+
+/// The address of an order as a map, whatever shape the row holds it in.
+Map<String, dynamic> _addressMap(Object? raw) {
+  if (raw is Map) return Map<String, dynamic>.from(raw);
+  if (raw is String && raw.trim().isNotEmpty) {
+    return <String, dynamic>{'details': raw.trim()};
+  }
+  return <String, dynamic>{};
 }
