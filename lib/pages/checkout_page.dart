@@ -1329,6 +1329,22 @@ class _CheckoutPageState extends State<CheckoutPage> {
                 ],
               ),
             ),
+          // The two lines the total already carries but the list did not
+          // name: what the way of paying costs, and what the customer chose to
+          // give the captain. Same wording as the invoice.
+          if (state.paymentFee > 0)
+            InfoRow(
+              label:
+                  'رسوم الدفع (${state.paymentMethodInView?.label ?? ''})'.trim(),
+              value: money(state.paymentFee),
+              zeroLine: false,
+            ),
+          if (state.tipEgp > 0)
+            InfoRow(
+              label: tr('tip.title'),
+              value: money(state.tipEgp),
+              zeroLine: false,
+            ),
           Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: SoftDivider(),
